@@ -2,56 +2,180 @@
  * Blind Coders — voice-first coding for blind and low-vision developers.
  *
  * Extension entry point. Wires VS Code commands to the Gradium voice layer
- * (gradium.ts) and the editor command handlers (commands.ts).
+ * (gradium.ts), the audio layer (audio.ts) and the editor command handlers
+ * (commands.ts), with the parser (parser.ts) in the middle.
  *
  * Key rules:
  * - No API key here, ever. GradiumVoice resolves it from settings/env.
- * - With no key, voice commands show one clear message and do nothing else.
+ * - With no key, voice falls back to the on-device path (offlineVoice.ts):
+ *   readback speaks through the OS text-to-speech, and commands are
+ *   transcribed locally by whisper.cpp once its model is downloaded.
+ *   The "Simulate voice command" path still works without a key: spoken
+ *   confirmations fall back to visible messages when no voice path works,
+ *   so the whole pipeline can be tested with no mic and no key.
  * - The extension never crashes on voice errors; it reports and continues.
  */
 
 import * as vscode from 'vscode';
-import { GradiumVoice, NoApiKeyError } from './gradium';
-import { startMicCapture, playPcmChunk } from './audio';
+import { GradiumVoice, NoApiKeyError, readVoiceSettings } from './gradium';
+import type { SttSession, S2sSession } from './gradium';
+import { AudioPlayer, startMicCapture } from './audio';
+import type { MicHandle } from './audio';
+import { OfflineVoice, WHISPER_DOWNLOAD_MB, resolveTtsVoice } from './offlineVoice';
+import { VoiceSidebarProvider } from './sidebar';
+import type { VoiceStatus } from './sidebar';
+import { cloneVoiceFlow } from './voiceclone';
 import * as cmd from './commands';
+import * as debug from './debug';
+import * as edit from './edit';
+import * as git from './git';
+import * as understand from './understand';
+import * as display from './display';
+import * as braille from './braille';
+import { parseVoiceCommand } from './parser';
+import { TeachSession } from './macros';
+import { TerminalReader } from './terminalReader';
+import { CueTracker, taskEndCue } from './cues';
+import type { EarconKind } from './earcons';
 
 let voice: GradiumVoice | undefined;
+let museSecrets: vscode.SecretStorage | undefined;
+let audioPlayer: AudioPlayer | undefined;
+/** Offline fallback (OS TTS + local whisper STT); undefined before activate. */
+let offline: OfflineVoice | undefined;
+/** Cached at activation: is OS text-to-speech available for readback? */
+let offlineTtsAvailable = false;
 let listening = false;
-let micHandle: { stop(): void } | undefined;
+/** True while listening through the offline path (no Gradium session). */
+let offlineListening = false;
+/** Mic PCM captured during an offline listening session (24 kHz mono). */
+let offlinePcm: Uint8Array[] = [];
+let translating = false;
+let sttSession: SttSession | undefined;
+let s2sSession: S2sSession | undefined;
+let micHandle: MicHandle | undefined;
 let statusBar: vscode.StatusBarItem | undefined;
 let output: vscode.OutputChannel | undefined;
+let sidebar: VoiceSidebarProvider | undefined;
+let vadTimer: NodeJS.Timeout | undefined;
+let terminalReader: TerminalReader | undefined;
+let cueTracker: CueTracker | undefined;
+/** Active "teach me a command" session, if the user is teaching one. */
+let teachSession: TeachSession | undefined;
+/** When the user last spoke (server VAD), for the silence auto-stop. */
+let lastSpeechAt = 0;
+/** True once a final transcript arrived in the current listening session. */
+let heardFinal = false;
 
 function log(message: string): void {
   output?.appendLine(`[blind-coders] ${message}`);
 }
 
-function updateStatus(): void {
+function updateStatus(speaking = false): void {
+  // Keep the sidebar's status in step with the status bar.
+  let voiceStatus: VoiceStatus = 'idle';
+  if (voice && !voice.hasKey()) {
+    // No key: the sidebar shows whether on-device speech covers us.
+    voiceStatus = offlineTtsAvailable ? 'offline' : 'no-key';
+  } else if (translating) {
+    voiceStatus = 'translating';
+  } else if (listening) {
+    voiceStatus = speaking ? 'hearing' : 'listening';
+  }
+  sidebar?.setStatus(voiceStatus);
   if (!statusBar) {
     return;
   }
-  statusBar.text = listening ? '$(mic-filled) Blind Coders: listening' : '$(mic) Blind Coders';
-  statusBar.tooltip = listening
-    ? 'Blind Coders is listening — click to stop'
-    : 'Blind Coders — click to start listening';
-}
-
-/** Speak text via Gradium TTS; falls back to a visible message when it can't. */
-async function speak(text: string): Promise<void> {
-  try {
-    await voice!.speak(text, playPcmChunk);
-  } catch (err) {
-    if (err instanceof NoApiKeyError) {
-      void vscode.window.showWarningMessage(
-        'Blind Coders: no Gradium API key. Set blindCoders.apiKey or the GRADIUM_API_KEY environment variable.',
-      );
+  if (voice && !voice.hasKey()) {
+    if (offlineTtsAvailable) {
+      statusBar.text = '$(mic) Blind Coders: offline voice';
+      statusBar.tooltip =
+        'Blind Coders — no Gradium API key. Readback uses on-device speech; ' +
+        'commands need the offline model (Blind Coders: Check Offline Voice).';
     } else {
-      log(`speak failed: ${err instanceof Error ? err.message : String(err)}`);
-      void vscode.window.showInformationMessage(`Blind Coders: ${text}`);
+      statusBar.text = '$(circle-slash) Blind Coders: no API key';
+      statusBar.tooltip =
+        'Blind Coders — no Gradium API key. Set blindCoders.apiKey or the GRADIUM_API_KEY environment variable.';
     }
+  } else if (translating) {
+    statusBar.text = '$(globe) Blind Coders: translating';
+    statusBar.tooltip = 'Blind Coders is translating speech — click to stop';
+  } else if (listening) {
+    statusBar.text = speaking
+      ? '$(mic-filled) Blind Coders: hearing you…'
+      : '$(mic-filled) Blind Coders: listening';
+    statusBar.tooltip = 'Blind Coders is listening — click to stop';
+  } else {
+    statusBar.text = '$(mic) Blind Coders';
+    statusBar.tooltip = 'Blind Coders — click to start listening';
   }
 }
 
-/** Guard wrapper: voice features need a key; everything else still works. */
+/**
+ * Speak text. Gradium TTS first; when it is unavailable (no key, network
+ * error) the offline fallback speaks through the OS text-to-speech, and
+ * only when that is unavailable too does the confirmation become a
+ * visible message. The Gradium path is unchanged — this only adds the
+ * fallback after it fails.
+ */
+async function speak(text: string): Promise<void> {
+  try {
+    await voice!.speak(text, (chunk) => audioPlayer?.play(chunk));
+    return;
+  } catch (err) {
+    log(`speak via Gradium failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  if (offlineFallbackEnabled() && offline) {
+    const voiceName = resolveTtsVoice(readVoiceSettings().sourceLanguage);
+    if ((await offline.speak(text, voiceName)) === 'ok') {
+      return;
+    }
+  }
+  // Keyless mode (or every voice path down): the confirmation is still
+  // shown, so the simulate path and all command handlers stay testable
+  // without a key.
+  void vscode.window.showInformationMessage(`Blind Coders: ${text}`);
+}
+
+/** `blindCoders.offlineFallback` (default true) gates the on-device path. */
+function offlineFallbackEnabled(): boolean {
+  return vscode.workspace
+    .getConfiguration('blindCoders')
+    .get<boolean>('offlineFallback', true);
+}
+
+/**
+ * Play one earcon cue through the audio panel, unless the user turned
+ * earcons off (`blindCoders.earconsEnabled`). Earcons need no key:
+ * the tones are synthesized locally.
+ */
+function playCue(kind: EarconKind): void {
+  const enabled = vscode.workspace
+    .getConfiguration('blindCoders')
+    .get<boolean>('earconsEnabled', true);
+  if (!enabled) {
+    return;
+  }
+  audioPlayer?.playEarcon(kind);
+}
+
+/**
+ * Hold-to-talk equivalent (see docs/PLAN.md): VS Code keybindings cannot
+ * express key-down/key-up, so true hold-to-talk is impossible here. The
+ * achievable equivalent is VAD auto-stop — when listening starts via the
+ * push-to-talk key and nothing is said for `silenceTimeoutMs`, listening
+ * stops by itself. Once a final transcript arrives in a session the
+ * auto-stop disarms, so a real conversation is not cut off mid-flow.
+ */
+function readAutoStopSettings(): { autoStop: boolean; silenceTimeoutMs: number } {
+  const cfg = vscode.workspace.getConfiguration('blindCoders');
+  return {
+    autoStop: cfg.get<boolean>('autoStopOnSilence', true),
+    silenceTimeoutMs: Math.max(500, cfg.get<number>('silenceTimeoutMs', 2500)),
+  };
+}
+
+/** Guard wrapper: live voice features need a key; everything else still works. */
 function requireVoice(): boolean {
   if (!voice!.hasKey()) {
     void vscode.window.showWarningMessage(
@@ -62,25 +186,119 @@ function requireVoice(): boolean {
   return true;
 }
 
+/** Run one transcript (spoken or simulated) through the parser + handlers. */
+async function dispatchVoiceCommand(transcript: string): Promise<void> {
+  // While teaching a command, every transcript belongs to the teach flow,
+  // not the parser — it is the phrase, a step, or "done" / "cancel".
+  if (teachSession?.active) {
+    if (await teachSession.handle(transcript)) {
+      log(`teach: "${transcript}"`);
+      sidebar?.addCommand(transcript, 'teaching a command');
+      return;
+    }
+  }
+  // Macros are read fresh every time, so edits in settings.json apply
+  // immediately without a reload.
+  const intent = parseVoiceCommand(transcript, cmd.loadMacros());
+  log(`heard: "${transcript}" -> ${intent.type}`);
+  // A short blip confirms the command was understood (not for unknowns:
+  // those get the spoken "I don't know that command" instead).
+  if (intent.type !== 'unknown') {
+    playCue('commandAccepted');
+  }
+  // Record the spoken confirmation so the sidebar history shows results.
+  let lastSpoken = '';
+  const recordingSpeak: cmd.SpeakFn = async (text) => {
+    lastSpoken = text;
+    await speak(text);
+  };
+  await cmd.executeIntent(intent, recordingSpeak, {
+    onStopListening: () => stopListening(),
+    onStartTranslation: (targetLanguage) => startTranslation(targetLanguage),
+    onStopTranslation: () => stopTranslation(),
+    terminalReader,
+    onCloneVoice: () => cloneVoiceCommand(),
+    museSecrets,
+    onTeachCommand: () => startTeachSession(),
+  });
+  sidebar?.addCommand(transcript, lastSpoken || intent.type);
+}
+
+/** Start (or restart) the guided "teach me a command" flow. */
+async function startTeachSession(): Promise<void> {
+  if (!teachSession) {
+    teachSession = new TeachSession({
+      speak,
+      getMacros: () => cmd.loadMacros(),
+      saveMacro: async (macro) => {
+        const macros = cmd.loadMacros();
+        await cmd.saveMacros([...macros, macro]);
+      },
+    });
+  }
+  await teachSession.start();
+}
+
 async function startListening(): Promise<void> {
   if (listening) {
     return;
   }
-  if (!requireVoice()) {
+  if (voice!.hasKey()) {
+    await startGradiumListening();
     return;
   }
+  await startOfflineListening();
+}
+
+async function startGradiumListening(): Promise<void> {
   try {
-    const session = await voice!.startListening((text, isFinal) => {
-      log(`heard (${isFinal ? 'final' : 'partial'}): ${text}`);
-      if (isFinal) {
-        void handleVoiceCommand(text);
-      }
-    });
-    micHandle = startMicCapture((chunk) => {
-      void session.sendAudio(chunk);
-    });
+    const { autoStop, silenceTimeoutMs } = readAutoStopSettings();
+    lastSpeechAt = Date.now();
+    heardFinal = false;
+    sttSession = await voice!.startListening(
+      (text, isFinal) => {
+        log(`heard (${isFinal ? 'final' : 'partial'}): ${text}`);
+        sidebar?.setTranscript(text, isFinal);
+        if (isFinal) {
+          heardFinal = true;
+          void dispatchVoiceCommand(text);
+        }
+      },
+      (vad) => {
+        // Server VAD: low inactivity probability means the user is speaking.
+        const speaking = vad.some((p) => p.inactivity_prob < 0.5);
+        const silent = vad.length > 0 && vad.every((p) => p.inactivity_prob >= 0.8);
+        if (speaking) {
+          lastSpeechAt = Date.now();
+          updateStatus(true);
+          if (vadTimer) {
+            clearTimeout(vadTimer);
+          }
+          vadTimer = setTimeout(() => updateStatus(false), 800);
+        } else if (
+          silent &&
+          autoStop &&
+          !heardFinal &&
+          Date.now() - lastSpeechAt >= silenceTimeoutMs
+        ) {
+          // Hold-to-talk equivalent: pressed the key, said nothing — stop.
+          log('auto-stop: silence after push-to-talk with no command heard');
+          stopListening('Stopped listening — I did not hear anything.');
+        }
+      },
+    );
+    micHandle = startMicCapture(
+      (chunk) => {
+        void sttSession?.sendAudio(chunk);
+      },
+      (message) => {
+        log(message);
+        void vscode.window.showWarningMessage(message);
+      },
+    );
     listening = true;
     updateStatus();
+    playCue('listeningStarted');
     await speak('Listening. Say a command — for example, open file, go to line, or read selection.');
   } catch (err) {
     if (err instanceof NoApiKeyError) {
@@ -96,42 +314,256 @@ async function startListening(): Promise<void> {
   }
 }
 
-function stopListening(): void {
-  if (!listening) {
+/**
+ * Offline listening (no API key): record the mic, and when the user stops
+ * listening, transcribe the captured audio locally with whisper and run
+ * the result through the normal parser + handlers. Slower than Gradium
+ * (~2-3 s after stopping, and the model must be downloaded once) and with
+ * no server VAD, so there is no silence auto-stop — the user stops with
+ * the same push-to-talk toggle. Translation stays Gradium-only.
+ */
+async function startOfflineListening(): Promise<void> {
+  if (!offlineFallbackEnabled() || !offline) {
+    void vscode.window.showWarningMessage(
+      'Blind Coders: no Gradium API key set. Set blindCoders.apiKey or the GRADIUM_API_KEY environment variable, then try again.',
+    );
     return;
+  }
+  const stt = offline.sttStatus();
+  if (stt.unsupported) {
+    void vscode.window.showWarningMessage(
+      `Blind Coders: no API key, and offline commands are unavailable here (${stt.unsupported}). Set blindCoders.apiKey to use voice.`,
+    );
+    return;
+  }
+  if (!stt.binary || !stt.model) {
+    void vscode.window.showWarningMessage(
+      'Blind Coders: no API key, and the offline voice model is not downloaded yet. ' +
+        'Run "Blind Coders: Check Offline Voice" to download it (about 85 MB, once), or set blindCoders.apiKey.',
+    );
+    return;
+  }
+  offlinePcm = [];
+  micHandle = startMicCapture(
+    (chunk) => {
+      offlinePcm.push(chunk);
+    },
+    (message) => {
+      log(message);
+      void vscode.window.showWarningMessage(message);
+    },
+  );
+  offlineListening = true;
+  listening = true;
+  updateStatus();
+  await speak('Listening offline. Say a command, then press Ctrl Alt Space again to stop.');
+}
+
+function stopListening(message = 'Stopped listening.'): void {
+  if (vadTimer) {
+    clearTimeout(vadTimer);
+    vadTimer = undefined;
   }
   micHandle?.stop();
   micHandle = undefined;
+  sttSession?.stop();
+  sttSession = undefined;
+  if (offlineListening) {
+    offlineListening = false;
+    const pcm = offlinePcm;
+    offlinePcm = [];
+    const language = readVoiceSettings().sourceLanguage;
+    void (async () => {
+      const text = await offline?.transcribePcm(pcm, language);
+      if (text) {
+        log(`heard (offline): ${text}`);
+        sidebar?.setTranscript(text, true);
+        await dispatchVoiceCommand(text);
+      } else {
+        log('offline listen: no speech recognised');
+      }
+    })();
+  }
+  heardFinal = false;
+  if (!listening) {
+    return;
+  }
   listening = false;
   updateStatus();
-  void speak('Stopped listening.');
+  void speak(message);
 }
 
-/** Very small command parser (Phase 1). Grows into a proper intent parser. */
-async function handleVoiceCommand(transcript: string): Promise<void> {
-  const text = transcript.trim().toLowerCase();
-  const openMatch = text.match(/^open (?:file )?(.+)$/);
-  const lineMatch = text.match(/^(?:go to|goto|line) (\d+)$/);
-  if (openMatch) {
-    await cmd.openFileByName(openMatch[1], speak);
-  } else if (lineMatch) {
-    await cmd.goToLine(parseInt(lineMatch[1], 10), speak);
-  } else if (/read (?:the )?line/.test(text)) {
-    await cmd.readCurrentLine(speak);
-  } else if (/read (?:the )?selection/.test(text)) {
-    await cmd.readSelection(speak);
-  } else if (/read (?:the )?(?:problems|errors)/.test(text)) {
-    await cmd.readProblems(speak);
-  } else if (text === 'stop listening') {
-    stopListening();
-  } else {
-    await speak(`I heard "${transcript}" but I don't know that command yet.`);
+/**
+ * Start a Gradium speech-to-speech translation session (Phase 2).
+ * `targetLanguage` comes from "translate to <language>" and applies to this
+ * session only; otherwise the configured target language is used. The
+ * sidebar shows the active pair (source = STT language).
+ */
+async function startTranslation(targetLanguage?: string): Promise<void> {
+  if (translating) {
+    return;
+  }
+  if (!requireVoice()) {
+    return;
+  }
+  try {
+    const settings = readVoiceSettings();
+    const effectiveTarget = (targetLanguage ?? '').trim() || settings.targetLanguage;
+    s2sSession = await voice!.startSpeechToSpeech(
+      (chunk) => audioPlayer?.play(chunk),
+      (text) => {
+        log(`translated: ${text}`);
+        sidebar?.setTranscript(text, true);
+      },
+      effectiveTarget,
+    );
+    micHandle = startMicCapture(
+      (chunk) => {
+        void s2sSession?.sendAudio(chunk);
+      },
+      (message) => {
+        log(message);
+        void vscode.window.showWarningMessage(message);
+      },
+    );
+    translating = true;
+    updateStatus();
+    sidebar?.setTranslationPair(settings.sourceLanguage, effectiveTarget);
+    await speak(
+      `Translating from ${settings.sourceLanguage} to ${effectiveTarget}. Speak, and I will speak it back in the target language.`,
+    );
+  } catch (err) {
+    log(`startTranslation failed: ${err instanceof Error ? err.message : String(err)}`);
+    void vscode.window.showErrorMessage(
+      `Blind Coders: could not start translation (${err instanceof Error ? err.message : String(err)})`,
+    );
   }
 }
 
+function stopTranslation(): void {
+  micHandle?.stop();
+  micHandle = undefined;
+  s2sSession?.stop();
+  s2sSession = undefined;
+  if (!translating) {
+    return;
+  }
+  translating = false;
+  updateStatus();
+  sidebar?.clearTranslationPair();
+  void speak('Stopped translating.');
+}
+
+/** "Clone my voice" — runs the voice clone setup flow (voiceclone.ts). */
+async function cloneVoiceCommand(): Promise<void> {
+  await cloneVoiceFlow(voice!, speak);
+}
+
+/**
+ * Report the offline fallback's state and, when the STT model is missing,
+ * offer the one-time download (~85 MB). Spoken as well as shown, so a
+ * blind user gets the answer without reading the screen.
+ */
+async function checkOfflineVoice(): Promise<void> {
+  if (!offline) {
+    return;
+  }
+  const tts = offline.isTtsAvailable();
+  const stt = offline.sttStatus();
+  const sttLine = stt.unsupported
+    ? `Commands (STT): unavailable — ${stt.unsupported}.`
+    : `Commands (STT): binary ${stt.binary ? 'downloaded' : 'not downloaded'}, model ${stt.model ? 'downloaded' : 'not downloaded'}.`;
+  const report =
+    'Offline voice, used when Gradium has no key or no network. ' +
+    `Readback (TTS): ${tts.available ? `available — ${tts.detail}.` : `unavailable — ${tts.detail}.`} ` +
+    sttLine;
+  await speak(report);
+  if (stt.unsupported || (stt.binary && stt.model)) {
+    return;
+  }
+  const choice = await vscode.window.showInformationMessage(
+    `Blind Coders: offline commands need a one-time download of about ${WHISPER_DOWNLOAD_MB} MB ` +
+      '(whisper.cpp binary + tiny speech model). Download now?',
+    'Download offline voice',
+  );
+  if (choice !== 'Download offline voice') {
+    return;
+  }
+  await speak('Downloading offline voice. This takes about a minute on a fast connection.');
+  // Throttle progress logging to whole-MB steps (it fires per chunk).
+  let lastLoggedMb = -1;
+  const ok = await offline.ensureStt((label, downloaded, total) => {
+    const mb = Math.floor(downloaded / 1048576);
+    if (mb === lastLoggedMb) {
+      return;
+    }
+    lastLoggedMb = mb;
+    log(
+      `download ${label}: ${mb} MB` +
+        (total ? ` of ${(total / 1048576).toFixed(0)} MB` : ''),
+    );
+  });
+  await speak(
+    ok
+      ? 'Offline voice is ready. Press Ctrl Alt Space and speak a command.'
+      : 'Offline voice download failed. See the Blind Coders output channel for details.',
+  );
+}
+
+/**
+ * Simulate a voice command: type a phrase and run it through the parser +
+ * handlers exactly as if it were spoken. This is how the whole pipeline is
+ * tested with no mic and no API key.
+ */
+async function simulateVoiceCommand(): Promise<void> {
+  const phrase = await vscode.window.showInputBox({
+    prompt: 'Type a voice command (e.g. "open file auth", "go to line forty two")',
+    placeHolder: 'open file …',
+  });
+  if (!phrase?.trim()) {
+    return;
+  }
+  await dispatchVoiceCommand(phrase);
+}
+
 export function activate(context: vscode.ExtensionContext): void {
+  museSecrets = context.secrets;
   voice = new GradiumVoice();
+  audioPlayer = new AudioPlayer(context);
+  offline = new OfflineVoice({
+    storageDir: context.globalStorageUri.fsPath,
+    play: (chunk) => audioPlayer?.play(chunk),
+    onLog: (message) => log(message),
+  });
+  // Probe once at activation (the Windows SAPI probe takes ~1 s); the
+  // result is cached and drives the status bar / sidebar state.
+  offlineTtsAvailable = offline.isTtsAvailable().available;
   output = vscode.window.createOutputChannel('Blind Coders');
+  sidebar = new VoiceSidebarProvider((action) => {
+    switch (action) {
+      case 'startListening':
+        void startListening();
+        return;
+      case 'stopListening':
+        stopListening();
+        return;
+      case 'startTranslation':
+        void startTranslation();
+        return;
+      case 'stopTranslation':
+        stopTranslation();
+        return;
+      case 'cloneVoice':
+        void cloneVoiceCommand();
+        return;
+    }
+  });
+  context.subscriptions.push(
+    vscode.window.registerWebviewViewProvider(
+      VoiceSidebarProvider.viewId,
+      sidebar,
+    ),
+  );
   statusBar = vscode.window.createStatusBarItem(
     vscode.StatusBarAlignment.Right,
     100,
@@ -139,7 +571,50 @@ export function activate(context: vscode.ExtensionContext): void {
   statusBar.command = 'blindCoders.toggleVoice';
   statusBar.show();
   updateStatus();
-  context.subscriptions.push(statusBar, output);
+  // Terminal capture runs with or without an API key: output is local
+  // text, and its auto-announce speaks through the same keyless fallback.
+  terminalReader = new TerminalReader((text) => {
+    void speak(text);
+  });
+  terminalReader.start(context);
+  context.subscriptions.push(statusBar, output, audioPlayer, terminalReader);
+
+  // Earcon wiring (see cues.ts for the rules): a build task that ends
+  // with exit code 0 chimes, a test task that fails buzzes, and new
+  // errors in the active file blip. Nothing else plays a cue.
+  cueTracker = new CueTracker();
+  context.subscriptions.push(
+    vscode.tasks.onDidEndTaskProcess((event) => {
+      const group = event.execution.task.group;
+      const kind =
+        group === vscode.TaskGroup.Build
+          ? 'build'
+          : group === vscode.TaskGroup.Test
+            ? 'test'
+            : 'other';
+      const cue = taskEndCue(event.exitCode, kind);
+      if (cue) {
+        playCue(cue);
+      }
+    }),
+    vscode.languages.onDidChangeDiagnostics((event) => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor || !cueTracker) {
+        return;
+      }
+      const uri = editor.document.uri;
+      if (!event.uris.some((u) => u.toString() === uri.toString())) {
+        return;
+      }
+      const errors = vscode.languages
+        .getDiagnostics(uri)
+        .filter((d) => d.severity === vscode.DiagnosticSeverity.Error).length;
+      const cue = cueTracker.diagnosticsCue(uri.toString(), errors);
+      if (cue) {
+        playCue(cue);
+      }
+    }),
+  );
 
   const register = (
     id: string,
@@ -161,14 +636,288 @@ export function activate(context: vscode.ExtensionContext): void {
   });
   register('readSelection', () => void cmd.readSelection(speak));
   register('readErrors', () => void cmd.readProblems(speak));
+  register('fileOutline', () => void understand.fileOutline(speak));
+  register('explainFunction', () => void understand.explainFunction(speak));
+  register('findUsages', async () => {
+    const name = await vscode.window.showInputBox({
+      prompt: 'Symbol to find usages for (leave empty for the symbol under the cursor)',
+      placeHolder: 'login',
+    });
+    await understand.findUsages(name?.trim() || undefined, speak);
+  });
+  register('explainError', () => void understand.explainError(speak));
+  register('explainWithMuse', () => understand.explainWithMuse('code', speak, context.secrets));
+  register('askMuseAboutError', () => understand.explainWithMuse('error', speak, context.secrets));
+  register('setMuseApiKey', async () => {
+    const key = (await vscode.window.showInputBox({
+      prompt: 'Enter your Muse API key',
+      password: true,
+      validateInput: (value) => value.trim() ? undefined : 'Enter a Muse API key.',
+    }))?.trim();
+    if (!key) {
+      return;
+    }
+    try {
+      await context.secrets.store(understand.MUSE_API_KEY_SECRET, key);
+    } catch {
+      await speak('Could not save the Muse API key in secure storage.');
+      return;
+    }
+    await speak('Muse API key saved.');
+  });
+  register('clearMuseApiKey', async () => {
+    try {
+      await context.secrets.delete(understand.MUSE_API_KEY_SECRET);
+    } catch {
+      await speak('Could not clear the Muse API key from secure storage.');
+      return;
+    }
+    await speak('Muse API key cleared.');
+  });
+  register('readTerminal', () => void cmd.readTerminal(speak, terminalReader));
+  register('readTerminalAll', () => void cmd.readTerminalAll(speak, terminalReader));
+  register('readTestResults', () => void cmd.readTestResults(speak, terminalReader));
+  register('setBreakpoint', () => void debug.setBreakpointAtCursor(speak));
+  register('removeBreakpoint', () => void debug.removeBreakpointAtCursor(speak));
+  register('listBreakpoints', () => void debug.listBreakpoints(speak));
+  register('setConditionalBreakpoint', async () => {
+    const condition = await vscode.window.showInputBox({
+      prompt: 'Condition for the breakpoint on this line (e.g. count > 10)',
+      placeHolder: 'count > 10',
+    });
+    if (condition?.trim()) {
+      await debug.setConditionalBreakpointAtCursor(condition, speak);
+    }
+  });
+  register('listConditionalBreakpoints', () =>
+    void debug.listConditionalBreakpoints(speak),
+  );
+  register('removeBreakpointCondition', () =>
+    void debug.removeBreakpointConditionAtCursor(speak),
+  );
+  register('startDebugging', () => void debug.startDebugging(speak));
+  register('stopDebugging', () => void debug.stopDebugging(speak));
+  register('stepOver', () => void debug.debugStep('over', speak));
+  register('stepInto', () => void debug.debugStep('into', speak));
+  register('stepOut', () => void debug.debugStep('out', speak));
+  register('continueDebugging', () => void debug.debugContinue(speak));
+  register('evaluateVariable', async () => {
+    const name = await vscode.window.showInputBox({
+      prompt: 'Variable to evaluate in the active debug session',
+      placeHolder: 'count',
+    });
+    if (name?.trim()) {
+      await debug.debugValue(name, speak);
+    }
+  });
+  register('gitStatus', () => void git.gitStatus(speak));
+  register('gitBranch', () => void git.gitBranch(speak));
+  register('gitPush', () => void git.gitPush(speak));
+  register('gitCommit', async () => {
+    const message = await vscode.window.showInputBox({
+      prompt: 'Commit message (stages all changes first)',
+      placeHolder: 'fix login bug',
+    });
+    if (message?.trim()) {
+      await git.gitCommit(message, speak);
+    }
+  });
+  register('gitCheckout', async () => {
+    const branch = await vscode.window.showInputBox({
+      prompt: 'Branch to switch to (must already exist)',
+      placeHolder: 'main',
+    });
+    if (branch?.trim()) {
+      await git.gitCheckout(branch, speak);
+    }
+  });
+  register('reviewDiff', () => void git.reviewDiff(speak));
+  register('nextDiffHunk', () => void git.nextDiffHunk(speak));
+  register('prevDiffHunk', () => void git.prevDiffHunk(speak));
+  register('approveDiffHunk', () => void git.approveDiffHunk(speak));
+  register('undoDiffHunk', () => void git.undoDiffHunk(speak));
+  register('simulateVoiceCommand', () => void simulateVoiceCommand());
+  register('renameSymbol', async () => {
+    const name = await vscode.window.showInputBox({
+      prompt: 'New name for the symbol under the cursor',
+      placeHolder: 'signIn',
+    });
+    if (name?.trim()) {
+      await edit.renameSymbol(name, speak);
+    }
+  });
+  register('extractFunction', () => void edit.extractFunction(speak));
+  register('findAll', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Text to find in the workspace',
+      placeHolder: 'login',
+    });
+    if (text?.trim()) {
+      await edit.findAll(text, 'workspace', speak);
+    }
+  });
+  register('replaceInFile', async () => {
+    const from = await vscode.window.showInputBox({
+      prompt: 'Text to replace in this file',
+      placeHolder: 'token',
+    });
+    if (!from?.trim()) {
+      return;
+    }
+    const to = await vscode.window.showInputBox({
+      prompt: `Replace ${from} with`,
+      placeHolder: 'authToken',
+    });
+    if (to !== undefined) {
+      await edit.replaceInFile(from, to, speak);
+    }
+  });
+  register('replaceInWorkspace', async () => {
+    const from = await vscode.window.showInputBox({
+      prompt: 'Text to replace in the workspace',
+      placeHolder: 'token',
+    });
+    if (!from?.trim()) {
+      return;
+    }
+    const to = await vscode.window.showInputBox({
+      prompt: `Replace ${from} with`,
+      placeHolder: 'authToken',
+    });
+    if (to !== undefined) {
+      await edit.replaceInWorkspace(from, to, speak);
+    }
+  });
+  register('confirmReplace', () => void edit.confirmReplace(speak));
+  register('cancelReplace', () => void edit.cancelReplace(speak));
+  register('selectNextLines', async () => {
+    const count = await vscode.window.showInputBox({
+      prompt: 'How many lines from the cursor down?',
+      placeHolder: '5',
+      value: '1',
+      validateInput: (v) =>
+        /^\d+$/.test(v.trim()) ? undefined : 'Enter a number of lines.',
+    });
+    if (count?.trim()) {
+      await edit.selectLines('next', parseInt(count, 10), speak);
+    }
+  });
+  register('selectPreviousLines', async () => {
+    const count = await vscode.window.showInputBox({
+      prompt: 'How many lines from the cursor up?',
+      placeHolder: '3',
+      value: '1',
+      validateInput: (v) =>
+        /^\d+$/.test(v.trim()) ? undefined : 'Enter a number of lines.',
+    });
+    if (count?.trim()) {
+      await edit.selectLines('previous', parseInt(count, 10), speak);
+    }
+  });
+  register('selectAllOccurrences', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Text to select every occurrence of',
+      placeHolder: 'login',
+    });
+    if (text?.trim()) {
+      await edit.selectAllOccurrences(text, speak);
+    }
+  });
+  register('insertSnippet', async () => {
+    const picked = await vscode.window.showQuickPick(
+      [
+        { label: 'For loop', snippetKind: 'forLoop' as const },
+        { label: 'React component', snippetKind: 'reactComponent' as const },
+        { label: 'Function', snippetKind: 'function' as const },
+        { label: 'Class', snippetKind: 'class' as const },
+      ],
+      { placeHolder: 'Which snippet?' },
+    );
+    if (!picked) {
+      return;
+    }
+    let name: string | undefined;
+    if (picked.snippetKind !== 'forLoop') {
+      name = await vscode.window.showInputBox({
+        prompt: `Name for the ${picked.label.toLowerCase()} (leave empty for a placeholder)`,
+        placeHolder: picked.snippetKind === 'reactComponent' ? 'UserCard' : 'my function',
+      });
+    }
+    await cmd.insertSnippetAtCursor(
+      picked.snippetKind,
+      name?.trim() ? name.trim() : undefined,
+      speak,
+    );
+  });
+  register('checkOfflineVoice', () => void checkOfflineVoice());
+  register('startTranslation', () => void startTranslation());
+  register('stopTranslation', () => stopTranslation());
+  register('cloneVoice', () => void cloneVoiceCommand());
+  register('highContrastOn', () => void display.setHighContrast(true, speak));
+  register('highContrastOff', () => void display.setHighContrast(false, speak));
+  register('fontSizeBigger', () => void display.adjustFontSize('bigger', speak));
+  register('fontSizeSmaller', () => void display.adjustFontSize('smaller', speak));
+  register('wordWrapOn', () => void display.setWordWrap(true, speak));
+  register('wordWrapOff', () => void display.setWordWrap(false, speak));
+  register('screenReaderOn', () => void display.setScreenReaderMode(true, speak));
+  register('screenReaderOff', () => void display.setScreenReaderMode(false, speak));
+  register('readForBraille', () => void braille.readForBraille(speak));
+  register('openFile', async (...args: unknown[]) => {
+    const name = args[0];
+    const query =
+      typeof name === 'string' && name.trim()
+        ? name
+        : await vscode.window.showInputBox({
+            prompt: 'File to open (partial name is fine)',
+            placeHolder: 'auth',
+          });
+    if (query?.trim()) {
+      await cmd.openFileByName(query, speak);
+    }
+  });
+  register('runTests', () => void cmd.runTask('test', speak));
+  register('build', () => void cmd.runTask('build', speak));
+  register('run', () => void cmd.runTask('run', speak));
+  register('teachCommand', () => void startTeachSession());
+  register('listCommands', () => void cmd.listMacros(speak, {}));
+  register('forgetCommand', async () => {
+    const phrase = await vscode.window.showInputBox({
+      prompt: 'Which custom command should I forget? (its spoken phrase)',
+      placeHolder: 'ship it',
+    });
+    if (phrase?.trim()) {
+      await cmd.forgetMacro(phrase, speak, {});
+    }
+  });
+  register('showVoiceView', () =>
+    void vscode.commands.executeCommand(
+      'workbench.view.extension.blindCodersVoice',
+    ),
+  );
 
   log('Blind Coders activated.');
   if (!voice.hasKey()) {
-    log('No Gradium API key configured — voice features will ask for one.');
+    log(
+      offlineTtsAvailable
+        ? 'No Gradium API key configured — readback uses offline on-device speech.'
+        : 'No Gradium API key configured — voice features will ask for one.',
+    );
+    updateStatus();
   }
 }
 
 export function deactivate(): void {
+  if (vadTimer) {
+    clearTimeout(vadTimer);
+  }
+  terminalReader?.dispose();
+  terminalReader = undefined;
   micHandle?.stop();
+  sttSession?.stop();
+  s2sSession?.stop();
   listening = false;
+  offlineListening = false;
+  offlinePcm = [];
+  translating = false;
+  audioPlayer?.dispose();
 }

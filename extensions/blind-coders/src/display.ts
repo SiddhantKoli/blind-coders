@@ -1,0 +1,125 @@
+/**
+ * Voice display control (Phase 3, access stream).
+ *
+ * Every change goes through `vscode.workspace.getConfiguration` and is
+ * confirmed aloud with the new value, so the user hears exactly what
+ * changed. All settings are written at Global scope: display preferences
+ * belong to the person, not the workspace.
+ *
+ * - High contrast: `workbench.colorTheme` to VS Code's built-in
+ *   "Default High Contrast" theme. Turning it off restores the theme
+ *   that was active before it was turned on (or "Default Dark Modern"
+ *   when that is unknown).
+ * - Text size: `editor.fontSize` up/down by 2, clamped to 6–72.
+ * - Word wrap: `editor.wordWrap` on/off.
+ * - Screen reader mode: `editor.accessibilitySupport` on/off — this is
+ *   the setting that populates VS Code's accessibility tree, which is
+ *   what a screen reader (and through it, a braille display) reads.
+ *   See braille.ts for the honest limits of braille support.
+ */
+
+import * as vscode from 'vscode';
+import type { SpeakFn } from './commands';
+
+/** VS Code's built-in high-contrast theme. */
+export const HIGH_CONTRAST_THEME = 'Default High Contrast';
+/** Fallback theme when the previous theme is unknown. */
+export const DEFAULT_THEME = 'Default Dark Modern';
+export const FONT_SIZE_STEP = 2;
+export const FONT_SIZE_MIN = 6;
+export const FONT_SIZE_MAX = 72;
+export const FONT_SIZE_DEFAULT = 14;
+
+/** Pure: the font size after one step in `direction`, clamped to 6–72. */
+export function nextFontSize(
+  current: number,
+  direction: 'bigger' | 'smaller',
+): number {
+  const next =
+    current + (direction === 'bigger' ? FONT_SIZE_STEP : -FONT_SIZE_STEP);
+  return Math.max(FONT_SIZE_MIN, Math.min(FONT_SIZE_MAX, next));
+}
+
+/** Theme active before high contrast was turned on, for restore. */
+let previousTheme: string | undefined;
+
+/** Turn the high-contrast theme on or off, confirming the result aloud. */
+export async function setHighContrast(
+  on: boolean,
+  speak: SpeakFn,
+): Promise<void> {
+  const config = vscode.workspace.getConfiguration('workbench');
+  if (on) {
+    const current = config.get<string>('colorTheme', DEFAULT_THEME);
+    if (current !== HIGH_CONTRAST_THEME) {
+      previousTheme = current;
+    }
+    await config.update(
+      'colorTheme',
+      HIGH_CONTRAST_THEME,
+      vscode.ConfigurationTarget.Global,
+    );
+    await speak('High contrast on.');
+    return;
+  }
+  const restore = previousTheme ?? DEFAULT_THEME;
+  await config.update(
+    'colorTheme',
+    restore,
+    vscode.ConfigurationTarget.Global,
+  );
+  await speak(`High contrast off. Theme is ${restore}.`);
+}
+
+/** Make the editor text one step bigger or smaller, confirming the size. */
+export async function adjustFontSize(
+  direction: 'bigger' | 'smaller',
+  speak: SpeakFn,
+): Promise<void> {
+  const config = vscode.workspace.getConfiguration('editor');
+  const current = config.get<number>('fontSize', FONT_SIZE_DEFAULT);
+  const next = nextFontSize(current, direction);
+  await config.update(
+    'fontSize',
+    next,
+    vscode.ConfigurationTarget.Global,
+  );
+  if (next === current) {
+    await speak(
+      `Text size is already at the ${direction === 'bigger' ? 'maximum' : 'minimum'}, ${next}.`,
+    );
+    return;
+  }
+  await speak(`Text size is now ${next}.`);
+}
+
+/** Turn word wrap on or off. */
+export async function setWordWrap(
+  on: boolean,
+  speak: SpeakFn,
+): Promise<void> {
+  await vscode.workspace
+    .getConfiguration('editor')
+    .update('wordWrap', on ? 'on' : 'off', vscode.ConfigurationTarget.Global);
+  await speak(`Word wrap ${on ? 'on' : 'off'}.`);
+}
+
+/**
+ * Turn screen-reader mode on or off (`editor.accessibilitySupport`).
+ * On populates VS Code's accessibility tree, which is what NVDA, JAWS,
+ * VoiceOver and Orca — and through them, a connected braille display —
+ * read. Off returns to automatic detection.
+ */
+export async function setScreenReaderMode(
+  on: boolean,
+  speak: SpeakFn,
+): Promise<void> {
+  await vscode.workspace
+    .getConfiguration('editor')
+    .update(
+      'accessibilitySupport',
+      on ? 'on' : 'off',
+      vscode.ConfigurationTarget.Global,
+    );
+  await speak(`Screen reader mode ${on ? 'on' : 'off'}.`);
+}

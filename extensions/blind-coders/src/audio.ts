@@ -1,50 +1,235 @@
 /**
- * Microphone capture + speaker playback stubs (Phase 1).
+ * Microphone capture + speaker playback (Phase 1, real implementation).
  *
- * The VS Code extension host has no built-in microphone or speaker API, so
- * audio I/O needs a small native/helper layer. This module is the seam:
- * everything else calls these functions, and the implementation gets filled
- * in during Phase 1 without touching the Gradium or command code.
+ * The VS Code extension host has no built-in microphone or speaker API, so:
+ * - Capture: `node-record-lpcm16` spawns sox / arecord / rec and streams
+ *   raw PCM. A chunker re-buffers the recorder's arbitrary-sized writes
+ *   into the exact 80 ms frames Gradium expects (24 kHz, 16-bit mono,
+ *   1920 samples = 3840 bytes).
+ * - Playback: a small webview panel runs the Web Audio API and queues the
+ *   48 kHz PCM chunks Gradium TTS/S2S returns, gaplessly.
  *
- * Planned implementation (in order of preference):
- * 1. `node-record-lpcm16` (sox/rec/arecord under the hood) for capture and
- *    a tiny webview audio panel for playback — no native build step.
- * 2. If latency is bad, a small native helper binary bundled with the
- *    extension.
- *
- * Audio contract (matches the Gradium SDK):
- * - Capture: 24 kHz, 16-bit signed mono PCM, 80 ms chunks (1920 samples).
- * - Playback: 48 kHz, 16-bit signed mono PCM chunks from Gradium TTS/S2S.
+ * If no recorder binary is installed, capture fails gracefully with a clear
+ * "install sox" message instead of crashing — the rest of the extension
+ * (including the simulate-voice-command path) keeps working.
  */
 
 import * as vscode from 'vscode';
+import { spawnSync } from 'child_process';
+import { record } from 'node-record-lpcm16';
+import { earconPcm } from './earcons';
+import type { EarconKind } from './earcons';
 
 export interface MicHandle {
-  /** Stop capture. */
+  /** Stop capture. Safe to call more than once. */
   stop(): void;
 }
 
+/** Gradium input: 24 kHz, 16-bit mono, 80 ms frames (1920 samples). */
+export const INPUT_SAMPLE_RATE = 24000;
+export const INPUT_FRAME_SAMPLES = 1920;
+export const INPUT_FRAME_BYTES = INPUT_FRAME_SAMPLES * 2;
+/** Gradium output: 48 kHz, 16-bit mono PCM. */
+export const OUTPUT_SAMPLE_RATE = 48000;
+
 /**
- * Start microphone capture. Calls `onChunk` with 24 kHz PCM chunks.
- * Currently a stub: announces that capture is not wired up yet.
+ * Re-buffer arbitrary PCM writes into fixed-size frames. Pure function —
+ * unit-tested with a generated PCM fixture (no mic needed).
  */
-export function startMicCapture(
-  _onChunk: (chunk: Uint8Array) => void,
-): MicHandle {
-  void vscode.window.showInformationMessage(
-    'Blind Coders: microphone capture is not wired up yet (Phase 1). ' +
-      'Voice commands from typed input work; live mic input is coming.',
-  );
-  return { stop: () => undefined };
+export function createPcmChunker(
+  onChunk: (chunk: Uint8Array) => void,
+  frameBytes: number = INPUT_FRAME_BYTES,
+): { push(data: Uint8Array): void; flush(): void } {
+  let pending = new Uint8Array(0);
+  return {
+    push(data: Uint8Array): void {
+      const merged = new Uint8Array(pending.length + data.length);
+      merged.set(pending, 0);
+      merged.set(data, pending.length);
+      pending = merged;
+      while (pending.length >= frameBytes) {
+        onChunk(pending.slice(0, frameBytes));
+        pending = pending.slice(frameBytes);
+      }
+    },
+    flush(): void {
+      if (pending.length > 0) {
+        // Pad the tail with silence so the last partial frame stays aligned.
+        const padded = new Uint8Array(frameBytes);
+        padded.set(pending, 0);
+        onChunk(padded);
+        pending = new Uint8Array(0);
+      }
+    },
+  };
+}
+
+const RECORDER_BINARIES = ['sox', 'arecord', 'rec'] as const;
+
+/** Find a usable recorder binary, or undefined when none is installed. */
+export function findRecorderBinary(): string | undefined {
+  for (const bin of RECORDER_BINARIES) {
+    try {
+      const result = spawnSync(bin, ['--version'], { timeout: 3000 });
+      if (!result.error && result.status === 0) {
+        return bin;
+      }
+    } catch {
+      // Binary missing or unusable — try the next one.
+    }
+  }
+  return undefined;
 }
 
 /**
- * Play one 48 kHz PCM chunk through the speakers.
- * Currently a stub: logs the chunk size so the pipeline can be tested
- * end-to-end (STT -> command -> TTS) before real playback lands.
+ * Start microphone capture. Calls `onChunk` with 24 kHz PCM frames.
+ * `onError` gets a human-readable message when capture cannot start
+ * (e.g. no recorder binary) or dies mid-stream.
  */
-export function playPcmChunk(chunk: Uint8Array): void {
-  // TODO (Phase 1): route through a webview <audio> element or a native
-  // player. The extension host itself cannot play sound.
-  void chunk;
+export function startMicCapture(
+  onChunk: (chunk: Uint8Array) => void,
+  onError?: (message: string) => void,
+): MicHandle {
+  const report = (message: string): void => {
+    onError?.(message);
+  };
+  const recorder = findRecorderBinary();
+  if (!recorder) {
+    report(
+      'Blind Coders: microphone capture needs sox, arecord, or rec installed. ' +
+        'Install sox (for example: sudo apt install sox), then try again. ' +
+        'Typed voice commands still work in the meantime.',
+    );
+    return { stop: () => undefined };
+  }
+  const chunker = createPcmChunker(onChunk);
+  let stopped = false;
+  let recording: ReturnType<typeof record> | undefined;
+  try {
+    recording = record({
+      sampleRate: INPUT_SAMPLE_RATE,
+      channels: 1,
+      audioType: 'raw',
+      recorder,
+    });
+  } catch (err) {
+    report(
+      `Blind Coders: could not start the microphone (${err instanceof Error ? err.message : String(err)})`,
+    );
+    return { stop: () => undefined };
+  }
+  const stream = recording.stream();
+  stream.on('data', (data: Buffer) => {
+    if (!stopped) {
+      chunker.push(new Uint8Array(data));
+    }
+  });
+  stream.on('error', (err: Error) => {
+    if (!stopped) {
+      report(`Blind Coders: microphone stopped (${err.message})`);
+    }
+  });
+  return {
+    stop(): void {
+      if (stopped) {
+        return;
+      }
+      stopped = true;
+      try {
+        recording?.stop();
+      } catch {
+        // Already stopped — ignore.
+      }
+      chunker.flush();
+    },
+  };
+}
+
+function audioPanelHtml(): string {
+  return `<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body>
+<script>
+  // Queues 48 kHz 16-bit mono PCM chunks from the extension host and plays
+  // them gaplessly through the Web Audio API.
+  const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
+  let nextTime = 0;
+  window.addEventListener('message', (event) => {
+    const msg = event.data;
+    if (!msg || msg.type !== 'play' || typeof msg.pcm !== 'string') {
+      return;
+    }
+    if (ctx.state === 'suspended') {
+      void ctx.resume();
+    }
+    const bytes = Uint8Array.from(atob(msg.pcm), (c) => c.charCodeAt(0));
+    const samples = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2);
+    const buffer = ctx.createBuffer(1, samples.length, 48000);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) {
+      data[i] = samples[i] / 32768;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(ctx.destination);
+    const startAt = Math.max(ctx.currentTime, nextTime);
+    src.start(startAt);
+    nextTime = startAt + buffer.duration;
+  });
+</script>
+</body>
+</html>`;
+}
+
+/**
+ * Speaker playback through a hidden-away webview panel. The panel is
+ * created lazily on the first chunk and kept alive (retainContextWhenHidden)
+ * so playback keeps working while the user is in the editor. The user can
+ * leave it in the background; a dedicated Voice sidebar view is a
+ * Phase 3 improvement.
+ */
+export class AudioPlayer {
+  private panel: vscode.WebviewPanel | undefined;
+  private disposed = false;
+
+  constructor(private readonly context: vscode.ExtensionContext) {}
+
+  /** Play one 48 kHz PCM chunk. Safe to call before any panel exists. */
+  play(chunk: Uint8Array): void {
+    if (this.disposed || chunk.length === 0) {
+      return;
+    }
+    if (!this.panel) {
+      this.panel = vscode.window.createWebviewPanel(
+        'blindCodersAudio',
+        'Blind Coders Audio',
+        vscode.ViewColumn.Beside,
+        { enableScripts: true, retainContextWhenHidden: true },
+      );
+      this.panel.webview.html = audioPanelHtml();
+      this.panel.onDidDispose(() => {
+        this.panel = undefined;
+      });
+    }
+    void this.panel.webview.postMessage({
+      type: 'play',
+      pcm: Buffer.from(chunk).toString('base64'),
+    });
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.panel?.dispose();
+    this.panel = undefined;
+  }
+
+  /**
+   * Play one earcon cue (see earcons.ts) through the same webview panel
+   * as speech. The tone is synthesized locally; no key, network or
+   * sound file is involved.
+   */
+  playEarcon(kind: EarconKind): void {
+    this.play(earconPcm(kind));
+  }
 }

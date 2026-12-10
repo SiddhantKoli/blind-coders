@@ -1,4 +1,42 @@
 {
+  "nameShort": "Blind Coders",
+  "nameLong": "Blind Coders",
+  "applicationName": "blindcoders",
+  "dataFolderName": "Blind Coders",
+  "quality": "stable",
+  "urlProtocol": "blindcoders",
+  "serverApplicationName": "blindcoders-server",
+  "serverDataFolderName": ".blindcoders-server",
+  "linuxIconName": "blindcoders",
+  "darwinBundleIdentifier": "com.blindcoders",
+  "win32AppUserModelId": "BlindCoders.BlindCoders",
+  "win32DirName": "Blind Coders",
+  "win32MutexName": "blindcoders",
+  "win32NameVersion": "Blind Coders",
+  "win32RegValueName": "BlindCoders",
+  "win32ShellNameShort": "Blind Coders",
+  "win32AppId": "{{DA5DA119-0919-4183-9112-1C4C22970AB2}",
+  "win32x64AppId": "{{1CFD3735-39E8-4B23-8E28-93B4AFAAF53F}",
+  "win32arm64AppId": "{{8199A955-6AE6-4865-87D5-8C9F6629A893}",
+  "win32UserAppId": "{{2683837E-CECC-4F0B-8BC7-B0AC24C5A22E}",
+  "win32x64UserAppId": "{{3AF7F140-B1A8-4A39-BC6F-FFE0C6C0B5E5}",
+  "win32arm64UserAppId": "{{8A26F49A-556A-4577-BDBD-57DDD920501B}",
+  "tunnelApplicationName": "blindcoders-tunnel",
+  "win32TunnelServiceMutex": "blindcoders-tunnelservice",
+  "win32TunnelMutex": "blindcoders-tunnel",
+  "win32ContextMenu": {
+    "x64": {
+      "clsid": "BAE8D6BE-2ED4-4EDC-A9F6-D83A01404999"
+    },
+    "arm64": {
+      "clsid": "0BE472D5-3033-4541-8DF7-31BD2938D1C7"
+    }
+  },
+  "reportIssueUrl": "https://github.com/SiddhantKoli/blind-coders/issues/new",
+  "licenseUrl": "https://github.com/SiddhantKoli/blind-coders/blob/master/LICENSE",
+  "downloadUrl": "https://github.com/SiddhantKoli/blind-coders/releases",
+  "releaseNotesUrl": "https://github.com/SiddhantKoli/blind-coders/releases",
+  "documentationUrl": "https://github.com/SiddhantKoli/blind-coders",
   "extensionAllowedBadgeProviders": [
     "api.bintray.com",
     "api.travis-ci.com",

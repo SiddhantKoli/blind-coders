@@ -15,6 +15,6 @@ echo "${jsonTmp}" > product.json && unset jsonTmp
 
 cd "${SCRIPT_DIR}"
 
-./build.sh "updates-disabled"
+bash ./build.sh "updates-disabled"
 
 cd "${CALLER_DIR}"

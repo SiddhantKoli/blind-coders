@@ -27,3 +27,5 @@ out/
 .env
 *.vsix
 vscode/
+
+build.log

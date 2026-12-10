@@ -27,7 +27,7 @@
 
 import * as vscode from 'vscode';
 import { GradiumClient } from '@gradium/sdk';
-import type { S2SSetup } from '@gradium/sdk';
+import type { S2SSetup, VadPrediction } from '@gradium/sdk';
 
 export class NoApiKeyError extends Error {
   constructor() {
@@ -41,14 +41,30 @@ export class NoApiKeyError extends Error {
 
 export interface VoiceSettings {
   apiKey: string;
+  /** Language the user speaks (STT input). "auto" lets the server detect it. */
+  sourceLanguage: string;
   targetLanguage: string;
   voiceId: string;
+}
+
+/** Handle for a live STT session (returned by startListening). */
+export interface SttSession {
+  sendAudio(chunk: Uint8Array): Promise<void>;
+  flush(): Promise<void>;
+  stop(): void;
+}
+
+/** Handle for a live S2S session (returned by startSpeechToSpeech). */
+export interface S2sSession {
+  sendAudio(chunk: Uint8Array): Promise<void>;
+  stop(): void;
 }
 
 export function readVoiceSettings(): VoiceSettings {
   const cfg = vscode.workspace.getConfiguration('blindCoders');
   return {
     apiKey: (cfg.get<string>('apiKey') ?? '').trim(),
+    sourceLanguage: (cfg.get<string>('sourceLanguage') ?? 'auto').trim().toLowerCase() || 'auto',
     targetLanguage: (cfg.get<string>('targetLanguage') ?? 'en').trim() || 'en',
     voiceId: (cfg.get<string>('voiceId') ?? '').trim(),
   };
@@ -114,12 +130,20 @@ export class GradiumVoice {
   /**
    * Start a realtime speech-to-text session. Feed 24 kHz 16-bit mono PCM
    * (80 ms chunks) via `session.sendAudio`; `onText` gets transcript
-   * segments as they arrive.
+   * segments as they arrive. `onVad` gets the server's voice-activity
+   * predictions (one `step` message every 80 ms) so the UI can show when
+   * the user is actually speaking.
    */
-  async startListening(onText: (text: string, isFinal: boolean) => void) {
-    const { targetLanguage } = readVoiceSettings();
+  async startListening(
+    onText: (text: string, isFinal: boolean) => void,
+    onVad?: (vad: VadPrediction[]) => void,
+  ): Promise<SttSession> {
+    // STT listens in the source language. "auto" omits the language so the
+    // server detects it; previously this (wrongly) used the target language.
+    const { sourceLanguage } = readVoiceSettings();
     const stt = this.getClient().sttRealtime({
-      json_config: { language: targetLanguage },
+      json_config:
+        sourceLanguage === 'auto' ? {} : { language: sourceLanguage },
     });
     await stt.connect();
     // Pump transcript events in the background; the caller stops the
@@ -133,6 +157,8 @@ export class GradiumVoice {
           if (msg.type === 'text') {
             lastText = msg.text;
             onText(msg.text, false);
+          } else if (msg.type === 'step') {
+            onVad?.(msg.vad);
           } else if (msg.type === 'end_text') {
             if (lastText) {
               onText(lastText, true);
@@ -158,12 +184,16 @@ export class GradiumVoice {
    * Start a realtime speech-to-speech session (Phase 2): speak in one
    * language, receive translated voice + transcript. `onAudio` gets 48 kHz
    * PCM output chunks; `onText` gets the translated transcript.
+   * `targetLanguageOverride` (from "translate to <language>") wins over the
+   * configured target language for this session only.
    */
   async startSpeechToSpeech(
     onAudio: (chunk: Uint8Array) => void,
     onText: (text: string) => void,
-  ) {
+    targetLanguageOverride?: string,
+  ): Promise<S2sSession> {
     const { targetLanguage, voiceId } = readVoiceSettings();
+    const effectiveTarget = (targetLanguageOverride ?? '').trim() || targetLanguage;
     const setup: S2SSetup = {
       model_name: 's2s-translate',
       stt_model_name: 'stt-translate',
@@ -171,7 +201,7 @@ export class GradiumVoice {
       input_format: 'pcm',
       output_format: 'pcm',
       voice_id: voiceId || undefined,
-      json_config: { target_language: targetLanguage },
+      json_config: { target_language: effectiveTarget },
     };
     const s2s = this.getClient().s2sRealtime(setup);
     await s2s.connect();
@@ -196,5 +226,25 @@ export class GradiumVoice {
       sendAudio: (chunk: Uint8Array) => s2s.sendAudio(chunk),
       stop: () => s2s.close(),
     };
+  }
+
+  /**
+   * Create a custom voice from a short audio sample (voice clone setup).
+   * Verified against @gradium/sdk 0.2.0: `client.voiceCreate(audio,
+   * { language, name, filename, inputFormat })` returns a `Voice` with a
+   * `uid`. Callers validate the sample first (see voiceSample.ts) and save
+   * the returned uid into the `blindCoders.voiceId` setting.
+   */
+  async cloneVoice(
+    audio: Uint8Array,
+    options: { language?: string; name?: string; filename?: string; inputFormat?: string },
+  ): Promise<{ uid: string; name?: string }> {
+    const voice = await this.getClient().voiceCreate(audio, {
+      language: options.language,
+      name: options.name,
+      filename: options.filename ?? 'voice.wav',
+      inputFormat: options.inputFormat,
+    });
+    return { uid: voice.uid, name: voice.name };
   }
 }

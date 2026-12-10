@@ -1,1 +1,459 @@
-{"activationEvents":["onStartupFinished"],"categories":["Accessibility","Other"],"contributes":{"commands":[{"command":"blindCoders.startListening","title":"Blind Coders: Start Listening"},{"command":"blindCoders.stopListening","title":"Blind Coders: Stop Listening"},{"command":"blindCoders.toggleVoice","title":"Blind Coders: Toggle Voice (push-to-talk)"},{"command":"blindCoders.readSelection","title":"Blind Coders: Read Selection Aloud"},{"command":"blindCoders.readErrors","title":"Blind Coders: Read Problems Aloud"}],"configuration":{"properties":{"blindCoders.apiKey":{"default":"","description":"Gradium API key. Leave empty to use the GRADIUM_API_KEY environment variable instead. Never commit a key to the repo.","type":"string"},"blindCoders.pushToTalkKey":{"default":"ctrl+alt+space","description":"Keybinding for push-to-talk (informational; change it under File > Preferences > Keyboard Shortcuts).","type":"string"},"blindCoders.targetLanguage":{"default":"en","description":"Target language for speech-to-speech translation (ISO code, e.g. en, hi). Omit translation by leaving the source and target the same.","type":"string"},"blindCoders.voiceId":{"default":"","description":"Gradium voice UID used for spoken readback. Leave empty for the default voice.","type":"string"}},"title":"Blind Coders"},"keybindings":[{"command":"blindCoders.toggleVoice","key":"ctrl+alt+space","mac":"cmd+alt+space","when":"editorTextFocus"}]},"dependencies":{"@gradium/sdk":"^0.2.0"},"description":"Voice-first coding for blind and low-vision developers. Speak code, hear your editor — powered by Gradium speech-to-speech.","devDependencies":{"@types/node":"^20.11.0","@types/vscode":"^1.85.0","@vscode/test-electron":"^2.4.0","@vscode/vsce":"^2.26.0","typescript":"^5.4.0"},"displayName":"Blind Coders — Voice Coding","engines":{"vscode":"^1.85.0"},"license":"MIT","main":"./out/extension.js","name":"blind-coders","publisher":"SiddhantKoli","repository":{"type":"git","url":"https://github.com/SiddhantKoli/blind-coders"},"scripts":{"compile":"tsc -p ./","package":"vsce package","test":"node ./out/test/runTest.js","watch":"tsc -watch -p ./"},"version":"0.1.0"}
+{
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "categories": [
+    "Accessibility",
+    "Other"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "blindCoders.startListening",
+        "title": "Blind Coders: Start Listening"
+      },
+      {
+        "command": "blindCoders.stopListening",
+        "title": "Blind Coders: Stop Listening"
+      },
+      {
+        "command": "blindCoders.toggleVoice",
+        "title": "Blind Coders: Toggle Voice (push-to-talk)"
+      },
+      {
+        "command": "blindCoders.readSelection",
+        "title": "Blind Coders: Read Selection Aloud"
+      },
+      {
+        "command": "blindCoders.readErrors",
+        "title": "Blind Coders: Read Problems Aloud"
+      },
+      {
+        "command": "blindCoders.fileOutline",
+        "title": "Blind Coders: What's in This File (Outline)"
+      },
+      {
+        "command": "blindCoders.explainFunction",
+        "title": "Blind Coders: Explain This Function"
+      },
+      {
+        "command": "blindCoders.findUsages",
+        "title": "Blind Coders: Where Is This Used"
+      },
+      {
+        "command": "blindCoders.explainError",
+        "title": "Blind Coders: What Does This Error Mean"
+      },
+      {
+        "command": "blindCoders.explainWithMuse",
+        "title": "Blind Coders: Explain with Muse"
+      },
+      {
+        "command": "blindCoders.askMuseAboutError",
+        "title": "Blind Coders: Ask Muse About This Error"
+      },
+      {
+        "command": "blindCoders.setMuseApiKey",
+        "title": "Blind Coders: Set Muse API Key"
+      },
+      {
+        "command": "blindCoders.clearMuseApiKey",
+        "title": "Blind Coders: Clear Muse API Key"
+      },
+      {
+        "command": "blindCoders.readTerminal",
+        "title": "Blind Coders: Read Terminal Output Aloud"
+      },
+      {
+        "command": "blindCoders.readTerminalAll",
+        "title": "Blind Coders: Read All Terminal Output Aloud"
+      },
+      {
+        "command": "blindCoders.readTestResults",
+        "title": "Blind Coders: Read Test Results Aloud — Which Tests Failed and Why"
+      },
+      {
+        "command": "blindCoders.simulateVoiceCommand",
+        "title": "Blind Coders: Simulate Voice Command"
+      },
+      {
+        "command": "blindCoders.startTranslation",
+        "title": "Blind Coders: Start Translating Speech"
+      },
+      {
+        "command": "blindCoders.stopTranslation",
+        "title": "Blind Coders: Stop Translating Speech"
+      },
+      {
+        "command": "blindCoders.setBreakpoint",
+        "title": "Blind Coders: Set Breakpoint on This Line"
+      },
+      {
+        "command": "blindCoders.removeBreakpoint",
+        "title": "Blind Coders: Remove Breakpoint on This Line"
+      },
+      {
+        "command": "blindCoders.listBreakpoints",
+        "title": "Blind Coders: List Breakpoints"
+      },
+      {
+        "command": "blindCoders.setConditionalBreakpoint",
+        "title": "Blind Coders: Set Conditional Breakpoint on This Line"
+      },
+      {
+        "command": "blindCoders.listConditionalBreakpoints",
+        "title": "Blind Coders: List Conditional Breakpoints"
+      },
+      {
+        "command": "blindCoders.removeBreakpointCondition",
+        "title": "Blind Coders: Remove Condition From Breakpoint on This Line"
+      },
+      {
+        "command": "blindCoders.startDebugging",
+        "title": "Blind Coders: Start Debugging"
+      },
+      {
+        "command": "blindCoders.stopDebugging",
+        "title": "Blind Coders: Stop Debugging"
+      },
+      {
+        "command": "blindCoders.stepOver",
+        "title": "Blind Coders: Step Over"
+      },
+      {
+        "command": "blindCoders.stepInto",
+        "title": "Blind Coders: Step Into"
+      },
+      {
+        "command": "blindCoders.stepOut",
+        "title": "Blind Coders: Step Out"
+      },
+      {
+        "command": "blindCoders.continueDebugging",
+        "title": "Blind Coders: Continue Debugging"
+      },
+      {
+        "command": "blindCoders.evaluateVariable",
+        "title": "Blind Coders: What Is the Value of a Variable"
+      },
+      {
+        "command": "blindCoders.gitStatus",
+        "title": "Blind Coders: Git Status — What Changed"
+      },
+      {
+        "command": "blindCoders.gitBranch",
+        "title": "Blind Coders: Git — What Branch Am I On"
+      },
+      {
+        "command": "blindCoders.gitPush",
+        "title": "Blind Coders: Git Push"
+      },
+      {
+        "command": "blindCoders.gitCommit",
+        "title": "Blind Coders: Git Commit With Message"
+      },
+      {
+        "command": "blindCoders.gitCheckout",
+        "title": "Blind Coders: Git Switch Branch"
+      },
+      {
+        "command": "blindCoders.reviewDiff",
+        "title": "Blind Coders: Review Changes Hunk by Hunk"
+      },
+      {
+        "command": "blindCoders.nextDiffHunk",
+        "title": "Blind Coders: Next Change in Diff Review"
+      },
+      {
+        "command": "blindCoders.prevDiffHunk",
+        "title": "Blind Coders: Previous Change in Diff Review"
+      },
+      {
+        "command": "blindCoders.approveDiffHunk",
+        "title": "Blind Coders: Approve This Change"
+      },
+      {
+        "command": "blindCoders.undoDiffHunk",
+        "title": "Blind Coders: Undo This Change"
+      },
+      {
+        "command": "blindCoders.cloneVoice",
+        "title": "Blind Coders: Clone My Voice"
+      },
+      {
+        "command": "blindCoders.highContrastOn",
+        "title": "Blind Coders: Turn On High Contrast"
+      },
+      {
+        "command": "blindCoders.highContrastOff",
+        "title": "Blind Coders: Turn Off High Contrast"
+      },
+      {
+        "command": "blindCoders.fontSizeBigger",
+        "title": "Blind Coders: Make the Text Bigger"
+      },
+      {
+        "command": "blindCoders.fontSizeSmaller",
+        "title": "Blind Coders: Make the Text Smaller"
+      },
+      {
+        "command": "blindCoders.wordWrapOn",
+        "title": "Blind Coders: Turn On Word Wrap"
+      },
+      {
+        "command": "blindCoders.wordWrapOff",
+        "title": "Blind Coders: Turn Off Word Wrap"
+      },
+      {
+        "command": "blindCoders.screenReaderOn",
+        "title": "Blind Coders: Turn On Screen Reader Mode"
+      },
+      {
+        "command": "blindCoders.screenReaderOff",
+        "title": "Blind Coders: Turn Off Screen Reader Mode"
+      },
+      {
+        "command": "blindCoders.readForBraille",
+        "title": "Blind Coders: Read for Braille (clean text copy)"
+      },
+      {
+        "command": "blindCoders.teachCommand",
+        "title": "Blind Coders: Teach Me a Command"
+      },
+      {
+        "command": "blindCoders.listCommands",
+        "title": "Blind Coders: What Are My Commands?"
+      },
+      {
+        "command": "blindCoders.forgetCommand",
+        "title": "Blind Coders: Forget a Custom Command"
+      },
+      {
+        "command": "blindCoders.openFile",
+        "title": "Blind Coders: Open File by Name"
+      },
+      {
+        "command": "blindCoders.runTests",
+        "title": "Blind Coders: Run Tests"
+      },
+      {
+        "command": "blindCoders.build",
+        "title": "Blind Coders: Build Project"
+      },
+      {
+        "command": "blindCoders.run",
+        "title": "Blind Coders: Run"
+      },
+      {
+        "command": "blindCoders.checkOfflineVoice",
+        "title": "Blind Coders: Check Offline Voice (no-key fallback)"
+      },
+      {
+        "command": "blindCoders.showVoiceView",
+        "title": "Blind Coders: Show Voice Sidebar"
+      },
+      {
+        "command": "blindCoders.renameSymbol",
+        "title": "Blind Coders: Rename Symbol Under Cursor"
+      },
+      {
+        "command": "blindCoders.extractFunction",
+        "title": "Blind Coders: Extract Selection into a Function"
+      },
+      {
+        "command": "blindCoders.findAll",
+        "title": "Blind Coders: Find All in Workspace"
+      },
+      {
+        "command": "blindCoders.replaceInFile",
+        "title": "Blind Coders: Replace in This File"
+      },
+      {
+        "command": "blindCoders.replaceInWorkspace",
+        "title": "Blind Coders: Replace in Workspace (asks first)"
+      },
+      {
+        "command": "blindCoders.confirmReplace",
+        "title": "Blind Coders: Confirm Pending Workspace Replace"
+      },
+      {
+        "command": "blindCoders.cancelReplace",
+        "title": "Blind Coders: Cancel Pending Workspace Replace"
+      },
+      {
+        "command": "blindCoders.selectNextLines",
+        "title": "Blind Coders: Select the Next Lines"
+      },
+      {
+        "command": "blindCoders.selectPreviousLines",
+        "title": "Blind Coders: Select the Previous Lines"
+      },
+      {
+        "command": "blindCoders.selectAllOccurrences",
+        "title": "Blind Coders: Select All Occurrences"
+      },
+      {
+        "command": "blindCoders.insertSnippet",
+        "title": "Blind Coders: Insert Snippet"
+      }
+    ],
+    "configuration": {
+      "properties": {
+        "blindCoders.apiKey": {
+          "default": "",
+          "description": "Gradium API key. Leave empty to use the GRADIUM_API_KEY environment variable instead. Never commit a key to the repo.",
+          "type": "string"
+        },
+        "blindCoders.museModel": {
+          "default": "muse-spark-1.3",
+          "description": "Meta Muse model used for spoken AI explanations.",
+          "type": "string"
+        },
+        "blindCoders.museBaseUrl": {
+          "default": "https://api.meta.ai/v1",
+          "description": "HTTPS base URL for the Meta Model API. Muse commands send your API key and the code excerpt to this endpoint.",
+          "scope": "application",
+          "type": "string"
+        },
+        "blindCoders.pushToTalkKey": {
+          "default": "ctrl+alt+space",
+          "description": "Keybinding for push-to-talk (informational; change it under File > Preferences > Keyboard Shortcuts).",
+          "type": "string"
+        },
+        "blindCoders.sourceLanguage": {
+          "default": "auto",
+          "description": "Language you speak (STT input, ISO code, e.g. hi, en). \"auto\" lets the server detect it. Translation pairs use this as the source.",
+          "type": "string"
+        },
+        "blindCoders.targetLanguage": {
+          "default": "en",
+          "description": "Target language for speech-to-speech translation (ISO code, e.g. en, hi). Omit translation by leaving the source and target the same.",
+          "type": "string"
+        },
+        "blindCoders.autoStopOnSilence": {
+          "default": true,
+          "description": "Hold-to-talk equivalent: when listening starts via push-to-talk and nothing is said for silenceTimeoutMs, stop listening automatically. Disarms once a command is heard.",
+          "type": "boolean"
+        },
+        "blindCoders.silenceTimeoutMs": {
+          "default": 2500,
+          "description": "Silence (server VAD) in milliseconds before auto-stop fires, when autoStopOnSilence is on. Minimum 500.",
+          "type": "number"
+        },
+        "blindCoders.voiceId": {
+          "default": "",
+          "description": "Gradium voice UID used for spoken readback. Leave empty for the default voice.",
+          "type": "string"
+        },
+        "blindCoders.earconsEnabled": {
+          "default": true,
+          "description": "Play short tones (earcons) for a passed build, a failed test run, new errors, an accepted command and listening start. The tones are generated locally; turning this off silences all of them.",
+          "type": "boolean"
+        },
+        "blindCoders.macros": {
+          "default": [],
+          "description": "Your custom voice commands. Each macro is a spoken phrase plus a sequence of up to 10 steps; each step runs one existing command (a blindCoders.* command or a safe built-in such as workbench.action.files.save), optionally with fixed arguments. Teach one by saying \"teach me a command\" or \"when I say ship it, do commit with message tidy up then push\". A phrase that already means a built-in command cannot be taught.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "actions": {
+                "description": "Steps to run in order (at most 10). Each step is an existing command ID, optionally with fixed arguments.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "args": {
+                      "description": "Fixed arguments: a shorthand string (the command's single argument, e.g. the commit message) or an object (e.g. { \"message\": \"tidy up\" }, { \"name\": \"notes.md\" }, { \"text\": \"npm test\" }).",
+                      "type": ["string", "object"]
+                    },
+                    "command": {
+                      "description": "An existing command ID, e.g. blindCoders.gitCommit, blindCoders.gitPush, blindCoders.runTests, blindCoders.openFile, workbench.action.files.save, workbench.action.terminal.sendSequence.",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["command"],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "phrase": {
+                "description": "The spoken phrase that runs this macro, e.g. \"ship it\".",
+                "type": "string"
+              }
+            },
+            "required": ["phrase", "actions"],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "blindCoders.offlineFallback": {
+          "default": true,
+          "description": "When Gradium is unavailable (no API key or no network), fall back to on-device speech: the OS text-to-speech for readback and a downloaded whisper.cpp model for commands. Turn off to keep the old visible-messages-only behaviour.",
+          "type": "boolean"
+        }
+      },
+      "title": "Blind Coders"
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "blindCodersVoice",
+          "title": "Blind Coders",
+          "icon": "media/voice.svg"
+        }
+      ]
+    },
+    "views": {
+      "blindCodersVoice": [
+        {
+          "id": "blindCoders.voiceView",
+          "name": "Voice"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "blindCoders.toggleVoice",
+        "key": "ctrl+alt+space",
+        "mac": "cmd+alt+space",
+        "when": "editorTextFocus"
+      }
+    ]
+  },
+  "dependencies": {
+    "@gradium/sdk": "^0.2.0",
+    "node-record-lpcm16": "^1.0.1"
+  },
+  "description": "Voice-first coding for blind and low-vision developers. Speak code, hear your editor — powered by Gradium speech-to-speech.",
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/test-electron": "^2.4.0",
+    "@vscode/vsce": "^2.26.0",
+    "mocha": "^12.0.3",
+    "typescript": "^5.4.0"
+  },
+  "displayName": "Blind Coders — Voice Coding",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "license": "MIT",
+  "main": "./out/extension.js",
+  "name": "blind-coders",
+  "publisher": "SiddhantKoli",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SiddhantKoli/blind-coders"
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "package": "vsce package",
+    "test": "npm run test:unit && npm run test:e2e",
+    "watch": "tsc -watch -p ./",
+    "test:vscode": "node ./out/test/runTest.js",
+    "test:unit": "node --test out/test/parser.test.js out/test/terminal.test.js out/test/codegen.test.js out/test/voiceSample.test.js out/test/errorExplanations.test.js out/test/understand.test.js out/test/editUtils.test.js out/test/testResults.test.js out/test/diffReview.test.js out/test/earcons.test.js out/test/cues.test.js out/test/macros.test.js out/test/offlineVoice.test.js out/test/museExplain.test.js",
+    "test:e2e": "node test/simulate-e2e.cjs",
+    "verify": "npx tsc --noEmit && npm run compile && npm run test:unit && npm run test:e2e"
+  },
+  "version": "0.1.0"
+}

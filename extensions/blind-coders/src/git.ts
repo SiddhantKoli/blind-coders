@@ -1,0 +1,505 @@
+/**
+ * Git by voice — handlers for the git intents (git.ts).
+ *
+ * Prefers the built-in git extension API (vscode.git, getAPI(1)):
+ * repositories, status, stage, commit, push and checkout. When the API
+ * is unavailable (extension not installed / not activated / no repo),
+ * falls back to running `git` via child_process in the workspace folder.
+ * If neither works, the handler says so clearly — it never crashes and
+ * never runs a destructive command it did not mean to.
+ *
+ * Checkout only switches to a branch that already exists; it never
+ * creates one. Commit stages everything first, as the voice command
+ * promises ("commit this"). No Gradium key is involved here.
+ */
+
+import * as vscode from 'vscode';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import type { SpeakFn } from './commands';
+import {
+  parseDiff,
+  formatHunk,
+  formatDiffSummary,
+  buildHunkPatch,
+} from './diffReview';
+import type { DiffHunk } from './diffReview';
+
+const execFileAsync = promisify(execFile);
+
+/** Minimal shape of the built-in git extension API (v1) we rely on. */
+interface GitChange {
+  uri: vscode.Uri;
+}
+
+interface GitBranch {
+  name?: string;
+}
+
+interface GitRepositoryState {
+  HEAD?: GitBranch;
+  workingTreeChanges: GitChange[];
+  indexChanges: GitChange[];
+  mergeChanges: GitChange[];
+}
+
+interface GitRepository {
+  rootUri: vscode.Uri;
+  state: GitRepositoryState;
+  status(): Promise<void>;
+  add(paths: string[]): Promise<void>;
+  commit(message: string, opts?: { all?: boolean }): Promise<void>;
+  push(
+    remoteName?: string,
+    branchName?: string,
+    setUpstream?: boolean,
+  ): Promise<void>;
+  checkout(treeish: string): Promise<void>;
+  getBranches(): Promise<GitBranch[]>;
+}
+
+interface GitApi {
+  repositories: GitRepository[];
+}
+
+/** Branch names come from speech: allow only safe characters. */
+const SAFE_BRANCH = /^[A-Za-z0-9._/-]+$/;
+
+/** First workspace folder — where git commands run. */
+function workspaceFolder(): vscode.WorkspaceFolder | undefined {
+  return vscode.workspace.workspaceFolders?.[0];
+}
+
+/** The built-in git extension's API, or undefined when unavailable. */
+async function getGitApi(): Promise<GitApi | undefined> {
+  try {
+    const ext = vscode.extensions.getExtension<{
+      getAPI(version: number): GitApi;
+    }>('vscode.git');
+    if (!ext) {
+      return undefined;
+    }
+    if (!ext.isActive) {
+      await ext.activate();
+    }
+    return ext.exports.getAPI(1);
+  } catch {
+    return undefined;
+  }
+}
+
+/** First repository of the git API, or undefined when there is none. */
+async function getRepository(): Promise<GitRepository | undefined> {
+  const api = await getGitApi();
+  return api?.repositories?.[0];
+}
+
+/** Run `git <args>` in the workspace folder. Throws on failure. */
+async function runGit(
+  args: string[],
+  cwd: string,
+  input?: string,
+): Promise<{ stdout: string; stderr: string }> {
+  return execFileAsync('git', args, {
+    cwd,
+    timeout: 15000,
+    maxBuffer: 1024 * 1024,
+    ...(input !== undefined ? { input } : {}),
+  });
+}
+
+/** Classify a failed `git` run into something speakable. */
+function gitFailureMessage(err: unknown): string {
+  const e = err as NodeJS.ErrnoException & { stdout?: string; stderr?: string };
+  const output = `${e.stdout ?? ''} ${e.stderr ?? ''}`;
+  if (e.code === 'ENOENT') {
+    return 'Git is not installed or not on the path.';
+  }
+  if (/not a git repository/i.test(output)) {
+    return 'This folder is not a git repository.';
+  }
+  if (/nothing to commit/i.test(output)) {
+    return 'Nothing to commit.';
+  }
+  if (/no upstream/i.test(output) || /has no upstream branch/i.test(output)) {
+    return 'Push failed: the current branch has no upstream branch set.';
+  }
+  const detail = (e.stderr ?? e.stdout ?? e.message ?? '').trim().split('\n')[0];
+  return detail ? `Git failed: ${detail}` : 'Git failed.';
+}
+
+/** Changed files (working tree + index + merge), relative paths. */
+function changedPaths(repo: GitRepository): string[] {
+  const root = repo.rootUri.fsPath.replace(/\\/g, '/');
+  const all = [
+    ...repo.state.workingTreeChanges,
+    ...repo.state.indexChanges,
+    ...repo.state.mergeChanges,
+  ];
+  const seen = new Set<string>();
+  for (const change of all) {
+    const p = change.uri.fsPath.replace(/\\/g, '/');
+    const rel = p.startsWith(root + '/') ? p.slice(root.length + 1) : p;
+    seen.add(rel);
+  }
+  return [...seen];
+}
+
+function baseName(p: string): string {
+  return p.split('/').pop() ?? p;
+}
+
+/** "what changed" / "git status" — count + first 5 files + branch. */
+export async function gitStatus(speak: SpeakFn): Promise<void> {
+  const folder = workspaceFolder();
+  if (!folder) {
+    await speak('No folder is open.');
+    return;
+  }
+  const repo = await getRepository();
+  if (repo) {
+    try {
+      await repo.status();
+      const branch = repo.state.HEAD?.name ?? 'unknown branch';
+      const changed = changedPaths(repo);
+      if (changed.length === 0) {
+        await speak(`On branch ${branch}. Nothing changed.`);
+      } else {
+        const names = changed.slice(0, 5).join(', ');
+        const more =
+          changed.length > 5 ? `, and ${changed.length - 5} more` : '';
+        await speak(
+          `On branch ${branch}. ${changed.length} changed file${changed.length === 1 ? '' : 's'}: ${names}${more}.`,
+        );
+      }
+      return;
+    } catch {
+      // Fall through to the CLI below.
+    }
+  }
+  try {
+    const { stdout } = await runGit(
+      ['status', '--porcelain=v1', '-b'],
+      folder.uri.fsPath,
+    );
+    const lines = stdout.split('\n').filter(Boolean);
+    const header = lines[0] ?? '';
+    const branch =
+      header.replace(/^##\s*/, '').split('...')[0].split(' ')[0] || 'unknown branch';
+    const changed = lines.slice(1).map((l) => l.slice(3).trim());
+    if (changed.length === 0) {
+      await speak(`On branch ${branch}. Nothing changed.`);
+    } else {
+      const names = changed.slice(0, 5).join(', ');
+      const more =
+        changed.length > 5 ? `, and ${changed.length - 5} more` : '';
+      await speak(
+        `On branch ${branch}. ${changed.length} changed file${changed.length === 1 ? '' : 's'}: ${names}${more}.`,
+      );
+    }
+  } catch (err) {
+    await speak(gitFailureMessage(err));
+  }
+}
+
+/** "what branch am I on" — speak the current branch. */
+export async function gitBranch(speak: SpeakFn): Promise<void> {
+  const folder = workspaceFolder();
+  if (!folder) {
+    await speak('No folder is open.');
+    return;
+  }
+  const repo = await getRepository();
+  const apiBranch = repo?.state.HEAD?.name;
+  if (apiBranch) {
+    await speak(`You are on branch ${apiBranch}.`);
+    return;
+  }
+  try {
+    const { stdout } = await runGit(
+      ['branch', '--show-current'],
+      folder.uri.fsPath,
+    );
+    const branch = stdout.trim();
+    if (branch) {
+      await speak(`You are on branch ${branch}.`);
+      return;
+    }
+    const head = await runGit(
+      ['rev-parse', '--abbrev-ref', 'HEAD'],
+      folder.uri.fsPath,
+    );
+    await speak(`You are on branch ${head.stdout.trim()}.`);
+  } catch (err) {
+    await speak(gitFailureMessage(err));
+  }
+}
+
+/**
+ * "commit this with message <msg>" — stage everything, then commit.
+ * Says so when there is nothing to commit.
+ */
+export async function gitCommit(message: string, speak: SpeakFn): Promise<void> {
+  const trimmed = message.trim();
+  if (!trimmed) {
+    await speak('What message? Say commit this with message, followed by the message.');
+    return;
+  }
+  const folder = workspaceFolder();
+  if (!folder) {
+    await speak('No folder is open.');
+    return;
+  }
+  const repo = await getRepository();
+  if (repo) {
+    try {
+      await repo.status();
+      const changed = changedPaths(repo);
+      if (changed.length === 0) {
+        await speak('Nothing to commit.');
+        return;
+      }
+      await repo.add(changed);
+      await repo.commit(trimmed);
+      await speak(`Committed: ${trimmed}.`);
+      return;
+    } catch {
+      // Fall through to the CLI below.
+    }
+  }
+  try {
+    await runGit(['add', '-A'], folder.uri.fsPath);
+    await runGit(['commit', '-m', trimmed], folder.uri.fsPath);
+    await speak(`Committed: ${trimmed}.`);
+  } catch (err) {
+    await speak(gitFailureMessage(err));
+  }
+}
+
+/** "push" — push to the current upstream. */
+export async function gitPush(speak: SpeakFn): Promise<void> {
+  const folder = workspaceFolder();
+  if (!folder) {
+    await speak('No folder is open.');
+    return;
+  }
+  const repo = await getRepository();
+  if (repo) {
+    try {
+      await repo.push();
+      await speak('Pushed.');
+      return;
+    } catch {
+      // Fall through to the CLI below.
+    }
+  }
+  try {
+    await runGit(['push'], folder.uri.fsPath);
+    await speak('Pushed.');
+  } catch (err) {
+    await speak(gitFailureMessage(err));
+  }
+}
+
+/**
+ * "switch to branch <name>" — checkout, but only if the branch exists.
+ * Never creates a branch.
+ */
+export async function gitCheckout(branch: string, speak: SpeakFn): Promise<void> {
+  const name = branch.trim().replace(/\s+branch$/, '');
+  if (!name || !SAFE_BRANCH.test(name)) {
+    await speak(`I cannot switch to a branch named ${branch}.`);
+    return;
+  }
+  const folder = workspaceFolder();
+  if (!folder) {
+    await speak('No folder is open.');
+    return;
+  }
+  const repo = await getRepository();
+  if (repo) {
+    try {
+      const branches = await repo.getBranches();
+      if (!branches.some((b) => b.name === name)) {
+        await speak(`No branch named ${name}.`);
+        return;
+      }
+      await repo.checkout(name);
+      await speak(`Switched to branch ${name}.`);
+      return;
+    } catch {
+      // Fall through to the CLI below.
+    }
+  }
+  try {
+    await runGit(
+      ['show-ref', '--verify', '--quiet', `refs/heads/${name}`],
+      folder.uri.fsPath,
+    );
+  } catch {
+    await speak(`No branch named ${name}.`);
+    return;
+  }
+  try {
+    await runGit(['checkout', name], folder.uri.fsPath);
+    await speak(`Switched to branch ${name}.`);
+  } catch (err) {
+    await speak(gitFailureMessage(err));
+  }
+}
+
+// --- Diff review ---------------------------------------------------------
+// "review changes" walks `git diff HEAD` hunk by hunk, reading each one
+// aloud; "approve" keeps a hunk and moves on, "undo" reverts exactly
+// that hunk with `git apply --reverse` on a single-hunk patch. A revert
+// is only ever reported after the apply actually succeeds, and the diff
+// is reloaded afterwards because the remaining hunks' line numbers
+// shifted.
+
+/** Diff review state: parsed hunks + which one is being read. */
+interface DiffReviewState {
+  hunks: DiffHunk[];
+  index: number;
+}
+
+let diffReview: DiffReviewState | undefined;
+
+/** Load the current diff (staged + unstaged, vs HEAD) as hunks. */
+async function loadDiff(folder: vscode.WorkspaceFolder): Promise<DiffHunk[]> {
+  const { stdout } = await runGit(
+    ['diff', 'HEAD', '--no-color'],
+    folder.uri.fsPath,
+  );
+  return parseDiff(stdout);
+}
+
+function speakHunk(state: DiffReviewState, speak: SpeakFn): Promise<void> {
+  return speak(
+    formatHunk(state.hunks[state.index], state.index, state.hunks.length),
+  );
+}
+
+/** "review changes" — load the diff and read the first hunk aloud. */
+export async function reviewDiff(speak: SpeakFn): Promise<void> {
+  const folder = workspaceFolder();
+  if (!folder) {
+    await speak('No folder is open.');
+    return;
+  }
+  try {
+    const hunks = await loadDiff(folder);
+    if (hunks.length === 0) {
+      diffReview = undefined;
+      await speak('No changes.');
+      return;
+    }
+    diffReview = { hunks, index: 0 };
+    await speak(
+      `${formatDiffSummary(hunks)} ${formatHunk(hunks[0], 0, hunks.length)}`,
+    );
+  } catch (err) {
+    await speak(gitFailureMessage(err));
+  }
+}
+
+function noReview(speak: SpeakFn): Promise<void> {
+  return speak('No diff review in progress. Say review changes first.');
+}
+
+/** "next change" — read the next hunk. */
+export async function nextDiffHunk(speak: SpeakFn): Promise<void> {
+  if (!diffReview) {
+    await noReview(speak);
+    return;
+  }
+  if (diffReview.index + 1 >= diffReview.hunks.length) {
+    await speak(
+      `That was the last change. ${diffReview.hunks.length} ${diffReview.hunks.length === 1 ? 'change' : 'changes'} in total.`,
+    );
+    return;
+  }
+  diffReview.index += 1;
+  await speakHunk(diffReview, speak);
+}
+
+/** "previous change" — read the previous hunk. */
+export async function prevDiffHunk(speak: SpeakFn): Promise<void> {
+  if (!diffReview) {
+    await noReview(speak);
+    return;
+  }
+  if (diffReview.index === 0) {
+    await speak('This is the first change.');
+    return;
+  }
+  diffReview.index -= 1;
+  await speakHunk(diffReview, speak);
+}
+
+/** "approve this change" — keep the hunk and move to the next one. */
+export async function approveDiffHunk(speak: SpeakFn): Promise<void> {
+  if (!diffReview) {
+    await noReview(speak);
+    return;
+  }
+  const total = diffReview.hunks.length;
+  const current = diffReview.index + 1;
+  if (current >= total) {
+    await speak(`Kept change ${current} of ${total}. That was the last change.`);
+    return;
+  }
+  diffReview.index += 1;
+  await speak(
+    `Kept. ${formatHunk(diffReview.hunks[diffReview.index], diffReview.index, total)}`,
+  );
+}
+
+/**
+ * "undo this change" — revert exactly the current hunk with
+ * `git apply --reverse` on a patch built from that hunk alone. The
+ * revert is reported only when the apply succeeds; afterwards the diff
+ * is reloaded, because the remaining hunks' line numbers shifted.
+ */
+export async function undoDiffHunk(speak: SpeakFn): Promise<void> {
+  const folder = workspaceFolder();
+  if (!folder) {
+    await speak('No folder is open.');
+    return;
+  }
+  if (!diffReview) {
+    await noReview(speak);
+    return;
+  }
+  const state = diffReview;
+  const hunk = state.hunks[state.index];
+  const number = state.index + 1;
+  const fileName = baseName(hunk.file);
+  try {
+    await runGit(
+      ['apply', '--reverse', '-'],
+      folder.uri.fsPath,
+      buildHunkPatch(hunk),
+    );
+  } catch (err) {
+    // Never claim a revert that did not happen.
+    await speak(`I could not revert that change. ${gitFailureMessage(err)}`);
+    return;
+  }
+  try {
+    const hunks = await loadDiff(folder);
+    if (hunks.length === 0) {
+      diffReview = undefined;
+      await speak(`Reverted change ${number} in ${fileName}. No changes left.`);
+      return;
+    }
+    diffReview = { hunks, index: 0 };
+    await speak(
+      `Reverted change ${number} in ${fileName}. ${formatDiffSummary(hunks)} ${formatHunk(hunks[0], 0, hunks.length)}`,
+    );
+  } catch (err) {
+    diffReview = undefined;
+    await speak(
+      `Reverted change ${number} in ${fileName}, but I could not reload the remaining changes. ${gitFailureMessage(err)}`,
+    );
+  }
+}
