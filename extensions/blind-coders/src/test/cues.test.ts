@@ -1,7 +1,7 @@
 /**
- * Cue-wiring unit tests — plain node:test, no VS Code host.
- * Run with: npm run test:unit   (after `npm run compile`)
- */
+  * Cue-wiring unit tests — plain node:test, no VS Code host.
+  * Run with: npm run test:unit   (after `npm run compile`)
+  */
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,7 +1,7 @@
 /**
- * Voice-sample validation unit tests — plain node:test, no VS Code host.
- * Run with: npm run test:unit   (after `npm run compile`)
- */
+  * Voice-sample validation unit tests — plain node:test, no VS Code host.
+  * Run with: npm run test:unit   (after `npm run compile`)
+  */
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

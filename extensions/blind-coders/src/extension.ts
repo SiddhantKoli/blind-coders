@@ -1,20 +1,20 @@
 /**
- * Blind Coders — voice-first coding for blind and low-vision developers.
- *
- * Extension entry point. Wires VS Code commands to the Gradium voice layer
- * (gradium.ts), the audio layer (audio.ts) and the editor command handlers
- * (commands.ts), with the parser (parser.ts) in the middle.
- *
- * Key rules:
- * - No API key here, ever. GradiumVoice resolves it from settings/env.
- * - With no key, voice falls back to the on-device path (offlineVoice.ts):
- *   readback speaks through the OS text-to-speech, and commands are
- *   transcribed locally by whisper.cpp once its model is downloaded.
- *   The "Simulate voice command" path still works without a key: spoken
- *   confirmations fall back to visible messages when no voice path works,
- *   so the whole pipeline can be tested with no mic and no key.
- * - The extension never crashes on voice errors; it reports and continues.
- */
+  * Blind Coders — voice-first coding for blind and low-vision developers.
+  *
+  * Extension entry point. Wires VS Code commands to the Gradium voice layer
+  * (gradium.ts), the audio layer (audio.ts) and the editor command handlers
+  * (commands.ts), with the parser (parser.ts) in the middle.
+  *
+  * Key rules:
+  * - No API key here, ever. GradiumVoice resolves it from settings/env.
+  * - With no key, voice falls back to the on-device path (offlineVoice.ts):
+  *   readback speaks through the OS text-to-speech, and commands are
+  *   transcribed locally by whisper.cpp once its model is downloaded.
+  *   The "Simulate voice command" path still works without a key: spoken
+  *   confirmations fall back to visible messages when no voice path works,
+  *   so the whole pipeline can be tested with no mic and no key.
+  * - The extension never crashes on voice errors; it reports and continues.
+  */
 
 import * as vscode from 'vscode';
 import { GradiumVoice, NoApiKeyError, readVoiceSettings } from './gradium';
@@ -112,12 +112,12 @@ function updateStatus(speaking = false): void {
 }
 
 /**
- * Speak text. Gradium TTS first; when it is unavailable (no key, network
- * error) the offline fallback speaks through the OS text-to-speech, and
- * only when that is unavailable too does the confirmation become a
- * visible message. The Gradium path is unchanged — this only adds the
- * fallback after it fails.
- */
+  * Speak text. Gradium TTS first; when it is unavailable (no key, network
+  * error) the offline fallback speaks through the OS text-to-speech, and
+  * only when that is unavailable too does the confirmation become a
+  * visible message. The Gradium path is unchanged — this only adds the
+  * fallback after it fails.
+  */
 async function speak(text: string): Promise<void> {
   try {
     await voice!.speak(text, (chunk) => audioPlayer?.play(chunk));
@@ -145,10 +145,10 @@ function offlineFallbackEnabled(): boolean {
 }
 
 /**
- * Play one earcon cue through the audio panel, unless the user turned
- * earcons off (`blindCoders.earconsEnabled`). Earcons need no key:
- * the tones are synthesized locally.
- */
+  * Play one earcon cue through the audio panel, unless the user turned
+  * earcons off (`blindCoders.earconsEnabled`). Earcons need no key:
+  * the tones are synthesized locally.
+  */
 function playCue(kind: EarconKind): void {
   const enabled = vscode.workspace
     .getConfiguration('blindCoders')
@@ -160,13 +160,13 @@ function playCue(kind: EarconKind): void {
 }
 
 /**
- * Hold-to-talk equivalent (see docs/PLAN.md): VS Code keybindings cannot
- * express key-down/key-up, so true hold-to-talk is impossible here. The
- * achievable equivalent is VAD auto-stop — when listening starts via the
- * push-to-talk key and nothing is said for `silenceTimeoutMs`, listening
- * stops by itself. Once a final transcript arrives in a session the
- * auto-stop disarms, so a real conversation is not cut off mid-flow.
- */
+  * Hold-to-talk equivalent (see docs/PLAN.md): VS Code keybindings cannot
+  * express key-down/key-up, so true hold-to-talk is impossible here. The
+  * achievable equivalent is VAD auto-stop — when listening starts via the
+  * push-to-talk key and nothing is said for `silenceTimeoutMs`, listening
+  * stops by itself. Once a final transcript arrives in a session the
+  * auto-stop disarms, so a real conversation is not cut off mid-flow.
+  */
 function readAutoStopSettings(): { autoStop: boolean; silenceTimeoutMs: number } {
   const cfg = vscode.workspace.getConfiguration('blindCoders');
   return {
@@ -315,13 +315,13 @@ async function startGradiumListening(): Promise<void> {
 }
 
 /**
- * Offline listening (no API key): record the mic, and when the user stops
- * listening, transcribe the captured audio locally with whisper and run
- * the result through the normal parser + handlers. Slower than Gradium
- * (~2-3 s after stopping, and the model must be downloaded once) and with
- * no server VAD, so there is no silence auto-stop — the user stops with
- * the same push-to-talk toggle. Translation stays Gradium-only.
- */
+  * Offline listening (no API key): record the mic, and when the user stops
+  * listening, transcribe the captured audio locally with whisper and run
+  * the result through the normal parser + handlers. Slower than Gradium
+  * (~2-3 s after stopping, and the model must be downloaded once) and with
+  * no server VAD, so there is no silence auto-stop — the user stops with
+  * the same push-to-talk toggle. Translation stays Gradium-only.
+  */
 async function startOfflineListening(): Promise<void> {
   if (!offlineFallbackEnabled() || !offline) {
     void vscode.window.showWarningMessage(
@@ -394,11 +394,11 @@ function stopListening(message = 'Stopped listening.'): void {
 }
 
 /**
- * Start a Gradium speech-to-speech translation session (Phase 2).
- * `targetLanguage` comes from "translate to <language>" and applies to this
- * session only; otherwise the configured target language is used. The
- * sidebar shows the active pair (source = STT language).
- */
+  * Start a Gradium speech-to-speech translation session (Phase 2).
+  * `targetLanguage` comes from "translate to <language>" and applies to this
+  * session only; otherwise the configured target language is used. The
+  * sidebar shows the active pair (source = STT language).
+  */
 async function startTranslation(targetLanguage?: string): Promise<void> {
   if (translating) {
     return;
@@ -460,10 +460,10 @@ async function cloneVoiceCommand(): Promise<void> {
 }
 
 /**
- * Report the offline fallback's state and, when the STT model is missing,
- * offer the one-time download (~85 MB). Spoken as well as shown, so a
- * blind user gets the answer without reading the screen.
- */
+  * Report the offline fallback's state and, when the STT model is missing,
+  * offer the one-time download (~85 MB). Spoken as well as shown, so a
+  * blind user gets the answer without reading the screen.
+  */
 async function checkOfflineVoice(): Promise<void> {
   if (!offline) {
     return;
@@ -511,10 +511,10 @@ async function checkOfflineVoice(): Promise<void> {
 }
 
 /**
- * Simulate a voice command: type a phrase and run it through the parser +
- * handlers exactly as if it were spoken. This is how the whole pipeline is
- * tested with no mic and no API key.
- */
+  * Simulate a voice command: type a phrase and run it through the parser +
+  * handlers exactly as if it were spoken. This is how the whole pipeline is
+  * tested with no mic and no API key.
+  */
 async function simulateVoiceCommand(): Promise<void> {
   const phrase = await vscode.window.showInputBox({
     prompt: 'Type a voice command (e.g. "open file auth", "go to line forty two")',

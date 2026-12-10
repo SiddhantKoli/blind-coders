@@ -1,7 +1,7 @@
 /**
- * Terminal buffer / summarizer unit tests — plain node:test, no VS Code
- * host, no API key, no mic. Run with: npm run test:unit (after compile).
- */
+  * Terminal buffer / summarizer unit tests — plain node:test, no VS Code
+  * host, no API key, no mic. Run with: npm run test:unit (after compile).
+  */
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,6 +1,6 @@
 /**
- * Mocha runner for the extension-host suite.
- */
+  * Mocha runner for the extension-host suite.
+  */
 
 import * as path from 'path';
 import Mocha = require('mocha');

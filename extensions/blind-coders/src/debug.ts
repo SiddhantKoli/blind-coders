@@ -1,14 +1,14 @@
 /**
- * Voice debugging — handlers for the debug intents (debug.ts).
- *
- * Uses the REAL VS Code debug API (vscode.debug): breakpoints, launch
- * configs, stepping and evaluate. Every handler ends with a spoken
- * confirmation (or a clear spoken reason why it could not run), and none
- * of them ever throws out to the caller — a missing session, a missing
- * launch config or a failed evaluate is reported aloud, not crashed on.
- *
- * No Gradium key is involved here: debugging works with no key at all.
- */
+  * Voice debugging — handlers for the debug intents (debug.ts).
+  *
+  * Uses the REAL VS Code debug API (vscode.debug): breakpoints, launch
+  * configs, stepping and evaluate. Every handler ends with a spoken
+  * confirmation (or a clear spoken reason why it could not run), and none
+  * of them ever throws out to the caller — a missing session, a missing
+  * launch config or a failed evaluate is reported aloud, not crashed on.
+  *
+  * No Gradium key is involved here: debugging works with no key at all.
+  */
 
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
@@ -118,14 +118,14 @@ export async function listBreakpoints(speak: SpeakFn): Promise<void> {
 }
 
 /**
- * "break when count is over 10" / "stop here only when x equals y" —
- * set a breakpoint on the cursor line that only breaks when the
- * condition holds. The condition is the spoken expression parsed by
- * parser.parseCondition (e.g. "count > 10"); VS Code passes it to the
- * debug adapter as a DebugProtocol conditional breakpoint, so the
- * adapter — not this extension — evaluates it. Replacing an existing
- * plain breakpoint on the same line keeps one breakpoint per line.
- */
+  * "break when count is over 10" / "stop here only when x equals y" —
+  * set a breakpoint on the cursor line that only breaks when the
+  * condition holds. The condition is the spoken expression parsed by
+  * parser.parseCondition (e.g. "count > 10"); VS Code passes it to the
+  * debug adapter as a DebugProtocol conditional breakpoint, so the
+  * adapter — not this extension — evaluates it. Replacing an existing
+  * plain breakpoint on the same line keeps one breakpoint per line.
+  */
 export async function setConditionalBreakpointAtCursor(
   condition: string,
   speak: SpeakFn,
@@ -189,10 +189,10 @@ export async function listConditionalBreakpoints(
 }
 
 /**
- * "remove the condition" — keep the breakpoint on the cursor line, but
- * drop its condition so it breaks every time. Says so when there is no
- * breakpoint, or the breakpoint has no condition to remove.
- */
+  * "remove the condition" — keep the breakpoint on the cursor line, but
+  * drop its condition so it breaks every time. Says so when there is no
+  * breakpoint, or the breakpoint has no condition to remove.
+  */
 export async function removeBreakpointConditionAtCursor(
   speak: SpeakFn,
 ): Promise<void> {
@@ -224,11 +224,11 @@ export async function removeBreakpointConditionAtCursor(
 }
 
 /**
- * Build a fallback launch configuration from the active file when the
- * workspace has no launch.json. Returns undefined when no config can be
- * built (no active file, or an unsupported language) — the caller speaks
- * that case instead of starting something wrong.
- */
+  * Build a fallback launch configuration from the active file when the
+  * workspace has no launch.json. Returns undefined when no config can be
+  * built (no active file, or an unsupported language) — the caller speaks
+  * that case instead of starting something wrong.
+  */
 export function buildFallbackLaunchConfig():
   | vscode.DebugConfiguration
   | undefined {
@@ -259,10 +259,10 @@ export function buildFallbackLaunchConfig():
 }
 
 /**
- * "start debugging" — use the workspace launch config if one exists,
- * otherwise generate one from the active file (Node / Python). Speaks
- * clearly when no config can be built.
- */
+  * "start debugging" — use the workspace launch config if one exists,
+  * otherwise generate one from the active file (Node / Python). Speaks
+  * clearly when no config can be built.
+  */
 export async function startDebugging(speak: SpeakFn): Promise<void> {
   const folder = vscode.workspace.workspaceFolders?.[0];
   if (!folder) {
@@ -331,9 +331,9 @@ export async function debugContinue(speak: SpeakFn): Promise<void> {
 }
 
 /**
- * "what is the value of <variable>" — evaluate in the active session and
- * speak the result. Without a session, says so instead of guessing.
- */
+  * "what is the value of <variable>" — evaluate in the active session and
+  * speak the result. Without a session, says so instead of guessing.
+  */
 export async function debugValue(name: string, speak: SpeakFn): Promise<void> {
   const variable = name.trim();
   if (!variable) {

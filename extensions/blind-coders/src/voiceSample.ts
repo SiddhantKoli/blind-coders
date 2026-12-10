@@ -1,11 +1,11 @@
 /**
- * Voice-clone sample validation — pure TypeScript, no VS Code dependency.
- *
- * Gradium's voiceCreate needs a short, clean recording of the speaker
- * (about 10 seconds is ideal). This module checks a picked file before
- * anything is uploaded, so the user gets a clear spoken error instead of
- * a failed API call. Unit-tested in src/test/voiceSample.test.ts.
- */
+  * Voice-clone sample validation — pure TypeScript, no VS Code dependency.
+  *
+  * Gradium's voiceCreate needs a short, clean recording of the speaker
+  * (about 10 seconds is ideal). This module checks a picked file before
+  * anything is uploaded, so the user gets a clear spoken error instead of
+  * a failed API call. Unit-tested in src/test/voiceSample.test.ts.
+  */
 
 import * as path from 'node:path';
 
@@ -19,9 +19,9 @@ export const MAX_SAMPLE_BYTES = 25 * 1024 * 1024;
 export const MIN_SAMPLE_BYTES = 1024;
 
 /**
- * Validate a picked voice sample. Returns an error message to speak to the
- * user, or undefined when the file is fine.
- */
+  * Validate a picked voice sample. Returns an error message to speak to the
+  * user, or undefined when the file is fine.
+  */
 export function validateVoiceSample(
   fileName: string,
   sizeBytes: number,

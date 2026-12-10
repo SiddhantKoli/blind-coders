@@ -1,16 +1,16 @@
 /**
- * Natural-language-to-code generation — pure TypeScript, no VS Code
- * dependency, no network, no LLM, no API key.
- *
- * Turns a spoken request ("make a function called login that takes
- * username and password") into exact code text for the active file's
- * language (JavaScript/TypeScript first, Python second), plus where the
- * cursor should land afterwards. Template-based and deterministic: the
- * same phrase always produces the same code.
- *
- * Unknown phrasing returns `undefined` so the caller can fall back to
- * the existing raw-dictate behaviour instead of inserting garbage.
- */
+  * Natural-language-to-code generation — pure TypeScript, no VS Code
+  * dependency, no network, no LLM, no API key.
+  *
+  * Turns a spoken request ("make a function called login that takes
+  * username and password") into exact code text for the active file's
+  * language (JavaScript/TypeScript first, Python second), plus where the
+  * cursor should land afterwards. Template-based and deterministic: the
+  * same phrase always produces the same code.
+  *
+  * Unknown phrasing returns `undefined` so the caller can fall back to
+  * the existing raw-dictate behaviour instead of inserting garbage.
+  */
 
 import { parseNumber } from './parser';
 
@@ -27,10 +27,10 @@ export interface GeneratedCode {
 }
 
 /**
- * Detect the code language from the editor's language id (preferred)
- * or the file name. Unknown files default to JavaScript, the primary
- * language for this feature.
- */
+  * Detect the code language from the editor's language id (preferred)
+  * or the file name. Unknown files default to JavaScript, the primary
+  * language for this feature.
+  */
 export function detectLanguage(
   fileName: string,
   languageId?: string,
@@ -59,12 +59,12 @@ export function indentUnit(insertSpaces: boolean, tabSize: number): string {
 }
 
 /**
- * Turn a spoken value into a code literal: "zero" / "42" -> `0` / `42`,
- * "true" / "false" -> booleans, "null" / "nothing" -> null, "empty
- * string" -> `""`, "empty list" -> `[]`, "empty object" -> `{}`.
- * Anything else is treated as a string literal: "hello" -> `"hello"`.
- * The language only matters for null (Python spells it `None`).
- */
+  * Turn a spoken value into a code literal: "zero" / "42" -> `0` / `42`,
+  * "true" / "false" -> booleans, "null" / "nothing" -> null, "empty
+  * string" -> `""`, "empty list" -> `[]`, "empty object" -> `{}`.
+  * Anything else is treated as a string literal: "hello" -> `"hello"`.
+  * The language only matters for null (Python spells it `None`).
+  */
 export function spokenValueToLiteral(
   value: string,
   language: CodeLanguage,
@@ -100,11 +100,11 @@ export function spokenValueToLiteral(
 }
 
 /**
- * Turn a spoken value into an expression for contexts like `return`:
- * literals stay literals, a single identifier (optionally dotted, e.g.
- * `user.name`) stays code, and anything else becomes a string literal
- * rather than guessed-at code.
- */
+  * Turn a spoken value into an expression for contexts like `return`:
+  * literals stay literals, a single identifier (optionally dotted, e.g.
+  * `user.name`) stays code, and anything else becomes a string literal
+  * rather than guessed-at code.
+  */
 export function spokenValueOrExpression(
   value: string,
   language: CodeLanguage,
@@ -180,10 +180,10 @@ export function spokenNameToIdentifier(
 }
 
 /**
- * Singular form of a plural collection name for a loop variable:
- * "users" -> "user", "categories" -> "category", "people" -> "person",
- * "children" -> "child". Single words pass through unchanged.
- */
+  * Singular form of a plural collection name for a loop variable:
+  * "users" -> "user", "categories" -> "category", "people" -> "person",
+  * "children" -> "child". Single words pass through unchanged.
+  */
 export function singularize(name: string): string {
   const lower = name.trim().toLowerCase();
   if (lower === 'people') {
@@ -215,19 +215,19 @@ export function singularize(name: string): string {
 }
 
 /**
- * Translate a spoken condition into a code condition, or `undefined`
- * when it cannot be mapped (the caller then falls back to dictation).
- *
- * Supported, in either language's idiom:
- * - "user is logged in" -> `user.isLoggedIn` / `user.is_logged_in`
- * - "user is not logged in" -> `!user.isLoggedIn` / `not user.is_logged_in`
- * - "users is empty" -> `users.length === 0` / `len(users) == 0`
- * - "count is not empty" -> `count.length > 0` / `len(count) > 0`
- * - "count equals 5" / "count is equal to 5" -> `count === 5` / `count == 5`
- * - "count is greater than 5" / "less than" / "greater than or equal to"
- *   / "less than or equal to" -> `>`, `<`, `>=`, `<=`
- * - a bare identifier ("user") -> a truthiness check on that identifier.
- */
+  * Translate a spoken condition into a code condition, or `undefined`
+  * when it cannot be mapped (the caller then falls back to dictation).
+  *
+  * Supported, in either language's idiom:
+  * - "user is logged in" -> `user.isLoggedIn` / `user.is_logged_in`
+  * - "user is not logged in" -> `!user.isLoggedIn` / `not user.is_logged_in`
+  * - "users is empty" -> `users.length === 0` / `len(users) == 0`
+  * - "count is not empty" -> `count.length > 0` / `len(count) > 0`
+  * - "count equals 5" / "count is equal to 5" -> `count === 5` / `count == 5`
+  * - "count is greater than 5" / "less than" / "greater than or equal to"
+  *   / "less than or equal to" -> `>`, `<`, `>=`, `<=`
+  * - a bare identifier ("user") -> a truthiness check on that identifier.
+  */
 export function spokenConditionToCode(
   condition: string,
   language: CodeLanguage,
@@ -291,9 +291,9 @@ export function spokenConditionToCode(
 }
 
 /**
- * Split a spoken parameter list ("username and password", "a, b and c")
- * into identifiers in the target language's convention.
- */
+  * Split a spoken parameter list ("username and password", "a, b and c")
+  * into identifiers in the target language's convention.
+  */
 export function parseParams(raw: string, language: CodeLanguage): string[] {
   return raw
     .split(/\s+and\s+|,\s*/)
@@ -302,12 +302,12 @@ export function parseParams(raw: string, language: CodeLanguage): string[] {
 }
 
 /**
- * "make a function called login that takes username and password" ->
- * `function login(username, password) {\n  \n}` (JS/TS) or
- * `def login(username, password):\n    pass` (Python), cursor inside
- * the body. Returns undefined when the request is not a function phrase
- * or the name cannot be read as an identifier.
- */
+  * "make a function called login that takes username and password" ->
+  * `function login(username, password) {\n  \n}` (JS/TS) or
+  * `def login(username, password):\n    pass` (Python), cursor inside
+  * the body. Returns undefined when the request is not a function phrase
+  * or the name cannot be read as an identifier.
+  */
 export function generateFunction(
   request: string,
   language: CodeLanguage,
@@ -354,13 +354,13 @@ export function generateFunction(
 }
 
 /**
- * "create a variable called count set to zero" -> `const count = 0;`
- * (JS/TS) or `count = 0` (Python). "set to" also takes strings
- * ("set to hello" -> `"hello"`), true/false and numbers. With no value,
- * JS gets `let count;` and Python gets `count = None`. "create a
- * constant called …" always uses `const`. Returns undefined when the
- * request is not a variable phrase.
- */
+  * "create a variable called count set to zero" -> `const count = 0;`
+  * (JS/TS) or `count = 0` (Python). "set to" also takes strings
+  * ("set to hello" -> `"hello"`), true/false and numbers. With no value,
+  * JS gets `let count;` and Python gets `count = None`. "create a
+  * constant called …" always uses `const`. Returns undefined when the
+  * request is not a variable phrase.
+  */
 export function generateVariable(
   request: string,
   language: CodeLanguage,
@@ -426,13 +426,13 @@ export function generateVariable(
 }
 
 /**
- * "add an if statement checking user is logged in" ->
- * `if (user.isLoggedIn) {\n  \n}` (JS/TS) or
- * `if user.is_logged_in:\n    pass` (Python), cursor inside the body.
- * Also accepts "if user is logged in" and "add an if statement if
- * count is greater than five". Returns undefined when the condition
- * cannot be translated (caller falls back to dictation).
- */
+  * "add an if statement checking user is logged in" ->
+  * `if (user.isLoggedIn) {\n  \n}` (JS/TS) or
+  * `if user.is_logged_in:\n    pass` (Python), cursor inside the body.
+  * Also accepts "if user is logged in" and "add an if statement if
+  * count is greater than five". Returns undefined when the condition
+  * cannot be translated (caller falls back to dictation).
+  */
 export function generateIf(
   request: string,
   language: CodeLanguage,
@@ -461,13 +461,13 @@ export function generateIf(
 }
 
 /**
- * "add a for loop over users" -> `for (const user of users) {\n  \n}`
- * (JS/TS) or `for user in users:\n    pass` (Python), cursor inside the
- * body. "add a for loop from 0 to 10" -> a counting loop
- * (`for (let i = 0; i < 10; i++)` / `for i in range(0, 10):`), where
- * the end value is exclusive, matching both languages' conventions.
- * Returns undefined when the request is not a for-loop phrase.
- */
+  * "add a for loop over users" -> `for (const user of users) {\n  \n}`
+  * (JS/TS) or `for user in users:\n    pass` (Python), cursor inside the
+  * body. "add a for loop from 0 to 10" -> a counting loop
+  * (`for (let i = 0; i < 10; i++)` / `for i in range(0, 10):`), where
+  * the end value is exclusive, matching both languages' conventions.
+  * Returns undefined when the request is not a for-loop phrase.
+  */
 export function generateForLoop(
   request: string,
   language: CodeLanguage,
@@ -529,11 +529,11 @@ export function generateForLoop(
 }
 
 /**
- * "add a console log saying hello" / "log hello" -> `console.log("hello");`
- * (JS/TS) or `print("hello")` (Python). "log the value of count" logs
- * the identifier instead of a string. Returns undefined when the
- * request is not a log phrase.
- */
+  * "add a console log saying hello" / "log hello" -> `console.log("hello");`
+  * (JS/TS) or `print("hello")` (Python). "log the value of count" logs
+  * the identifier instead of a string. Returns undefined when the
+  * request is not a log phrase.
+  */
 export function generateLog(
   request: string,
   language: CodeLanguage,
@@ -570,9 +570,9 @@ export function generateLog(
 }
 
 /**
- * "add a comment saying fix this later" -> `// fix this later`
- * (JS/TS) or `# fix this later` (Python).
- */
+  * "add a comment saying fix this later" -> `// fix this later`
+  * (JS/TS) or `# fix this later` (Python).
+  */
 export function generateComment(
   request: string,
   language: CodeLanguage,
@@ -593,9 +593,9 @@ export function generateComment(
 }
 
 /**
- * "return user" / "return five" -> `return user;` / `return 5;`
- * (JS/TS) or `return user` / `return 5` (Python).
- */
+  * "return user" / "return five" -> `return user;` / `return 5;`
+  * (JS/TS) or `return user` / `return 5` (Python).
+  */
 export function generateReturn(
   request: string,
   language: CodeLanguage,
@@ -615,11 +615,11 @@ export function generateReturn(
 }
 
 /**
- * "create a class called User" -> `class User {\n  \n}` (JS/TS) or
- * `class User:\n    pass` (Python), cursor inside the body. Supports
- * "that extends Admin" and "with a constructor" (JS gets a constructor
- * block, cursor inside it).
- */
+  * "create a class called User" -> `class User {\n  \n}` (JS/TS) or
+  * `class User:\n    pass` (Python), cursor inside the body. Supports
+  * "that extends Admin" and "with a constructor" (JS gets a constructor
+  * block, cursor inside it).
+  */
 export function generateClass(
   request: string,
   language: CodeLanguage,
@@ -670,11 +670,11 @@ export function generateClass(
 }
 
 /**
- * "add a while loop checking count is less than ten" ->
- * `while (count < 10) {\n  \n}` (JS/TS) or
- * `while count < 10:\n    pass` (Python), cursor inside the body.
- * Returns undefined when the condition cannot be translated.
- */
+  * "add a while loop checking count is less than ten" ->
+  * `while (count < 10) {\n  \n}` (JS/TS) or
+  * `while count < 10:\n    pass` (Python), cursor inside the body.
+  * Returns undefined when the condition cannot be translated.
+  */
 export function generateWhileLoop(
   request: string,
   language: CodeLanguage,
@@ -703,10 +703,10 @@ export function generateWhileLoop(
 }
 
 /**
- * "insert a for loop" (no collection, no range) -> a plain counting loop
- * over 0..9, cursor inside the body. For a loop over a collection or a
- * range, use generateForLoop instead.
- */
+  * "insert a for loop" (no collection, no range) -> a plain counting loop
+  * over 0..9, cursor inside the body. For a loop over a collection or a
+  * range, use generateForLoop instead.
+  */
 export function generateBareForLoop(
   language: CodeLanguage,
   unit: string,
@@ -728,13 +728,13 @@ export type SnippetKind =
   | 'class';
 
 /**
- * Deterministic snippets for "insert a …" voice commands. The caller
- * inserts `text` at the cursor the same way codegen results are
- * inserted (base indent + cursor placement). Returns undefined when the
- * kind does not exist in this language — React components are
- * JavaScript/TypeScript only — so the caller can say so instead of
- * inserting the wrong thing.
- */
+  * Deterministic snippets for "insert a …" voice commands. The caller
+  * inserts `text` at the cursor the same way codegen results are
+  * inserted (base indent + cursor placement). Returns undefined when the
+  * kind does not exist in this language — React components are
+  * JavaScript/TypeScript only — so the caller can say so instead of
+  * inserting the wrong thing.
+  */
 export function generateSnippet(
   kind: SnippetKind,
   name: string | undefined,
@@ -784,10 +784,10 @@ export function generateSnippet(
 }
 
 /**
- * Generate code for a spoken request, or `undefined` when the request
- * is not a recognised code-generation phrase. Filled in by the
- * per-construct generators below.
- */
+  * Generate code for a spoken request, or `undefined` when the request
+  * is not a recognised code-generation phrase. Filled in by the
+  * per-construct generators below.
+  */
 export function generateCode(
   request: string,
   language: CodeLanguage,

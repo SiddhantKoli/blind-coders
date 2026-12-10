@@ -1,20 +1,20 @@
 /**
- * "Understand" handlers — Phase 3 stream.
- *
- * Spoken file outlines, deterministic function explanations, workspace
- * usage search, and plain-language error explanations. The deterministic
- * path uses only VS Code's own providers
- * (document symbols, hover, references, workspace symbols, diagnostics)
- * plus local text rules. No LLM, no network, no API key is involved —
- * the function explanation says so aloud, because a listener cannot
- * tell from the words alone whether an answer came from an AI. The Muse
- * commands use the same editor context and readback to request AI explanations.
- *
- * Pure helpers (outline formatting, code-structure counting, markdown
- * stripping, usage formatting) live in understandPure.ts, which never
- * imports 'vscode', so they are unit-testable with plain node; this
- * module is the VS Code wiring that calls them.
- */
+  * "Understand" handlers — Phase 3 stream.
+  *
+  * Spoken file outlines, deterministic function explanations, workspace
+  * usage search, and plain-language error explanations. The deterministic
+  * path uses only VS Code's own providers
+  * (document symbols, hover, references, workspace symbols, diagnostics)
+  * plus local text rules. No LLM, no network, no API key is involved —
+  * the function explanation says so aloud, because a listener cannot
+  * tell from the words alone whether an answer came from an AI. The Muse
+  * commands use the same editor context and readback to request AI explanations.
+  *
+  * Pure helpers (outline formatting, code-structure counting, markdown
+  * stripping, usage formatting) live in understandPure.ts, which never
+  * imports 'vscode', so they are unit-testable with plain node; this
+  * module is the VS Code wiring that calls them.
+  */
 
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
@@ -117,9 +117,9 @@ export async function fileOutline(speak: SpeakFn): Promise<void> {
 }
 
 /**
- * Smallest symbol whose range contains `position`, preferring functions
- * and methods when several nest at the same spot.
- */
+  * Smallest symbol whose range contains `position`, preferring functions
+  * and methods when several nest at the same spot.
+  */
 function enclosingSymbol(
   symbols: (vscode.DocumentSymbol | vscode.SymbolInformation)[],
   position: vscode.Position,
@@ -305,9 +305,9 @@ export async function findUsages(name: string | undefined, speak: SpeakFn): Prom
 }
 
 /**
- * "What does this error mean?" — plain-language explanation of the
- * diagnostic at the cursor (or the first one in the file).
- */
+  * "What does this error mean?" — plain-language explanation of the
+  * diagnostic at the cursor (or the first one in the file).
+  */
 export async function explainError(speak: SpeakFn): Promise<void> {
   const editor = vscode.window.activeTextEditor;
   if (!editor) {

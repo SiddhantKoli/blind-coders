@@ -1,26 +1,26 @@
 /**
- * TerminalReader — VS Code wiring for terminal read-aloud.
- *
- * Captures integrated-terminal output into a TerminalOutputBuffer
- * (terminal.ts) and reads it back through `speak`:
- *
- * - Capture: the stable shell-integration API. On
- *   `onDidStartTerminalShellExecution` the execution's output stream
- *   (`execution.read()`) is fed into the buffer. `onDidWriteTerminalData`
- *   / `terminal.onDidWriteData` do not exist in the @types/vscode 1.85
- *   API this extension targets, so if a newer host exposes
- *   `window.onDidWriteTerminalData` it is used instead (detected at
- *   runtime, never assumed) and the stream feed is skipped to avoid
- *   double-counting the same output.
- * - Auto-announce: on `onDidEndTerminalShellExecution` a one-line
- *   summary of the finished command is spoken (last output line plus
- *   exit code). Nothing is spoken while the terminal is idle — data
- *   events alone never trigger speech.
- * - Terminals without shell integration (e.g. a plain REPL) simply
- *   contribute nothing; read-aloud then says so instead of crashing.
- *
- * Nothing here touches the Gradium key: it only moves local text.
- */
+  * TerminalReader — VS Code wiring for terminal read-aloud.
+  *
+  * Captures integrated-terminal output into a TerminalOutputBuffer
+  * (terminal.ts) and reads it back through `speak`:
+  *
+  * - Capture: the stable shell-integration API. On
+  *   `onDidStartTerminalShellExecution` the execution's output stream
+  *   (`execution.read()`) is fed into the buffer. `onDidWriteTerminalData`
+  *   / `terminal.onDidWriteData` do not exist in the @types/vscode 1.85
+  *   API this extension targets, so if a newer host exposes
+  *   `window.onDidWriteTerminalData` it is used instead (detected at
+  *   runtime, never assumed) and the stream feed is skipped to avoid
+  *   double-counting the same output.
+  * - Auto-announce: on `onDidEndTerminalShellExecution` a one-line
+  *   summary of the finished command is spoken (last output line plus
+  *   exit code). Nothing is spoken while the terminal is idle — data
+  *   events alone never trigger speech.
+  * - Terminals without shell integration (e.g. a plain REPL) simply
+  *   contribute nothing; read-aloud then says so instead of crashing.
+  *
+  * Nothing here touches the Gradium key: it only moves local text.
+  */
 
 import * as vscode from 'vscode';
 import {
@@ -44,10 +44,10 @@ export class TerminalReader implements TerminalReaderLike, vscode.Disposable {
   private started = false;
 
   /**
-   * @param announce speaks one-line summaries when a command finishes.
-   *   Fire-and-forget: failures are swallowed so terminal events can
-   *   never break the editor.
-   */
+    * @param announce speaks one-line summaries when a command finishes.
+    *   Fire-and-forget: failures are swallowed so terminal events can
+    *   never break the editor.
+    */
   constructor(private readonly announce: (text: string) => void) {
     const windowWithProposed = vscode.window as unknown as {
       onDidWriteTerminalData?: vscode.Event<WriteTerminalDataEvent>;

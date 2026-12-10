@@ -1,23 +1,23 @@
 /**
- * Voice clone setup flow ("clone my voice").
- *
- * Asks for a ~10 second audio sample of the user's voice, validates it,
- * sends it to Gradium's voiceCreate, and saves the returned voice UID into
- * the `blindCoders.voiceId` setting so all later readback uses the cloned
- * voice.
- *
- * SDK call verified against @gradium/sdk 0.2.0 (see GradiumVoice.cloneVoice
- * in gradium.ts): `voiceCreate(audio, { language, name, filename,
- * inputFormat })` -> `Voice { uid, ... }`.
- *
- * Honest limits:
- * - Needs a Gradium API key and a real voice sample from the user. With no
- *   key, or no sample file, it explains clearly and stops — nothing is
- *   uploaded, nothing is saved.
- * - The SDK call itself cannot be tested end-to-end without a key and a
- *   sample. Everything up to it (key check, file pick, validation, settings
- *   write) is covered by tests using injected dependencies.
- */
+  * Voice clone setup flow ("clone my voice").
+  *
+  * Asks for a ~10 second audio sample of the user's voice, validates it,
+  * sends it to Gradium's voiceCreate, and saves the returned voice UID into
+  * the `blindCoders.voiceId` setting so all later readback uses the cloned
+  * voice.
+  *
+  * SDK call verified against @gradium/sdk 0.2.0 (see GradiumVoice.cloneVoice
+  * in gradium.ts): `voiceCreate(audio, { language, name, filename,
+  * inputFormat })` -> `Voice { uid, ... }`.
+  *
+  * Honest limits:
+  * - Needs a Gradium API key and a real voice sample from the user. With no
+  *   key, or no sample file, it explains clearly and stops — nothing is
+  *   uploaded, nothing is saved.
+  * - The SDK call itself cannot be tested end-to-end without a key and a
+  *   sample. Everything up to it (key check, file pick, validation, settings
+  *   write) is covered by tests using injected dependencies.
+  */
 
 import * as vscode from 'vscode';
 import { GradiumVoice, readVoiceSettings } from './gradium';
@@ -29,7 +29,7 @@ import {
 } from './voiceSample';
 
 /** Minimal surface cloneVoiceFlow needs — GradiumVoice satisfies this, and
- *  tests pass a fake instead of calling the real SDK. */
+  *  tests pass a fake instead of calling the real SDK. */
 export interface CloneVoiceClient {
   hasKey(): boolean;
   cloneVoice(
@@ -90,9 +90,9 @@ export const defaultVoiceCloneDeps: VoiceCloneDeps = {
 };
 
 /**
- * Run the clone-my-voice flow. Every failure path ends with a spoken
- * explanation and nothing half-saved.
- */
+  * Run the clone-my-voice flow. Every failure path ends with a spoken
+  * explanation and nothing half-saved.
+  */
 export async function cloneVoiceFlow(
   voice: CloneVoiceClient,
   speak: SpeakFn,

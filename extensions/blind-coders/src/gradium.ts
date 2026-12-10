@@ -1,29 +1,29 @@
 /**
- * Gradium wrapper for Blind Coders.
- *
- * Single place that knows how to talk to Gradium. Everything else in the
- * extension calls this module — never the SDK directly.
- *
- * API key rules (non-negotiable):
- * - The key comes from the `blindCoders.apiKey` setting or the
- *   `GRADIUM_API_KEY` environment variable. Never from a file in the repo.
- * - The key is NEVER logged, never written to disk, never sent anywhere
- *   except to Gradium over its own SDK.
- * - With no key set, every method fails gracefully with a human-readable
- *   message. Nothing throws an unhandled error, nothing crashes.
- *
- * SDK surface used (verified against @gradium/sdk 0.2.0):
- * - new GradiumClient({ apiKey })
- * - client.ttsRealtime({ voice_id }).connect() -> sendText / sendEos,
- *   async-iterates { type: 'audio', audio: Uint8Array } (48 kHz PCM)
- * - client.sttRealtime({ json_config: { language } }).connect() ->
- *   sendAudio(chunk), sendFlush(), async-iterates text / end_text
- * - client.s2sRealtime({ model_name, stt_model_name, tts_model_name,
- *   input_format: 'pcm', output_format: 'pcm', voice_id,
- *   json_config: { target_language } }).connect() -> sendAudio(chunk),
- *   async-iterates audio + text. Input PCM is 24 kHz 16-bit mono,
- *   80 ms chunks (1920 samples); output PCM is 48 kHz.
- */
+  * Gradium wrapper for Blind Coders.
+  *
+  * Single place that knows how to talk to Gradium. Everything else in the
+  * extension calls this module — never the SDK directly.
+  *
+  * API key rules (non-negotiable):
+  * - The key comes from the `blindCoders.apiKey` setting or the
+  *   `GRADIUM_API_KEY` environment variable. Never from a file in the repo.
+  * - The key is NEVER logged, never written to disk, never sent anywhere
+  *   except to Gradium over its own SDK.
+  * - With no key set, every method fails gracefully with a human-readable
+  *   message. Nothing throws an unhandled error, nothing crashes.
+  *
+  * SDK surface used (verified against @gradium/sdk 0.2.0):
+  * - new GradiumClient({ apiKey })
+  * - client.ttsRealtime({ voice_id }).connect() -> sendText / sendEos,
+  *   async-iterates { type: 'audio', audio: Uint8Array } (48 kHz PCM)
+  * - client.sttRealtime({ json_config: { language } }).connect() ->
+  *   sendAudio(chunk), sendFlush(), async-iterates text / end_text
+  * - client.s2sRealtime({ model_name, stt_model_name, tts_model_name,
+  *   input_format: 'pcm', output_format: 'pcm', voice_id,
+  *   json_config: { target_language } }).connect() -> sendAudio(chunk),
+  *   async-iterates audio + text. Input PCM is 24 kHz 16-bit mono,
+  *   80 ms chunks (1920 samples); output PCM is 48 kHz.
+  */
 
 import * as vscode from 'vscode';
 import { GradiumClient } from '@gradium/sdk';
@@ -101,9 +101,9 @@ export class GradiumVoice {
   }
 
   /**
-   * Speak text aloud (Gradium TTS realtime). `onAudio` receives 48 kHz PCM
-   * chunks as they arrive; the caller owns playback.
-   */
+    * Speak text aloud (Gradium TTS realtime). `onAudio` receives 48 kHz PCM
+    * chunks as they arrive; the caller owns playback.
+    */
   async speak(text: string, onAudio: (chunk: Uint8Array) => void): Promise<void> {
     const { voiceId } = readVoiceSettings();
     const tts = this.getClient().ttsRealtime({
@@ -128,12 +128,12 @@ export class GradiumVoice {
   }
 
   /**
-   * Start a realtime speech-to-text session. Feed 24 kHz 16-bit mono PCM
-   * (80 ms chunks) via `session.sendAudio`; `onText` gets transcript
-   * segments as they arrive. `onVad` gets the server's voice-activity
-   * predictions (one `step` message every 80 ms) so the UI can show when
-   * the user is actually speaking.
-   */
+    * Start a realtime speech-to-text session. Feed 24 kHz 16-bit mono PCM
+    * (80 ms chunks) via `session.sendAudio`; `onText` gets transcript
+    * segments as they arrive. `onVad` gets the server's voice-activity
+    * predictions (one `step` message every 80 ms) so the UI can show when
+    * the user is actually speaking.
+    */
   async startListening(
     onText: (text: string, isFinal: boolean) => void,
     onVad?: (vad: VadPrediction[]) => void,
@@ -181,12 +181,12 @@ export class GradiumVoice {
   }
 
   /**
-   * Start a realtime speech-to-speech session (Phase 2): speak in one
-   * language, receive translated voice + transcript. `onAudio` gets 48 kHz
-   * PCM output chunks; `onText` gets the translated transcript.
-   * `targetLanguageOverride` (from "translate to <language>") wins over the
-   * configured target language for this session only.
-   */
+    * Start a realtime speech-to-speech session (Phase 2): speak in one
+    * language, receive translated voice + transcript. `onAudio` gets 48 kHz
+    * PCM output chunks; `onText` gets the translated transcript.
+    * `targetLanguageOverride` (from "translate to <language>") wins over the
+    * configured target language for this session only.
+    */
   async startSpeechToSpeech(
     onAudio: (chunk: Uint8Array) => void,
     onText: (text: string) => void,
@@ -229,12 +229,12 @@ export class GradiumVoice {
   }
 
   /**
-   * Create a custom voice from a short audio sample (voice clone setup).
-   * Verified against @gradium/sdk 0.2.0: `client.voiceCreate(audio,
-   * { language, name, filename, inputFormat })` returns a `Voice` with a
-   * `uid`. Callers validate the sample first (see voiceSample.ts) and save
-   * the returned uid into the `blindCoders.voiceId` setting.
-   */
+    * Create a custom voice from a short audio sample (voice clone setup).
+    * Verified against @gradium/sdk 0.2.0: `client.voiceCreate(audio,
+    * { language, name, filename, inputFormat })` returns a `Voice` with a
+    * `uid`. Callers validate the sample first (see voiceSample.ts) and save
+    * the returned uid into the `blindCoders.voiceId` setting.
+    */
   async cloneVoice(
     audio: Uint8Array,
     options: { language?: string; name?: string; filename?: string; inputFormat?: string },

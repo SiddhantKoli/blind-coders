@@ -1,15 +1,15 @@
 /**
- * Voice command handlers.
- *
- * Each handler does one editor job and, where it makes sense, reads the
- * result back aloud through the supplied `speak` callback so the user hears
- * what happened. Handlers never touch the Gradium key or the SDK directly —
- * they go through GradiumVoice (gradium.ts).
- *
- * `executeIntent` is the single dispatch point: the live voice path and the
- * "Simulate voice command" path both run through it, so typed testing
- * exercises exactly the code that real speech uses.
- */
+  * Voice command handlers.
+  *
+  * Each handler does one editor job and, where it makes sense, reads the
+  * result back aloud through the supplied `speak` callback so the user hears
+  * what happened. Handlers never touch the Gradium key or the SDK directly —
+  * they go through GradiumVoice (gradium.ts).
+  *
+  * `executeIntent` is the single dispatch point: the live voice path and the
+  * "Simulate voice command" path both run through it, so typed testing
+  * exercises exactly the code that real speech uses.
+  */
 
 import * as vscode from 'vscode';
 import type { Intent } from './parser';
@@ -56,11 +56,11 @@ export interface IntentHooks {
 const READ_FILE_CHUNK_LINES = 40;
 
 /**
- * Per-file reading position: the 0-based index of the next line to read
- * aloud, keyed by document URI. Set by `readFile` (starts at the top),
- * advanced by each chunk, deleted when the end of the file is reached —
- * so "read file" after finishing restarts from the top.
- */
+  * Per-file reading position: the 0-based index of the next line to read
+  * aloud, keyed by document URI. Set by `readFile` (starts at the top),
+  * advanced by each chunk, deleted when the end of the file is reached —
+  * so "read file" after finishing restarts from the top.
+  */
 const readingPositions = new Map<string, number>();
 
 /** Score a candidate file path against the spoken query (higher is better). */
@@ -156,11 +156,11 @@ export async function readSelection(speak: SpeakFn): Promise<void> {
 }
 
 /**
- * Read the next chunk of the active file aloud (about 40 lines).
- * `readFile` resets the position to the top first; `continueReading`
- * resumes where the last chunk stopped. Reaching the end announces
- * "end of file" and clears the position, so the next read restarts.
- */
+  * Read the next chunk of the active file aloud (about 40 lines).
+  * `readFile` resets the position to the top first; `continueReading`
+  * resumes where the last chunk stopped. Reaching the end announces
+  * "end of file" and clears the position, so the next read restarts.
+  */
 async function readFileChunk(speak: SpeakFn): Promise<void> {
   const editor = vscode.window.activeTextEditor;
   if (!editor) {
@@ -213,9 +213,9 @@ export async function readFile(speak: SpeakFn): Promise<void> {
 }
 
 /**
- * Read the next chunk of the active file aloud. With no reading in
- * progress for this file, starts from the top instead of failing.
- */
+  * Read the next chunk of the active file aloud. With no reading in
+  * progress for this file, starts from the top instead of failing.
+  */
 export async function continueReading(speak: SpeakFn): Promise<void> {
   const editor = vscode.window.activeTextEditor;
   if (!editor) {
@@ -258,12 +258,12 @@ export async function readTerminalAll(
 }
 
 /**
- * "which tests failed and why?" — parse the captured terminal output
- * as test-runner output and speak a structured summary (counts, failing
- * tests, first reason per failure), not a raw dump. Prefers output not
- * yet read aloud; falls back to everything buffered. Marks it read
- * afterwards, so a second ask does not repeat the same run.
- */
+  * "which tests failed and why?" — parse the captured terminal output
+  * as test-runner output and speak a structured summary (counts, failing
+  * tests, first reason per failure), not a raw dump. Prefers output not
+  * yet read aloud; falls back to everything buffered. Marks it read
+  * afterwards, so a second ask does not repeat the same run.
+  */
 export async function readTestResults(
   speak: SpeakFn,
   reader?: TerminalReaderLike,
@@ -548,8 +548,8 @@ export async function runTask(kind: TaskKind, speak: SpeakFn): Promise<void> {
 }
 
 /**
- * Insert dictated text at the cursor.
- */
+  * Insert dictated text at the cursor.
+  */
 export async function dictateText(text: string, speak: SpeakFn): Promise<void> {
   const editor = vscode.window.activeTextEditor;
   if (!editor) {
@@ -573,10 +573,10 @@ function leadingWhitespace(text: string): string {
 }
 
 /**
- * Prefix every generated line after the first with the current line's
- * base indent (truly empty lines stay empty), and shift the cursor
- * offset past the indent added on or before the cursor's line.
- */
+  * Prefix every generated line after the first with the current line's
+  * base indent (truly empty lines stay empty), and shift the cursor
+  * offset past the indent added on or before the cursor's line.
+  */
 function applyBaseIndent(
   text: string,
   cursorOffset: number,
@@ -618,14 +618,14 @@ function positionAfterInsert(
 }
 
 /**
- * Generate code from a spoken request and insert it at the cursor.
- * Language comes from the active file (JS/TS first, Python second),
- * indentation matches the current line and the editor's insertSpaces /
- * tabSize settings, and the cursor lands inside the generated body so
- * the user can keep dictating there. The result is read back aloud.
- * When the request cannot be turned into code, it falls back to raw
- * dictation instead of inserting garbage.
- */
+  * Generate code from a spoken request and insert it at the cursor.
+  * Language comes from the active file (JS/TS first, Python second),
+  * indentation matches the current line and the editor's insertSpaces /
+  * tabSize settings, and the cursor lands inside the generated body so
+  * the user can keep dictating there. The result is read back aloud.
+  * When the request cannot be turned into code, it falls back to raw
+  * dictation instead of inserting garbage.
+  */
 export async function generateCodeAtCursor(
   request: string,
   speak: SpeakFn,
@@ -671,12 +671,12 @@ export async function generateCodeAtCursor(
 }
 
 /**
- * Insert a deterministic snippet ("insert a for loop", "insert a React
- * component called user card") at the cursor, indent-aware, with the
- * cursor landing inside the generated body. React components only exist
- * in JavaScript/TypeScript files — in Python the user is told so
- * instead of getting the wrong code.
- */
+  * Insert a deterministic snippet ("insert a for loop", "insert a React
+  * component called user card") at the cursor, indent-aware, with the
+  * cursor landing inside the generated body. React components only exist
+  * in JavaScript/TypeScript files — in Python the user is told so
+  * instead of getting the wrong code.
+  */
 export async function insertSnippetAtCursor(
   kind: 'forLoop' | 'reactComponent' | 'function' | 'class',
   name: string | undefined,
@@ -724,11 +724,11 @@ export async function insertSnippetAtCursor(
 }
 
 /**
- * User-defined voice commands (macros), persisted in the
- * `blindCoders.macros` setting as JSON so they are editable without voice
- * too. Only macros that pass validation are returned — a hand-edited
- * setting with junk in it is read as if the junk were not there.
- */
+  * User-defined voice commands (macros), persisted in the
+  * `blindCoders.macros` setting as JSON so they are editable without voice
+  * too. Only macros that pass validation are returned — a hand-edited
+  * setting with junk in it is read as if the junk were not there.
+  */
 export function loadMacros(): Macro[] {
   const raw = vscode.workspace
     .getConfiguration('blindCoders')
@@ -880,10 +880,10 @@ export async function runMacroAction(
 }
 
 /**
- * Run a taught macro's steps in order, with spoken progress
- * ("ship it: committing… pushing… done"). A failing step stops the
- * macro and says which step failed; later steps do not run.
- */
+  * Run a taught macro's steps in order, with spoken progress
+  * ("ship it: committing… pushing… done"). A failing step stops the
+  * macro and says which step failed; later steps do not run.
+  */
 export async function runMacro(
   phrase: string,
   speak: SpeakFn,
@@ -992,10 +992,10 @@ export async function forgetMacro(
 }
 
 /**
- * Execute a parsed intent. Session-level intents (stop listening,
- * translation) are delegated to hooks owned by extension.ts; everything
- * else runs here.
- */
+  * Execute a parsed intent. Session-level intents (stop listening,
+  * translation) are delegated to hooks owned by extension.ts; everything
+  * else runs here.
+  */
 export async function executeIntent(
   intent: Intent,
   speak: SpeakFn,

@@ -1,20 +1,20 @@
 /**
- * Structured test readback — pure TypeScript, no VS Code dependency.
- *
- * Parses test-runner output (jest / mocha / npm-style pass-fail lines)
- * captured from the terminal into a spoken summary: how many passed and
- * failed, which tests failed, and the first failure reason per test.
- * This is structured parsing, NOT a raw terminal dump — the user asks
- * "which tests failed and why?" and hears an answer, not a log.
- *
- * Recognised shapes:
- * - jest: `FAIL path/to/file.test.ts`, `✓ name`, `✕ name`, `○ name`,
- *   `● suite › name` failure headers, `Tests: 2 failed, 3 passed, 5 total`
- * - mocha: `✔ name` / `✗ name`, `  5 passing`, `  2 failing`, `  1 pending`,
- *   numbered failure blocks `1) name:` followed by an error line
- * - assertion reasons: `Expected: …`, `Received: …`, `Error: …`,
- *   `AssertionError: …`, and `file:line:col` locations from `at … (...)`
- */
+  * Structured test readback — pure TypeScript, no VS Code dependency.
+  *
+  * Parses test-runner output (jest / mocha / npm-style pass-fail lines)
+  * captured from the terminal into a spoken summary: how many passed and
+  * failed, which tests failed, and the first failure reason per test.
+  * This is structured parsing, NOT a raw terminal dump — the user asks
+  * "which tests failed and why?" and hears an answer, not a log.
+  *
+  * Recognised shapes:
+  * - jest: `FAIL path/to/file.test.ts`, `✓ name`, `✕ name`, `○ name`,
+  *   `● suite › name` failure headers, `Tests: 2 failed, 3 passed, 5 total`
+  * - mocha: `✔ name` / `✗ name`, `  5 passing`, `  2 failing`, `  1 pending`,
+  *   numbered failure blocks `1) name:` followed by an error line
+  * - assertion reasons: `Expected: …`, `Received: …`, `Error: …`,
+  *   `AssertionError: …`, and `file:line:col` locations from `at … (...)`
+  */
 
 export interface TestFailure {
   /** Test name, as printed by the runner. */
@@ -107,11 +107,11 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
   };
 
   /**
-   * Runners report the same failure twice — a per-test marker (`✕
-   * name`) and a detail block (`● suite › name`, `1) suite name:`) —
-   * with the detail name carrying a suite prefix the marker lacks.
-   * Match on either exact equality or one name ending with the other.
-   */
+    * Runners report the same failure twice — a per-test marker (`✕
+    * name`) and a detail block (`● suite › name`, `1) suite name:`) —
+    * with the detail name carrying a suite prefix the marker lacks.
+    * Match on either exact equality or one name ending with the other.
+    */
   const findFailure = (name: string): TestFailure | undefined =>
     summary.failures.find(
       (f) =>

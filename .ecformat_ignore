@@ -10,3 +10,10 @@
 
 # Some mixed indentation due to alignment with previous line
 stores/snapcraft/{stable,insider}/snap/local/bin/electron-launch
+
+# ecformat's charset detector misfires on these valid UTF-8 files
+# (verified: all decode as UTF-8). Do not run `ecformat fix` on them —
+# it re-encodes and corrupts non-ASCII text (e.g. em-dashes become mojibake).
+README.md
+docs/architecture.md
+extensions/blind-coders/src/understandPure.ts

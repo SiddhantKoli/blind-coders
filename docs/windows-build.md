@@ -64,16 +64,16 @@ GitHub Actions retains it for 14 days.
 ## Limits and release verification
 
 - Desktop and CLI update feeds are disabled for this workflow. Both MSI
-  variants ship with desktop updates disabled. The workflow skips remote
-  server archives, builds x64 only, and performs no release signing or
-  GitHub Release publication.
+   variants ship with desktop updates disabled. The workflow skips remote
+   server archives, builds x64 only, and performs no release signing or
+   GitHub Release publication.
 - The installer uses the existing upstream Windows icons. Live microphone
-  capture requires SoX on Windows.
+   capture requires SoX on Windows.
 - The earlier Linux run verified extension bundling through VS Code's
-  extension staging and stopped at the full client esbuild step under
-  memory pressure. The Windows installer build and artifact upload require
-  the GitHub Actions runner.
+   extension staging and stopped at the full client esbuild step under
+   memory pressure. The Windows installer build and artifact upload require
+   the GitHub Actions runner.
 - After a successful run, smoke-test installation and launch on Windows.
-  Check the app branding and the Blind Coders commands, exercise voice
-  input with SoX, and verify MSI installation and upgrade behavior before
-  manually attaching the artifacts to a GitHub Release.
+   Check the app branding and the Blind Coders commands, exercise voice
+   input with SoX, and verify MSI installation and upgrade behavior before
+   manually attaching the artifacts to a GitHub Release.

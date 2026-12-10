@@ -1,16 +1,16 @@
 /**
- * Diff review by voice — pure TypeScript, no VS Code dependency.
- *
- * Parses unified `git diff` output into hunks that can be read aloud one
- * at a time (file, lines added/removed, the changed lines) and turned
- * back into a single-hunk patch, so one hunk can be reverted with
- * `git apply --reverse` without touching the rest of the diff.
- *
- * The patch is rebuilt from the hunk's verbatim lines (including the
- * `diff --git` / `---` / `+++` / `@@` headers and any
- * `\ No newline at end of file` lines), so the reverse apply sees the
- * same context git produced.
- */
+  * Diff review by voice — pure TypeScript, no VS Code dependency.
+  *
+  * Parses unified `git diff` output into hunks that can be read aloud one
+  * at a time (file, lines added/removed, the changed lines) and turned
+  * back into a single-hunk patch, so one hunk can be reverted with
+  * `git apply --reverse` without touching the rest of the diff.
+  *
+  * The patch is rebuilt from the hunk's verbatim lines (including the
+  * `diff --git` / `---` / `+++` / `@@` headers and any
+  * `\ No newline at end of file` lines), so the reverse apply sees the
+  * same context git produced.
+  */
 
 export type DiffLineType = 'add' | 'del' | 'ctx';
 
@@ -130,9 +130,9 @@ function removedLines(hunk: DiffHunk): string[] {
 const MAX_SPOKEN_LINES = 5;
 
 /**
- * Spoken form of one hunk: position, file, line range, counts, and the
- * changed lines themselves (capped, so a huge hunk stays listenable).
- */
+  * Spoken form of one hunk: position, file, line range, counts, and the
+  * changed lines themselves (capped, so a huge hunk stays listenable).
+  */
 export function formatHunk(hunk: DiffHunk, index: number, total: number): string {
   const added = addedLines(hunk);
   const removed = removedLines(hunk);
@@ -154,9 +154,9 @@ export function formatHunk(hunk: DiffHunk, index: number, total: number): string
 }
 
 /**
- * Rebuild a minimal unified diff containing only this hunk, suitable
- * for `git apply --reverse` to revert exactly this hunk.
- */
+  * Rebuild a minimal unified diff containing only this hunk, suitable
+  * for `git apply --reverse` to revert exactly this hunk.
+  */
 export function buildHunkPatch(hunk: DiffHunk): string {
   const lines = [
     `diff --git a/${hunk.file} b/${hunk.file}`,

@@ -1,11 +1,11 @@
 /**
- * Offline voice unit tests — plain node:test, no VS Code host.
- * Run with: npm run test:unit   (after `npm run compile`)
- *
- * The heavyweight proof (real espeak-ng wav + real whisper-cli
- * transcription of a test clip) lives in docs/PLAN.md with numbers —
- * these tests cover the pure logic that wraps those binaries.
- */
+  * Offline voice unit tests — plain node:test, no VS Code host.
+  * Run with: npm run test:unit   (after `npm run compile`)
+  *
+  * The heavyweight proof (real espeak-ng wav + real whisper-cli
+  * transcription of a test clip) lives in docs/PLAN.md with numbers —
+  * these tests cover the pure logic that wraps those binaries.
+  */
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

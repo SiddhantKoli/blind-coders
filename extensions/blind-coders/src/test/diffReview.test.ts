@@ -1,10 +1,10 @@
 /**
- * Diff-review parser unit tests — plain node:test, no VS Code host.
- * The reverse-apply test uses a real temporary git repo (local `git`
- * only, no network) to prove a rebuilt single-hunk patch actually
- * reverts exactly that hunk.
- * Run with: npm run test:unit   (after `npm run compile`)
- */
+  * Diff-review parser unit tests — plain node:test, no VS Code host.
+  * The reverse-apply test uses a real temporary git repo (local `git`
+  * only, no network) to prove a rebuilt single-hunk patch actually
+  * reverts exactly that hunk.
+  * Run with: npm run test:unit   (after `npm run compile`)
+  */
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

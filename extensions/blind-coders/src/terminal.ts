@@ -1,14 +1,14 @@
 /**
- * Terminal output capture — pure TypeScript, no VS Code dependency.
- *
- * `TerminalOutputBuffer` holds the recent lines of integrated-terminal
- * output in a ring buffer and remembers how much of it has already been
- * read aloud, so "read the terminal" only speaks what's new. The VS Code
- * wiring (shell-integration events) lives in terminalReader.ts; this
- * module stays unit-testable with plain node (see src/test/terminal.test.ts).
- *
- * Nothing here touches the Gradium key: terminal output is local text.
- */
+  * Terminal output capture — pure TypeScript, no VS Code dependency.
+  *
+  * `TerminalOutputBuffer` holds the recent lines of integrated-terminal
+  * output in a ring buffer and remembers how much of it has already been
+  * read aloud, so "read the terminal" only speaks what's new. The VS Code
+  * wiring (shell-integration events) lives in terminalReader.ts; this
+  * module stays unit-testable with plain node (see src/test/terminal.test.ts).
+  *
+  * Nothing here touches the Gradium key: terminal output is local text.
+  */
 
 export type SpeakFn = (text: string) => Promise<void>;
 
@@ -19,12 +19,12 @@ export const TERMINAL_BUFFER_MAX_LINES = 50;
 export const TERMINAL_SUMMARY_THRESHOLD = 10;
 
 /**
- * A terminal reader hands new / all buffered output to `speak`.
- * Implemented by TerminalReader (terminalReader.ts); commands.ts only
- * depends on this shape so tests can substitute a fake. `getLines` /
- * `unreadLines` expose the raw buffered lines so handlers that parse
- * the output (e.g. the test-results readback) can work on them.
- */
+  * A terminal reader hands new / all buffered output to `speak`.
+  * Implemented by TerminalReader (terminalReader.ts); commands.ts only
+  * depends on this shape so tests can substitute a fake. `getLines` /
+  * `unreadLines` expose the raw buffered lines so handlers that parse
+  * the output (e.g. the test-results readback) can work on them.
+  */
 export interface TerminalReaderLike {
   readNew(speak: SpeakFn): Promise<void>;
   readAll(speak: SpeakFn): Promise<void>;
@@ -43,9 +43,9 @@ export function stripAnsi(text: string): string {
 }
 
 /**
- * Ring buffer of recent terminal lines with a "last read" watermark.
- * Blank lines are dropped — they carry nothing worth hearing aloud.
- */
+  * Ring buffer of recent terminal lines with a "last read" watermark.
+  * Blank lines are dropped — they carry nothing worth hearing aloud.
+  */
 export class TerminalOutputBuffer {
   private lines: string[] = [];
   private readIndex = 0;
@@ -102,10 +102,10 @@ export class TerminalOutputBuffer {
 }
 
 /**
- * Spoken form for a batch of terminal lines. Short output is read
- * verbatim; long output is summarized with a count and the last line,
- * and the user is offered "read it all" for the rest.
- */
+  * Spoken form for a batch of terminal lines. Short output is read
+  * verbatim; long output is summarized with a count and the last line,
+  * and the user is offered "read it all" for the rest.
+  */
 export function summarizeTerminalLines(lines: string[]): string {
   if (lines.length === 0) {
     return 'No terminal output.';

@@ -1,20 +1,20 @@
 /**
- * Earcons — short audio cues for editor events (Phase 3, access stream).
- *
- * Pure TypeScript, no VS Code dependency: each cue is a small pattern of
- * sine tones synthesized locally as 48 kHz 16-bit mono PCM, the same format
- * the Gradium playback path already plays (see audio.ts). Nothing here
- * needs a network call, a key, or a sound file — the tones are generated
- * from the pattern table below.
- *
- * Patterns are deliberately distinct in pitch and rhythm so they can be
- * told apart without looking:
- * - buildPassed: two ascending notes (C5 -> G5), a little "done" chime.
- * - testFailed: two descending notes (E4 -> A3), a low "something broke".
- * - errorFound: two short identical beeps with a gap, an "attention" blip.
- * - commandAccepted: one short high blip — the command was understood.
- * - listeningStarted: one medium blip — the mic is now live.
- */
+  * Earcons — short audio cues for editor events (Phase 3, access stream).
+  *
+  * Pure TypeScript, no VS Code dependency: each cue is a small pattern of
+  * sine tones synthesized locally as 48 kHz 16-bit mono PCM, the same format
+  * the Gradium playback path already plays (see audio.ts). Nothing here
+  * needs a network call, a key, or a sound file — the tones are generated
+  * from the pattern table below.
+  *
+  * Patterns are deliberately distinct in pitch and rhythm so they can be
+  * told apart without looking:
+  * - buildPassed: two ascending notes (C5 -> G5), a little "done" chime.
+  * - testFailed: two descending notes (E4 -> A3), a low "something broke".
+  * - errorFound: two short identical beeps with a gap, an "attention" blip.
+  * - commandAccepted: one short high blip — the command was understood.
+  * - listeningStarted: one medium blip — the mic is now live.
+  */
 
 export type EarconKind =
   | 'buildPassed'
@@ -33,9 +33,9 @@ export interface EarconNote {
 }
 
 /**
- * The pattern table. Keep entries short (well under a second total):
- * a cue must inform, not interrupt.
- */
+  * The pattern table. Keep entries short (well under a second total):
+  * a cue must inform, not interrupt.
+  */
 export const EARCON_PATTERNS: Record<EarconKind, EarconNote[]> = {
   buildPassed: [
     { freqHz: 523.25, durationMs: 140 },
@@ -60,10 +60,10 @@ export function earconDurationMs(kind: EarconKind): number {
 }
 
 /**
- * Synthesize one cue as 48 kHz 16-bit mono PCM (little-endian).
- * Each note is a sine at 50% amplitude with a 5 ms attack and 10 ms
- * release ramp, so tones start and stop cleanly instead of clicking.
- */
+  * Synthesize one cue as 48 kHz 16-bit mono PCM (little-endian).
+  * Each note is a sine at 50% amplitude with a 5 ms attack and 10 ms
+  * release ramp, so tones start and stop cleanly instead of clicking.
+  */
 export function earconPcm(kind: EarconKind): Uint8Array {
   const notes = EARCON_PATTERNS[kind];
   const totalSamples = Math.round(

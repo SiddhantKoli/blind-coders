@@ -1,31 +1,31 @@
 /**
- * Offline (on-device) voice fallback for Blind Coders.
- *
- * When Gradium is unavailable — no API key, or no network — the extension
- * falls back to speech that runs entirely on the user's machine:
- *
- * - TTS (readback): the operating system's own speech. Linux uses
- *   `espeak-ng` (writes a wav, played through the existing webview audio
- *   panel), Windows uses SAPI via PowerShell (also via a wav), macOS uses
- *   the built-in `say` command (straight to the speakers).
- * - STT (commands): a prebuilt `whisper.cpp` binary + the `ggml-tiny.bin`
- *   model (74 MB), downloaded once into the extension's global storage on
- *   first use and then spawned per utterance. No Node native module is
- *   involved anywhere — the extension host only spawns ordinary binaries,
- *   so there is no Electron-ABI rebuild problem.
- *
- * Proven on this VM 2026-12-10 (see docs/PLAN.md, Phase 3): espeak-ng
- * synthesised a fixed string to a real 2.85 s wav in 23 ms; whisper-cli
- * with ggml-tiny transcribed espeak-generated command clips
- * ("go to line forty two" -> "go to line 42.", "open file readme" ->
- * "open file read me.") in ~2.6 s wall per utterance at ~174 MB peak RSS
- * on an idle machine. Hindi via the tiny model is weak
- * ("readme file kholo" -> "Reedme file.co") — English commands are the
- * reliable case; see PLAN.md for the honest limits.
- *
- * Nothing here touches the Gradium path: GradiumVoice is always tried
- * first, and this module only runs when it fails or has no key.
- */
+  * Offline (on-device) voice fallback for Blind Coders.
+  *
+  * When Gradium is unavailable — no API key, or no network — the extension
+  * falls back to speech that runs entirely on the user's machine:
+  *
+  * - TTS (readback): the operating system's own speech. Linux uses
+  *   `espeak-ng` (writes a wav, played through the existing webview audio
+  *   panel), Windows uses SAPI via PowerShell (also via a wav), macOS uses
+  *   the built-in `say` command (straight to the speakers).
+  * - STT (commands): a prebuilt `whisper.cpp` binary + the `ggml-tiny.bin`
+  *   model (74 MB), downloaded once into the extension's global storage on
+  *   first use and then spawned per utterance. No Node native module is
+  *   involved anywhere — the extension host only spawns ordinary binaries,
+  *   so there is no Electron-ABI rebuild problem.
+  *
+  * Proven on this VM 2026-12-10 (see docs/PLAN.md, Phase 3): espeak-ng
+  * synthesised a fixed string to a real 2.85 s wav in 23 ms; whisper-cli
+  * with ggml-tiny transcribed espeak-generated command clips
+  * ("go to line forty two" -> "go to line 42.", "open file readme" ->
+  * "open file read me.") in ~2.6 s wall per utterance at ~174 MB peak RSS
+  * on an idle machine. Hindi via the tiny model is weak
+  * ("readme file kholo" -> "Reedme file.co") — English commands are the
+  * reliable case; see PLAN.md for the honest limits.
+  *
+  * Nothing here touches the Gradium path: GradiumVoice is always tried
+  * first, and this module only runs when it fails or has no key.
+  */
 
 import { spawn, spawnSync } from 'child_process';
 import * as fs from 'fs';
@@ -65,9 +65,9 @@ export interface SttStatus {
 // ---------------------------------------------------------------------------
 
 /**
- * Wrap 16-bit mono PCM samples in a WAV file. `pcm` is little-endian
- * int16 bytes at `sampleRate` Hz.
- */
+  * Wrap 16-bit mono PCM samples in a WAV file. `pcm` is little-endian
+  * int16 bytes at `sampleRate` Hz.
+  */
 export function writeWav(pcm: Uint8Array, sampleRate: number): Buffer {
   const dataSize = pcm.length;
   const header = Buffer.alloc(44);
@@ -100,11 +100,11 @@ export function concatPcm(chunks: Uint8Array[]): Uint8Array {
 }
 
 /**
- * Decode a WAV file (8- or 16-bit PCM, any channel count or sample rate)
- * into mono 16-bit samples. Throws on anything that is not a PCM wav.
- * espeak-ng writes 22050 Hz mono; SAPI writes 16/22 kHz mono — the header
- * rate is honoured and the caller resamples to 48 kHz for playback.
- */
+  * Decode a WAV file (8- or 16-bit PCM, any channel count or sample rate)
+  * into mono 16-bit samples. Throws on anything that is not a PCM wav.
+  * espeak-ng writes 22050 Hz mono; SAPI writes 16/22 kHz mono — the header
+  * rate is honoured and the caller resamples to 48 kHz for playback.
+  */
 export function decodeWav(bytes: Buffer): { samples: Int16Array; sampleRate: number } {
   if (bytes.length < 44 || bytes.toString('ascii', 0, 4) !== 'RIFF') {
     throw new Error('not a WAV file');
@@ -157,10 +157,10 @@ export function decodeWav(bytes: Buffer): { samples: Int16Array; sampleRate: num
 }
 
 /**
- * Resample mono 16-bit samples to 48 kHz by linear interpolation.
- * Pass-through when the input is already 48 kHz. Short readbacks only —
- * this is O(n) with a tiny constant, not a DSP library.
- */
+  * Resample mono 16-bit samples to 48 kHz by linear interpolation.
+  * Pass-through when the input is already 48 kHz. Short readbacks only —
+  * this is O(n) with a tiny constant, not a DSP library.
+  */
 export function resampleTo48k(samples: Int16Array, sampleRate: number): Int16Array {
   if (sampleRate === OUTPUT_SAMPLE_RATE) {
     return samples;
@@ -191,11 +191,11 @@ export function pcmToChunks(samples: Int16Array, chunkSamples = 12000): Uint8Arr
 }
 
 /**
- * Parse whisper-cli stdout (with --no-prints) into one transcript string.
- * Drops timestamp lines' brackets, skips `[BLANK_AUDIO]` (silence) and
- * empty segments, and joins hyphenated digits ("4-2" -> "42") because the
- * parser understands digits but not digit hyphens.
- */
+  * Parse whisper-cli stdout (with --no-prints) into one transcript string.
+  * Drops timestamp lines' brackets, skips `[BLANK_AUDIO]` (silence) and
+  * empty segments, and joins hyphenated digits ("4-2" -> "42") because the
+  * parser understands digits but not digit hyphens.
+  */
 export function parseWhisperOutput(stdout: string): string {
   const parts: string[] = [];
   for (const line of stdout.split('\n')) {
@@ -214,10 +214,10 @@ export function parseWhisperOutput(stdout: string): string {
 }
 
 /**
- * Map the configured source language to an offline TTS voice. espeak-ng
- * ships `en` and `hi` (and more); anything unknown falls back to English
- * rather than failing. "auto" (server-detect) has no local meaning.
- */
+  * Map the configured source language to an offline TTS voice. espeak-ng
+  * ships `en` and `hi` (and more); anything unknown falls back to English
+  * rather than failing. "auto" (server-detect) has no local meaning.
+  */
 export function resolveTtsVoice(sourceLanguage: string): string {
   const lang = (sourceLanguage || 'auto').trim().toLowerCase();
   if (lang === 'auto' || lang === '') {
@@ -236,14 +236,14 @@ export function escapePowerShellString(text: string): string {
 }
 
 /**
- * Build the OS command that synthesises `text` to `wavPath`.
- * - linux: espeak-ng (needs the `espeak-ng` package; install hint is in
- *   the availability detail).
- * - win32: PowerShell + SAPI, writing a wav via SetOutputToWaveFile.
- * - darwin: `say` speaks straight to the speakers — no wav is produced,
- *   so the caller must run this command and skip the wav/playback steps.
- * Returns undefined when the platform has no offline TTS at all.
- */
+  * Build the OS command that synthesises `text` to `wavPath`.
+  * - linux: espeak-ng (needs the `espeak-ng` package; install hint is in
+  *   the availability detail).
+  * - win32: PowerShell + SAPI, writing a wav via SetOutputToWaveFile.
+  * - darwin: `say` speaks straight to the speakers — no wav is produced,
+  *   so the caller must run this command and skip the wav/playback steps.
+  * Returns undefined when the platform has no offline TTS at all.
+  */
 export function buildTtsCommand(
   platform: NodeJS.Platform,
   voice: string,
@@ -308,10 +308,10 @@ export function probeTts(platform: NodeJS.Platform): TtsAvailability {
 }
 
 /**
- * Where the prebuilt whisper.cpp binary comes from for this platform.
- * macOS has no upstream prebuilt binary (only an iOS xcframework), so
- * offline STT is unsupported there until someone builds it.
- */
+  * Where the prebuilt whisper.cpp binary comes from for this platform.
+  * macOS has no upstream prebuilt binary (only an iOS xcframework), so
+  * offline STT is unsupported there until someone builds it.
+  */
 export function whisperDownloadInfo(
   platform: NodeJS.Platform,
   arch: string,
@@ -427,10 +427,10 @@ export class OfflineVoice {
   }
 
   /**
-   * Speak `text` with the OS TTS. Returns 'ok' when audio was played (or,
-   * on macOS, spoken directly) and 'unavailable' on any failure — never
-   * throws, so callers can fall through to the visible message.
-   */
+    * Speak `text` with the OS TTS. Returns 'ok' when audio was played (or,
+    * on macOS, spoken directly) and 'unavailable' on any failure — never
+    * throws, so callers can fall through to the visible message.
+    */
   async speak(text: string, voice: string): Promise<'ok' | 'unavailable'> {
     const clean = text.replace(/\s+/g, ' ').trim();
     if (!clean) {
@@ -476,10 +476,10 @@ export class OfflineVoice {
   }
 
   /**
-   * Download the whisper binary + tiny model into storage (once), with
-   * progress callbacks. Returns true when both are present afterwards.
-   * Never throws — returns false and logs on any failure.
-   */
+    * Download the whisper binary + tiny model into storage (once), with
+    * progress callbacks. Returns true when both are present afterwards.
+    * Never throws — returns false and logs on any failure.
+    */
   async ensureStt(
     onProgress?: (label: string, downloaded: number, total: number | undefined) => void,
   ): Promise<boolean> {
@@ -537,10 +537,10 @@ export class OfflineVoice {
   }
 
   /**
-   * Transcribe mic PCM chunks (24 kHz, 16-bit mono — the format
-   * startMicCapture produces). Writes a temp wav, transcribes it, cleans
-   * up. Returns undefined when there is nothing to transcribe.
-   */
+    * Transcribe mic PCM chunks (24 kHz, 16-bit mono — the format
+    * startMicCapture produces). Writes a temp wav, transcribes it, cleans
+    * up. Returns undefined when there is nothing to transcribe.
+    */
   async transcribePcm(
     chunks: Uint8Array[],
     language: string,

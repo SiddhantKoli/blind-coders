@@ -1,8 +1,8 @@
 /**
- * Extension-host smoke tests — run inside a real VS Code (headless via
- * xvfb). No API key, no mic: these verify activation and graceful
- * keyless behaviour, not live voice.
- */
+  * Extension-host smoke tests — run inside a real VS Code (headless via
+  * xvfb). No API key, no mic: these verify activation and graceful
+  * keyless behaviour, not live voice.
+  */
 
 import * as assert from 'assert';
 import * as vscode from 'vscode';

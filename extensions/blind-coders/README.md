@@ -6,29 +6,29 @@ Voice-first coding for blind and low-vision developers, powered by
 ## What it does (MVP)
 
 - **Push-to-talk** (`Ctrl+Alt+Space`) — speak a command, the editor obeys.
-  If you press it and say nothing for ~2.5 s, listening stops by itself
-  (VAD silence auto-stop — the hold-to-talk equivalent; true hold-to-talk
-  is impossible with VS Code keybindings, see `docs/PLAN.md`).
+   If you press it and say nothing for ~2.5 s, listening stops by itself
+   (VAD silence auto-stop — the hold-to-talk equivalent; true hold-to-talk
+   is impossible with VS Code keybindings, see `docs/PLAN.md`).
 - **Voice commands** — open a file by name, go to a line, read the current
-  line / selection / problems aloud.
+   line / selection / problems aloud.
 - **Terminal read-aloud** — "read the terminal" speaks new output since
-  the last read (long output is summarized with a count and last line;
-  "read it all" hears everything), and a finished terminal command is
-  auto-announced with a one-line summary and exit code.
+   the last read (long output is summarized with a count and last line;
+   "read it all" hears everything), and a finished terminal command is
+   auto-announced with a one-line summary and exit code.
 - **Chunked long-file reading** — "read file" reads from the top in
-  ~40-line chunks; "continue reading" / "keep reading" speaks the next
-  chunk, and the end of the file is announced before restarting.
+   ~40-line chunks; "continue reading" / "keep reading" speaks the next
+   chunk, and the end of the file is announced before restarting.
 - **Spoken readback** — Gradium TTS reads code, diagnostics and status back
-  to you, so you can code without looking at the screen.
+   to you, so you can code without looking at the screen.
 - **Speech-to-speech** — speak in your language, hear the translated voice
-  back. Say "translate to hindi" (or any supported language) to pick the
-  pair for one session; the default pair is Hindi → English.
+   back. Say "translate to hindi" (or any supported language) to pick the
+   pair for one session; the default pair is Hindi → English.
 - **Dictate code** — say what you want in plain words ("make a function
-  called login that takes username and password") and the editor writes
-  the code at the cursor, reads it back, and leaves the cursor inside
-  the body so you can keep going. JavaScript/TypeScript first, Python
-  second, detected from the active file. Template-based and deterministic
-  — no LLM, no network, no API key needed for this feature.
+   called login that takes username and password") and the editor writes
+   the code at the cursor, reads it back, and leaves the cursor inside
+   the body so you can keep going. JavaScript/TypeScript first, Python
+   second, detected from the active file. Template-based and deterministic
+   — no LLM, no network, no API key needed for this feature.
 
 ## Dictate code — supported phrases
 
@@ -52,15 +52,15 @@ the editor's tab/space settings. A phrase the generator cannot turn
 into code is dictated verbatim instead — nothing is ever inserted as
 guessed-at code.
 - **Voice debugging** — set / remove / list breakpoints, start debugging
-  (uses your launch.json, or generates a Node / Python config for the
-  active file), step over / into / out, continue, ask "what is the value
-  of <variable>", stop debugging.
+   (uses your launch.json, or generates a Node / Python config for the
+   active file), step over / into / out, continue, ask "what is the value
+   of <variable>", stop debugging.
 - **Git by voice** — "what changed" (status), "what branch am I on",
-  "commit this with message …" (stages all first), "push", "switch to
-  branch …" (only if the branch already exists — never creates one).
-  Debugging and git need no Gradium key: they work with no key at all.
-  Git prefers the built-in git extension API and falls back to the `git`
-  command-line tool in the workspace folder.
+   "commit this with message …" (stages all first), "push", "switch to
+   branch …" (only if the branch already exists — never creates one).
+   Debugging and git need no Gradium key: they work with no key at all.
+   Git prefers the built-in git extension API and falls back to the `git`
+   command-line tool in the workspace folder.
 
 ## Voice commands (debugging and git)
 
@@ -83,35 +83,35 @@ guessed-at code.
 Note: transcripts are lower-cased by the parser, so spoken commit
 messages lose their original capitalisation.
 - **Voice sidebar** — the Blind Coders activity-bar view shows the live
-  transcript, listening/translating status, the active translation pair,
-  and the last 10 commands with their results.
+   transcript, listening/translating status, the active translation pair,
+   and the last 10 commands with their results.
 - **Voice clone** — say "clone my voice", pick a ~10 s recording, and
-  readback uses your own voice from then on.
+   readback uses your own voice from then on.
 - **Voice display control** — "turn on high contrast" (built-in
-  high-contrast theme; turning it off restores your previous theme),
-  "make the text bigger/smaller" (font size ±2, clamped 6–72), "turn on
-  word wrap", "turn on screen reader mode". Every change is confirmed
-  aloud with the new value.
+   high-contrast theme; turning it off restores your previous theme),
+   "make the text bigger/smaller" (font size ±2, clamped 6–72), "turn on
+   word wrap", "turn on screen reader mode". Every change is confirmed
+   aloud with the new value.
 - **Audio cues (earcons)** — short tones generated locally, no key or
-  network: an ascending chime when a build task passes, a descending
-  tone when a test task fails, a double beep when new errors appear in
-  the active file, a blip for an accepted command and one for listening
-  start. A passing test plays no cue (there is no "test passed" tone,
-  and reusing the build chime would mislabel it). Silence them all with
-  `blindCoders.earconsEnabled: false`.
+   network: an ascending chime when a build task passes, a descending
+   tone when a test task fails, a double beep when new errors appear in
+   the active file, a blip for an accepted command and one for listening
+   start. A passing test plays no cue (there is no "test passed" tone,
+   and reusing the build chime would mislabel it). Silence them all with
+   `blindCoders.earconsEnabled: false`.
 - **Hindi command words** — the core commands work in Hindi too:
-  "फ़ाइल खोलो auth", "लाइन ४२ पर जाओ", "सहेजो", "चलाओ", "रुको",
-  "अगली गलती", "टेस्ट चलाओ", and the display commands ("हाई कंट्रास्ट
-  चालू करो", "टेक्स्ट बड़ा करो"). Devanagari digits and Hindi number
-  words (बयालीस = 42) work for line numbers. Command words only — this
-  is not translation; translation pairs are separate (see above).
+   "फ़ाइल खोलो auth", "लाइन ४२ पर जाओ", "सहेजो", "चलाओ", "रुको",
+   "अगली गलती", "टेस्ट चलाओ", and the display commands ("हाई कंट्रास्ट
+   चालू करो", "टेक्स्ट बड़ा करो"). Devanagari digits and Hindi number
+   words (बयालीस = 42) work for line numbers. Command words only — this
+   is not translation; translation pairs are separate (see above).
 - **Read for braille** — "read for braille" copies the selection (or the
-  current line) into a new plain-text document with numbered lines and
-  no decoration, which your screen reader can send to a refreshable
-  braille display. Honest limit: no VS Code extension API can drive a
-  braille display directly — the OS screen reader (NVDA/JAWS/VoiceOver/
-  BRLTTY) owns the hardware; what the extension can do is give it clean
-  text and turn on `editor.accessibilitySupport` (see `docs/PLAN.md`).
+   current line) into a new plain-text document with numbered lines and
+   no decoration, which your screen reader can send to a refreshable
+   braille display. Honest limit: no VS Code extension API can drive a
+   braille display directly — the OS screen reader (NVDA/JAWS/VoiceOver/
+   BRLTTY) owns the hardware; what the extension can do is give it clean
+   text and turn on `editor.accessibilitySupport` (see `docs/PLAN.md`).
 
 ## Custom voice commands (macros)
 
@@ -128,16 +128,16 @@ be edited as JSON without voice:
 
 ```json
 "blindCoders.macros": [
-  {
-    "phrase": "ship it",
-    "actions": [
+   {
+      "phrase": "ship it",
+      "actions": [
       { "command": "blindCoders.gitCommit", "args": { "message": "tidy up" } },
       { "command": "blindCoders.gitPush" }
-    ]
-  },
-  { "phrase": "open my notes", "actions": [
-    { "command": "blindCoders.openFile", "args": { "name": "notes.md" } }
-  ] }
+      ]
+   },
+   { "phrase": "open my notes", "actions": [
+      { "command": "blindCoders.openFile", "args": { "name": "notes.md" } }
+   ] }
 ]
 ```
 

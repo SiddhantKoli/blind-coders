@@ -1,11 +1,11 @@
 /**
- * Pure helpers for voice editing (edit.ts) — no VS Code dependency, no
- * network, no LLM. Unit-tested in src/test/editUtils.test.ts.
- *
- * Voice transcripts arrive lower-cased (parser.ts normalises them), while
- * code is mixed case, so matching is case-insensitive throughout: "find
- * all login" must match `login`, `Login` and `userLogin` alike.
- */
+  * Pure helpers for voice editing (edit.ts) — no VS Code dependency, no
+  * network, no LLM. Unit-tested in src/test/editUtils.test.ts.
+  *
+  * Voice transcripts arrive lower-cased (parser.ts normalises them), while
+  * code is mixed case, so matching is case-insensitive throughout: "find
+  * all login" must match `login`, `Login` and `userLogin` alike.
+  */
 
 export interface TextMatch {
   /** 0-based line number. */
@@ -17,10 +17,10 @@ export interface TextMatch {
 }
 
 /**
- * Find every occurrence of `text` in `lines`, case-insensitively.
- * Empty search text matches nothing. Overlapping matches on one line
- * are not double-counted: after a match the scan continues past it.
- */
+  * Find every occurrence of `text` in `lines`, case-insensitively.
+  * Empty search text matches nothing. Overlapping matches on one line
+  * are not double-counted: after a match the scan continues past it.
+  */
 export function findOccurrencesInLines(
   lines: readonly string[],
   text: string,
@@ -62,9 +62,9 @@ export function groupMatchesByLine(
 }
 
 /**
- * Short spoken summary of where matches are, e.g. "lines 3, 7 and 12"
- * (at most `maxLines` entries, then "and N more lines").
- */
+  * Short spoken summary of where matches are, e.g. "lines 3, 7 and 12"
+  * (at most `maxLines` entries, then "and N more lines").
+  */
 export function describeMatchLines(
   matches: readonly TextMatch[],
   maxLines = 5,

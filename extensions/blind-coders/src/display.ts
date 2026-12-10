@@ -1,22 +1,22 @@
 /**
- * Voice display control (Phase 3, access stream).
- *
- * Every change goes through `vscode.workspace.getConfiguration` and is
- * confirmed aloud with the new value, so the user hears exactly what
- * changed. All settings are written at Global scope: display preferences
- * belong to the person, not the workspace.
- *
- * - High contrast: `workbench.colorTheme` to VS Code's built-in
- *   "Default High Contrast" theme. Turning it off restores the theme
- *   that was active before it was turned on (or "Default Dark Modern"
- *   when that is unknown).
- * - Text size: `editor.fontSize` up/down by 2, clamped to 6–72.
- * - Word wrap: `editor.wordWrap` on/off.
- * - Screen reader mode: `editor.accessibilitySupport` on/off — this is
- *   the setting that populates VS Code's accessibility tree, which is
- *   what a screen reader (and through it, a braille display) reads.
- *   See braille.ts for the honest limits of braille support.
- */
+  * Voice display control (Phase 3, access stream).
+  *
+  * Every change goes through `vscode.workspace.getConfiguration` and is
+  * confirmed aloud with the new value, so the user hears exactly what
+  * changed. All settings are written at Global scope: display preferences
+  * belong to the person, not the workspace.
+  *
+  * - High contrast: `workbench.colorTheme` to VS Code's built-in
+  *   "Default High Contrast" theme. Turning it off restores the theme
+  *   that was active before it was turned on (or "Default Dark Modern"
+  *   when that is unknown).
+  * - Text size: `editor.fontSize` up/down by 2, clamped to 6–72.
+  * - Word wrap: `editor.wordWrap` on/off.
+  * - Screen reader mode: `editor.accessibilitySupport` on/off — this is
+  *   the setting that populates VS Code's accessibility tree, which is
+  *   what a screen reader (and through it, a braille display) reads.
+  *   See braille.ts for the honest limits of braille support.
+  */
 
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
@@ -105,11 +105,11 @@ export async function setWordWrap(
 }
 
 /**
- * Turn screen-reader mode on or off (`editor.accessibilitySupport`).
- * On populates VS Code's accessibility tree, which is what NVDA, JAWS,
- * VoiceOver and Orca — and through them, a connected braille display —
- * read. Off returns to automatic detection.
- */
+  * Turn screen-reader mode on or off (`editor.accessibilitySupport`).
+  * On populates VS Code's accessibility tree, which is what NVDA, JAWS,
+  * VoiceOver and Orca — and through them, a connected braille display —
+  * read. Off returns to automatic detection.
+  */
 export async function setScreenReaderMode(
   on: boolean,
   speak: SpeakFn,

@@ -1,16 +1,16 @@
 /**
- * Voice editing handlers: refactor, find/replace, and selection.
- *
- * Everything here goes through real VS Code APIs — the rename provider,
- * the refactor code-action provider, workspace text search, and the
- * editor's own edit/selection APIs — and nothing is reported as done
- * unless the edit actually applied. No network, no LLM, no API key.
- *
- * Workspace replace is a two-step flow on purpose: the first command
- * only searches and asks aloud, and nothing changes until the user says
- * "confirm replace". A pending replace is forgotten as soon as it is
- * applied or cancelled, or when a new one is started.
- */
+  * Voice editing handlers: refactor, find/replace, and selection.
+  *
+  * Everything here goes through real VS Code APIs — the rename provider,
+  * the refactor code-action provider, workspace text search, and the
+  * editor's own edit/selection APIs — and nothing is reported as done
+  * unless the edit actually applied. No network, no LLM, no API key.
+  *
+  * Workspace replace is a two-step flow on purpose: the first command
+  * only searches and asks aloud, and nothing changes until the user says
+  * "confirm replace". A pending replace is forgotten as soon as it is
+  * applied or cancelled, or when a new one is started.
+  */
 
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
@@ -52,12 +52,12 @@ function wordAtCursor(
 // --- Rename ---------------------------------------------------------------
 
 /**
- * Rename the symbol under the cursor via the language server's rename
- * provider. When `expectedOldName` is given ("rename login to signin")
- * the cursor must actually be on that symbol, so a stray cursor never
- * renames the wrong thing. Success is only reported when the returned
- * edit applied.
- */
+  * Rename the symbol under the cursor via the language server's rename
+  * provider. When `expectedOldName` is given ("rename login to signin")
+  * the cursor must actually be on that symbol, so a stray cursor never
+  * renames the wrong thing. Success is only reported when the returned
+  * edit applied.
+  */
 export async function renameSymbol(
   newName: string,
   speak: SpeakFn,
@@ -141,11 +141,11 @@ function isExtractAction(
 }
 
 /**
- * Extract the current selection into a function via the language
- * server's refactor code actions. When the server offers nothing, says
- * so instead of pretending. `name` is only a hint for the follow-up
- * message — the server picks the new function's name.
- */
+  * Extract the current selection into a function via the language
+  * server's refactor code actions. When the server offers nothing, says
+  * so instead of pretending. `name` is only a hint for the follow-up
+  * message — the server picks the new function's name.
+  */
 export async function extractFunction(
   speak: SpeakFn,
   name?: string,
@@ -223,13 +223,13 @@ interface WorkspaceMatch {
 }
 
 /**
- * Workspace search without the (untyped in this SDK) findTextInFiles
- * API: list text files, open each one, and scan it with the same
- * case-insensitive matcher the file search uses. Binary files are
- * skipped by extension, unreadable files are skipped silently, and the
- * scan stops at MAX_SEARCH_RESULTS matches so a huge workspace cannot
- * stall the voice loop.
- */
+  * Workspace search without the (untyped in this SDK) findTextInFiles
+  * API: list text files, open each one, and scan it with the same
+  * case-insensitive matcher the file search uses. Binary files are
+  * skipped by extension, unreadable files are skipped silently, and the
+  * scan stops at MAX_SEARCH_RESULTS matches so a huge workspace cannot
+  * stall the voice loop.
+  */
 const WORKSPACE_SEARCH_MAX_FILES = 300;
 const BINARY_EXTENSIONS = new Set([
   '.png', '.jpg', '.jpeg', '.gif', '.ico', '.webp', '.bmp', '.svg',
@@ -286,10 +286,10 @@ async function searchWorkspace(
 }
 
 /**
- * "find all <text>": in the current file, or across the workspace
- * (the default). Reads the match count and locations aloud and moves
- * the cursor to the first match in the file case.
- */
+  * "find all <text>": in the current file, or across the workspace
+  * (the default). Reads the match count and locations aloud and moves
+  * the cursor to the first match in the file case.
+  */
 export async function findAll(
   text: string,
   scope: 'file' | 'workspace',
@@ -393,9 +393,9 @@ export async function replaceInFile(
 }
 
 /**
- * First step of a workspace replace: search only, then ask aloud for
- * confirmation. Nothing is changed until `confirmReplace` runs.
- */
+  * First step of a workspace replace: search only, then ask aloud for
+  * confirmation. Nothing is changed until `confirmReplace` runs.
+  */
 export async function replaceInWorkspace(
   from: string,
   to: string,
@@ -463,10 +463,10 @@ export async function cancelReplace(speak: SpeakFn): Promise<void> {
 // --- Select ---------------------------------------------------------------
 
 /**
- * Select the next / previous `count` lines from the cursor line
- * ("select the next 5 lines"). The selection spans whole lines and
- * the spoken confirmation names the exact lines selected.
- */
+  * Select the next / previous `count` lines from the cursor line
+  * ("select the next 5 lines"). The selection spans whole lines and
+  * the spoken confirmation names the exact lines selected.
+  */
 export async function selectLines(
   direction: 'next' | 'previous',
   count: number,
@@ -504,9 +504,9 @@ export async function selectLines(
 }
 
 /**
- * Select every occurrence of `text` in the active file (multi-cursor),
- * and say how many were selected.
- */
+  * Select every occurrence of `text` in the active file (multi-cursor),
+  * and say how many were selected.
+  */
 export async function selectAllOccurrences(
   text: string,
   speak: SpeakFn,

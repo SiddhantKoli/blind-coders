@@ -1,31 +1,31 @@
 /**
- * User-defined voice commands (macros) — pure TypeScript, no VS Code
- * dependency, so it is unit-testable with plain node (see
- * src/test/macros.test.ts).
- *
- * A macro is a spoken phrase plus a sequence of steps. Each step runs one
- * EXISTING command — an extension command (blindCoders.*) or a safe
- * built-in workbench command — optionally with fixed arguments. Macros
- * never run arbitrary shell text, never eval anything, and never touch
- * the network: the only free-text step is
- * `workbench.action.terminal.sendSequence`, whose text is fixed when the
- * macro is saved, exactly as the user taught it.
- *
- * Guardrails (enforced here, not just in the UI):
- * - A macro is at most MAX_MACRO_STEPS steps.
- * - Every step's command must be on the allowlist below; unknown commands
- *   are refused, so a hand-edited settings.json cannot smuggle in a
- *   command the extension never meant to expose.
- * - A taught phrase must not shadow a built-in command intent: the phrase
- *   is run through the real parser, and anything that already parses to
- *   a built-in intent is refused (e.g. "save" or "open file auth").
- * - Steps that need an argument (commit message, branch, file name, ...)
- *   must carry a non-empty one; steps that take none must not carry one.
- *
- * Persistence lives in VS Code settings (`blindCoders.macros`, see
- * package.json); commands.ts owns reading/writing that setting and this
- * module owns everything that can be decided from the data alone.
- */
+  * User-defined voice commands (macros) — pure TypeScript, no VS Code
+  * dependency, so it is unit-testable with plain node (see
+  * src/test/macros.test.ts).
+  *
+  * A macro is a spoken phrase plus a sequence of steps. Each step runs one
+  * EXISTING command — an extension command (blindCoders.*) or a safe
+  * built-in workbench command — optionally with fixed arguments. Macros
+  * never run arbitrary shell text, never eval anything, and never touch
+  * the network: the only free-text step is
+  * `workbench.action.terminal.sendSequence`, whose text is fixed when the
+  * macro is saved, exactly as the user taught it.
+  *
+  * Guardrails (enforced here, not just in the UI):
+  * - A macro is at most MAX_MACRO_STEPS steps.
+  * - Every step's command must be on the allowlist below; unknown commands
+  *   are refused, so a hand-edited settings.json cannot smuggle in a
+  *   command the extension never meant to expose.
+  * - A taught phrase must not shadow a built-in command intent: the phrase
+  *   is run through the real parser, and anything that already parses to
+  *   a built-in intent is refused (e.g. "save" or "open file auth").
+  * - Steps that need an argument (commit message, branch, file name, ...)
+  *   must carry a non-empty one; steps that take none must not carry one.
+  *
+  * Persistence lives in VS Code settings (`blindCoders.macros`, see
+  * package.json); commands.ts owns reading/writing that setting and this
+  * module owns everything that can be decided from the data alone.
+  */
 
 import { normalizeTranscript, parseVoiceCommand } from './parser';
 
@@ -63,13 +63,13 @@ interface AllowlistEntry {
 }
 
 /**
- * Every command a macro may run. Anything not on this list is refused,
- * even if it is typed into settings.json by hand.
- *
- * Session control (start/stop listening, translation, voice clone) and
- * the macro commands themselves are deliberately absent: a macro that
- * starts listening, or teaches another macro, would be a confusing loop.
- */
+  * Every command a macro may run. Anything not on this list is refused,
+  * even if it is typed into settings.json by hand.
+  *
+  * Session control (start/stop listening, translation, voice clone) and
+  * the macro commands themselves are deliberately absent: a macro that
+  * starts listening, or teaches another macro, would be a confusing loop.
+  */
 export const MACRO_COMMANDS: Record<string, AllowlistEntry> = {
   'blindCoders.gitCommit': {
     spokenNames: ['commit', 'git commit'],
@@ -242,11 +242,11 @@ export function normalizeMacroPhrase(phrase: string): string {
 }
 
 /**
- * Normalize a step's args to a plain object keyed by the command's single
- * argument name. A bare string is shorthand for that argument
- * (e.g. `{ command: "blindCoders.gitCommit", args: "fix bug" }`).
- * Returns undefined when the args cannot be understood.
- */
+  * Normalize a step's args to a plain object keyed by the command's single
+  * argument name. A bare string is shorthand for that argument
+  * (e.g. `{ command: "blindCoders.gitCommit", args: "fix bug" }`).
+  * Returns undefined when the args cannot be understood.
+  */
 export function normalizeActionArgs(
   command: string,
   args: MacroAction['args'],
@@ -339,10 +339,10 @@ export function validateMacro(macro: unknown): ValidationResult {
 }
 
 /**
- * Why a phrase cannot be taught, or undefined when it can. A phrase
- * collides when the real parser already understands it as a built-in
- * command — taught phrases must never shadow built-ins.
- */
+  * Why a phrase cannot be taught, or undefined when it can. A phrase
+  * collides when the real parser already understands it as a built-in
+  * command — taught phrases must never shadow built-ins.
+  */
 export function findMacroCollision(phrase: string): string | undefined {
   const normalized = normalizeMacroPhrase(phrase);
   if (!normalized) {
@@ -418,10 +418,10 @@ export type SpokenActionResult =
   | { kind: 'unknown' };
 
 /**
- * Turn one spoken step ("commit with message fix bug", "push", "open file
- * notes.md") into a macro action. Steps that need an argument the user
- * did not give yet come back as `needsArg` with the question to ask.
- */
+  * Turn one spoken step ("commit with message fix bug", "push", "open file
+  * notes.md") into a macro action. Steps that need an argument the user
+  * did not give yet come back as `needsArg` with the question to ask.
+  */
 export function parseSpokenAction(text: string): SpokenActionResult {
   const normalized = normalizeTranscript(text);
   if (!normalized) {
@@ -517,11 +517,11 @@ export function parseSpokenAction(text: string): SpokenActionResult {
 }
 
 /**
- * Turn a spoken step list ("commit with message fix bug then push",
- * "run tests and build") into macro actions. Steps are split on
- * "then" / "and" — inside a commit message, prefer "then" as the
- * separator, since "and" inside the message would split it.
- */
+  * Turn a spoken step list ("commit with message fix bug then push",
+  * "run tests and build") into macro actions. Steps are split on
+  * "then" / "and" — inside a commit message, prefer "then" as the
+  * separator, since "and" inside the message would split it.
+  */
 export function parseSpokenActions(
   text: string,
 ): { actions: MacroAction[] } | { error: string } {
@@ -549,12 +549,12 @@ export function parseSpokenActions(
 }
 
 /**
- * Guided teach flow ("teach me a command"): a small state machine driven
- * by one voice command at a time. It owns no VS Code API — the caller
- * supplies speech and persistence — so the same code runs live and in
- * tests. While a session is active, the caller routes every transcript
- * to `handle` instead of the parser.
- */
+  * Guided teach flow ("teach me a command"): a small state machine driven
+  * by one voice command at a time. It owns no VS Code API — the caller
+  * supplies speech and persistence — so the same code runs live and in
+  * tests. While a session is active, the caller routes every transcript
+  * to `handle` instead of the parser.
+  */
 export interface TeachCallbacks {
   speak: (text: string) => Promise<void>;
   getMacros: () => Macro[];

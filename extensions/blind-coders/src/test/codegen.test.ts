@@ -1,8 +1,8 @@
 /**
- * Codegen unit tests — plain node:test, no VS Code host, no API key, no mic.
- * Assert the generated code text EXACTLY, in both JavaScript and Python.
- * Run with: npm run test:unit   (after `npm run compile`)
- */
+  * Codegen unit tests — plain node:test, no VS Code host, no API key, no mic.
+  * Assert the generated code text EXACTLY, in both JavaScript and Python.
+  * Run with: npm run test:unit   (after `npm run compile`)
+  */
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

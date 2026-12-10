@@ -1,18 +1,18 @@
 /**
- * Microphone capture + speaker playback (Phase 1, real implementation).
- *
- * The VS Code extension host has no built-in microphone or speaker API, so:
- * - Capture: `node-record-lpcm16` spawns sox / arecord / rec and streams
- *   raw PCM. A chunker re-buffers the recorder's arbitrary-sized writes
- *   into the exact 80 ms frames Gradium expects (24 kHz, 16-bit mono,
- *   1920 samples = 3840 bytes).
- * - Playback: a small webview panel runs the Web Audio API and queues the
- *   48 kHz PCM chunks Gradium TTS/S2S returns, gaplessly.
- *
- * If no recorder binary is installed, capture fails gracefully with a clear
- * "install sox" message instead of crashing — the rest of the extension
- * (including the simulate-voice-command path) keeps working.
- */
+  * Microphone capture + speaker playback (Phase 1, real implementation).
+  *
+  * The VS Code extension host has no built-in microphone or speaker API, so:
+  * - Capture: `node-record-lpcm16` spawns sox / arecord / rec and streams
+  *   raw PCM. A chunker re-buffers the recorder's arbitrary-sized writes
+  *   into the exact 80 ms frames Gradium expects (24 kHz, 16-bit mono,
+  *   1920 samples = 3840 bytes).
+  * - Playback: a small webview panel runs the Web Audio API and queues the
+  *   48 kHz PCM chunks Gradium TTS/S2S returns, gaplessly.
+  *
+  * If no recorder binary is installed, capture fails gracefully with a clear
+  * "install sox" message instead of crashing — the rest of the extension
+  * (including the simulate-voice-command path) keeps working.
+  */
 
 import * as vscode from 'vscode';
 import { spawnSync } from 'child_process';
@@ -33,9 +33,9 @@ export const INPUT_FRAME_BYTES = INPUT_FRAME_SAMPLES * 2;
 export const OUTPUT_SAMPLE_RATE = 48000;
 
 /**
- * Re-buffer arbitrary PCM writes into fixed-size frames. Pure function —
- * unit-tested with a generated PCM fixture (no mic needed).
- */
+  * Re-buffer arbitrary PCM writes into fixed-size frames. Pure function —
+  * unit-tested with a generated PCM fixture (no mic needed).
+  */
 export function createPcmChunker(
   onChunk: (chunk: Uint8Array) => void,
   frameBytes: number = INPUT_FRAME_BYTES,
@@ -82,10 +82,10 @@ export function findRecorderBinary(): string | undefined {
 }
 
 /**
- * Start microphone capture. Calls `onChunk` with 24 kHz PCM frames.
- * `onError` gets a human-readable message when capture cannot start
- * (e.g. no recorder binary) or dies mid-stream.
- */
+  * Start microphone capture. Calls `onChunk` with 24 kHz PCM frames.
+  * `onError` gets a human-readable message when capture cannot start
+  * (e.g. no recorder binary) or dies mid-stream.
+  */
 export function startMicCapture(
   onChunk: (chunk: Uint8Array) => void,
   onError?: (message: string) => void,
@@ -183,12 +183,12 @@ function audioPanelHtml(): string {
 }
 
 /**
- * Speaker playback through a hidden-away webview panel. The panel is
- * created lazily on the first chunk and kept alive (retainContextWhenHidden)
- * so playback keeps working while the user is in the editor. The user can
- * leave it in the background; a dedicated Voice sidebar view is a
- * Phase 3 improvement.
- */
+  * Speaker playback through a hidden-away webview panel. The panel is
+  * created lazily on the first chunk and kept alive (retainContextWhenHidden)
+  * so playback keeps working while the user is in the editor. The user can
+  * leave it in the background; a dedicated Voice sidebar view is a
+  * Phase 3 improvement.
+  */
 export class AudioPlayer {
   private panel: vscode.WebviewPanel | undefined;
   private disposed = false;
@@ -225,10 +225,10 @@ export class AudioPlayer {
   }
 
   /**
-   * Play one earcon cue (see earcons.ts) through the same webview panel
-   * as speech. The tone is synthesized locally; no key, network or
-   * sound file is involved.
-   */
+    * Play one earcon cue (see earcons.ts) through the same webview panel
+    * as speech. The tone is synthesized locally; no key, network or
+    * sound file is involved.
+    */
   playEarcon(kind: EarconKind): void {
     this.play(earconPcm(kind));
   }

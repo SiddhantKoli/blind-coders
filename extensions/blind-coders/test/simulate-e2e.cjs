@@ -1,13 +1,13 @@
 /**
- * Scripted end-to-end check of the simulate-voice-command path.
- *
- * Loads the COMPILED extension code (run `npm run compile` first) with a
- * stubbed `vscode` module, then runs scripted phrases through the exact
- * parser + handler pipeline that live speech uses. No VS Code test host,
- * no mic, no API key needed.
- *
- * Run with: npm run test:e2e
- */
+  * Scripted end-to-end check of the simulate-voice-command path.
+  *
+  * Loads the COMPILED extension code (run `npm run compile` first) with a
+  * stubbed `vscode` module, then runs scripted phrases through the exact
+  * parser + handler pipeline that live speech uses. No VS Code test host,
+  * no mic, no API key needed.
+  *
+  * Run with: npm run test:e2e
+  */
 
 'use strict';
 

@@ -1,12 +1,12 @@
 /**
- * Voice command parser — pure TypeScript, no VS Code dependency.
- *
- * Turns a transcript ("open file auth", "go to line forty two") into a
- * typed Intent that commands.ts can execute. Because this module never
- * imports 'vscode', it is unit-testable with plain node (see
- * src/test/parser.test.ts) and reusable by the simulate-voice-command
- * path, which runs the exact same code as live speech.
- */
+  * Voice command parser — pure TypeScript, no VS Code dependency.
+  *
+  * Turns a transcript ("open file auth", "go to line forty two") into a
+  * typed Intent that commands.ts can execute. Because this module never
+  * imports 'vscode', it is unit-testable with plain node (see
+  * src/test/parser.test.ts) and reusable by the simulate-voice-command
+  * path, which runs the exact same code as live speech.
+  */
 
 export type Intent =
   | { type: 'openFile'; name: string }
@@ -93,20 +93,20 @@ export type Intent =
   | { type: 'unknown'; raw: string };
 
 /**
- * Minimal shape of a user-taught macro, kept here so the parser never
- * imports the macro module (which imports the parser for collision
- * checks — importing back would be a cycle).
- */
+  * Minimal shape of a user-taught macro, kept here so the parser never
+  * imports the macro module (which imports the parser for collision
+  * checks — importing back would be a cycle).
+  */
 export interface MacroLike {
   phrase: string;
 }
 
 /**
- * Spoken language names (and ISO codes) -> ISO 639-1 codes, for
- * "translate to <language>". Only languages Gradium documents support are
- * listed; an unknown name resolves to undefined and the caller falls back
- * to the configured default target language.
- */
+  * Spoken language names (and ISO codes) -> ISO 639-1 codes, for
+  * "translate to <language>". Only languages Gradium documents support are
+  * listed; an unknown name resolves to undefined and the caller falls back
+  * to the configured default target language.
+  */
 export const LANGUAGE_NAMES: Record<string, string> = {
   hindi: 'hi',
   english: 'en',
@@ -152,15 +152,15 @@ export function resolveLanguageName(name: string): string | undefined {
 }
 
 /**
- * Hindi command words — exact Hindi phrase -> existing intent.
- *
- * Command words only, not translation: a Hindi speaker says "सहेजो" and
- * the editor saves, the same as English "save". Translation pairs
- * (Hindi speech -> English speech) live separately in gradium.ts.
- * Both common spellings are listed where they differ (फ़ाइल/फाइल,
- * पाँच/पांच); parameterized commands (open a file by name, go to a line)
- * are regexes in parseVoiceCommand below, not entries here.
- */
+  * Hindi command words — exact Hindi phrase -> existing intent.
+  *
+  * Command words only, not translation: a Hindi speaker says "सहेजो" and
+  * the editor saves, the same as English "save". Translation pairs
+  * (Hindi speech -> English speech) live separately in gradium.ts.
+  * Both common spellings are listed where they differ (फ़ाइल/फाइल,
+  * पाँच/पांच); parameterized commands (open a file by name, go to a line)
+  * are regexes in parseVoiceCommand below, not entries here.
+  */
 export const HINDI_COMMANDS: Record<string, Intent> = {
   // Save / run / stop / close
   सहेजो: { type: 'save' },
@@ -238,13 +238,13 @@ const DEVANAGARI_DIGITS: Record<string, string> = {
 };
 
 /**
- * Hindi number words -> values. Covers 1-19, the tens, and every
- * compound 21-99 (e.g. बयालीस = 42, इक्यावन = 51, निन्यानवे = 99),
- * plus common spelling variants (पांच/पाँच, छह/छः). Compounds are
- * single words with their full value, so the same accumulation loop
- * as English works: "एक सौ तेईस" is 1, then सौ multiplies to 100,
- * then तेईस adds 23.
- */
+  * Hindi number words -> values. Covers 1-19, the tens, and every
+  * compound 21-99 (e.g. बयालीस = 42, इक्यावन = 51, निन्यानवे = 99),
+  * plus common spelling variants (पांच/पाँच, छह/छः). Compounds are
+  * single words with their full value, so the same accumulation loop
+  * as English works: "एक सौ तेईस" is 1, then सौ multiplies to 100,
+  * then तेईस adds 23.
+  */
 const HINDI_NUMBERS: Record<string, number> = {
   एक: 1, दो: 2, तीन: 3, चार: 4, पाँच: 5, पांच: 5, छह: 6, छः: 6,
   सात: 7, आठ: 8, नौ: 9, दस: 10, ग्यारह: 11, बारह: 12, तेरह: 13,
@@ -268,10 +268,10 @@ const HINDI_NUMBERS: Record<string, number> = {
 };
 
 /**
- * Parse a number written as digits ("42", "४२") or words ("forty two",
- * "one hundred and twenty three", "two thousand and five", "बयालीस",
- * "एक सौ तेईस"). Returns undefined when the text is not a number.
- */
+  * Parse a number written as digits ("42", "४२") or words ("forty two",
+  * "one hundred and twenty three", "two thousand and five", "बयालीस",
+  * "एक सौ तेईस"). Returns undefined when the text is not a number.
+  */
 export function parseNumber(text: string): number | undefined {
   const trimmed = text
     .trim()
@@ -314,10 +314,10 @@ export function parseNumber(text: string): number | undefined {
 }
 
 /**
- * Render one side of a spoken breakpoint condition as a debug-adapter
- * expression: number words become digits ("ten" -> 10), quoted strings
- * stay quoted, anything else is kept verbatim as an identifier.
- */
+  * Render one side of a spoken breakpoint condition as a debug-adapter
+  * expression: number words become digits ("ten" -> 10), quoted strings
+  * stay quoted, anything else is kept verbatim as an identifier.
+  */
 function renderConditionValue(raw: string): string {
   const value = raw.trim().replace(/[.,]+$/, '');
   if (!value) {
@@ -331,16 +331,16 @@ function renderConditionValue(raw: string): string {
 }
 
 /**
- * Parse a spoken breakpoint condition ("count is over 10", "x equals y",
- * "done") into a debug-adapter expression ("count > 10", "x === y",
- * "done"). Returns undefined only for an empty condition.
- *
- * Deliberately small: one comparison between a name and a value, or a
- * bare truthy expression. Anything it cannot recognise is returned
- * verbatim, so the debug adapter — not the parser — is the judge of
- * whether the expression is valid, and the spoken confirmation always
- * says exactly what condition was set.
- */
+  * Parse a spoken breakpoint condition ("count is over 10", "x equals y",
+  * "done") into a debug-adapter expression ("count > 10", "x === y",
+  * "done"). Returns undefined only for an empty condition.
+  *
+  * Deliberately small: one comparison between a name and a value, or a
+  * bare truthy expression. Anything it cannot recognise is returned
+  * verbatim, so the debug adapter — not the parser — is the judge of
+  * whether the expression is valid, and the spoken confirmation always
+  * says exactly what condition was set.
+  */
 export function parseCondition(text: string): string | undefined {
   const condition = text.trim().toLowerCase();
   if (!condition) {
@@ -391,13 +391,13 @@ export function normalizeTranscript(input: string): string {
 }
 
 /**
- * Does this (normalized) transcript look like a natural-language code
- * request? These patterns mirror the generators in codegen.ts. They are
- * deliberately anchored on code verbs ("make a function", "log",
- * "return") so ordinary dictation and the other command families never
- * match — e.g. "type const x equals 5" stays dictation, and "go to
- * class user" stays a symbol jump.
- */
+  * Does this (normalized) transcript look like a natural-language code
+  * request? These patterns mirror the generators in codegen.ts. They are
+  * deliberately anchored on code verbs ("make a function", "log",
+  * "return") so ordinary dictation and the other command families never
+  * match — e.g. "type const x equals 5" stays dictation, and "go to
+  * class user" stays a symbol jump.
+  */
 export function isCodeGenRequest(text: string): boolean {
   return (
     /^(?:make|create|add|write|define)?\s*(?:a\s+)?function\s+(?:called\s+|named\s+)?.+/.test(
@@ -425,9 +425,9 @@ export function isCodeGenRequest(text: string): boolean {
 }
 
 /** Parse one (already transcribed) voice command into an Intent.
- * `macros` are the user's taught phrases; a transcript that matches one
- * runs it — but only after every built-in intent has had its chance, so
- * a taught phrase can never shadow a built-in command. */
+  * `macros` are the user's taught phrases; a transcript that matches one
+  * runs it — but only after every built-in intent has had its chance, so
+  * a taught phrase can never shadow a built-in command. */
 export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Intent {
   const raw = input.trim();
   const text = normalizeTranscript(raw);

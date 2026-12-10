@@ -1,18 +1,18 @@
 /**
- * Voice sidebar view — a real sidebar webview (activity bar) showing the
- * live voice state: listening/translating status, the current transcript
- * (partial + final), the active translation pair, and the last 10 commands
- * with their results.
- *
- * This replaces the background audio panel for status display: the audio
- * panel (audio.ts AudioPlayer) still owns speaker playback, but everything
- * the user needs to *see* about the voice session lives here, in one
- * place, with an aria-live transcript region for screen readers.
- *
- * Keyless behaviour: with no API key the view shows a "no API key" state
- * and explains where to set one. The view still renders and still records
- * simulated commands, so it is useful (and testable) without a key.
- */
+  * Voice sidebar view — a real sidebar webview (activity bar) showing the
+  * live voice state: listening/translating status, the current transcript
+  * (partial + final), the active translation pair, and the last 10 commands
+  * with their results.
+  *
+  * This replaces the background audio panel for status display: the audio
+  * panel (audio.ts AudioPlayer) still owns speaker playback, but everything
+  * the user needs to *see* about the voice session lives here, in one
+  * place, with an aria-live transcript region for screen readers.
+  *
+  * Keyless behaviour: with no API key the view shows a "no API key" state
+  * and explains where to set one. The view still renders and still records
+  * simulated commands, so it is useful (and testable) without a key.
+  */
 
 import * as vscode from 'vscode';
 
@@ -182,11 +182,11 @@ function sidebarHtml(): string {
 }
 
 /**
- * Owns the Voice sidebar view. extension.ts calls the set/add methods
- * on every state change; this class pushes the whole state to the webview
- * whenever it changes. Safe to call before the view is visible — state is
- * kept and sent when the view resolves.
- */
+  * Owns the Voice sidebar view. extension.ts calls the set/add methods
+  * on every state change; this class pushes the whole state to the webview
+  * whenever it changes. Safe to call before the view is visible — state is
+  * kept and sent when the view resolves.
+  */
 export class VoiceSidebarProvider implements vscode.WebviewViewProvider {
   public static readonly viewId = 'blindCoders.voiceView';
 

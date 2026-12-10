@@ -1,7 +1,7 @@
 /**
- * VS Code extension-host test runner.
- * Run with: npm run test:vscode   (downloads a test VS Code build on first run)
- */
+  * VS Code extension-host test runner.
+  * Run with: npm run test:vscode   (downloads a test VS Code build on first run)
+  */
 
 import * as path from 'path';
 import { runTests } from '@vscode/test-electron';

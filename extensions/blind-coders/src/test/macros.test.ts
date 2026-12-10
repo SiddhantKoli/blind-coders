@@ -1,7 +1,7 @@
 /**
- * Macro unit tests — plain node:test, no VS Code host, no API key, no mic.
- * Run with: npm run test:unit   (after `npm run compile`)
- */
+  * Macro unit tests — plain node:test, no VS Code host, no API key, no mic.
+  * Run with: npm run test:unit   (after `npm run compile`)
+  */
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

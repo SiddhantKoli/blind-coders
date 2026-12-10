@@ -71,19 +71,19 @@ Built on branch `voice-mvp` (pushed):
 Known Phase 1 limits:
 
 - Push-to-talk is a toggle, not hold-to-talk: VS Code keybindings can't
-  express key-down/key-up, so `Ctrl+Alt+Space` starts and stops listening.
-  The P2 VAD silence auto-stop (above) is the closest achievable
-  equivalent; true hold-to-talk would need a native key hook and is out
-  of scope.
+   express key-down/key-up, so `Ctrl+Alt+Space` starts and stops listening.
+   The P2 VAD silence auto-stop (above) is the closest achievable
+   equivalent; true hold-to-talk would need a native key hook and is out
+   of scope.
 - The audio panel is a WebviewPanel (opens once, sits in the background)
-  for speaker playback only; status display moved to the Voice sidebar
-  view (P2).
+   for speaker playback only; status display moved to the Voice sidebar
+   view (P2).
 - "Run" falls back to `node`/`python <file>` in the terminal when the
-  workspace has no run task; terminal output is now read aloud (P2
-  terminal stream, below) but the live capture path has not been
-  checked against a real terminal session yet.
+   workspace has no run task; terminal output is now read aloud (P2
+   terminal stream, below) but the live capture path has not been
+   checked against a real terminal session yet.
 - Read-file now reads in ~40-line chunks with "continue reading"
-  (P2 terminal stream); the old 100-line cap is gone.
+   (P2 terminal stream); the old 100-line cap is gone.
 
 ## P0 — Terminal read-aloud + chunked file reading (branch `p2-terminal`)
 
@@ -153,24 +153,24 @@ Built on branch `p2-codegen`, merged into `phase-2`:
 ## Known P2 limits (not yet verified live)
 
 - VAD auto-stop, the sidebar in a running editor, translation pairs, and
-  the S2S session itself have not been tested against the live Gradium
-  service — they need the API key.
+   the S2S session itself have not been tested against the live Gradium
+   service — they need the API key.
 - Voice clone is verified only up to the SDK call (key check, file pick,
-  validation, settings write are tested with stubs). The real
-  `voiceCreate` round-trip needs a Gradium API key AND a ~10 s voice
-  sample from Siddhant; neither exists in this repo.
+   validation, settings write are tested with stubs). The real
+   `voiceCreate` round-trip needs a Gradium API key AND a ~10 s voice
+   sample from Siddhant; neither exists in this repo.
 - Translation-pair language support is whatever the Gradium server
-  accepts; the 30-name map in the parser is a convenience, not a
-  guarantee a given pair works live.
+   accepts; the 30-name map in the parser is a convenience, not a
+   guarantee a given pair works live.
 - **Offline on-device TTS (P2 #10) — no shippable fallback.** The
-  research was folded into the winbuild stream's scope and produced no
-  offline TTS: there is no on-device synthesis in the extension, and
-  readback still requires Gradium TTS (network + API key). If the key
-  or network is missing, spoken confirmations fall back to visible
-  messages only. UPDATE 2026-12-10: the Phase 3 stream `p3-offline`
-  built a real offline fallback (OS TTS + local whisper STT) — see
-  "Offline voice fallback" below. The fallback is automatic when
-  Gradium is unavailable; the Gradium path itself is untouched.
+   research was folded into the winbuild stream's scope and produced no
+   offline TTS: there is no on-device synthesis in the extension, and
+   readback still requires Gradium TTS (network + API key). If the key
+   or network is missing, spoken confirmations fall back to visible
+   messages only. UPDATE 2026-12-10: the Phase 3 stream `p3-offline`
+   built a real offline fallback (OS TTS + local whisper STT) — see
+   "Offline voice fallback" below. The fallback is automatic when
+   Gradium is unavailable; the Gradium path itself is untouched.
 
 ## Phase 2 — Gradium speech-to-speech
 
@@ -229,87 +229,87 @@ tried first everywhere and is untouched.
 ### What is built (branch `p3-offline`, not pushed)
 
 - **TTS readback** — OS speech, automatic when Gradium TTS fails or
-  there is no key: Linux `espeak-ng` (writes a wav, decoded + resampled
-  to 48 kHz and played through the existing webview audio panel),
-  Windows SAPI via PowerShell (same wav path), macOS `say` (straight to
-  the speakers). `blindCoders.offlineFallback` (default true) gates it.
+   there is no key: Linux `espeak-ng` (writes a wav, decoded + resampled
+   to 48 kHz and played through the existing webview audio panel),
+   Windows SAPI via PowerShell (same wav path), macOS `say` (straight to
+   the speakers). `blindCoders.offlineFallback` (default true) gates it.
 - **STT commands** — prebuilt `whisper.cpp` binary + `ggml-tiny.bin`
-  model, downloaded once into extension global storage by
-  `Blind Coders: Check Offline Voice` (~85 MB: 10 MB binary + 74 MB
-  model) and then spawned per utterance. With no key and the model
-  present, push-to-talk records the mic, transcribes locally on stop,
-  and dispatches through the normal parser + handlers.
+   model, downloaded once into extension global storage by
+   `Blind Coders: Check Offline Voice` (~85 MB: 10 MB binary + 74 MB
+   model) and then spawned per utterance. With no key and the model
+   present, push-to-talk records the mic, transcribes locally on stop,
+   and dispatches through the normal parser + handlers.
 - **Status/diagnostics** — `Blind Coders: Check Offline Voice` reports
-  TTS/STT state (spoken as well as shown) and offers the download;
-  status bar / sidebar show an `offline` state when there is no key but
-  OS TTS is available.
+   TTS/STT state (spoken as well as shown) and offers the download;
+   status bar / sidebar show an `offline` state when there is no key but
+   OS TTS is available.
 - Tests: 15 new unit tests (`src/test/offlineVoice.test.ts`), 3 new e2e
-  checks including a real espeak-ng speak through the compiled code.
+   checks including a real espeak-ng speak through the compiled code.
 
 ### Proof (measured on this VM 2026-12-10, all with real binaries)
 
 - TTS: espeak-ng 1.51 synthesised "Opened readme. Line forty two." to
-  a real 2.85 s / 22050 Hz wav in 23 ms; the compiled extension code
-  plays it back as >1 s of 48 kHz PCM (e2e check).
+   a real 2.85 s / 22050 Hz wav in 23 ms; the compiled extension code
+   plays it back as >1 s of 48 kHz PCM (e2e check).
 - STT: whisper.cpp `b5907` prebuilt `whisper-cli` + `ggml-tiny.bin`
-  (74 MB) transcribed espeak-generated clips: "go to line forty two"
-  -> "go to line 42." -> parser intent `{type: "goToLine", line: 42}`,
-  "open file readme" -> "open file read me.", in 1.2-2.6 s wall per
-  utterance (model load included) at ~174 MB peak RSS on an idle
-  machine. One miss: "read the errors" -> "read the address." (tiny
-  model + robotic test voice). 24 kHz mic-format wav is accepted
-  (whisper-cli resamples); silence yields `[BLANK_AUDIO]` (filtered).
+   (74 MB) transcribed espeak-generated clips: "go to line forty two"
+   -> "go to line 42." -> parser intent `{type: "goToLine", line: 42}`,
+   "open file readme" -> "open file read me.", in 1.2-2.6 s wall per
+   utterance (model load included) at ~174 MB peak RSS on an idle
+   machine. One miss: "read the errors" -> "read the address." (tiny
+   model + robotic test voice). 24 kHz mic-format wav is accepted
+   (whisper-cli resamples); silence yields `[BLANK_AUDIO]` (filtered).
 - First-use setup: `ensureStt()` downloaded + extracted both files in
-  33-40 s on this VM and the pruned install (binary + libs + model,
-  ~98 MB on disk) transcribes correctly.
+   33-40 s on this VM and the pruned install (binary + libs + model,
+   ~98 MB on disk) transcribes correctly.
 - No model binary or node_modules is committed; test models/binaries
-  lived in /tmp only.
+   lived in /tmp only.
 
 ### Avenues tried, with exact blockers
 
 - **Vosk (npm `vosk`) — BLOCKED.** Install fails: it depends on
-  `ffi-napi`, which must compile from source with node-gyp and fails
-  against Node 24 headers (`napi_add_finalizer` signature error).
-  Even if it compiled here it would be the wrong ABI for the Electron
-  extension host. Dead end for a shippable extension — do not retry
-  without prebuilt Electron-ABI bindings.
+   `ffi-napi`, which must compile from source with node-gyp and fails
+   against Node 24 headers (`napi_add_finalizer` signature error).
+   Even if it compiled here it would be the wrong ABI for the Electron
+   extension host. Dead end for a shippable extension — do not retry
+   without prebuilt Electron-ABI bindings.
 - **transformers.js / onnxruntime-node Whisper — NOT TRIED, blocked on
-  the same grounds.** onnxruntime-node is a native module; shipping it
-  in an extension host needs Electron-ABI prebuilds. The subprocess
-  path made it unnecessary.
+   the same grounds.** onnxruntime-node is a native module; shipping it
+   in an extension host needs Electron-ABI prebuilds. The subprocess
+   path made it unnecessary.
 - **Windows SAPI / macOS `say` — CODE-COMPLETE, NOT LIVE-TESTED.**
-  The code paths exist (SAPI wav via PowerShell, `say` direct) but
-  this Linux VM cannot run them. Needs a smoke test on real Windows /
-  macOS before claiming them. The Linux leg is the proven one.
+   The code paths exist (SAPI wav via PowerShell, `say` direct) but
+   this Linux VM cannot run them. Needs a smoke test on real Windows /
+   macOS before claiming them. The Linux leg is the proven one.
 - **macOS whisper binary — NO UPSTREAM PREBUILD.** The `b5907`
-  release ships Linux x64/arm64 and Windows x64/cpu tarballs/zips but
-  no macOS binary (only an iOS xcframework). Offline STT reports
-  "unsupported" on macOS until someone builds whisper.cpp for macOS
-  or vendors a binary.
+   release ships Linux x64/arm64 and Windows x64/cpu tarballs/zips but
+   no macOS binary (only an iOS xcframework). Offline STT reports
+   "unsupported" on macOS until someone builds whisper.cpp for macOS
+   or vendors a binary.
 
 ### Honest limits (do not oversell)
 
 - Test audio is synthetic espeak speech, not human speech. English
-  command accuracy on real voices is unproven here (likely better
-  than on the robotic test voice, but unproven); Hindi is weak with
-  the tiny model ("readme file kholo" -> "Reedme file.co") — English
-  commands are the reliable case, Hindi needs the base model
-  (142 MB) or a real-voice test before any claim.
+   command accuracy on real voices is unproven here (likely better
+   than on the robotic test voice, but unproven); Hindi is weak with
+   the tiny model ("readme file kholo" -> "Reedme file.co") — English
+   commands are the reliable case, Hindi needs the base model
+   (142 MB) or a real-voice test before any claim.
 - Latency is ~2-3 s *after the user stops speaking* (record-then-
-  transcribe, no streaming, no server VAD, no silence auto-stop
-  offline). Fine for discrete commands, not a conversation.
+   transcribe, no streaming, no server VAD, no silence auto-stop
+   offline). Fine for discrete commands, not a conversation.
 - Translation (S2S) has no offline equivalent and stays Gradium-only.
 - Windows installer story is unchanged: this fallback ships inside
-  the extension, but the .msi still needs the first Actions run.
+   the extension, but the .msi still needs the first Actions run.
 
 ### What would unblock the remaining gaps
 
 - A real Windows smoke test (SAPI readback + whisper STT + download)
-  and a macOS one (`say` + a macOS whisper build).
+   and a macOS one (`say` + a macOS whisper build).
 - A ~10 s real human voice sample (English + Hindi) run through the
-  tiny model, and a base-model comparison for Hindi.
+   tiny model, and a base-model comparison for Hindi.
 - `whisper-server` (persistent process) instead of per-utterance
-  `whisper-cli` if the ~1.5 s model-load cost ever matters.
+   `whisper-cli` if the ~1.5 s model-load cost ever matters.
 
 ## Phase 3 — Full voice loop
 
@@ -328,33 +328,33 @@ tried first everywhere and is untouched.
       plainly when it has no entry instead of guessing. 4 new commands,
       1:1 parser match, unit 69 / e2e 40 passing.
 - Dictate code (STT → insert at cursor), voice-driven editing
-  ("replace line 12 with…", "delete the function").
+   ("replace line 12 with…", "delete the function").
 - Voice navigation of symbols, files, search results and the terminal.
 - Screen-reader-friendly status: everything spoken is also written to the
-  Blind Coders output channel and status bar.
+   Blind Coders output channel and status bar.
 - Always-listening mode (opt-in) alongside push-to-talk.
 
 ### Spoken AI explanations with Muse
 
 - Run **Blind Coders: Set Muse API Key** from the Command Palette and enter
-  your Meta Model API key in the masked field. VS Code SecretStorage holds
-  the key. **Blind Coders: Clear Muse API Key** removes it.
+   your Meta Model API key in the masked field. VS Code SecretStorage holds
+   the key. **Blind Coders: Clear Muse API Key** removes it.
 - Say **explain with Muse** to hear a short explanation of the selection
-  or the function at the cursor. With no selection, function detection
-  depends on the language's document symbol provider. Say **ask Muse about
-  this error** to hear an explanation and a suggested fix for the diagnostic
-  on the current line, or the first diagnostic in the file.
+   or the function at the cursor. With no selection, function detection
+   depends on the language's document symbol provider. Say **ask Muse about
+   this error** to hear an explanation and a suggested fix for the diagnostic
+   on the current line, or the first diagnostic in the file.
 - These commands send up to 4,000 characters of code and up to 1,000
-  characters of diagnostic text to the configured Meta Model API endpoint.
-  Diagnostic context covers up to five lines on each side of the diagnostic's
-  start line. Muse reports when it sends a shortened code excerpt. Requests
-  time out after 30 seconds. Explanations and proposed fixes are read aloud.
+   characters of diagnostic text to the configured Meta Model API endpoint.
+   Diagnostic context covers up to five lines on each side of the diagnostic's
+   start line. Muse reports when it sends a shortened code excerpt. Requests
+   time out after 30 seconds. Explanations and proposed fixes are read aloud.
 - The defaults are `blindCoders.museModel` = `muse-spark-1.3` and
-  `blindCoders.museBaseUrl` = `https://api.meta.ai/v1`. The base URL is a
-  user setting, and Muse sends the key and excerpt to that HTTPS endpoint.
-  Without a key, both commands say that Muse needs one and read the existing
-  local explanation. A live request and audible readback still need a real
-  Meta Model API key for end-to-end verification.
+   `blindCoders.museBaseUrl` = `https://api.meta.ai/v1`. The base URL is a
+   user setting, and Muse sends the key and excerpt to that HTTPS endpoint.
+   Without a key, both commands say that Muse needs one and read the existing
+   local explanation. A live request and audible readback still need a real
+   Meta Model API key for end-to-end verification.
 
 ### Review by voice (built on branch `p3-review`, 2026-12-10)
 
@@ -387,28 +387,28 @@ tried first everywhere and is untouched.
       What works today with no auth (all verified against public repos):
       - `git ls-remote <repo> 'refs/pull/*/head'` lists PR head refs.
       - `git fetch <repo> pull/<N>/head` fetches a public PR's head
-        commit — the PR's changes can then be reviewed locally with the
-        diff-review flow above (`git diff <base>...FETCH_HEAD`).
+         commit — the PR's changes can then be reviewed locally with the
+         diff-review flow above (`git diff <base>...FETCH_HEAD`).
       - Unauthenticated GitHub REST reads of public PR metadata
-        (`GET /repos/{owner}/{repo}/pulls`) return 200, but at the
-        unauthenticated rate limit of 60 requests/hour — too fragile to
-        build a review flow on, and it gives metadata only, not a
-        reviewable diff or a way to comment/approve.
+         (`GET /repos/{owner}/{repo}/pulls`) return 200, but at the
+         unauthenticated rate limit of 60 requests/hour — too fragile to
+         build a review flow on, and it gives metadata only, not a
+         reviewable diff or a way to comment/approve.
 
       What a real PR review feature needs (none of it exists yet):
       - A GitHub token — via `gh auth login` (`gh` CLI is installed at
-        `/usr/bin/gh` but is not logged in, verified 2026-12-10), or via
-        VS Code's built-in GitHub auth (`vscode.authentication` provider
-        `github`, which asks the user to sign in once and hands the
-        extension a session token), or a `blindCoders.githubToken`
-        setting. No token value may ever be hard-coded or committed.
+         `/usr/bin/gh` but is not logged in, verified 2026-12-10), or via
+         VS Code's built-in GitHub auth (`vscode.authentication` provider
+         `github`, which asks the user to sign in once and hands the
+         extension a session token), or a `blindCoders.githubToken`
+         setting. No token value may ever be hard-coded or committed.
       - With a token: REST `GET /repos/{owner}/{repo}/pulls/{N}` +
-        `/pulls/{N}/files` for the diff, `/pulls/{N}/reviews` for
-        reviews, `POST /pulls/{N}/reviews` to approve/request changes,
-        and `POST /pulls/{N}/comments` for line comments.
+         `/pulls/{N}/files` for the diff, `/pulls/{N}/reviews` for
+         reviews, `POST /pulls/{N}/reviews` to approve/request changes,
+         and `POST /pulls/{N}/comments` for line comments.
       - Private repos need auth for everything, including the git fetch
-        above. Do not implement PR review until one of the token paths
-        is chosen and the user has authorised it.
+         above. Do not implement PR review until one of the token paths
+         is chosen and the user has authorised it.
 ### Phase 3 — Access stream (branch `p3-access`, 2026-12-10, not pushed yet)
 
 Voice display control, audio cues, Hindi command words and braille
@@ -466,20 +466,20 @@ simulate-path end-to-end check passes 40/40. 36 commands registered,
 ### Phase 3 integration (branch `phase-3`, 2026-12-10, not pushed yet)
 
 - Six streams (`p3-understand`, `p3-edit`, `p3-review`, `p3-access`,
-  `p3-custom`, `p3-offline`) built in parallel on separate worktrees and
-  merged into `phase-3`: 54 stream commits + 5 merge commits, head
-  `2868cc2`. All streams built directly (Codex not used — no crashes to
-  report). 14 merge conflicts, all resolved keeping both sides; two
-  real fixes during integration: a missing `/**` opener on the macros
-  doc comment in `commands.ts`, and two command entries in
-  `package.json` that lost their opening `{` in the merge.
+   `p3-custom`, `p3-offline`) built in parallel on separate worktrees and
+   merged into `phase-3`: 54 stream commits + 5 merge commits, head
+   `2868cc2`. All streams built directly (Codex not used — no crashes to
+   report). 14 merge conflicts, all resolved keeping both sides; two
+   real fixes during integration: a missing `/**` opener on the macros
+   doc comment in `commands.ts`, and two command entries in
+   `package.json` that lost their opening `{` in the merge.
 - Verification (integrator, in `extensions/blind-coders`): `npx tsc
-  --noEmit` clean; `npm run verify` exit 0 — unit **137 pass / 0
-  fail**, e2e **69 pass / 0 fail**; **68 commands** in `package.json`
-  = 68 registered in `extension.ts` (1:1 exact). Clean tree.
+   --noEmit` clean; `npm run verify` exit 0 — unit **137 pass / 0
+   fail**, e2e **69 pass / 0 fail**; **68 commands** in `package.json`
+   = 68 registered in `extension.ts` (1:1 exact). Clean tree.
 - Still needs: live mic/STT/TTS tests with the Gradium key, a real
-  Windows/macOS smoke test (offline SAPI/`say` paths untested there),
-  and the evening batch push.
+   Windows/macOS smoke test (offline SAPI/`say` paths untested there),
+   and the evening batch push.
 
 ## Phase 4 — VSCodium distribution
 
@@ -509,11 +509,11 @@ simulate-path end-to-end check passes 40/40. 36 commands registered,
 ## Open questions
 
 - Exact S2S use: which translation pair first (e.g. Hindi → English)?
-  Decided for P2 UX: default pair is Hindi → English, changeable per
-  session by saying "translate to <language>".
+   Decided for P2 UX: default pair is Hindi → English, changeable per
+   session by saying "translate to <language>".
 - Target language / voice defaults.
 - Push-to-talk vs always-listening as the default mode.
 - Mic capture approach if `node-record-lpcm16` proves too laggy.
 - Which screen-reader behaviours to prioritise first (NVDA? VoiceOver?
-  Orca?) — blind users already use these; Blind Coders should complement,
-  not replace, them.
+   Orca?) — blind users already use these; Blind Coders should complement,
+   not replace, them.

@@ -1,30 +1,30 @@
 /**
- * Braille display output (Phase 3, access stream).
- *
- * Honest limit, researched first: there is NO VS Code extension API
- * that drives a refreshable braille display. Braille displays are
- * driven by the operating system's screen reader — NVDA, JAWS or
- * VoiceOver on Windows/macOS, BRLTTY/Orca on Linux — which reads the
- * text VS Code exposes through its accessibility tree. An extension
- * cannot send dot patterns to the hardware, and this module does not
- * pretend to.
- *
- * What an extension CAN genuinely do, and what this module does:
- * 1. Produce clean, structured plain text — numbered lines, no ANSI
- *    codes, no box-drawing, no decoration — in a plain-text document
- *    the screen reader can route to the braille display line by line.
- *    (VS Code's own "accessible view" does the same thing for the same
- *    reason: plain text is what reads well on a braille display.)
- * 2. Turn on `editor.accessibilitySupport` ("turn on screen reader
- *    mode", in display.ts), which populates the accessibility tree
- *    the screen reader reads from.
- *
- * "Read for braille" copies the current selection — or the current
- * line when nothing is selected — into a new untitled plain-text
- * document, formatted as `name — lines A to B of N` followed by
- * `line: text` rows, tabs expanded and trailing whitespace trimmed
- * (braille cells are precious; trailing spaces waste them).
- */
+  * Braille display output (Phase 3, access stream).
+  *
+  * Honest limit, researched first: there is NO VS Code extension API
+  * that drives a refreshable braille display. Braille displays are
+  * driven by the operating system's screen reader — NVDA, JAWS or
+  * VoiceOver on Windows/macOS, BRLTTY/Orca on Linux — which reads the
+  * text VS Code exposes through its accessibility tree. An extension
+  * cannot send dot patterns to the hardware, and this module does not
+  * pretend to.
+  *
+  * What an extension CAN genuinely do, and what this module does:
+  * 1. Produce clean, structured plain text — numbered lines, no ANSI
+  *    codes, no box-drawing, no decoration — in a plain-text document
+  *    the screen reader can route to the braille display line by line.
+  *    (VS Code's own "accessible view" does the same thing for the same
+  *    reason: plain text is what reads well on a braille display.)
+  * 2. Turn on `editor.accessibilitySupport` ("turn on screen reader
+  *    mode", in display.ts), which populates the accessibility tree
+  *    the screen reader reads from.
+  *
+  * "Read for braille" copies the current selection — or the current
+  * line when nothing is selected — into a new untitled plain-text
+  * document, formatted as `name — lines A to B of N` followed by
+  * `line: text` rows, tabs expanded and trailing whitespace trimmed
+  * (braille cells are precious; trailing spaces waste them).
+  */
 
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
@@ -36,9 +36,9 @@ export interface BrailleLine {
 }
 
 /**
- * Format lines as clean structured plain text for a screen reader /
- * braille display. Pure function — unit-testable without VS Code.
- */
+  * Format lines as clean structured plain text for a screen reader /
+  * braille display. Pure function — unit-testable without VS Code.
+  */
 export function formatForBraille(
   fileName: string,
   lines: BrailleLine[],
@@ -58,11 +58,11 @@ export function formatForBraille(
 }
 
 /**
- * Copy the selection (or the current line) into a new plain-text
- * document formatted for braille, and confirm aloud how many lines
- * it holds. The document is untitled: the user reads it through
- * their screen reader, which sends it to the braille display.
- */
+  * Copy the selection (or the current line) into a new plain-text
+  * document formatted for braille, and confirm aloud how many lines
+  * it holds. The document is untitled: the user reads it through
+  * their screen reader, which sends it to the braille display.
+  */
 export async function readForBraille(speak: SpeakFn): Promise<void> {
   const editor = vscode.window.activeTextEditor;
   if (!editor) {

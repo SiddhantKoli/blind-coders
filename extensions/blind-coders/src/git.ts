@@ -1,17 +1,17 @@
 /**
- * Git by voice — handlers for the git intents (git.ts).
- *
- * Prefers the built-in git extension API (vscode.git, getAPI(1)):
- * repositories, status, stage, commit, push and checkout. When the API
- * is unavailable (extension not installed / not activated / no repo),
- * falls back to running `git` via child_process in the workspace folder.
- * If neither works, the handler says so clearly — it never crashes and
- * never runs a destructive command it did not mean to.
- *
- * Checkout only switches to a branch that already exists; it never
- * creates one. Commit stages everything first, as the voice command
- * promises ("commit this"). No Gradium key is involved here.
- */
+  * Git by voice — handlers for the git intents (git.ts).
+  *
+  * Prefers the built-in git extension API (vscode.git, getAPI(1)):
+  * repositories, status, stage, commit, push and checkout. When the API
+  * is unavailable (extension not installed / not activated / no repo),
+  * falls back to running `git` via child_process in the workspace folder.
+  * If neither works, the handler says so clearly — it never crashes and
+  * never runs a destructive command it did not mean to.
+  *
+  * Checkout only switches to a branch that already exists; it never
+  * creates one. Commit stages everything first, as the voice command
+  * promises ("commit this"). No Gradium key is involved here.
+  */
 
 import * as vscode from 'vscode';
 import { execFile } from 'node:child_process';
@@ -236,9 +236,9 @@ export async function gitBranch(speak: SpeakFn): Promise<void> {
 }
 
 /**
- * "commit this with message <msg>" — stage everything, then commit.
- * Says so when there is nothing to commit.
- */
+  * "commit this with message <msg>" — stage everything, then commit.
+  * Says so when there is nothing to commit.
+  */
 export async function gitCommit(message: string, speak: SpeakFn): Promise<void> {
   const trimmed = message.trim();
   if (!trimmed) {
@@ -302,9 +302,9 @@ export async function gitPush(speak: SpeakFn): Promise<void> {
 }
 
 /**
- * "switch to branch <name>" — checkout, but only if the branch exists.
- * Never creates a branch.
- */
+  * "switch to branch <name>" — checkout, but only if the branch exists.
+  * Never creates a branch.
+  */
 export async function gitCheckout(branch: string, speak: SpeakFn): Promise<void> {
   const name = branch.trim().replace(/\s+branch$/, '');
   if (!name || !SAFE_BRANCH.test(name)) {
@@ -455,11 +455,11 @@ export async function approveDiffHunk(speak: SpeakFn): Promise<void> {
 }
 
 /**
- * "undo this change" — revert exactly the current hunk with
- * `git apply --reverse` on a patch built from that hunk alone. The
- * revert is reported only when the apply succeeds; afterwards the diff
- * is reloaded, because the remaining hunks' line numbers shifted.
- */
+  * "undo this change" — revert exactly the current hunk with
+  * `git apply --reverse` on a patch built from that hunk alone. The
+  * revert is reported only when the apply succeeds; afterwards the diff
+  * is reloaded, because the remaining hunks' line numbers shifted.
+  */
 export async function undoDiffHunk(speak: SpeakFn): Promise<void> {
   const folder = workspaceFolder();
   if (!folder) {

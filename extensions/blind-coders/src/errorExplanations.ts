@@ -1,17 +1,17 @@
 /**
- * Plain-language error explanations — pure TypeScript, no VS Code
- * dependency, no network, no AI.
- *
- * Maps common error messages (runtime errors, TypeScript diagnostics,
- * Node / OS errors) to a plain-language "what it means + what to check".
- * The lookup is deterministic: a list of regexes tried in order, so the
- * same message always gets the same explanation. When no entry matches,
- * the caller says so and reads the raw message instead of guessing.
- *
- * Keep entries short and actionable: one sentence of meaning, then two
- * or three concrete things to check. The spoken form is built by
- * `formatExplanation` below.
- */
+  * Plain-language error explanations — pure TypeScript, no VS Code
+  * dependency, no network, no AI.
+  *
+  * Maps common error messages (runtime errors, TypeScript diagnostics,
+  * Node / OS errors) to a plain-language "what it means + what to check".
+  * The lookup is deterministic: a list of regexes tried in order, so the
+  * same message always gets the same explanation. When no entry matches,
+  * the caller says so and reads the raw message instead of guessing.
+  *
+  * Keep entries short and actionable: one sentence of meaning, then two
+  * or three concrete things to check. The spoken form is built by
+  * `formatExplanation` below.
+  */
 
 export interface ErrorExplanation {
   /** Short label, e.g. "Cannot read a property of undefined". */
@@ -268,11 +268,11 @@ const ENTRIES: ErrorEntry[] = [
 ];
 
 /**
- * Find the plain-language explanation for an error message, or undefined
- * when this knowledge base has no entry for it. The match is case
- * insensitive and deterministic: the first entry whose pattern matches
- * wins, so the same message always explains the same way.
- */
+  * Find the plain-language explanation for an error message, or undefined
+  * when this knowledge base has no entry for it. The match is case
+  * insensitive and deterministic: the first entry whose pattern matches
+  * wins, so the same message always explains the same way.
+  */
 export function explainErrorMessage(
   message: string,
 ): ErrorExplanation | undefined {
