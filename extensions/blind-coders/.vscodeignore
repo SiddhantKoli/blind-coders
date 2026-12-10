@@ -1,0 +1,4 @@
+.vscode-test/**
+test/**
+out/test/**
+src/test/**

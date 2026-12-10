@@ -27,7 +27,7 @@
 
 import * as vscode from 'vscode';
 import { GradiumClient } from '@gradium/sdk';
-import type { S2SSetup } from '@gradium/sdk';
+import type { S2SSetup, VadPrediction } from '@gradium/sdk';
 
 export class NoApiKeyError extends Error {
   constructor() {
@@ -43,6 +43,19 @@ export interface VoiceSettings {
   apiKey: string;
   targetLanguage: string;
   voiceId: string;
+}
+
+/** Handle for a live STT session (returned by startListening). */
+export interface SttSession {
+  sendAudio(chunk: Uint8Array): Promise<void>;
+  flush(): Promise<void>;
+  stop(): void;
+}
+
+/** Handle for a live S2S session (returned by startSpeechToSpeech). */
+export interface S2sSession {
+  sendAudio(chunk: Uint8Array): Promise<void>;
+  stop(): void;
 }
 
 export function readVoiceSettings(): VoiceSettings {
@@ -114,9 +127,14 @@ export class GradiumVoice {
   /**
    * Start a realtime speech-to-text session. Feed 24 kHz 16-bit mono PCM
    * (80 ms chunks) via `session.sendAudio`; `onText` gets transcript
-   * segments as they arrive.
+   * segments as they arrive. `onVad` gets the server's voice-activity
+   * predictions (one `step` message every 80 ms) so the UI can show when
+   * the user is actually speaking.
    */
-  async startListening(onText: (text: string, isFinal: boolean) => void) {
+  async startListening(
+    onText: (text: string, isFinal: boolean) => void,
+    onVad?: (vad: VadPrediction[]) => void,
+  ): Promise<SttSession> {
     const { targetLanguage } = readVoiceSettings();
     const stt = this.getClient().sttRealtime({
       json_config: { language: targetLanguage },
@@ -133,6 +151,8 @@ export class GradiumVoice {
           if (msg.type === 'text') {
             lastText = msg.text;
             onText(msg.text, false);
+          } else if (msg.type === 'step') {
+            onVad?.(msg.vad);
           } else if (msg.type === 'end_text') {
             if (lastText) {
               onText(lastText, true);
@@ -162,7 +182,7 @@ export class GradiumVoice {
   async startSpeechToSpeech(
     onAudio: (chunk: Uint8Array) => void,
     onText: (text: string) => void,
-  ) {
+  ): Promise<S2sSession> {
     const { targetLanguage, voiceId } = readVoiceSettings();
     const setup: S2SSetup = {
       model_name: 's2s-translate',

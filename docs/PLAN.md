@@ -9,8 +9,10 @@ VS Code) with Gradium speech-to-speech as the voice layer.
 
 ## Status
 
-Planning / MVP scaffold. The extension skeleton compiles; live voice needs a
-Gradium API key (not in the repo — see `docs/architecture.md`).
+Phase 1 in progress (branch `voice-mvp`, worktree `~/workspace/blind-coders-voice`).
+The extension compiles clean; parser unit tests (11) and a scripted
+simulate-path end-to-end check (15) pass. Live voice still needs a Gradium
+API key (not in the repo — see `docs/architecture.md`).
 
 ## Phase 0 — Repo, plan, scaffold (today, no key needed)
 
@@ -20,15 +22,49 @@ Gradium API key (not in the repo — see `docs/architecture.md`).
 - [x] `docs/PLAN.md` (this file) + `docs/architecture.md`
 - [x] README with vision, quickstart, credits
 
-## Phase 1 — MVP extension
+## Phase 1 — MVP extension (in progress, 2026-12-10)
 
-- Push-to-talk (`Ctrl+Alt+Space`), Gradium STT realtime commands:
-  open file by name, go to line, read current line / selection / problems.
-- Gradium TTS readback of code, diagnostics and status.
-- Settings for API key / language / voice; graceful failure with no key.
-- Mic capture + speaker playback wiring (`src/audio.ts` — currently stubs;
-  plan: `node-record-lpcm16` for capture, webview audio panel for playback).
-- Test: extension host run, one full voice round-trip with a real key.
+Built on branch `voice-mvp` (not pushed yet):
+
+- [x] Voice command parser (`src/parser.ts`): open file (fuzzy match),
+      go to line (digits + number words, e.g. "forty two"), go to
+      function/symbol, read line / selection / file / problems, next/previous
+      error, run / run tests / build, save, close, terminal, sidebar, panel,
+      dictate, start/stop translation, stop listening. 11 unit tests.
+- [x] Command handlers (`src/commands.ts`): all intents implemented against
+      the real VS Code API — file search with scoring, document symbols,
+      diagnostics navigation, tasks/terminal, every action confirmed aloud.
+- [x] Mic capture (`src/audio.ts`): `node-record-lpcm16` (sox/arecord/rec),
+      re-buffered into exact 24 kHz / 80 ms frames; clear "install sox"
+      message when no recorder binary exists. Verified with a generated PCM
+      fixture (no live mic on this VM).
+- [x] Speaker playback (`src/audio.ts`): webview panel + Web Audio API
+      queues 48 kHz PCM gaplessly. Panel opens once, stays in background.
+- [x] Gradium wiring (`src/gradium.ts`): STT realtime with server-side VAD
+      (`step` messages) feeding the parser; TTS realtime for readback; S2S
+      realtime session for translation. All fail gracefully with no key.
+- [x] Push-to-talk (`Ctrl+Alt+Space`, toggle) + status bar states:
+      idle / listening / hearing you / translating / no API key.
+- [x] "Blind Coders: Simulate voice command" — type a phrase, runs the
+      exact live pipeline (parser + handlers) with no mic and no key.
+      Spoken confirmations fall back to visible messages when keyless.
+- [x] Scripted end-to-end check (`test/simulate-e2e.cjs`, stubbed `vscode`
+      module): 15 checks pass — open/go-to-line/read errors/error walk/
+      symbol/dictate/run tests/terminal/sidebar/unknown/hooks/keyless
+      Gradium failure/PCM chunker/no-recorder message.
+- [ ] Live verification (needs the API key): real mic round-trip, STT
+      accuracy on commands, TTS voice quality, S2S translation session,
+      webview audio actually audible in a running editor.
+
+Known Phase 1 limits:
+
+- Push-to-talk is a toggle, not hold-to-talk: VS Code keybindings can't
+  express key-down/key-up, so `Ctrl+Alt+Space` starts and stops listening.
+- The audio panel is a WebviewPanel (opens once, sits in the background);
+  a proper Voice sidebar view is a Phase 3 improvement.
+- "Run" falls back to `node`/`python <file>` in the terminal when the
+  workspace has no run task; terminal output is not read aloud yet.
+- Read-file speaks at most 100 lines, then stops and says so.
 
 ## Phase 2 — Gradium speech-to-speech
 

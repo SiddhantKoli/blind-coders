@@ -1,1 +1,115 @@
-{"activationEvents":["onStartupFinished"],"categories":["Accessibility","Other"],"contributes":{"commands":[{"command":"blindCoders.startListening","title":"Blind Coders: Start Listening"},{"command":"blindCoders.stopListening","title":"Blind Coders: Stop Listening"},{"command":"blindCoders.toggleVoice","title":"Blind Coders: Toggle Voice (push-to-talk)"},{"command":"blindCoders.readSelection","title":"Blind Coders: Read Selection Aloud"},{"command":"blindCoders.readErrors","title":"Blind Coders: Read Problems Aloud"}],"configuration":{"properties":{"blindCoders.apiKey":{"default":"","description":"Gradium API key. Leave empty to use the GRADIUM_API_KEY environment variable instead. Never commit a key to the repo.","type":"string"},"blindCoders.pushToTalkKey":{"default":"ctrl+alt+space","description":"Keybinding for push-to-talk (informational; change it under File > Preferences > Keyboard Shortcuts).","type":"string"},"blindCoders.targetLanguage":{"default":"en","description":"Target language for speech-to-speech translation (ISO code, e.g. en, hi). Omit translation by leaving the source and target the same.","type":"string"},"blindCoders.voiceId":{"default":"","description":"Gradium voice UID used for spoken readback. Leave empty for the default voice.","type":"string"}},"title":"Blind Coders"},"keybindings":[{"command":"blindCoders.toggleVoice","key":"ctrl+alt+space","mac":"cmd+alt+space","when":"editorTextFocus"}]},"dependencies":{"@gradium/sdk":"^0.2.0"},"description":"Voice-first coding for blind and low-vision developers. Speak code, hear your editor — powered by Gradium speech-to-speech.","devDependencies":{"@types/node":"^20.11.0","@types/vscode":"^1.85.0","@vscode/test-electron":"^2.4.0","@vscode/vsce":"^2.26.0","typescript":"^5.4.0"},"displayName":"Blind Coders — Voice Coding","engines":{"vscode":"^1.85.0"},"license":"MIT","main":"./out/extension.js","name":"blind-coders","publisher":"SiddhantKoli","repository":{"type":"git","url":"https://github.com/SiddhantKoli/blind-coders"},"scripts":{"compile":"tsc -p ./","package":"vsce package","test":"node ./out/test/runTest.js","watch":"tsc -watch -p ./"},"version":"0.1.0"}
+{
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "categories": [
+    "Accessibility",
+    "Other"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "blindCoders.startListening",
+        "title": "Blind Coders: Start Listening"
+      },
+      {
+        "command": "blindCoders.stopListening",
+        "title": "Blind Coders: Stop Listening"
+      },
+      {
+        "command": "blindCoders.toggleVoice",
+        "title": "Blind Coders: Toggle Voice (push-to-talk)"
+      },
+      {
+        "command": "blindCoders.readSelection",
+        "title": "Blind Coders: Read Selection Aloud"
+      },
+      {
+        "command": "blindCoders.readErrors",
+        "title": "Blind Coders: Read Problems Aloud"
+      },
+      {
+        "command": "blindCoders.simulateVoiceCommand",
+        "title": "Blind Coders: Simulate Voice Command"
+      },
+      {
+        "command": "blindCoders.startTranslation",
+        "title": "Blind Coders: Start Translating Speech"
+      },
+      {
+        "command": "blindCoders.stopTranslation",
+        "title": "Blind Coders: Stop Translating Speech"
+      }
+    ],
+    "configuration": {
+      "properties": {
+        "blindCoders.apiKey": {
+          "default": "",
+          "description": "Gradium API key. Leave empty to use the GRADIUM_API_KEY environment variable instead. Never commit a key to the repo.",
+          "type": "string"
+        },
+        "blindCoders.pushToTalkKey": {
+          "default": "ctrl+alt+space",
+          "description": "Keybinding for push-to-talk (informational; change it under File > Preferences > Keyboard Shortcuts).",
+          "type": "string"
+        },
+        "blindCoders.targetLanguage": {
+          "default": "en",
+          "description": "Target language for speech-to-speech translation (ISO code, e.g. en, hi). Omit translation by leaving the source and target the same.",
+          "type": "string"
+        },
+        "blindCoders.voiceId": {
+          "default": "",
+          "description": "Gradium voice UID used for spoken readback. Leave empty for the default voice.",
+          "type": "string"
+        }
+      },
+      "title": "Blind Coders"
+    },
+    "keybindings": [
+      {
+        "command": "blindCoders.toggleVoice",
+        "key": "ctrl+alt+space",
+        "mac": "cmd+alt+space",
+        "when": "editorTextFocus"
+      }
+    ]
+  },
+  "dependencies": {
+    "@gradium/sdk": "^0.2.0",
+    "node-record-lpcm16": "^1.0.1"
+  },
+  "description": "Voice-first coding for blind and low-vision developers. Speak code, hear your editor — powered by Gradium speech-to-speech.",
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/test-electron": "^2.4.0",
+    "@vscode/vsce": "^2.26.0",
+    "mocha": "^12.0.3",
+    "typescript": "^5.4.0"
+  },
+  "displayName": "Blind Coders — Voice Coding",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "license": "MIT",
+  "main": "./out/extension.js",
+  "name": "blind-coders",
+  "publisher": "SiddhantKoli",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SiddhantKoli/blind-coders"
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "package": "vsce package",
+    "test": "npm run test:unit && npm run test:e2e",
+    "watch": "tsc -watch -p ./",
+    "test:vscode": "node ./out/test/runTest.js",
+    "test:unit": "node --test out/test/parser.test.js",
+    "test:e2e": "node test/simulate-e2e.cjs",
+    "verify": "npx tsc --noEmit && npm run compile && npm run test:unit && npm run test:e2e"
+  },
+  "version": "0.1.0"
+}
