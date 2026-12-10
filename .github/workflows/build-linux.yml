@@ -1,0 +1,90 @@
+name: Build - Linux
+
+# Builds the Blind Coders Linux x64 package (tarball, .deb, .rpm) on an
+# Ubuntu runner and uploads it as an artifact. This is the same pipeline
+# the Windows workflow runs, for the Linux target — it is also the
+# CI equivalent of scripts/build-linux-local.sh. See docs/windows-build.md.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+    paths-ignore:
+      - "**/*.md"
+
+env:
+  APP_NAME: BlindCoders
+  ASSETS_REPOSITORY: ${{ github.repository }}
+  BINARY_NAME: blindcoders
+  DISABLE_UPDATE: "yes"
+  GH_REPO_PATH: ${{ github.repository }}
+  ORG_NAME: ${{ github.repository_owner }}
+  OS_NAME: linux
+  VSCODE_QUALITY: stable
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-linux-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    env:
+      SHOULD_BUILD_REH: "no"
+      SHOULD_BUILD_REH_WEB: "no"
+      VSCODE_ARCH: x64
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup GCC
+        uses: egor-tensin/setup-gcc@a2861a8b8538f49cf2850980acccf6b05a1b2ae4 # v2.0
+        with:
+          version: 10
+          platform: x64
+
+      - name: Setup Node.js environment
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: ".nvmrc"
+
+      - name: Setup Python 3
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.11"
+
+      - name: Install Linux build dependencies
+        run: sudo apt-get update -y && sudo apt-get install -y libkrb5-dev
+
+      - name: Clone VSCode repo
+        run: ./get_repo.sh
+
+      - name: Build (prepare + compile + package)
+        env:
+          # CI_BUILD=no so build.sh does the Linux packaging inline
+          # (vscode-linux-x64-min-packing, CLI) instead of deferring it
+          # to a separate packaging job.
+          CI_BUILD: "no"
+          SHOULD_BUILD: "yes"
+        run: ./build.sh
+
+      - name: Prepare Linux assets
+        # Produces assets/BlindCoders-linux-x64-<version>.tar.gz plus
+        # .deb and .rpm packages. See build/linux/prepare_assets.sh.
+        run: ./prepare_assets.sh
+
+      - name: List Linux assets
+        run: ls -l assets/
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: blindcoders-linux-x64
+          path: assets/
+          retention-days: 14

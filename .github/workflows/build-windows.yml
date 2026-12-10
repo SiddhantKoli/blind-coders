@@ -1,0 +1,117 @@
+name: Build - Windows installer
+
+# Builds and uploads the Windows x64 installers. See docs/windows-build.md.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+      - phase-2
+
+env:
+  APP_NAME: BlindCoders
+  ASSETS_REPOSITORY: ${{ github.repository }}
+  BINARY_NAME: blindcoders
+  DISABLE_UPDATE: "yes"
+  GH_REPO_PATH: ${{ github.repository }}
+  ORG_NAME: ${{ github.repository_owner }}
+  OS_NAME: windows
+  VSCODE_QUALITY: stable
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+    env:
+      CI_BUILD: "no"
+      # Apply the pinned upstream patches to LF files and allow long checkout paths.
+      GIT_CONFIG_COUNT: "2"
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: "false"
+      GIT_CONFIG_KEY_1: core.longpaths
+      GIT_CONFIG_VALUE_1: "true"
+      SHOULD_BUILD_REH: "no"
+      SHOULD_BUILD_REH_WEB: "no"
+      VSCODE_ARCH: x64
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js environment
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: ".nvmrc"
+
+      - name: Setup Python 3
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.11"
+
+      - name: Check Windows build tools
+        shell: pwsh
+        run: |
+          Get-Command jq.exe, 7z.exe, rustup.exe, cargo.exe -ErrorAction Stop |
+            Select-Object Name, Source
+          if (-not $env:WIX) { throw "WiX 3 is required (WIX is unset)." }
+          foreach ($tool in 'heat.exe', 'candle.exe', 'light.exe') {
+            $path = Join-Path $env:WIX "bin/$tool"
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing $path" }
+          }
+          $sdk = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits/10/bin/10.0.17763.0'
+          foreach ($tool in 'x86/msitran.exe', 'x64/WiLangId.vbs', 'x64/wisubstg.vbs') {
+            $path = Join-Path $sdk $tool
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing $path" }
+          }
+
+      - name: Clone VSCode repo
+        run: ./get_repo.sh
+
+      - name: Build (prepare + compile + package)
+        env:
+          SHOULD_BUILD: "yes"
+        run: ./build.sh
+
+      - name: Verify bundled voice extension
+        run: |
+          extension="VSCode-win32-${VSCODE_ARCH}/resources/app/extensions/blind-coders"
+          test -s "${extension}/package.json"
+          test -s "${extension}/out/extension.js"
+
+      - name: Prepare installer assets
+        run: ./prepare_assets.sh
+
+      - name: Verify installer assets
+        run: |
+          for asset in \
+            "${APP_NAME}Setup-${VSCODE_ARCH}-${RELEASE_VERSION}.exe" \
+            "${APP_NAME}UserSetup-${VSCODE_ARCH}-${RELEASE_VERSION}.exe" \
+            "${APP_NAME}-${VSCODE_ARCH}-${RELEASE_VERSION}.msi" \
+            "${APP_NAME}-${VSCODE_ARCH}-updates-disabled-${RELEASE_VERSION}.msi" \
+            "${APP_NAME}-win32-${VSCODE_ARCH}-${RELEASE_VERSION}.zip" \
+            "${BINARY_NAME}-cli-win32-${VSCODE_ARCH}-${RELEASE_VERSION}.tar.gz"; do
+            if [[ ! -s "assets/${asset}" ]]; then
+              echo "::error::Missing or empty asset: ${asset}"
+              exit 1
+            fi
+          done
+          ls -lh assets/
+
+      - name: Upload installer artifacts
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: blindcoders-windows-x64
+          path: assets/
+          if-no-files-found: error
+          retention-days: 14
