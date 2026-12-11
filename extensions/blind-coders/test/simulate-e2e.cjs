@@ -44,6 +44,10 @@ class Uri {
   static file(fsPath) {
     return new Uri(fsPath);
   }
+  static joinPath(uri, ...parts) {
+    const joined = [uri.fsPath, ...parts].join('/').replace(/\/+/g, '/');
+    return new Uri(joined);
+  }
   toString() {
     return `file://${this.fsPath}`;
   }
@@ -159,7 +163,9 @@ const CANNED_DIFF = [
   '+  clearSession("user");',
   '',
 ].join('\n');
-const gitCliCalls = { diff: 0, apply: [] };
+const gitCliCalls = { diff: 0, apply: [], add: [] };
+/** Files `git diff --name-only --diff-filter=U` reports; set by the GitHub checks. */
+const conflictedFiles = [];
 function fakeExecFile(file, args, options, callback) {
   if (typeof options === 'function') {
     callback = options;
@@ -177,6 +183,11 @@ function fakeExecFile(file, args, options, callback) {
       callback,
     );
   }
+  if (args[0] === 'diff' && args.includes('--name-only')) {
+    const stdout =
+      conflictedFiles.length > 0 ? conflictedFiles.join('\n') + '\n' : '';
+    return process.nextTick(() => callback(null, { stdout, stderr: '' }));
+  }
   if (args[0] === 'diff') {
     gitCliCalls.diff += 1;
     const stdout = gitCliCalls.diff === 1 ? CANNED_DIFF : '';
@@ -185,6 +196,36 @@ function fakeExecFile(file, args, options, callback) {
   if (args[0] === 'apply') {
     gitCliCalls.apply.push({ args, input: options?.input });
     return process.nextTick(() => callback(null, { stdout: '', stderr: '' }));
+  }
+  if (args[0] === 'add') {
+    gitCliCalls.add.push(args.slice(1));
+    return process.nextTick(() => callback(null, { stdout: '', stderr: '' }));
+  }
+  if (args[0] === 'branch') {
+    return process.nextTick(() =>
+      callback(null, { stdout: 'feature-voice-github\n', stderr: '' }),
+    );
+  }
+  if (args[0] === 'remote') {
+    return process.nextTick(() =>
+      callback(null, {
+        stdout: 'https://github.com/SiddhantKoli/blind-coders.git\n',
+        stderr: '',
+      }),
+    );
+  }
+  if (args[0] === 'symbolic-ref') {
+    return process.nextTick(() =>
+      callback(null, { stdout: 'origin/main\n', stderr: '' }),
+    );
+  }
+  if (args[0] === 'log') {
+    return process.nextTick(() =>
+      callback(null, {
+        stdout: 'Add voice GitHub\nFix hunk parser edge case\n',
+        stderr: '',
+      }),
+    );
   }
   return process.nextTick(() =>
     callback(new Error(`unexpected git ${args[0]}`)),
@@ -269,18 +310,45 @@ const AUTH_LINES = [
   '  }',
   '  return token;',
   '}',
-  '',
+  '// Logs the user out and clears the session.',
   'function logout() {',
   '  clearSession();',
   '}',
   ...Array.from({ length: 39 }, (_, i) => `// filler line ${i + 12}`),
 ];
 const INDEX_LINES = ['import { login } from "./auth";', 'login("siddhant");'];
-const FAKE_FILES = {
+const MATH_LINES = [
+  'function add(a, b) {',
+  '  return a + b;',
+  '}',
+];
+const CONFLICTED_LINES = [
+  'const a = 1;',
+  '<<<<<<< HEAD',
+  'const b = 2;',
+  'const c = 3;',
+  '=======',
+  'const b = 20;',
+  '>>>>>>> feature',
+  'const d = 4;',
+  '<<<<<<< HEAD',
+  'return a;',
+  '=======',
+  'return b;',
+  '>>>>>>> feature',
+];const FAKE_FILES = {
   '/workspace/src/auth.js': AUTH_LINES,
   '/workspace/src/auth.test.js': ['// auth tests'],
   '/workspace/src/index.ts': INDEX_LINES,
+  '/workspace/src/math.js': MATH_LINES,
+  '/workspace/src/conflicted.ts': [...CONFLICTED_LINES],
   '/workspace/package.json': ['{ "name": "demo" }'],
+  '/workspace/README.md': [
+    '# Demo workspace',
+    '',
+    'Login signs the user in and returns a session token.',
+    'Call login after the user types their password.',
+  ],
   '/workspace/src/scratch.js': Array.from({ length: 8 }, () => ''),
   '/workspace/src/script.py': Array.from({ length: 8 }, () => ''),
 };
@@ -466,6 +534,33 @@ const vscodeStub = {
   },
   workspace: {
     workspaceFolders: [{ uri: Uri.file('/workspace'), name: 'workspace', index: 0 }],
+    // Fake workspace file system for the app builder and conflict
+    // resolution (operates on FAKE_FILES, the same store the editor
+    // stub reads from): stat throws when a file is missing (like
+    // vscode.FileSystemError.FileNotFound); readFile/writeFile move
+    // content in and out of the fake file store.
+    fs: {
+      async stat(uri) {
+        if (uri.fsPath in FAKE_FILES) {
+          return { type: 1, size: 0, ctime: 0, mtime: 0 };
+        }
+        const err = new Error(`File not found: ${uri.fsPath}`);
+        err.code = 'FileNotFound';
+        throw err;
+      },
+      async readFile(uri) {
+        return new TextEncoder().encode(
+          (FAKE_FILES[uri.fsPath] ?? ['']).join('\n'),
+        );
+      },
+      async writeFile(uri, content) {
+        // Callers pass either a string or a Uint8Array/Buffer.
+        const text = typeof content === 'string'
+          ? content
+          : Buffer.from(content).toString('utf8');
+        FAKE_FILES[uri.fsPath] = text.split('\n');
+      },
+    },
     // Fake workspace configuration: a stateful store so display commands
     // (high contrast, font size, word wrap, screen reader mode) can be
     // verified end to end. Updates are recorded in calls.configUpdates.
@@ -489,7 +584,13 @@ const vscodeStub = {
             },
           },
     findFiles(pattern) {
-      const query = pattern.replace(/^\*\*\/\*/, '').replace(/\*$/, '');
+      // Strip a leading "**/" (and a leading "*" from "**/*name*"
+      // patterns) plus a trailing "*", leaving the literal substring
+      // to match against fake file paths.
+      const query = pattern
+        .replace(/^\*\*\//, '')
+        .replace(/^\*/, '')
+        .replace(/\*$/, '');
       return Promise.resolve(
         Object.keys(FAKE_FILES)
           .filter((p) => p.toLowerCase().includes(query.toLowerCase()))
@@ -542,6 +643,7 @@ const vscodeStub = {
       }
       return true;
     },
+
   },
   languages: {
     getDiagnostics(uri) {
@@ -565,6 +667,11 @@ const vscodeStub = {
           return Promise.resolve([
             { name: 'login', kind: 11, range: new Range(new Position(0, 0), new Position(6, 1)), detail: '', children: [] },
             { name: 'logout', kind: 11, range: new Range(new Position(8, 0), new Position(10, 1)), detail: '', children: [] },
+          ]);
+        }
+        if (args[0] && args[0].fsPath === '/workspace/src/math.js') {
+          return Promise.resolve([
+            { name: 'add', kind: 11, range: new Range(new Position(0, 0), new Position(2, 1)), detail: '', children: [] },
           ]);
         }
         return Promise.resolve([]);
@@ -682,6 +789,13 @@ const vscodeStub = {
       return undefined;
     },
   },
+  authentication: {
+    // No VS Code GitHub session in this harness: token comes from the
+    // fake SecretStorage the GitHub checks pass in.
+    async getSession() {
+      return undefined;
+    },
+  },
 };
 
 // Intercept every `require('vscode')` — and `node:child_process`'s
@@ -703,21 +817,27 @@ delete process.env.GRADIUM_API_KEY;
 
 const { parseVoiceCommand } = require(path.join(OUT, 'parser.js'));
 const commands = require(path.join(OUT, 'commands.js'));
+const { APP_TEMPLATES, validateScaffoldFile } = require(path.join(OUT, 'appTemplates.js'));
 const { TerminalReader } = require(path.join(OUT, 'terminalReader.js'));
 const audio = require(path.join(OUT, 'audio.js'));
 const sidebarModule = require(path.join(OUT, 'sidebar.js'));
 const voiceclone = require(path.join(OUT, 'voiceclone.js'));
 const { GradiumVoice, NoApiKeyError, readVoiceSettings } = require(path.join(OUT, 'gradium.js'));
+const sonify = require(path.join(OUT, 'sonify.js'));
 const macrosModule = require(path.join(OUT, 'macros.js'));
 const offlineVoice = require(path.join(OUT, 'offlineVoice.js'));
+const localModel = require(path.join(OUT, 'localModel.js'));
 const os = require('node:os');
 const fs = require('node:fs');
+const http = require('node:http');
+const previewReader = require(path.join(OUT, 'previewReader.js'));
 
 // ---------------------------------------------------------------------------
 // Tiny test runner.
 // ---------------------------------------------------------------------------
 
 const spoken = [];
+const playedTones = [];
 async function speak(text) {
   spoken.push(text);
 }
@@ -726,6 +846,7 @@ let passed = 0;
 let failed = 0;
 async function check(name, fn) {
   spoken.length = 0;
+  playedTones.length = 0;
   try {
     await fn();
     passed += 1;
@@ -750,6 +871,7 @@ async function dispatch(phrase, extraHooks = {}) {
     getMacros: () => macroStore,
     saveMacros: async (macros) => { macroStore = macros; },
     onTeachCommand: async () => { await teachSession.start(); },
+    onPlaySonify: (pcm) => { playedTones.push(pcm); },
     ...extraHooks,
     onCloneVoice: async () => {
       // No API key in this harness: the flow must explain and stop.
@@ -824,6 +946,60 @@ const translateTargets = [];
     assert.match(spoken.at(-1), /function login, line 1/);
   });
 
+  await check('next function with no sonified map asks to play the structure first', async () => {
+    await dispatch('open file auth');
+    await dispatch('next function');
+    assert.match(spoken.at(-1), /No sonified map yet/);
+    assert.match(spoken.at(-1), /play the structure of this file first/);
+    assert.equal(playedTones.length, 0, 'no tones without a map');
+  });
+
+  await check('what does this file look like speaks the structural summary without tones', async () => {
+    await dispatch('open file auth');
+    await dispatch('what does this file look like');
+    assert.match(spoken.at(-1), /auth\.js has 2 functions, deepest nesting 2 levels, 50 lines/);
+    assert.equal(playedTones.length, 0, 'the summary alone plays no tones');
+  });
+
+  await check('play the structure of this file speaks the summary then plays one tone per line', async () => {
+    await dispatch('open file auth');
+    await dispatch('play the structure of this file');
+    assert.match(spoken[1], /auth\.js has 2 functions, deepest nesting 2 levels, 50 lines/);
+    assert.match(spoken.at(-1), /Sonified walkthrough done: 50 tones/);
+    assert.match(spoken.at(-1), /Say next function to move through the map/);
+    assert.equal(playedTones.length, 1, 'exactly one PCM chunk for the walkthrough');
+    // The played chunk is exactly the deterministic PCM for these lines.
+    const expected = sonify.sonifyPcm(sonify.sonifyFile(AUTH_LINES));
+    assert.equal(playedTones[0].length, expected.length);
+    assert.ok(Buffer.from(playedTones[0]).equals(Buffer.from(expected)));
+  });
+
+  await check('sonify this file is the same command', async () => {
+    await dispatch('open file auth');
+    await dispatch('sonify this file');
+    assert.match(spoken[1], /auth\.js has 2 functions, deepest nesting 2 levels, 50 lines/);
+    assert.equal(playedTones.length, 1);
+  });
+
+  await check('next / previous function walks the sonified map', async () => {
+    await dispatch('open file auth');
+    await dispatch('play the structure of this file');
+    await dispatch('next function');
+    assert.equal(currentEditor.selection.active.line, 0);
+    assert.match(spoken.at(-1), /Function 1 of 2: login, line 1/);
+    await dispatch('next function');
+    assert.equal(currentEditor.selection.active.line, 8);
+    assert.match(spoken.at(-1), /Function 2 of 2: logout, line 9/);
+    await dispatch('next function');
+    assert.match(spoken.at(-1), /Already at the last function: logout, line 9/);
+    assert.equal(currentEditor.selection.active.line, 8, 'cursor stays on the last function');
+    await dispatch('previous function');
+    assert.equal(currentEditor.selection.active.line, 0);
+    assert.match(spoken.at(-1), /Function 1 of 2: login, line 1/);
+    await dispatch('previous function');
+    assert.match(spoken.at(-1), /Already at the first function: login, line 1/);
+  });
+
   await check('explain this function uses hover docs and local structure counts', async () => {
     await dispatch('open file auth');
     currentEditor.selection = new Selection(new Position(2, 0), new Position(2, 0));
@@ -835,11 +1011,102 @@ const translateTargets = [];
     assert.match(spoken.at(-1), /no AI or network was used/);
   });
 
+  await check('explain this function is grounded in the workspace: README, comment, callers', async () => {
+    await dispatch('open file auth');
+    currentEditor.selection = new Selection(new Position(2, 0), new Position(2, 0));
+    await dispatch('explain this function');
+    // README mentions login; the references provider finds the caller.
+    assert.match(spoken.at(-1), /From the README/);
+    assert.match(spoken.at(-1), /signs the user in/);
+    assert.match(spoken.at(-1), /login is used in 1 place: index\.ts, line 2/);
+    // logout has a comment directly above it; login does not.
+    currentEditor.selection = new Selection(new Position(9, 0), new Position(9, 0));
+    await dispatch('explain this function');
+    assert.match(spoken.at(-1), /function logout, lines 9 to 11/);
+    assert.match(spoken.at(-1), /The comment above it says: Logs the user out and clears the session/);
+  });
+
   await check('explain function with the cursor outside any function asks to move', async () => {
     await dispatch('open file index.ts');
     currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
     await dispatch('explain this function');
     assert.match(spoken.at(-1), /Move the cursor inside a function/);
+  });
+
+  await check('generate tests writes a deterministic sketch next to the source', async () => {
+    await dispatch('open file math');
+    currentEditor.selection = new Selection(new Position(1, 0), new Position(1, 0));
+    await dispatch('generate tests for this function');
+    assert.equal(calls.showTextDocument.at(-1).fileName, '/workspace/src/math.test.js');
+    assert.match(spoken.at(-1), /test sketch for add in math\.test\.js: 3 cases/);
+    assert.match(spoken.at(-1), /Fill in the expected values marked TODO/);
+    const created = FAKE_FILES['/workspace/src/math.test.js'].join('\n');
+    assert.match(created, /import \{ add \} from '\.\/math\.js';/);
+    assert.match(created, /test\('add returns the expected result'/);
+    assert.match(created, /assert\.equal\(add\(1, 1\), 0\);/);
+    assert.match(created, /TODO: replace 0 with the value add\(1, 1\) should return/);
+  });
+
+  await check('generate tests opens the existing test file instead of overwriting', async () => {
+    await dispatch('open file math');
+    currentEditor.selection = new Selection(new Position(1, 0), new Position(1, 0));
+    await dispatch('generate tests for this function');
+    assert.equal(calls.showTextDocument.at(-1).fileName, '/workspace/src/math.test.js');
+    assert.match(spoken.at(-1), /Tests for add already exist in math\.test\.js/);
+    assert.match(FAKE_FILES['/workspace/src/math.test.js'].join('\n'), /add returns the expected result/);
+  });
+
+  await check('generate tests with the cursor outside any function asks to move', async () => {
+    await dispatch('open file auth');
+    // A filler comment line, outside login and logout.
+    currentEditor.selection = new Selection(new Position(20, 0), new Position(20, 0));
+    await dispatch('generate tests for this function');
+    assert.match(spoken.at(-1), /Move the cursor inside a function/);
+  });
+
+  await check('generate tests with Muse writes the Muse tests when a key is present', async () => {
+    delete FAKE_FILES['/workspace/src/math.test.js'];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+      assert.equal(String(url), 'https://api.meta.ai/v1/responses');
+      const body = JSON.parse(init.body);
+      assert.match(body.instructions, /Generate tests for the function add/);
+      return new Response(JSON.stringify({
+        output_text: "import test from 'node:test';\ntest('add adds', () => {});",
+      }));
+    };
+    try {
+      await dispatch('open file math');
+      currentEditor.selection = new Selection(new Position(1, 0), new Position(1, 0));
+      await dispatch('generate tests for this function with muse', {
+        museSecrets: { get: async () => 'fake-muse-key' },
+      });
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    assert.equal(calls.showTextDocument.at(-1).fileName, '/workspace/src/math.test.js');
+    assert.match(spoken.at(-1), /Muse generated tests for add in math\.test\.js/);
+    assert.match(
+      FAKE_FILES['/workspace/src/math.test.js'].join('\n'),
+      /test\('add adds'/,
+    );
+  });
+
+  await check('generate tests with Muse falls back to the sketch without a key', async () => {
+    delete FAKE_FILES['/workspace/src/math.test.js'];
+    await dispatch('open file math');
+    currentEditor.selection = new Selection(new Position(1, 0), new Position(1, 0));
+    await dispatch('generate tests for this function with muse', {
+      museSecrets: { get: async () => undefined },
+    });
+    assert.equal(calls.showTextDocument.at(-1).fileName, '/workspace/src/math.test.js');
+    assert.match(spoken.at(-1), /A Muse API key is needed/);
+    assert.match(spoken.at(-1), /deterministic test sketch instead/);
+    assert.match(
+      FAKE_FILES['/workspace/src/math.test.js'].join('\n'),
+      /add returns the expected result/,
+    );
+    delete FAKE_FILES['/workspace/src/math.test.js'];
   });
 
   await check('where is this used finds references for the symbol at the cursor', async () => {
@@ -871,6 +1138,32 @@ const translateTargets = [];
     assert.match(spoken.at(-1), /Line 12/);
     assert.match(spoken.at(-1), /'user' is not defined/);
     assert.match(spoken.at(-1), /never declared/);
+  });
+
+  await check('explain this error grounds the named symbol in the workspace', async () => {
+    await dispatch('open file auth');
+    currentEditor.selection = new Selection(new Position(11, 0), new Position(11, 0));
+    await dispatch('explain this error');
+    assert.match(spoken.at(-1), /'user' is not defined/);
+    // 'user' appears in auth.js (the login parameter) and the README.
+    assert.match(spoken.at(-1), /The name user appears in \d+ places/);
+    assert.match(spoken.at(-1), /auth\.js, line 1/);
+  });
+
+  await check('what works offline reads the capability matrix aloud', async () => {
+    await dispatch('what works offline');
+    assert.match(spoken.at(-1), /Offline, 4 of 10 work fully, 3 partly, 3 need the internet\./);
+    assert.match(spoken.at(-1), /Explain this function \/ explain this error: works offline/);
+    assert.match(spoken.at(-1), /Translation \(speak Hindi, hear English\): needs the internet/);
+    assert.match(spoken.at(-1), /Local small language model: partly works offline/);
+    // With a live voice hook, the spoken answer starts with the live
+    // TTS/STT state, then the same matrix.
+    await dispatch('what works offline', {
+      offlineStatus: async () =>
+        'Readback is available (Windows SAPI via PowerShell). Offline commands are downloaded and ready.',
+    });
+    assert.match(spoken.at(-1), /^Readback is available/);
+    assert.match(spoken.at(-1), /Offline, 4 of 10 work fully/);
   });
 
   await check('explain error says so when the knowledge base has no entry', async () => {
@@ -939,6 +1232,273 @@ const translateTargets = [];
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+
+  await check('Muse follow-ups send the last explanation as context and chain', async () => {
+    const museSecrets = { get: async () => 'test-muse-key' };
+    const originalFetch = globalThis.fetch;
+    const requests = [];
+    const answers = [
+      'The code signs in a user.',
+      'It is one lookup, so it is fast.',
+      'It checks the password hash too.',
+    ];
+    globalThis.fetch = async (_url, init) => {
+      requests.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ output_text: answers[requests.length - 1] }));
+    };
+    try {
+      require(path.join(OUT, 'museExplain.js')).clearMuseFollowUpContext();
+      await dispatch('ask a follow-up, why is it slow?', { museSecrets });
+      assert.match(spoken.at(-1), /no Muse explanation to follow up on yet/);
+      assert.equal(requests.length, 0);
+
+      await dispatch('open file auth');
+      currentEditor.selection = new Selection(new Position(0, 9), new Position(0, 14));
+      await dispatch('explain with Muse', { museSecrets });
+      assert.equal(spoken.at(-1), answers[0]);
+
+      await dispatch('ask a follow-up, why is it slow?', { museSecrets });
+      assert.match(requests[1].input, /Previous explanation: The code signs in a user\./);
+      assert.match(requests[1].input, /Code:\nlogin/);
+      assert.match(requests[1].input, /Follow-up question: why is it slow/);
+      assert.equal(spoken.at(-1), answers[1]);
+
+      await dispatch('explain more', { museSecrets });
+      assert.match(requests[2].input, /Previous explanation: It is one lookup, so it is fast\./);
+      assert.match(requests[2].input, /Follow-up question: Explain this in more detail\./);
+      assert.equal(spoken.at(-1), answers[2]);
+
+      await dispatch('ask a follow-up', { museSecrets });
+      assert.match(spoken.at(-1), /Say a follow-up question after "ask a follow-up"/);
+      assert.equal(requests.length, 3);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  await check('review this file with Muse needs a key and sends nothing', async () => {
+    const museSecrets = { get: async () => undefined };
+    const originalFetch = globalThis.fetch;
+    let requests = 0;
+    globalThis.fetch = async () => {
+      requests += 1;
+      throw new Error('Unexpected Muse request without a key');
+    };
+    try {
+      await dispatch('open file auth');
+      await dispatch('Review this file with Muse.', { museSecrets });
+      assert.match(spoken.at(-1), /Muse API key is needed for AI explanations/);
+      assert.equal(requests, 0);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  await check('review this file with Muse sends the whole file and reads the findings', async () => {
+    const museSecrets = { get: async () => 'test-muse-key' };
+    const originalFetch = globalThis.fetch;
+    const requests = [];
+    const answer = 'I found 1 finding. The logout function never checks the session.';
+    globalThis.fetch = async (_url, init) => {
+      requests.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ output_text: answer }));
+    };
+    try {
+      await dispatch('open file auth');
+      await dispatch('review this file with Muse', { museSecrets });
+      assert.match(requests[0].input, /function login\(user\)/);
+      assert.match(requests[0].input, /function logout/);
+      assert.match(requests[0].input, /filler line 50/);
+      assert.match(requests[0].instructions, /Review this code for bugs/);
+      assert.match(requests[0].instructions, /how many findings you found/);
+      assert.equal(spoken.at(-1), answer);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  await check('confirm fix with nothing waiting says so', async () => {
+    await dispatch('confirm fix');
+    assert.match(spoken.at(-1), /Nothing to confirm — no fix is waiting/);
+    await dispatch('cancel fix');
+    assert.match(spoken.at(-1), /Nothing to cancel — no fix is waiting/);
+  });
+
+  // The fix used by the propose/confirm/cancel checks below: the throw
+  // line in auth.js (line 4, under the "Missing semicolon" diagnostic).
+  const FIX = {
+    summary: 'Add a trailing comment to the throw line.',
+    oldText: '    throw new Error("no token");',
+    newText: '    throw new Error("no token"); // reviewed',
+  };
+
+  await check('suggest a fix proposes without changing anything, confirm fix applies it', async () => {
+    const museSecrets = { get: async () => 'test-muse-key' };
+    const originalFetch = globalThis.fetch;
+    const requests = [];
+    globalThis.fetch = async (_url, init) => {
+      requests.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ output_text: JSON.stringify(FIX) }));
+    };
+    try {
+      await dispatch('open file auth');
+      currentEditor.selection = new Selection(new Position(4, 0), new Position(4, 0));
+      await dispatch('suggest a fix', { museSecrets });
+      assert.match(requests[0].input, /^Diagnostic: Missing semicolon/);
+      assert.match(requests[0].instructions, /only a JSON object/);
+      assert.match(spoken.at(-1), /Proposed fix: Add a trailing comment to the throw line/);
+      assert.match(spoken.at(-1), /Say confirm fix to apply it, or cancel fix to drop it/);
+      // Proposed, not applied: the file is untouched until confirmation.
+      assert.equal(currentEditor.document._lines[3], FIX.oldText);
+
+      await dispatch('confirm fix', { museSecrets });
+      assert.match(spoken.at(-1), /Fix applied\. Add a trailing comment to the throw line/);
+      assert.equal(currentEditor.document._lines[3], FIX.newText);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  await check('suggest a fix then cancel fix changes nothing, and confirm afterwards is safe', async () => {
+    const museSecrets = { get: async () => 'test-muse-key' };
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify({ output_text: JSON.stringify(FIX) }));
+    try {
+      await dispatch('open file auth');
+      currentEditor.selection = new Selection(new Position(4, 0), new Position(4, 0));
+      await dispatch('suggest a fix', { museSecrets });
+      assert.match(spoken.at(-1), /Proposed fix:/);
+      await dispatch('cancel fix', { museSecrets });
+      assert.match(spoken.at(-1), /Fix cancelled\. Nothing was changed/);
+      assert.equal(currentEditor.document._lines[3], FIX.oldText);
+      await dispatch('confirm fix', { museSecrets });
+      assert.match(spoken.at(-1), /Nothing to confirm — no fix is waiting/);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  await check('suggest a fix with an unusable reply keeps nothing pending', async () => {
+    const museSecrets = { get: async () => 'test-muse-key' };
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify({ output_text: 'You should add a comment to the throw line.' }));
+    try {
+      await dispatch('open file auth');
+      currentEditor.selection = new Selection(new Position(4, 0), new Position(4, 0));
+      await dispatch('suggest a fix', { museSecrets });
+      assert.match(spoken.at(-1), /Muse did not return a fix I can apply/);
+      await dispatch('confirm fix', { museSecrets });
+      assert.match(spoken.at(-1), /Nothing to confirm — no fix is waiting/);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  await check('confirm fix drops a proposal whose code changed since it was made', async () => {
+    const museSecrets = { get: async () => 'test-muse-key' };
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify({ output_text: JSON.stringify(FIX) }));
+    try {
+      await dispatch('open file auth');
+      currentEditor.selection = new Selection(new Position(4, 0), new Position(4, 0));
+      await dispatch('suggest a fix', { museSecrets });
+      assert.match(spoken.at(-1), /Proposed fix:/);
+      // The user edits the line by hand before confirming.
+      currentEditor.document._lines[3] = '    throw new Error("changed");';
+      await dispatch('confirm fix', { museSecrets });
+      assert.match(spoken.at(-1), /has changed or appears more than once now/);
+      assert.match(spoken.at(-1), /dropped without changing anything/);
+      assert.equal(currentEditor.document._lines[3], '    throw new Error("changed");');    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  await check('ask the codebase answers deterministically without a key and go there jumps', async () => {
+    const originalFetch = globalThis.fetch;
+    let requests = 0;
+    globalThis.fetch = async () => {
+      requests += 1;
+      throw new Error('Unexpected Muse request without a key');
+    };
+    try {
+      await dispatch('open file index.ts');
+      await dispatch('where do we handle login');
+      assert.match(spoken.at(-1), /Found in auth\.js, line 1 — function login\./);
+      assert.match(spoken.at(-1), /Say go there to jump to it\./);
+      assert.match(spoken.at(-1), /no AI was used, because no Muse API key is set/);
+      assert.equal(requests, 0);
+
+      await dispatch('go there');
+      assert.equal(calls.showTextDocument.at(-1).fileName, '/workspace/src/auth.js');
+      assert.equal(currentEditor.selection.active.line, 0);
+      assert.match(spoken.at(-1), /^Jumped to auth\.js, line 1: function login\(user\) \{/);
+
+      // A second "go there" has nothing left to jump to.
+      await dispatch('go there');
+      assert.match(spoken.at(-1), /nowhere to go to yet/);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  await check('ask the codebase says plainly when nothing matches, and no dismisses the offer', async () => {
+    await dispatch('where do we handle quantum flux capacitors');
+    assert.match(spoken.at(-1), /couldn't find anything about where do we handle quantum flux capacitors/);
+    await dispatch('where do we handle login');
+    assert.match(spoken.at(-1), /Found in auth\.js, line 1/);
+    await dispatch('no');
+    assert.match(spoken.at(-1), /never mind/);
+    await dispatch('go there');
+    assert.match(spoken.at(-1), /nowhere to go to yet/);
+  });
+
+  await check('ask the codebase with a key answers from Muse, then yes jumps to the hit', async () => {
+    const museSecrets = { get: async () => 'test-muse-key' };
+    const originalFetch = globalThis.fetch;
+    const requests = [];
+    globalThis.fetch = async (_url, init) => {
+      requests.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ output_text: 'Login lives in auth.js.' }));
+    };
+    try {
+      await dispatch('open file index.ts');
+      await dispatch('ask the codebase where do we handle login', { museSecrets });
+      assert.match(requests[0].input, /^Question: where do we handle login\n/);
+      assert.match(requests[0].input, /function login\(user\) \{/);
+      assert.equal(
+        spoken.at(-1),
+        'Login lives in auth.js. Found in auth.js, line 1 — want me to go there?',
+      );
+      await dispatch('yes');
+      assert.equal(calls.showTextDocument.at(-1).fileName, '/workspace/src/auth.js');
+      assert.equal(currentEditor.selection.active.line, 0);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  await check('walk me through this repo tours the fake workspace', async () => {
+    await dispatch('walk me through this repo');
+    // 9 files now: the offline merge added README.md to the fixture,
+    // and the tour reads its first line aloud.
+    assert.match(spoken.at(-1), /This repo has 9 files and 3 symbols\./);
+    assert.match(spoken.at(-1), /src \(7 files\)/);
+    assert.match(spoken.at(-1), /\(root\) \(2 files\)/);
+    assert.match(spoken.at(-1), /The readme says: Demo workspace/);
+    assert.match(spoken.at(-1), /where do we handle login/);
+  });
+
+  await check('what does this file do describes the open file deterministically', async () => {
+    await dispatch('open file auth');
+    await dispatch('what does this file do');
+    assert.match(spoken.at(-1), /^auth\.js — function login\(user\) \{/);
+    assert.match(spoken.at(-1), /function login, line 1/);
+    assert.match(spoken.at(-1), /function logout, line 9/);
+    assert.match(spoken.at(-1), /no AI was used, because no Muse API key is set/);
   });
 
   await check('read selection speaks the selected text', async () => {
@@ -1182,11 +1742,328 @@ const translateTargets = [];
     assert.match(spoken.at(-1), /Expected: false/);
   });
 
+  await check('read test results parses pytest output from the terminal', async () => {
+    const reader = new TerminalReader(() => {});
+    reader.feedForTest(
+      [
+        'test_auth.py .F.                                                           [100%]',
+        '',
+        '_________________________ test_rejects_bad_password _________________________',
+        '',
+        'E       AssertionError: assert False',
+        '',
+        'test_auth.py:12: AssertionError',
+        'FAILED test_auth.py::test_rejects_bad_password - AssertionError: assert False',
+        '========================= 1 failed, 2 passed in 0.42s =========================',
+        '',
+      ].join('\n'),
+    );
+    await dispatch('which tests failed', { terminalReader: reader });
+    assert.match(spoken.at(-1), /1 failed, 2 passed, 3 total/);
+    assert.match(spoken.at(-1), /test_rejects_bad_password/);
+    assert.match(spoken.at(-1), /test_auth\.py line 12/);
+    assert.match(spoken.at(-1), /AssertionError: assert False/);
+  });
+
+  await check('read test results parses go test output from the terminal', async () => {
+    const reader = new TerminalReader(() => {});
+    reader.feedForTest(
+      [
+        '--- PASS: TestAcceptsGoodPassword (0.00s)',
+        '--- FAIL: TestRejectsBadPassword (0.00s)',
+        '    auth_test.go:12: expected false, got true',
+        '--- SKIP: TestSlow (0.00s)',
+        'FAIL',
+        'FAIL\texample.com/auth\t0.123s',
+        '',
+      ].join('\n'),
+    );
+    await dispatch('which tests failed', { terminalReader: reader });
+    assert.match(spoken.at(-1), /1 failed, 1 passed, 1 skipped, 3 total/);
+    assert.match(spoken.at(-1), /TestRejectsBadPassword/);
+    assert.match(spoken.at(-1), /auth_test\.go line 12/);
+    assert.match(spoken.at(-1), /expected false, got true/);
+  });
+
+  await check('read test results parses cargo test output from the terminal', async () => {
+    const reader = new TerminalReader(() => {});
+    reader.feedForTest(
+      [
+        'running 3 tests',
+        'test auth::accepts_good_password ... ok',
+        'test auth::rejects_bad_password ... FAILED',
+        'test auth::slow_test ... ignored',
+        '',
+        '---- auth::rejects_bad_password stdout ----',
+        "thread 'auth::rejects_bad_password' panicked at src/auth.rs:12:5:",
+        'assertion `left == right` failed',
+        '',
+        'test result: FAILED. 1 passed; 1 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s',
+        '',
+      ].join('\n'),
+    );
+    await dispatch('which tests failed', { terminalReader: reader });
+    assert.match(spoken.at(-1), /1 failed, 1 passed, 1 skipped, 3 total/);
+    assert.match(spoken.at(-1), /auth::rejects_bad_password/);
+    assert.match(spoken.at(-1), /auth\.rs line 12/);
+    assert.match(spoken.at(-1), /assertion `left == right` failed/);
+  });
+
   await check('read test results with nothing captured says so', async () => {
     const reader = new TerminalReader(() => {});
     await dispatch('which tests failed', { terminalReader: reader });
     assert.match(spoken.at(-1), /No terminal output captured yet/);
   });
+
+  // --- Spoken TDD loop -----------------------------------------------------
+  // The loop is turn-based (a test run is async): "test this function"
+  // generates + starts the run, "fix this failure" reads the failure
+  // and proposes a fix, two yeses apply it and re-run, and the next
+  // "fix this failure" is the verdict on that fix.
+  const MATH_FAIL = (expected, received) => [
+    'FAIL src/math.test.js',
+    '  ● math › add returns the expected result',
+    `    Expected: ${expected}`,
+    `    Received: ${received}`,
+    '    at Object.<anonymous> (src/math.test.js:7:3)',
+    '  ✕ add returns the expected result (4 ms)',
+    '  ✓ add handles empty input',
+    'Tests:       1 failed, 1 passed, 2 total',
+    '',
+  ].join('\n');
+  const MATH_PASS = [
+    'PASS src/math.test.js',
+    '  ✓ add returns the expected result',
+    '  ✓ add handles empty input',
+    'Tests:       0 failed, 2 passed, 2 total',
+    '',
+  ].join('\n');
+
+  await check('TDD loop: test this function, propose fix, two yeses, passing re-run', async () => {
+    delete FAKE_FILES['/workspace/src/math.test.js'];
+    const reader = new TerminalReader(() => {});
+    await dispatch('open file math');
+    currentEditor.selection = new Selection(new Position(1, 0), new Position(1, 0));
+    await dispatch('test this function', { terminalReader: reader });
+    assert.equal(calls.showTextDocument.at(-1).fileName, '/workspace/src/math.test.js');
+    assert.match(spoken.at(-1), /Tests started/);
+    assert.equal(calls.executeTask.at(-1).name, 'test');
+
+    reader.feedForTest(MATH_FAIL(0, 2));
+    await dispatch('fix this failure', { terminalReader: reader });
+    assert.match(spoken.at(-2), /1 failed, 1 passed, 2 total/);
+    assert.match(spoken.at(-2), /add returns the expected result/);
+    assert.match(spoken.at(-1), /expects 0 but the function returned 2/);
+    assert.match(spoken.at(-1), /Say yes if that sounds right/);
+
+    await dispatch('yes', { terminalReader: reader });
+    assert.match(spoken.at(-1), /Say yes again/);
+    const editsBefore = calls.applyEdit.length;
+    await dispatch('yes', { terminalReader: reader });
+    assert.equal(calls.applyEdit.length, editsBefore + 1);
+    assert.match(spoken.at(-1), /Fix applied. Running the tests again/);
+    assert.equal(calls.executeTask.at(-1).name, 'test');
+    assert.match(
+      currentEditor.document._lines.join('\n'),
+      /assert\.equal\(add\(1, 1\), 2\);/,
+    );
+
+    reader.feedForTest(MATH_PASS);
+    await dispatch('fix this failure', { terminalReader: reader });
+    assert.match(spoken.at(-2), /All tests passed/);
+    assert.match(spoken.at(-1), /All tests pass now. The fix worked./);
+  });
+
+  await check('TDD loop: a fix is not applied on one yes, and no cancels it', async () => {
+    delete FAKE_FILES['/workspace/src/math.test.js'];
+    const reader = new TerminalReader(() => {});
+    await dispatch('open file math');
+    currentEditor.selection = new Selection(new Position(1, 0), new Position(1, 0));
+    await dispatch('test this function', { terminalReader: reader });
+    reader.feedForTest(MATH_FAIL(0, 2));
+    await dispatch('fix this failure', { terminalReader: reader });
+    assert.match(spoken.at(-1), /Say yes if that sounds right/);
+    const editsBefore = calls.applyEdit.length;
+    await dispatch('yes', { terminalReader: reader });
+    assert.match(spoken.at(-1), /Say yes again/);
+    assert.equal(calls.applyEdit.length, editsBefore);
+    await dispatch('no', { terminalReader: reader });
+    assert.match(spoken.at(-1), /Cancelled. Nothing was changed/);
+    assert.equal(calls.applyEdit.length, editsBefore);
+    assert.match(
+      currentEditor.document._lines.join('\n'),
+      /assert\.equal\(add\(1, 1\), 0\);/,
+    );
+  });
+
+  await check('TDD loop: stops after two failed fixes and says the count', async () => {
+    // The previous check left math.test.js with the 0 placeholder.
+    const reader = new TerminalReader(() => {});
+    await dispatch('run the tests and fix what fails', { terminalReader: reader });
+    assert.match(spoken.at(-1), /Tests started/);
+
+    reader.feedForTest(MATH_FAIL(0, 2));
+    await dispatch('fix this failure', { terminalReader: reader });
+    await dispatch('yes', { terminalReader: reader });
+    await dispatch('yes', { terminalReader: reader });
+    assert.match(spoken.at(-1), /Fix applied. Running the tests again/);
+
+    // First fix did not hold: the runner still fails, with a new value.
+    reader.feedForTest(MATH_FAIL(2, 3));
+    await dispatch('fix this failure', { terminalReader: reader });
+    assert.match(spoken.at(-2), /That fix did not work — 1 of 2 failed fixes/);
+    assert.match(spoken.at(-1), /expects 2 but the function returned 3/);
+    await dispatch('yes', { terminalReader: reader });
+    await dispatch('yes', { terminalReader: reader });
+    assert.match(spoken.at(-1), /Fix applied. Running the tests again/);
+    assert.match(
+      currentEditor.document._lines.join('\n'),
+      /assert\.equal\(add\(1, 1\), 3\);/,
+    );
+
+    // Second fix also failed: the loop stops instead of looping forever.
+    reader.feedForTest(MATH_FAIL(3, 4));
+    await dispatch('fix this failure', { terminalReader: reader });
+    assert.match(spoken.at(-2), /1 failed, 1 passed, 2 total/);
+    assert.match(spoken.at(-1), /Stopped: I tried 2 fixes and the tests still fail/);
+  });
+
+  await check('TDD loop: passing tests have nothing to fix, yes with nothing pending says so', async () => {
+    const reader = new TerminalReader(() => {});
+    await dispatch('run the tests and fix what fails', { terminalReader: reader });
+    reader.feedForTest(MATH_PASS);
+    await dispatch('fix this failure', { terminalReader: reader });
+    assert.match(spoken.at(-1), /All tests pass — nothing to fix/);
+    await dispatch('yes apply it', { terminalReader: reader });
+    assert.match(spoken.at(-1), /There is no fix waiting for confirmation/);
+  });
+
+  await check('TDD loop: an undefined name gets an explanation, not an edit', async () => {
+    const reader = new TerminalReader(() => {});
+    await dispatch('run the tests and fix what fails', { terminalReader: reader });
+    reader.feedForTest(
+      [
+        'FAIL src/math.test.js',
+        '  ● math › uses the helper',
+        '    ReferenceError: helper is not defined',
+        '    at Object.<anonymous> (src/math.test.js:4:3)',
+        '  ✕ uses the helper (3 ms)',
+        'Tests:       1 failed, 1 passed, 2 total',
+        '',
+      ].join('\n'),
+    );
+    const editsBefore = calls.applyEdit.length;
+    await dispatch('fix this failure', { terminalReader: reader });
+    assert.match(spoken.at(-1), /helper is not defined/);
+    assert.match(spoken.at(-1), /no safe automatic fix/);
+    await dispatch('yes apply it', { terminalReader: reader });
+    assert.match(spoken.at(-1), /There is no fix waiting for confirmation/);
+    assert.equal(calls.applyEdit.length, editsBefore);
+  });
+
+  await check('TDD loop: Muse suggests a fix when the template cannot', async () => {
+    const reader = new TerminalReader(() => {});
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+      assert.equal(String(url), 'https://api.meta.ai/v1/responses');
+      const body = JSON.parse(init.body);
+      assert.match(body.instructions, /suggest a fix/);
+      assert.match(body.input, /ReferenceError: helper is not defined/);
+      return new Response(JSON.stringify({
+        output_text: 'Declare helper before using it.',
+      }));
+    };
+    try {
+      await dispatch('run the tests and fix what fails', { terminalReader: reader });
+      reader.feedForTest(
+        [
+          'FAIL src/math.test.js',
+          '  ● math › uses the helper',
+          '    ReferenceError: helper is not defined',
+          '    at Object.<anonymous> (src/math.test.js:4:3)',
+          '  ✕ uses the helper (3 ms)',
+          'Tests:       1 failed, 1 passed, 2 total',
+          '',
+        ].join('\n'),
+      );
+      await dispatch('fix this failure', {
+        terminalReader: reader,
+        museSecrets: { get: async () => 'fake-muse-key' },
+      });
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    assert.match(spoken.at(-1), /Declare helper before using it/);
+  });
+
+  // --- Web preview reader: a local HTTP server stands in for the user's
+  // local preview (e.g. http://localhost:3000). No network, no browser.
+  const previewPage = `<!doctype html><html><head><title>Demo App</title></head><body>
+<header><nav><a href="/home">Home</a><a href="/docs">Docs</a></nav></header>
+<main><h1>Welcome</h1><h2>Getting started</h2><h2>Features</h2>
+<h3>Voice control</h3><h3>Shortcuts</h3>
+<p>Text with a <a href="/more">learn more</a> link.</p>
+<button>Save</button><button aria-label="Close dialog">×</button>
+<input type="submit" value="Send">
+<img src="/logo.png" alt="Logo"><img src="/hero.jpg" alt="">
+<img src="/banner.jpg"><img src="/photo.png"></main>
+<footer><a href="/privacy">Privacy</a></footer></body></html>`;
+  const previewServer = http.createServer((req, res) => {
+    if (req.url === '/page') {
+      res.writeHead(200, { 'content-type': 'text/html' });
+      res.end(previewPage);
+    } else if (req.url === '/json') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end('{"ok":true}');
+    } else {
+      res.writeHead(404, { 'content-type': 'text/html' });
+      res.end('<h1>Not found</h1>');
+    }
+  });
+  await new Promise((resolve) => previewServer.listen(0, '127.0.0.1', resolve));
+  const previewBase = `http://127.0.0.1:${previewServer.address().port}`;
+
+  await check('read this page speaks the accessibility summary', async () => {
+    await dispatch(`read this page ${previewBase}/page`);
+    assert.match(spoken.at(-1), /Page: Demo App\./);
+    assert.match(spoken.at(-1), /5 headings, 3 buttons, 4 links, 4 images, 2 images missing alt text\./);
+    assert.match(spoken.at(-1), /Landmarks: header, navigation, main, footer\./);
+  });
+
+  await check('preview navigation reads headings, buttons, links, missing alt', async () => {
+    await dispatch(`preview ${previewBase}/page`);
+    await dispatch('read the headings');
+    assert.match(spoken.at(-1), /Headings: 1\. level 1: Welcome/);
+    assert.match(spoken.at(-1), /level 3: Shortcuts\./);
+    await dispatch('what buttons are there');
+    assert.equal(spoken.at(-1), 'Buttons: 1. Save, 2. Close dialog, 3. Send.');
+    await dispatch('read the links');
+    assert.match(spoken.at(-1), /Links: 1\. Home, 2\. Docs, 3\. learn more, 4\. Privacy\./);
+    await dispatch('which images are missing alt text');
+    assert.equal(spoken.at(-1), '2 images missing alt text: 1. banner.jpg, 2. photo.png.');
+  });
+
+  await check('read this page reports fetch failures aloud', async () => {
+    await dispatch(`read this page ${previewBase}/json`);
+    assert.match(spoken.at(-1), /didn't return a web page/);
+    await dispatch(`read this page ${previewBase}/missing`);
+    assert.match(spoken.at(-1), /returned error 404/);
+    const closed = http.createServer(() => {});
+    await new Promise((resolve) => closed.listen(0, '127.0.0.1', resolve));
+    const deadPort = closed.address().port;
+    await new Promise((resolve) => closed.close(resolve));
+    await dispatch(`read this page http://127.0.0.1:${deadPort}/page`);
+    assert.match(spoken.at(-1), /couldn't reach/);
+  });
+
+  await check('page navigation with no page read yet says so', async () => {
+    previewReader.clearLastPage();
+    await dispatch('read the headings');
+    assert.match(spoken.at(-1), /No page read yet/);
+    await dispatch('which images are missing alt text');
+    assert.match(spoken.at(-1), /No page read yet/);
+  });
+  previewServer.close();
 
   await check('terminal auto-announce speaks a one-line summary on command end', async () => {
     const announced = [];
@@ -1506,7 +2383,7 @@ const translateTargets = [];
   await check('find all reads counts and locations, file and workspace', async () => {
     await dispatch('open file auth');
     await dispatch('find all login');
-    assert.match(spoken.at(-1), /3 matches for login in 2 files: auth\.js \(1\), index\.ts \(2\)/);
+    assert.match(spoken.at(-1), /5 matches for login in 3 files: auth\.js \(1\), index\.ts \(2\), README\.md \(2\)/);
     await dispatch('find all token in this file');
     assert.match(spoken.at(-1), /4 matches for token in this file: line 2, line 3, line 4, line 6/);
     assert.equal(currentEditor.selection.active.line, 1);
@@ -1530,12 +2407,12 @@ const translateTargets = [];
   await check('workspace replace asks first and only applies on confirm', async () => {
     await dispatch('open file auth');
     await dispatch('replace login with signin in workspace');
-    assert.match(spoken.at(-1), /Found 3 matches of login in 2 files/);
+    assert.match(spoken.at(-1), /Found 5 matches of login in 3 files/);
     assert.match(spoken.at(-1), /Say confirm replace/);
     // Nothing changed yet: the search was read-only.
     assert.equal(currentEditor.document._lines[0], 'function login(user) {');
     await dispatch('confirm replace');
-    assert.match(spoken.at(-1), /Replaced 3 occurrences of login with signin across 2 files/);
+    assert.match(spoken.at(-1), /Replaced 5 occurrences of login with signin across 3 files/);
     assert.equal(currentEditor.document._lines[0], 'function signin(user) {');
     assert.ok(FAKE_FILES['/workspace/src/index.ts'].join('\n').includes('signin'));
     // Confirming again, with nothing pending, says so.
@@ -1647,6 +2524,244 @@ const translateTargets = [];
     await dispatch('next change');
     assert.match(spoken.at(-1), /No diff review in progress/);
   });
+
+  // --- Voice GitHub checks (MOCKED GitHub API — no network, no real token) ---
+  // A fake token string and canned GitHub responses stand in for the live
+  // API. The extension never sees a real token here, and nothing here
+  // contacts github.com. The mock is installed for these checks only and
+  // restored afterwards, like the Muse fetch mocks above.
+  const MOCK_GITHUB_TOKEN = 'mock-token-for-tests-only';
+  const mockFetchCalls = [];
+  const fakeSecretsStore = new Map();
+  const fakeSecrets = {
+    get: async (key) => fakeSecretsStore.get(key),
+    store: async (key, value) => {
+      fakeSecretsStore.set(key, value);
+    },
+    delete: async (key) => {
+      fakeSecretsStore.delete(key);
+    },
+  };
+  const realFetchForGitHub = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const headers = new Headers(init.headers);
+    mockFetchCalls.push({
+      url,
+      method: init.method || 'GET',
+      body: init.body,
+      auth: headers.get('Authorization'),
+    });
+    const json = (body, status = 200) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    if (
+      url === 'https://api.github.com/repos/SiddhantKoli/blind-coders/pulls' &&
+      init.method === 'POST'
+    ) {
+      const body = JSON.parse(init.body);
+      return json(
+        {
+          number: 42,
+          title: body.title,
+          html_url: 'https://github.com/SiddhantKoli/blind-coders/pull/42',
+        },
+        201,
+      );
+    }
+    if (
+      url === 'https://api.github.com/repos/SiddhantKoli/blind-coders/pulls/42' &&
+      init.method === 'GET'
+    ) {
+      return json({
+        number: 42,
+        title: 'Voice GitHub end to end',
+        state: 'open',
+        merged: false,
+        mergeable: true,
+        head: { ref: 'feature-voice-github' },
+        base: { ref: 'main' },
+        html_url: 'https://github.com/SiddhantKoli/blind-coders/pull/42',
+      });
+    }
+    if (
+      url.startsWith(
+        'https://api.github.com/repos/SiddhantKoli/blind-coders/pulls/42/files',
+      )
+    ) {
+      return json([
+        {
+          filename: 'src/auth.ts',
+          patch:
+            '@@ -10,2 +10,3 @@ function login(user) {\n' +
+            '   const token = authenticate(user);\n' +
+            '-  throw new Error("bad login");\n' +
+            '+  log("bad login");\n' +
+            '+  return null;\n',
+        },
+        {
+          filename: 'src/index.ts',
+          patch:
+            '@@ -1,2 +1,2 @@\n' +
+            ' import { login } from "./auth";\n' +
+            '-login("siddhant");\n' +
+            '+login("sid");\n',
+        },
+      ]);
+    }
+    if (
+      url ===
+        'https://api.github.com/repos/SiddhantKoli/blind-coders/pulls/42/reviews' &&
+      init.method === 'POST'
+    ) {
+      const body = JSON.parse(init.body);
+      return json({
+        id: 9,
+        state: body.event === 'APPROVE' ? 'APPROVED' : 'CHANGES_REQUESTED',
+      });
+    }
+    if (
+      url ===
+        'https://api.github.com/repos/SiddhantKoli/blind-coders/pulls/42/merge' &&
+      init.method === 'PUT'
+    ) {
+      return json({ merged: true, sha: 'abc123', message: 'Merged' });
+    }
+    throw new Error(`unexpected mocked fetch ${init.method || 'GET'} ${url}`);
+  };
+  const githubHooks = {
+    githubSecrets: fakeSecrets,
+    githubFetch: globalThis.fetch,
+    onSetGitHubToken: async () => {
+      await fakeSecrets.store('blindCoders.githubToken', MOCK_GITHUB_TOKEN);
+    },
+  };
+
+  await check('voice GitHub: PR draft speaks title/body, confirm without a token sends nothing', async () => {
+    mockFetchCalls.length = 0;
+    await dispatch('create a pull request', githubHooks);
+    assert.match(spoken.at(-1), /Draft pull request from feature-voice-github into main/);
+    assert.match(spoken.at(-1), /Title: Add voice GitHub/);
+    await dispatch('confirm pull request', githubHooks);
+    assert.match(spoken.at(-1), /need a GitHub token/);
+    assert.equal(mockFetchCalls.length, 0);
+  });
+
+  await check('voice GitHub: set token stores it without ever speaking it', async () => {
+    await dispatch('set github token', githubHooks);
+    assert.equal(
+      fakeSecretsStore.get('blindCoders.githubToken'),
+      MOCK_GITHUB_TOKEN,
+    );
+    assert.ok(!spoken.join(' ').includes(MOCK_GITHUB_TOKEN));
+  });
+
+  await check('voice GitHub: title it, then confirm creates the PR (mocked)', async () => {
+    mockFetchCalls.length = 0;
+    await dispatch('title it voice github end to end', githubHooks);
+    assert.match(spoken.at(-1), /Title is now: voice github end to end/);
+    await dispatch('confirm pull request', githubHooks);
+    assert.equal(mockFetchCalls.length, 1);
+    assert.equal(
+      mockFetchCalls[0].url,
+      'https://api.github.com/repos/SiddhantKoli/blind-coders/pulls',
+    );
+    assert.equal(mockFetchCalls[0].method, 'POST');
+    assert.equal(mockFetchCalls[0].auth, `Bearer ${MOCK_GITHUB_TOKEN}`);
+    const body = JSON.parse(mockFetchCalls[0].body);
+    assert.equal(body.title, 'voice github end to end');
+    assert.equal(body.head, 'feature-voice-github');
+    assert.equal(body.base, 'main');
+    assert.match(body.body, /Add voice GitHub/);
+    assert.match(
+      spoken.at(-1),
+      /Created pull request 42, titled voice github end to end/,
+    );
+  });
+
+  await check('voice GitHub: review PR walks hunks, approve/undo submits changes-requested (mocked)', async () => {
+    mockFetchCalls.length = 0;
+    await dispatch('review pull request 42', githubHooks);
+    assert.match(
+      spoken.at(-1),
+      /Pull request 42, Voice GitHub end to end\. open and mergeable/,
+    );
+    assert.match(spoken.at(-1), /2 changes across 2 files/);
+    assert.match(spoken.at(-1), /Change 1 of 2, file auth\.ts/);
+    await dispatch('next hunk', githubHooks);
+    assert.match(spoken.at(-1), /Change 2 of 2, file index\.ts/);
+    await dispatch('approve this hunk', githubHooks);
+    assert.match(spoken.at(-1), /^Approved change 2 of 2\. Change 1 of 2/);
+    await dispatch('undo this hunk', githubHooks);
+    const reviewCall = mockFetchCalls.find((c) =>
+      c.url.endsWith('/pulls/42/reviews'),
+    );
+    assert.ok(reviewCall, 'review POST was sent');
+    const reviewBody = JSON.parse(reviewCall.body);
+    assert.equal(reviewBody.event, 'REQUEST_CHANGES');
+    assert.match(reviewBody.body, /Change 1 of 2/);
+    assert.match(
+      spoken.at(-1),
+      /Review submitted: changes requested on 1 change/,
+    );
+  });
+
+  await check('voice GitHub: merge the pull request merges via the API (mocked)', async () => {
+    mockFetchCalls.length = 0;
+    await dispatch('merge the pull request', githubHooks);
+    const mergeCall = mockFetchCalls.find((c) =>
+      c.url.endsWith('/pulls/42/merge'),
+    );
+    assert.ok(mergeCall, 'merge PUT was sent');
+    assert.equal(mergeCall.method, 'PUT');
+    assert.equal(JSON.parse(mergeCall.body).merge_method, 'merge');
+    assert.match(spoken.at(-1), /Merged pull request 42/);
+  });
+
+  await check('voice GitHub: resolve the conflict keep ours resolves the whole file', async () => {
+    conflictedFiles.length = 0;
+    conflictedFiles.push('src/conflicted.ts');
+    gitCliCalls.add.length = 0;
+    FAKE_FILES['/workspace/src/conflicted.ts'] = [...CONFLICTED_LINES];
+    await dispatch('resolve the conflict keep ours', githubHooks);
+    assert.deepEqual(gitCliCalls.add.at(-1), ['src/conflicted.ts']);
+    const text = FAKE_FILES['/workspace/src/conflicted.ts'].join('\n');
+    assert.doesNotMatch(text, /<<<<<<<|=======|>>>>>>>/);
+    assert.match(text, /const b = 2;/);
+    assert.doesNotMatch(text, /const b = 20;/);
+    assert.match(
+      spoken.at(-1),
+      /Resolved the conflicts in conflicted\.ts, keeping ours/,
+    );
+  });
+
+  await check('voice GitHub: resolve the conflict walks blocks one at a time', async () => {
+    conflictedFiles.length = 0;
+    conflictedFiles.push('src/conflicted.ts');
+    gitCliCalls.add.length = 0;
+    FAKE_FILES['/workspace/src/conflicted.ts'] = [...CONFLICTED_LINES];
+    await dispatch('resolve the conflict', githubHooks);
+    assert.match(
+      spoken.at(-1),
+      /1 file has conflicts, starting with conflicted\.ts\. Conflict 1 of 2 in conflicted\.ts/,
+    );
+    assert.match(spoken.at(-1), /Ours: const b = 2;/);
+    await dispatch('keep ours', githubHooks);
+    assert.match(spoken.at(-1), /Kept ours for conflict 1 of 2\. Conflict 2 of 2/);
+    await dispatch('keep both', githubHooks);
+    assert.match(
+      spoken.at(-1),
+      /Resolved the conflicts in conflicted\.ts\. All conflicts resolved/,
+    );
+    const text = FAKE_FILES['/workspace/src/conflicted.ts'].join('\n');
+    assert.doesNotMatch(text, /<<<<<<<|=======|>>>>>>>/);
+    assert.match(text, /const b = 2;/);
+    assert.match(text, /return a;\nreturn b;/);
+    assert.deepEqual(gitCliCalls.add.at(-1), ['src/conflicted.ts']);
+  });
+
+  globalThis.fetch = realFetchForGitHub;
   await check('display: high contrast on/off restores the previous theme', async () => {
     calls.configUpdates.length = 0;
     await dispatch('turn on high contrast');
@@ -1705,6 +2820,31 @@ const translateTargets = [];
     assert.deepEqual(calls.configUpdates.at(-1), ['editor.wordWrap', 'on']);
   });
 
+  await check('hindi commands drive the same handlers (devanagari + transliterated)', async () => {
+    await dispatch('फ़ाइल खोलो auth');
+    assert.equal(calls.showTextDocument.at(-1).fileName, '/workspace/src/auth.js');
+    await dispatch('file kholo auth');
+    assert.equal(calls.showTextDocument.at(-1).fileName, '/workspace/src/auth.js');
+    await dispatch('लाइन बयालीस पर जाओ');
+    assert.equal(currentEditor.selection.active.line, 41);
+    assert.match(spoken.at(-1), /^Line 42:/);
+    await dispatch('line bayalees par jao');
+    assert.equal(currentEditor.selection.active.line, 41);
+    assert.match(spoken.at(-1), /^Line 42:/);
+    await dispatch('सहेजो');
+    assert.match(spoken.at(-1), /Saved /);
+    await dispatch('save karo');
+    assert.match(spoken.at(-1), /Saved /);
+    currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+    await dispatch('likho hello hindi');
+    assert.ok(currentEditor.document._lines[0].startsWith('hello hindi'));
+    assert.match(spoken.at(-1), /Inserted: hello hindi/);
+    await dispatch('गलतियाँ पढ़ो');
+    assert.match(spoken.at(-1), /3 problems: 2 errors, 1 warnings/);
+    await dispatch('galtiyan padho');
+    assert.match(spoken.at(-1), /3 problems: 2 errors, 1 warnings/);
+  });
+
   await check('earcons play through the audio panel with distinct PCM', async () => {
     calls.webviewMessages.length = 0;
     const player = new audio.AudioPlayer({ subscriptions: [] });
@@ -1747,6 +2887,65 @@ const translateTargets = [];
     assert.match(text, /auth\.js — lines 4 to 4 of 50/);
     assert.match(text, /^4:     throw new Error\("no token"\);$/m);
     assert.match(spoken.at(-1), /Braille copy ready: 1 line/);
+  });
+
+  await check('pan braille with no view open says to show braille first', async () => {
+    await dispatch('pan braille forward');
+    assert.match(spoken.at(-1), /No braille view open/);
+  });
+
+  await check('show braille renders the current line as computer braille cells', async () => {
+    await dispatch('open file auth');
+    currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+    await dispatch('show braille');
+    const doc = calls.showTextDocument.at(-1);
+    assert.match(doc._lines[0], /auth\.js — braille view/);
+    assert.equal(
+      doc._lines[1],
+      '⠋⠥⠝⠉⠞⠊⠕⠝⠀⠇⠕⠛⠊⠝⠷⠥⠎⠑⠗⠾⠀⠸⠪',
+    );
+    assert.match(doc._lines[2], /cells 1–23 of 23 · computer braille/);
+    assert.match(
+      spoken.at(-1),
+      /Braille view ready: 23 cells from auth\.js, computer braille/,
+    );
+  });
+
+  await check('pan braille forward and back move the window one display-width at a time', async () => {
+    await dispatch('open file auth');
+    currentEditor.selection = new Selection(new Position(0, 0), new Position(4, 0));
+    await dispatch('show braille');
+    const doc = calls.showTextDocument.at(-1);
+    assert.match(doc._lines[2], /cells 1–40 of 115 · computer braille/);
+    const firstWindow = doc._lines[1];
+    await dispatch('pan braille forward');
+    assert.match(doc._lines[2], /cells 41–80 of 115 · computer braille/);
+    assert.notEqual(doc._lines[1], firstWindow);
+    assert.match(spoken.at(-1), /Braille: cells 41–80 of 115/);
+    await dispatch('pan braille forward');
+    assert.match(doc._lines[2], /cells 76–115 of 115 · computer braille/);
+    await dispatch('pan braille forward');
+    assert.match(spoken.at(-1), /Already at the end of the braille text/);
+    await dispatch('pan braille back');
+    assert.match(doc._lines[2], /cells 36–75 of 115 · computer braille/);
+    await dispatch('pan braille back');
+    assert.match(doc._lines[2], /cells 1–40 of 115 · computer braille/);
+    await dispatch('pan braille back');
+    assert.match(spoken.at(-1), /Already at the start of the braille text/);
+  });
+
+  await check('route to braille cell moves the cursor to the source character', async () => {
+    await dispatch('open file auth');
+    currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+    await dispatch('show braille');
+    // Cell 10 of "function login(user) {" is the "l" of login: line 1, column 10.
+    await dispatch('route to braille cell 10');
+    assert.equal(currentEditor.document.fileName, '/workspace/src/auth.js');
+    assert.equal(currentEditor.selection.active.line, 0);
+    assert.equal(currentEditor.selection.active.character, 9);
+    assert.match(spoken.at(-1), /Cursor at line 1, column 10/);
+    await dispatch('route to braille cell 99');
+    assert.match(spoken.at(-1), /Cell 99 is past the end of the braille text/);
   });
   await check('macros: teach in one utterance, then run it end to end', async () => {
     resetMacros();
@@ -1843,6 +3042,104 @@ const translateTargets = [];
     await dispatch('boom');
     assert.match(spoken.at(-1), /at most 10 steps/);
   });
+  await check('settings sync: export then import round-trips macros and voice settings', async () => {
+    resetMacros();
+    await dispatch('when I say ship it, do push');
+    assert.equal(macroStore.length, 1);
+    let writtenPath = '';
+    let writtenText = '';
+    await dispatch('export my settings', {
+      pickSavePath: async () => '/tmp/blind-coders-settings.json',
+      writeFileText: async (p, text) => { writtenPath = p; writtenText = text; },
+    });
+    assert.equal(writtenPath, '/tmp/blind-coders-settings.json');
+    assert.match(spoken.at(-1), /Exported 1 custom command and your voice settings to blind-coders-settings\.json\. Your API keys were not included/);
+    const exported = JSON.parse(writtenText);
+    assert.equal(exported.schemaVersion, 1);
+    assert.equal(exported.app, 'blind-coders');
+    assert.equal(exported.macros[0].phrase, 'ship it');
+    assert.doesNotMatch(writtenText, /apiKey/i);
+
+    // Import it back with a changed language: macros return and the
+    // setting lands in the config store.
+    exported.settings.sourceLanguage = 'hi';
+    resetMacros();
+    await dispatch('import my settings', {
+      pickOpenPath: async () => '/tmp/blind-coders-settings.json',
+      readFileText: async () => JSON.stringify(exported),
+    });
+    assert.match(spoken.at(-1), /Imported 1 custom command and your voice settings from blind-coders-settings\.json/);
+    assert.equal(macroStore.length, 1);
+    assert.equal(macroStore[0].phrase, 'ship it');
+    assert.equal(configStore['blindCoders.sourceLanguage'], 'hi');
+  });
+
+  await check('settings sync: a bad or missing import file is spoken, nothing changes', async () => {
+    resetMacros();
+    await dispatch('when I say ship it, do push');
+    const before = JSON.stringify(macroStore);
+    await dispatch('import my settings', {
+      pickOpenPath: async () => '/tmp/broken.json',
+      readFileText: async () => 'this is not json',
+    });
+    assert.match(spoken.at(-1), /I could not import that file: that file is not a Blind Coders settings file/);
+    assert.equal(JSON.stringify(macroStore), before);
+
+    await dispatch('import my settings', {
+      pickOpenPath: async () => '/tmp/gone.json',
+      readFileText: async () => { throw new Error('ENOENT'); },
+    });
+    assert.match(spoken.at(-1), /I could not read gone\.json/);
+    assert.equal(JSON.stringify(macroStore), before);
+
+    const newer = {
+      schemaVersion: 99, app: 'blind-coders', macros: [], settings: {},
+    };
+    await dispatch('import my settings', {
+      pickOpenPath: async () => '/tmp/newer.json',
+      readFileText: async () => JSON.stringify(newer),
+    });
+    assert.match(spoken.at(-1), /version 99/);
+    assert.equal(JSON.stringify(macroStore), before);
+  });
+
+  await check('settings sync: cancelling the file picker cancels cleanly', async () => {
+    resetMacros();
+    await dispatch('export my settings', {
+      pickSavePath: async () => undefined,
+    });
+    assert.match(spoken.at(-1), /Cancelled — nothing was exported/);
+    await dispatch('import my settings', {
+      pickOpenPath: async () => undefined,
+    });
+    assert.match(spoken.at(-1), /Cancelled — nothing was imported/);
+  await check('local small model reports not-downloaded and never claims proven', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-e2e-local-model-'));
+    try {
+      const model = new localModel.LocalModel({ storageDir: dir });
+      const status = model.status();
+      assert.equal(status.runtime, false);
+      assert.equal(status.model, false);
+      assert.equal(status.proven, false);
+      const spokenStatus = localModel.formatLocalModelStatus(status);
+      assert.match(spokenStatus, /not downloaded/);
+      assert.match(spokenStatus, /not proven on the platform this extension targets/);
+      // Download info is real and platform-shaped; the model URL is
+      // the Qwen2.5-Coder GGUF, and a run with nothing downloaded is
+      // a clean undefined, not a crash or a fake answer.
+      const info = localModel.llamaDownloadInfo(process.platform, process.arch);
+      assert.ok(!('unsupported' in info) || process.platform === 'darwin');
+      if (!('unsupported' in info)) {
+        assert.match(info.runtimeUrl, /llama-b\d+-bin-/);
+      }
+      assert.match(localModel.MODEL_URL, /Qwen2\.5-Coder-0\.5B-Instruct-GGUF/);
+      assert.equal(await model.runPrompt('Explain login.'), undefined);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  });
+
   await check('offline TTS probe is consistent with what is installed', async () => {
     const probe = offlineVoice.probeTts(process.platform);
     assert.equal(typeof probe.available, 'boolean');
@@ -1899,6 +3196,84 @@ const translateTargets = [];
     }
   });
 
+  await check('offline STT streaming merges window partials through the compiled code', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-e2e-offline-'));
+    const counterFile = path.join(dir, 'count.txt');
+    fs.writeFileSync(counterFile, '0');
+    try {
+      const whisperDir = path.join(dir, 'whisper');
+      fs.mkdirSync(whisperDir, { recursive: true });
+      // Fake whisper-cli: each call prints the next canned window text.
+      const stub = path.join(whisperDir, 'whisper-cli');
+      fs.writeFileSync(
+        stub,
+        '#!/bin/sh\n' +
+          'n=$(cat "$STUB_COUNTER"); echo $((n + 1)) > "$STUB_COUNTER"\n' +
+          'case $n in\n' +
+          "  0) echo '[00:00:00.000 --> 00:00:01.000]   open file.';;\n" +
+          "  1) echo '[00:00:00.000 --> 00:00:01.000]   file readme.';;\n" +
+          "  *) echo '[00:00:00.000 --> 00:00:01.000]   readme.';;\n" +
+          'esac\n',
+      );
+      fs.chmodSync(stub, 0o755);
+      fs.writeFileSync(path.join(whisperDir, 'ggml-tiny.bin'), Buffer.alloc(8));
+      const voice = new offlineVoice.OfflineVoice({
+        storageDir: dir,
+        play: () => {},
+        whisperDirOverride: whisperDir,
+      });
+      // 10 s of 24 kHz sine PCM -> 3 windows of 4 s / 1 s overlap.
+      const samples = 10 * 24000;
+      const pcm = new Uint8Array(samples * 2);
+      for (let i = 0; i < samples; i++) {
+        const v = Math.floor(12000 * Math.sin((2 * Math.PI * 440 * i) / 24000));
+        pcm[i * 2] = v & 0xff;
+        pcm[i * 2 + 1] = (v >> 8) & 0xff;
+      }
+      const partials = [];
+      process.env.STUB_COUNTER = counterFile;
+      try {
+        const result = await voice.transcribePcmStreaming([pcm], 'en', (text, isFinal) =>
+          partials.push({ text, isFinal }),
+        );
+        assert.equal(result, 'open file readme');
+        assert.equal(fs.readFileSync(counterFile, 'utf8').trim(), '3');
+        assert.ok(partials.length >= 2);
+        assert.equal(partials[0].text, 'open file');
+        assert.equal(partials[partials.length - 1].isFinal, true);
+      } finally {
+        delete process.env.STUB_COUNTER;
+      }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  await check('offline STT prefers the base model for Hindi when both are present', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-e2e-offline-'));
+    try {
+      const whisperDir = path.join(dir, 'whisper');
+      fs.mkdirSync(whisperDir, { recursive: true });
+      fs.writeFileSync(path.join(whisperDir, 'whisper-cli'), '');
+      fs.writeFileSync(path.join(whisperDir, 'ggml-tiny.bin'), Buffer.alloc(8));
+      fs.writeFileSync(path.join(whisperDir, 'ggml-base.bin'), Buffer.alloc(8));
+      const voice = new offlineVoice.OfflineVoice({
+        storageDir: dir,
+        play: () => {},
+        whisperDirOverride: whisperDir,
+      });
+      const status = voice.sttStatus();
+      assert.equal(status.binary, true);
+      assert.equal(status.model, true);
+      assert.equal(status.baseModel, true);
+      assert.equal(voice.selectModel('hi').model, 'base');
+      assert.equal(voice.selectModel('en').model, 'tiny');
+      assert.equal(voice.selectModel('auto').model, 'tiny');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   await check('mic capture reports a clear install message when no recorder exists', async () => {
     const recorder = audio.findRecorderBinary();
     if (recorder) {
@@ -1913,6 +3288,125 @@ const translateTargets = [];
     assert.match(errorMessage ?? '', /sox/);
     handle.stop(); // must not throw
     handle.stop(); // idempotent
+  });
+
+  // --- Voice app builder -------------------------------------------------
+  // The fake file store (FAKE_FILES) is the workspace: written files
+  // land there, and reading a file back proves the write really
+  // happened. Template contents are checked with the same validator
+  // the builder uses before writing.
+  const readFake = (name) => (FAKE_FILES[`/workspace/${name}`] ?? []).join('\n');
+  const assertTemplateWritten = (id) => {
+    for (const file of APP_TEMPLATES[id].files) {
+      const content = readFake(file.path);
+      assert.ok(content.length > 0, `${file.path} should have been written`);
+      assert.equal(validateScaffoldFile(file.path, content), undefined, file.path);
+      assert.equal(content, file.content, `${file.path} should match the template`);
+    }
+  };
+
+  await check('app builder: what did you just build says so before anything is built', async () => {
+    await dispatch('what did you just build');
+    assert.match(spoken.at(-1), /have not built anything yet/);
+  });
+
+  await check('app builder: build me a login page writes three working files and walks through them', async () => {
+    await dispatch('build me a login page');
+    assertTemplateWritten('login');
+    assert.match(readFake('login.html'), /<form[^>]*id="login-form"/);
+    assert.match(readFake('login.html'), /role="alert"/);
+    // The generated JavaScript really parses.
+    new Function(readFake('login.js'));
+    // The page opens in the editor and the walkthrough names every file.
+    assert.equal(currentEditor.document.fileName, '/workspace/login.html');
+    assert.match(spoken.at(-1), /^I built a login page: 3 files\./);
+    for (const file of APP_TEMPLATES.login.files) {
+      assert.ok(spoken.at(-1).includes(file.path), `walkthrough should name ${file.path}`);
+      assert.ok(spoken.at(-1).includes(file.editHint), `walkthrough should say where to edit ${file.path}`);
+    }
+  });
+
+  await check('app builder: what did you just build repeats the walkthrough', async () => {
+    await dispatch('what did you just build');
+    assert.match(spoken.at(-1), /^I built a login page: 3 files\./);
+    assert.match(spoken.at(-1), /login\.html/);
+  });
+
+  await check('app builder: rebuilding asks first, no keeps the files, yes replaces them', async () => {
+    await dispatch('build me a login page');
+    assert.match(spoken.at(-1), /already exist/);
+    assert.match(spoken.at(-1), /yes, replace it/);
+    assert.match(spoken.at(-1), /no, keep it/);
+    const before = readFake('login.html');
+    await dispatch('no, keep it');
+    assert.match(spoken.at(-1), /Kept the existing files/);
+    assert.equal(readFake('login.html'), before);
+    // Prove the replace really writes: corrupt the file, then confirm.
+    FAKE_FILES['/workspace/login.html'] = ['OLD'];
+    await dispatch('build me a login page');
+    assert.match(spoken.at(-1), /already exist/);
+    await dispatch('yes, replace it');
+    assert.match(spoken.at(-1), /^Replaced login\.html, login\.css, and login\.js\./);
+    assert.match(spoken.at(-1), /I built a login page: 3 files\./);
+    assertTemplateWritten('login');
+  });
+
+  await check('app builder: with a Muse key, valid Muse files are written', async () => {
+    const originalFetch = globalThis.fetch;
+    try {
+      const museFiles = Object.fromEntries(
+        APP_TEMPLATES.form.files.map((file) => [
+          file.path,
+          file.path === 'form.html'
+            ? file.content.replace('</head>', '<!-- built by Muse --></head>')
+            : file.content,
+        ]),
+      );
+      globalThis.fetch = async () => ({
+        ok: true,
+        json: async () => ({ output_text: JSON.stringify(museFiles) }),
+      });
+      await dispatch('build a contact form', { museSecrets: { get: async () => 'test-muse-key' } });
+      assert.match(readFake('form.html'), /built by Muse/);
+      assert.match(spoken.at(-1), /Built with a little help from Muse\./);
+      assert.match(spoken.at(-1), /I built a form: 3 files\./);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  await check('app builder: an unusable Muse answer falls back to the template', async () => {
+    const originalFetch = globalThis.fetch;
+    let requests = 0;
+    try {
+      globalThis.fetch = async () => {
+        requests += 1;
+        return { ok: true, json: async () => ({ output_text: '{"navbar.html": "not a page' }) };
+      };
+      await dispatch('build a navbar', { museSecrets: { get: async () => 'test-muse-key' } });
+      assert.equal(requests, 1);
+      assert.match(spoken.join(' '), /built-in template/);
+      assertTemplateWritten('navbar');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  await check('app builder: signup and dashboard scaffold three files each', async () => {
+    await dispatch('build a signup form');
+    assertTemplateWritten('signup');
+    assert.match(spoken.at(-1), /^I built a signup form: 3 files\./);
+    await dispatch('build a dashboard');
+    assertTemplateWritten('dashboard');
+    assert.match(spoken.at(-1), /^I built a dashboard: 3 files\./);
+    assert.match(readFake('dashboard.js'), /stats\.map/);
+  });
+
+  await check('app builder: confirm and cancel with nothing pending say so', async () => {
+    await dispatch('yes, replace it');
+    assert.match(spoken.at(-1), /Nothing is waiting to be replaced/);
+    await dispatch('no, keep it');
+    assert.match(spoken.at(-1), /Nothing is waiting to be replaced/);
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);
