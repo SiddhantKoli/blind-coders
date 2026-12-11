@@ -60,7 +60,7 @@ jobs:
           $patterns = @(
             'BlindCodersSetup-x64-*.exe',
             'BlindCodersUserSetup-x64-*.exe',
-            'BlindCoders-x64-*.msi',
+            'BlindCoders-x64-[0-9]*.msi',
             'BlindCoders-x64-updates-disabled-*.msi',
             'BlindCoders-win32-x64-*.zip',
             'blindcoders-cli-win32-x64-*.tar.gz'
@@ -77,7 +77,7 @@ jobs:
             }
             Write-Host "Found: $($hits[0].FullName)"
           }
-          $msi = (Get-ChildItem -Recurse -Filter 'BlindCoders-x64-*.msi' artifacts)[0].FullName
+          $msi = (Get-ChildItem -Recurse -Filter 'BlindCoders-x64-[0-9]*.msi' artifacts)[0].FullName
           "msi=$msi" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       - name: Install the MSI silently
