@@ -15,11 +15,28 @@ Voice-first coding for blind and low-vision developers, powered by
    the last read (long output is summarized with a count and last line;
    "read it all" hears everything), and a finished terminal command is
    auto-announced with a one-line summary and exit code.
+- **Structured test readback** — "which tests failed and why?" parses the
+   captured terminal output instead of dumping it: pass/fail/skip counts,
+   failing test names, and the first failure reason with file and line
+   per failure. Works with jest, mocha, pytest, `go test`, and
+   `cargo test`. Run `go test -v` for full pass counts — without `-v`,
+   go prints no per-test PASS lines, so passing tests are invisible to
+   the parser and the spoken count only covers reported tests.
 - **Chunked long-file reading** — "read file" reads from the top in
    ~40-line chunks; "continue reading" / "keep reading" speaks the next
    chunk, and the end of the file is announced before restarting.
 - **Spoken readback** — Gradium TTS reads code, diagnostics and status back
    to you, so you can code without looking at the screen.
+- **Muse code review and fix suggestions** — say "review this file with
+   Muse" to hear the file's findings aloud (bugs, security, correctness;
+   plain language, nothing changed). Say "suggest a fix" for the error at
+   the cursor (or the selection / function at the cursor) — Muse proposes
+   one fix aloud, and it is applied only when you say "confirm fix";
+   "cancel fix" drops it. A fix whose code changed since it was proposed,
+   or that appears more than once, is dropped, never applied to the wrong
+   place. Needs a Meta Model API key: run **Blind Coders: Set Muse API
+   Key** — the key lives in VS Code SecretStorage only, never in a file,
+   setting, or log.
 - **Speech-to-speech** — speak in your language, hear the translated voice
    back. Say "translate to hindi" (or any supported language) to pick the
    pair for one session; the default pair is Hindi → English.
@@ -29,6 +46,33 @@ Voice-first coding for blind and low-vision developers, powered by
    the body so you can keep going. JavaScript/TypeScript first, Python
    second, detected from the active file. Template-based and deterministic
    — no LLM, no network, no API key needed for this feature.
+- **Generate tests by voice** — say "generate tests for this function"
+   and a test file is written next to the source (`auth.test.js`,
+   `test_math.py`) and opened: three cases (typical input, empty/zero
+   input, does-not-throw) from deterministic templates — node:test for
+   JavaScript/TypeScript, pytest for Python. The expected values are
+   marked TODO for you to fill in; the file is a sketch, and it says so
+   aloud. Say "with Muse" and Muse writes the tests instead (needs the
+   Muse API key); without a key, or if Muse fails, it falls back to the
+   deterministic sketch. An existing test file is opened, never
+   overwritten.
+- **Voice app builder** — "build me a login page" scaffolds real working
+   HTML/CSS/JS files into the workspace (login, signup, form, navbar,
+   dashboard), opens the page, and walks through what was created by
+   voice. Existing files are never overwritten without a spoken
+   "yes, replace it". With a saved Muse API key, Muse builds the same
+   files first and the answer is validated before anything is written;
+   without a key the built-in template is used.
+- **Spoken TDD loop** — say "test this function" and the editor generates
+  the test sketch for the function under the cursor, runs the tests, reads
+  the failure aloud and suggests a fix. Say "fix this failure", then yes
+  twice, and the fix is applied and the tests re-run. One yes applies
+  nothing; "no" cancels. After two failed fixes the loop stops and says
+  so instead of looping forever. Say "run the tests and fix what fails"
+  to loop over tests that already exist. The deterministic fix fills in
+  a sketch's TODO expected value from what the runner actually received;
+  anything else gets a spoken explanation — or a Muse suggestion when a
+  Muse key is stored — and no automatic edit.
 
 ## Dictate code — supported phrases
 
@@ -51,6 +95,28 @@ constructor"; "while" loops. Indentation follows the current line and
 the editor's tab/space settings. A phrase the generator cannot turn
 into code is dictated verbatim instead — nothing is ever inserted as
 guessed-at code.
+
+## Voice app builder — supported phrases
+
+| Say | Writes | Does |
+|---|---|---|
+| build me a login page | `login.html`, `login.css`, `login.js` | Sign-in form: email + password validation, show/hide password, accessible errors |
+| build a signup form | `signup.html`, `signup.css`, `signup.js` | Name, email, password strength, confirm match, terms checkbox |
+| build a contact form | `form.html`, `form.css`, `form.js` | Name, email, topic select, message with a 500-character count |
+| build a navbar | `navbar.html`, `navbar.css`, `navbar.js` | Header with links and a mobile menu (Escape closes it) |
+| build a dashboard | `dashboard.html`, `dashboard.css`, `dashboard.js` | Sidebar, stat cards and an activity table from demo data |
+| what did you just build | — | Repeats the walkthrough: what files, what each does, where to edit |
+
+After scaffolding, the main page opens and the walkthrough is spoken
+aloud. If any target file already exists, nothing is written until you
+say **yes, replace it** — or **no, keep it** to leave the files alone.
+With a Muse API key saved (Blind Coders: Set Muse API Key), Muse is
+asked to build the same files first; its answer is checked before
+anything is written, and the built-in template is used whenever the
+answer is missing or invalid. The same five builds are in the Command
+Palette as Blind Coders: Build a Login Page (and so on). The demo
+sign-in, sign-up and form-submit handlers accept the input locally —
+wire in your real server request where the code says so.
 - **Voice debugging** — set / remove / list breakpoints, start debugging
    (uses your launch.json, or generates a Node / Python config for the
    active file), step over / into / out, continue, ask "what is the value
@@ -61,6 +127,49 @@ guessed-at code.
    Debugging and git need no Gradium key: they work with no key at all.
    Git prefers the built-in git extension API and falls back to the `git`
    command-line tool in the workspace folder.
+- **Voice GitHub (pull requests)** — "create a pull request" drafts
+   from the branch's commits (say "title it …" / "describe it as …" to
+   edit, "confirm pull request" to create it, "cancel the pull request"
+   to drop it). "review the pull request" / "review pull request 12"
+   walks the PR hunk by hunk ("next / previous hunk", "approve this
+   hunk", "undo this hunk" marks it as needing changes); once every
+   hunk is decided the review is submitted to GitHub. "resolve the
+   conflict" walks each conflict block ("keep ours / keep theirs /
+   keep both") or resolves a whole file at once. "merge the pull
+   request" merges it, after checking it can merge. Needs a GitHub
+   token: say "set GitHub token" (typed into a password box, stored in
+   VS Code SecretStorage only) or sign in to GitHub in VS Code. No
+   token, no live call — without one the extension says so and sends
+   nothing.
+
+- **Sonified code map** — hear a file's structure before reading it.
+   "What does this file look like" speaks the summary ("2 functions,
+   deepest nesting 2 levels, 50 lines"). "Play the structure of this
+   file" / "sonify this file" speaks the summary, then plays one tone
+   per line: deeper indentation sounds higher (220 Hz at the top level,
+   one semitone per level), function boundaries get a long tone, block
+   opens and closes sound different. "Next function" / "previous
+   function" then steps through the file's functions. Deterministic —
+   no LLM, no network, no API key needed. The tones are synthesized
+   locally and played through the same audio path as speech; hearing
+   them for real needs a PC with audio.
+
+## Spoken AI explanations with Muse
+
+- Run **Blind Coders: Set Muse API Key** and enter your Meta Model API key
+  in the masked field. VS Code SecretStorage holds the key — it is never
+  written to a file, a setting, or a log. **Blind Coders: Clear Muse API
+  Key** removes it.
+- Say **explain with Muse** to hear a short explanation of the selection or
+  the function at the cursor, or **ask Muse about this error** for the
+  diagnostic on the current line.
+- Follow up on the last explanation: say **ask a follow-up, why is it
+  slow?** or **explain more**. The follow-up and the previous explanation
+  (plus its code) go back to Muse as context, and the new answer becomes
+  the explanation the next follow-up refers to. The last explanation lives
+  in memory only. With no explanation yet, a follow-up says so and sends
+  nothing. Both are also in the Command Palette as **Blind Coders: Ask Muse
+  a Follow-Up** and **Blind Coders: Explain More (Muse Follow-Up)**.
 
 ## Voice commands (debugging and git)
 
@@ -79,6 +188,18 @@ guessed-at code.
 | push | Push to the current upstream |
 | switch to branch \<name\> / checkout branch \<name\> | Switch, only if the branch exists |
 | what branch am I on | Speak the current branch |
+| review changes | Walk `git diff HEAD` hunk by hunk |
+| next / previous hunk | Read the next / previous change |
+| approve this hunk | Keep this change (local diff) or mark it approved (PR review) |
+| undo this hunk | Revert this change (local diff) or mark it as needing changes (PR review) |
+| create a pull request | Draft a PR from the branch's commits, then confirm |
+| title it \<title\> / describe it as \<text\> | Edit the PR draft's title / description |
+| confirm pull request / cancel the pull request | Create the drafted PR, or drop it |
+| review the pull request / review pull request \<n\> | Walk the PR's changes hunk by hunk |
+| resolve the conflict | Walk each conflict block; say keep ours / theirs / both |
+| resolve the conflict keep ours / theirs / both | Resolve a whole conflicted file at once |
+| merge the pull request | Merge the open PR (refuses a conflicted PR) |
+| set GitHub token / clear GitHub token | Save / remove the token (SecretStorage only) |
 
 Note: transcripts are lower-cased by the parser, so spoken commit
 messages lose their original capitalisation.
@@ -99,12 +220,17 @@ messages lose their original capitalisation.
    start. A passing test plays no cue (there is no "test passed" tone,
    and reusing the build chime would mislabel it). Silence them all with
    `blindCoders.earconsEnabled: false`.
-- **Hindi command words** — the core commands work in Hindi too:
-   "फ़ाइल खोलो auth", "लाइन ४२ पर जाओ", "सहेजो", "चलाओ", "रुको",
-   "अगली गलती", "टेस्ट चलाओ", and the display commands ("हाई कंट्रास्ट
-   चालू करो", "टेक्स्ट बड़ा करो"). Devanagari digits and Hindi number
-   words (बयालीस = 42) work for line numbers. Command words only — this
-   is not translation; translation pairs are separate (see above).
+- **Hindi command words** — the core commands work in Hindi too, in
+   Devanagari and in transliteration (Hinglish): "फ़ाइल खोलो auth" /
+   "file kholo auth", "लाइन ४२ पर जाओ" / "line bayalees par jao",
+   "सहेजो" / "save karo", "चलाओ", "रुको", "अगली गलती" / "agli
+   galti", "टेस्ट चलाओ", "लिखो …" / "likho …" to dictate, plus git,
+   debugging, diff review, test results, and the display commands
+   ("हाई कंट्रास्ट चालू करो", "टेक्स्ट बड़ा करो"). Devanagari digits
+   and Hindi number words (बयालीस = 42) work for line numbers, and so
+   do their Roman spellings (bayalees / bayaalees / bayalis = 42).
+   Command words only — this is not translation; translation pairs
+   are separate (see above).
 - **Read for braille** — "read for braille" copies the selection (or the
    current line) into a new plain-text document with numbered lines and
    no decoration, which your screen reader can send to a refreshable
@@ -112,6 +238,40 @@ messages lose their original capitalisation.
    braille display directly — the OS screen reader (NVDA/JAWS/VoiceOver/
    BRLTTY) owns the hardware; what the extension can do is give it clean
    text and turn on `editor.accessibilitySupport` (see `docs/PLAN.md`).
+- **Live braille view** — "show braille" renders the current line (or the
+   selection) as braille cells in a live document: computer braille by
+   default (one cell per character, so code is unambiguous), or Grade 1
+   UEB with `blindCoders.brailleGrade: "grade1"`. "Pan braille
+   forward/back" moves one display-width at a time (`blindCoders.
+   brailleDisplayWidth`, default 40 cells), and "route to braille cell
+   5" puts the cursor on the source character behind that cell. The
+   screen reader (Narrator/NVDA/JAWS) is what sends the view to the
+   display; a live display has not been tested yet — that still needs a
+   real Windows PC and a real display.
+
+## Ask the codebase (AI pair programmer)
+
+Ask the workspace a question out loud and get a short, navigable answer:
+
+| Say | Does |
+|---|---|
+| ask the codebase where do we handle login | Find the relevant files and answer in plain language |
+| where do we handle login / how do we store sessions / how does auth work | Same — the whole question is kept for retrieval and Muse |
+| what does auth do | Ask about one part of the codebase |
+| walk me through this repo | Spoken tour: file/symbol counts, top folders, README summary |
+| what does this file do | Current file's summary and symbols |
+| go there / yes | Jump to the file and line the last answer offered, and read that line |
+| no / never mind | Drop the offer |
+
+How it answers: the extension indexes the workspace (files, symbols,
+README/doc headings) and retrieves the relevant files with deterministic
+scoring — no network, no AI. With a Muse API key set (same key as
+"explain with Muse", held in VS Code SecretStorage), Muse answers the
+question from the retrieved excerpts; without a key, the deterministic
+retrieval answer is spoken instead, and it says so. Either way the
+answer names the file and line, and "go there" actually jumps to it.
+A live Muse answer still needs a real key; a live mic check still needs
+a real Windows PC.
 
 ## Custom voice commands (macros)
 
@@ -149,21 +309,123 @@ A phrase that already means a built-in command ("save", "open file
 auth") cannot be taught, so macros never shadow built-ins. Macros are
 deterministic and need no API key.
 
+## Syncing your settings to another machine
+
+Say "export my settings" to save your custom commands and voice
+settings to a file (`blind-coders-settings.json`), carry the file to
+another machine, and say "import my settings" there. The file is
+versioned, and import checks it before applying anything: a damaged
+file, a file from a newer version, or a bad command inside it is
+refused with a spoken error instead of breaking your setup. Your API
+keys are never in the file — they stay on each machine. There is no
+cloud sync yet; the file is the sync (see `docs/PLAN.md` for what a
+cloud version would need).
+## Web preview reader — hear the page your code renders
+
+Say "read this page" and the extension fetches the page your code
+renders and reads its accessibility structure aloud — landmarks,
+headings, buttons, links, and images with and without alt text:
+
+| Say | Does |
+|---|---|
+| read this page / preview this page | Fetch the preview URL and speak the summary, e.g. "5 headings, 3 buttons, 2 images missing alt text" |
+| read this page http://localhost:3000 | Fetch that URL instead of the setting |
+| preview https://example.com/docs | Fetch any http(s) URL |
+| read the headings | Headings of the last page read, with levels |
+| what buttons are there | Buttons of the last page read |
+| read the links | Links of the last page read |
+| which images are missing alt text | Images without alt text, by file name |
+
+Set `blindCoders.previewUrl` to your local preview address (e.g.
+`http://localhost:3000`) so "read this page" needs no URL spoken; a
+URL spoken with the command always wins over the setting.
+
+How it works: the page is fetched with plain Node http/https and the
+HTML is parsed locally (`src/previewReader.ts`) — no headless browser,
+no live browser, no JavaScript execution. Fetch failures are spoken,
+not silent: unreachable address, HTTP error, non-HTML response, a page
+too big to read, or too many redirects each get their own message.
+Honest limit: a page that only renders through JavaScript comes back
+as (nearly) empty HTML, and the summary says so. Reading
+JavaScript-rendered pages needs a real Windows PC + a live browser,
+which this VM cannot provide — that is out of scope for the parser
+path, by design.
+
 ## Setup
 
 1. Get a Gradium API key from [gradium.ai](https://gradium.ai).
 2. Set it one of two ways (never commit it):
    - Environment variable: `GRADIUM_API_KEY`
    - VS Code setting: `blindCoders.apiKey`
-3. Reload the window. If no key is set, every voice command shows a clear
-   message instead of failing silently — the extension never crashes and
-   never logs your key.
+3. Reload the window. With no key set, voice falls back to the
+   on-device path below instead of failing — the extension never
+   crashes and never logs your key.
+
+## Offline voice (no API key)
+
+When Gradium has no key or no network, the extension speaks and
+listens on-device (`blindCoders.offlineFallback`, default true):
+
+- **Readback** — the OS text-to-speech: Linux `espeak-ng`, Windows
+  SAPI via PowerShell, macOS `say`.
+- **Commands** — a prebuilt `whisper.cpp` binary plus speech models,
+  downloaded once into extension storage by
+  `Blind Coders: Check Offline Voice` (~227 MB total: ~10 MB binary,
+  ~74 MB tiny model, ~142 MB base model). No model binary is ever
+  committed to the repo.
+- **Hindi** — the base model is used automatically for Hindi (and any
+  non-English language); English stays on the faster tiny model. Set
+  `blindCoders.sourceLanguage` to `hi` so the language is passed
+  explicitly — auto-detect mangles Hindi. Offline whisper spells Hindi
+  in Latin letters ("read me file kholo"), and the parser understands
+  those Romanised commands, including "line bayaalees par jao".
+- **Streaming** — long utterances are transcribed in overlapping
+  4 s windows, so the sidebar shows a partial transcript after the
+  first window instead of waiting for the whole recording.
+
+Honest limits: offline is slower than Gradium (roughly 0.7–1.6 s of
+compute per second of audio on the test VM, plus a model load per
+utterance) and has no silence auto-stop — you stop with the same
+push-to-talk toggle. Hindi accuracy is usable for short commands but
+not perfect, and `-l hi` can occasionally emit Urdu script instead
+of Romanised Hindi. Translation stays Gradium-only. The Windows SAPI
+path is code-complete but untested on a real Windows PC.
+
+## Offline mode
+
+The editor is genuinely useful with no internet. Say **"what works
+offline"** (or run `Blind Coders: What Works Offline`) and it reads
+this table aloud, starting with whether offline readback and offline
+commands are ready on your machine.
+
+| Capability | Works offline? | Needs | Note |
+|---|---|---|---|
+| Voice commands (open, go to, save, run, git, debug) | works offline | Offline STT download (~85 MB, once) | Commands are parsed and run on the machine. Needs the one-time whisper download; without it, no commands are heard offline. |
+| Readback (read code, errors, terminal aloud) | works offline | OS text-to-speech (SAPI on Windows) | Windows reads aloud with its built-in SAPI voices. No download and no key needed. |
+| Explain this function / explain this error | works offline | Nothing | Deterministic explanations grounded in the workspace: comments, README, the built-in error guide, and where the symbol lives. |
+| File outline, where is this used, go to symbol | works offline | Nothing | Uses the language server already in the editor. No network involved. |
+| Dictate code | partly works offline | Offline STT download (~85 MB, once) | Short dictation works offline, but the tiny model mishears long or unusual words. Free-form dictation is more reliable through Gradium. |
+| Hindi voice commands | partly works offline | Offline STT base model (~142 MB, once) | The tiny model barely understands Romanised Hindi; the base model is better but still not reliable. Full Hindi speech-to-speech needs Gradium. |
+| Translation (speak Hindi, hear English) | needs the internet | Gradium S2S | Live speech-to-speech translation has no offline equivalent. It needs Gradium and a network connection. |
+| Voice clone (speak in your own voice) | needs the internet | Gradium | Creating the clone and speaking with it both run on Gradium. Offline readback uses the OS voice instead. |
+| AI explanations and code review (Muse) | needs the internet | Muse API key + network | Anything that says "ask Muse" or "review this" calls the Muse API. Without a key it falls back to the offline explainer. |
+| Local small language model | partly works offline | Runtime + model download (~490 MB, once) | Proven on Linux in December 2026: the runtime runs and a prompt returned a correct answer. Not yet run on Windows, which is the platform this extension targets. |
+
+The local small model (llama.cpp + Qwen2.5-Coder 0.5B) is
+scaffolded, not finished: the extension can download it
+(`Blind Coders: Check Local Small Model`, turn on
+`blindCoders.localModelEnabled` first), and a prompt through it
+returned a correct answer on Linux — but it has not run on Windows
+yet and is not wired into the explainer. No model or runtime binary
+is ever committed to the repo.
 
 ## Settings
 
 | Setting | Default | Notes |
 |---|---|---|
 | `blindCoders.apiKey` | `""` | Gradium API key (or `GRADIUM_API_KEY` env var) |
+| `blindCoders.museModel` | `"muse-spark-1.3"` | Meta Muse model for spoken AI explanations, reviews, and fix suggestions |
+| `blindCoders.museBaseUrl` | `"https://api.meta.ai/v1"` | HTTPS base URL for the Meta Model API (key + code excerpt go here) |
 | `blindCoders.sourceLanguage` | `"auto"` | Language you speak (STT input); `"auto"` detects it |
 | `blindCoders.targetLanguage` | `"en"` | Target language for S2S translation |
 | `blindCoders.voiceId` | `""` | Gradium voice UID for readback (default voice if empty) |
@@ -172,6 +434,9 @@ deterministic and need no API key.
 | `blindCoders.earconsEnabled` | `true` | Play earcon tones for build passed / test failed / new errors / accepted command / listening start |
 | `blindCoders.pushToTalkKey` | `"ctrl+alt+space"` | Informational; rebind in Keyboard Shortcuts |
 | `blindCoders.macros` | `[]` | Your custom voice commands: `{ phrase, actions[] }` (see above) |
+| `blindCoders.previewUrl` | `""` | Default page for "read this page" (e.g. `http://localhost:3000`) |
+| `blindCoders.offlineFallback` | `true` | Fall back to on-device speech (OS TTS + downloaded whisper STT) when Gradium has no key or no network |
+| `blindCoders.localModelEnabled` | `false` | Allow the local small model download (llama.cpp + Qwen2.5-Coder 0.5B, ~490 MB once). Off by default: proven on Linux, not yet on Windows |
 
 ## Development
 
