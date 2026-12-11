@@ -36,7 +36,7 @@ jobs:
       - name: Find latest successful Windows build
         id: find-run
         run: |
-          $runs = gh run list --workflow build-windows.yml --branch master `
+          $runs = gh run list --repo ${{ github.repository }} --workflow build-windows.yml --branch master `
             --status success --limit 1 --json databaseId | ConvertFrom-Json
           if (-not $runs -or $runs.Count -eq 0) {
             Write-Error "SMOKE TEST FAILED: no successful run of 'Build - Windows installer' (build-windows.yml) on master found. Run that workflow first."
@@ -50,7 +50,7 @@ jobs:
         env:
           RUN_ID: ${{ steps.find-run.outputs.run-id }}
         run: |
-          gh run download "$env:RUN_ID" `
+          gh run download "$env:RUN_ID" --repo ${{ github.repository }} `
             --name blindcoders-windows-x64 --dir artifacts
           Get-ChildItem -Recurse artifacts | Select-Object FullName, Length
 
