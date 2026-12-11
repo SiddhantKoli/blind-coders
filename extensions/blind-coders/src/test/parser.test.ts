@@ -5,7 +5,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseNumber, parseVoiceCommand, normalizeTranscript, resolveLanguageName, parseCondition } from '../parser';
+import { parseNumber, parseVoiceCommand, normalizeTranscript, resolveLanguageName, parseCondition, HINDI_COMMANDS, HINGLISH_COMMANDS } from '../parser';
+import { clearAllPendingConfirms, setPendingConfirm } from '../pendingConfirm';
 
 test('parseNumber handles digits and number words', () => {
   assert.equal(parseNumber('42'), 42);
@@ -124,6 +125,31 @@ test('run / test / build intents', () => {
   assert.deepEqual(parseVoiceCommand('build project'), { type: 'build' });
   assert.deepEqual(parseVoiceCommand('run'), { type: 'run' });
   assert.deepEqual(parseVoiceCommand('run this file'), { type: 'run' });
+});
+
+test('spoken TDD loop intents', () => {
+  // With nothing pending, bare "yes" is the pair programmer's "go there"
+  // (the default); once a TDD fix is waiting, it answers the fix instead.
+  clearAllPendingConfirms();
+  assert.deepEqual(parseVoiceCommand('yes'), { type: 'goThere' });
+  setPendingConfirm('tddFix');
+  assert.deepEqual(parseVoiceCommand('test this function'), { type: 'tddTestFunction' });
+  assert.deepEqual(parseVoiceCommand('test this function and fix it'), { type: 'tddTestFunction' });
+  assert.deepEqual(parseVoiceCommand('run the tests and fix what fails'), { type: 'tddRunAndFix' });
+  assert.deepEqual(parseVoiceCommand('run tests and fix what fails'), { type: 'tddRunAndFix' });
+  assert.deepEqual(parseVoiceCommand('test and fix'), { type: 'tddRunAndFix' });
+  assert.deepEqual(parseVoiceCommand('fix this failure'), { type: 'tddFixFailure' });
+  assert.deepEqual(parseVoiceCommand('fix it'), { type: 'tddFixFailure' });
+  assert.deepEqual(parseVoiceCommand('yes'), { type: 'tddConfirmFix' });
+  assert.deepEqual(parseVoiceCommand('yes apply it'), { type: 'tddConfirmFix' });
+  assert.deepEqual(parseVoiceCommand('apply the fix'), { type: 'tddConfirmFix' });
+  assert.deepEqual(parseVoiceCommand('no'), { type: 'tddCancelFix' });
+  assert.deepEqual(parseVoiceCommand("don't fix it"), { type: 'tddCancelFix' });
+  assert.deepEqual(parseVoiceCommand('cancel the fix'), { type: 'tddCancelFix' });
+  // Plain "run tests" still runs tests; "stop" still stops listening.
+  assert.deepEqual(parseVoiceCommand('run tests'), { type: 'runTests' });
+  assert.deepEqual(parseVoiceCommand('stop'), { type: 'stopListening' });
+  clearAllPendingConfirms();
 });
 
 test('file and panel intents', () => {
@@ -288,6 +314,37 @@ test('resolveLanguageName maps names and codes, rejects the rest', () => {
   assert.equal(resolveLanguageName(''), undefined);
 });
 
+test('sonify intents: play structure, describe file, step through functions', () => {
+  assert.deepEqual(parseVoiceCommand('play the structure of this file'), {
+    type: 'sonifyFile',
+  });
+  assert.deepEqual(parseVoiceCommand('sonify this file'), {
+    type: 'sonifyFile',
+  });
+  assert.deepEqual(parseVoiceCommand('sonify this'), { type: 'sonifyFile' });
+  assert.deepEqual(parseVoiceCommand('play the structure'), {
+    type: 'sonifyFile',
+  });
+  assert.deepEqual(parseVoiceCommand('what does this file look like'), {
+    type: 'describeFileStructure',
+  });
+  assert.deepEqual(parseVoiceCommand('describe this file'), {
+    type: 'describeFileStructure',
+  });
+  assert.deepEqual(parseVoiceCommand('next function'), {
+    type: 'nextSonifiedFunction',
+  });
+  assert.deepEqual(parseVoiceCommand('go to next function'), {
+    type: 'nextSonifiedFunction',
+  });
+  assert.deepEqual(parseVoiceCommand('previous function'), {
+    type: 'prevSonifiedFunction',
+  });
+  assert.deepEqual(parseVoiceCommand('go to previous function'), {
+    type: 'prevSonifiedFunction',
+  });
+});
+
 test('understand intents: outline, explain, usages, error', () => {
   assert.deepEqual(parseVoiceCommand("what's in this file"), {
     type: 'fileOutline',
@@ -306,6 +363,30 @@ test('understand intents: outline, explain, usages, error', () => {
   });
   assert.deepEqual(parseVoiceCommand('explain this function'), {
     type: 'explainFunction',
+  });
+  assert.deepEqual(parseVoiceCommand('generate tests for this function'), {
+    type: 'generateTests',
+  });
+  assert.deepEqual(parseVoiceCommand('generate tests'), {
+    type: 'generateTests',
+  });
+  assert.deepEqual(parseVoiceCommand('write tests for this function'), {
+    type: 'generateTests',
+  });
+  // "test this function" starts the full TDD loop (generate + run +
+  // fix), not generate-tests-only.
+  assert.deepEqual(parseVoiceCommand('test this function'), {
+    type: 'tddTestFunction',
+  });
+  assert.deepEqual(
+    parseVoiceCommand('generate tests for this function with muse'),
+    { type: 'generateTestsWithMuse' },
+  );
+  assert.deepEqual(parseVoiceCommand('generate tests with muse'), {
+    type: 'generateTestsWithMuse',
+  });
+  assert.deepEqual(parseVoiceCommand('टेस्ट बनाओ'), {
+    type: 'generateTests',
   });
   assert.deepEqual(parseVoiceCommand('explain this'), {
     type: 'explainFunction',
@@ -338,9 +419,51 @@ test('understand intents: outline, explain, usages, error', () => {
   assert.deepEqual(parseVoiceCommand('explain this error'), {
     type: 'explainError',
   });
+  assert.deepEqual(parseVoiceCommand('what works offline'), {
+    type: 'offlineStatus',
+  });
+  assert.deepEqual(parseVoiceCommand('what works without the internet'), {
+    type: 'offlineStatus',
+  });
+  assert.deepEqual(parseVoiceCommand('what can I do offline?'), {
+    type: 'offlineStatus',
+  });
+  assert.deepEqual(parseVoiceCommand('offline status'), {
+    type: 'offlineStatus',
+  });
+  // "explain this offline" is NOT a command: the explain commands
+  // already work offline, so there is nothing new to parse.
+  assert.deepEqual(parseVoiceCommand('explain this offline'), {
+    type: 'unknown',
+    raw: 'explain this offline',
+  });
   assert.deepEqual(parseVoiceCommand('what does that error mean'), {
     type: 'explainError',
   });
+});
+
+test('Muse follow-up intents: ask a follow-up with a question, bare, and explain more', () => {
+  assert.deepEqual(parseVoiceCommand('ask a follow-up, why is it slow?'), {
+    type: 'askMuseFollowUp',
+    question: 'why is it slow',
+  });
+  assert.deepEqual(parseVoiceCommand('ask a follow-up why is it slow'), {
+    type: 'askMuseFollowUp',
+    question: 'why is it slow',
+  });
+  assert.deepEqual(parseVoiceCommand('ask a follow up, what about edge cases'), {
+    type: 'askMuseFollowUp',
+    question: 'what about edge cases',
+  });
+  assert.deepEqual(parseVoiceCommand('ask a follow-up'), {
+    type: 'askMuseFollowUp',
+    question: '',
+  });
+  assert.deepEqual(parseVoiceCommand('explain more'), { type: 'explainMore' });
+  assert.deepEqual(parseVoiceCommand('explain more about this'), {
+    type: 'explainMore',
+  });
+  assert.deepEqual(parseVoiceCommand('tell me more'), { type: 'explainMore' });
 });
 
 test('understand intents never swallow neighbouring commands', () => {
@@ -532,6 +655,190 @@ test('hindi command words map to the core intents', () => {
   assert.equal(parseVoiceCommand('लाइन auth पर जाओ').type, 'unknown');
 });
 
+test('every hindi and hinglish command phrase maps to its intent', () => {
+  // Table-driven: any phrase added to either map without a working
+  // route fails here, so the Devanagari and transliterated maps cannot
+  // drift apart from the parser (or from each other) silently.
+  for (const [phrase, intent] of Object.entries(HINDI_COMMANDS)) {
+    assert.deepEqual(parseVoiceCommand(phrase), intent, `hindi: ${phrase}`);
+  }
+  for (const [phrase, intent] of Object.entries(HINGLISH_COMMANDS)) {
+    assert.deepEqual(
+      parseVoiceCommand(phrase),
+      intent,
+      `hinglish: ${phrase}`,
+    );
+  }
+  // The two maps cover the same intents: every intent reachable in
+  // Devanagari is reachable in transliteration too.
+  const hindiIntents = new Set(
+    Object.values(HINDI_COMMANDS).map((i) => JSON.stringify(i)),
+  );
+  const hinglishIntents = new Set(
+    Object.values(HINGLISH_COMMANDS).map((i) => JSON.stringify(i)),
+  );
+  for (const intent of hindiIntents) {
+    assert.ok(
+      hinglishIntents.has(intent),
+      `no transliterated phrase for ${intent}`,
+    );
+  }
+});
+
+test('hinglish parameterized commands route like their english equivalents', () => {
+  // Open by name.
+  assert.deepEqual(parseVoiceCommand('file kholo auth'), {
+    type: 'openFile',
+    name: 'auth',
+  });
+  assert.deepEqual(parseVoiceCommand('kholo index.ts'), {
+    type: 'openFile',
+    name: 'index.ts',
+  });
+  assert.deepEqual(parseVoiceCommand('file khol auth.js'), {
+    type: 'openFile',
+    name: 'auth.js',
+  });
+  // Go to a line: Roman digits and Roman Hindi number words.
+  assert.deepEqual(parseVoiceCommand('line 42 par jao'), {
+    type: 'goToLine',
+    line: 42,
+  });
+  assert.deepEqual(parseVoiceCommand('line bayalees par jao'), {
+    type: 'goToLine',
+    line: 42,
+  });
+  assert.deepEqual(parseVoiceCommand('jao line 7 par'), {
+    type: 'goToLine',
+    line: 7,
+  });
+  assert.deepEqual(parseVoiceCommand('pankti saat par jao'), {
+    type: 'goToLine',
+    line: 7,
+  });
+  assert.deepEqual(parseVoiceCommand('line ek sau taees par jao'), {
+    type: 'goToLine',
+    line: 123,
+  });
+  // A transliterated line jump to a non-number is not a line jump.
+  assert.equal(parseVoiceCommand('line auth par jao').type, 'unknown');
+  // Go to a symbol.
+  assert.deepEqual(parseVoiceCommand('jao function auth'), {
+    type: 'goToSymbol',
+    name: 'auth',
+  });
+  assert.deepEqual(parseVoiceCommand('जाओ फंक्शन auth पर'), {
+    type: 'goToSymbol',
+    name: 'auth',
+  });
+  // Dictate: "type karo …" must not dictate "karo …".
+  assert.deepEqual(parseVoiceCommand('likho const x equals 5'), {
+    type: 'dictate',
+    text: 'const x equals 5',
+  });
+  assert.deepEqual(parseVoiceCommand('type karo hello world'), {
+    type: 'dictate',
+    text: 'hello world',
+  });
+  assert.deepEqual(parseVoiceCommand('लिखो नमस्ते'), {
+    type: 'dictate',
+    text: 'नमस्ते',
+  });
+  assert.deepEqual(parseVoiceCommand('टाइप करो hello'), {
+    type: 'dictate',
+    text: 'hello',
+  });
+  assert.deepEqual(parseVoiceCommand('bolo hello'), {
+    type: 'dictate',
+    text: 'hello',
+  });
+  // Git commit / checkout.
+  assert.deepEqual(parseVoiceCommand('commit karo fix login bug'), {
+    type: 'gitCommit',
+    message: 'fix login bug',
+  });
+  assert.deepEqual(parseVoiceCommand('कमिट करो फिक्स'), {
+    type: 'gitCommit',
+    message: 'फिक्स',
+  });
+  assert.deepEqual(parseVoiceCommand('checkout karo main'), {
+    type: 'gitCheckout',
+    branch: 'main',
+  });
+  assert.deepEqual(parseVoiceCommand('checkout branch main'), {
+    type: 'gitCheckout',
+    branch: 'main',
+  });
+  assert.deepEqual(parseVoiceCommand('ब्रांच बदलो main'), {
+    type: 'gitCheckout',
+    branch: 'main',
+  });
+  assert.deepEqual(parseVoiceCommand('branch badlo feature-x'), {
+    type: 'gitCheckout',
+    branch: 'feature-x',
+  });
+  // Debug value, find, select lines.
+  assert.deepEqual(parseVoiceCommand('count ki value kya hai'), {
+    type: 'debugValue',
+    name: 'count',
+  });
+  assert.deepEqual(parseVoiceCommand('count की वैल्यू क्या है'), {
+    type: 'debugValue',
+    name: 'count',
+  });
+  assert.deepEqual(parseVoiceCommand('auth dhoondho'), {
+    type: 'findAll',
+    text: 'auth',
+    scope: 'workspace',
+  });
+  assert.deepEqual(parseVoiceCommand('auth ढूंढो'), {
+    type: 'findAll',
+    text: 'auth',
+    scope: 'workspace',
+  });
+  assert.deepEqual(parseVoiceCommand('agli paanch lines chuno'), {
+    type: 'selectLines',
+    direction: 'next',
+    count: 5,
+  });
+  assert.deepEqual(parseVoiceCommand('अगली पाँच लाइनें चुनो'), {
+    type: 'selectLines',
+    direction: 'next',
+    count: 5,
+  });
+  assert.deepEqual(parseVoiceCommand('pichhli line chuno'), {
+    type: 'selectLines',
+    direction: 'previous',
+    count: 1,
+  });
+  assert.deepEqual(parseVoiceCommand('अगली लाइन चुनो'), {
+    type: 'selectLines',
+    direction: 'next',
+    count: 1,
+  });
+});
+
+test('parseNumber handles transliterated hindi number words', () => {
+  assert.equal(parseNumber('bayalees'), 42);
+  // Spelling varies by speaker/STT — long-vowel spellings collapse.
+  assert.equal(parseNumber('bayaalees'), 42);
+  assert.equal(parseNumber('bayalis'), 42);
+  assert.equal(parseNumber('saat'), 7);
+  assert.equal(parseNumber('sat'), 7);
+  assert.equal(parseNumber('chaar'), 4);
+  assert.equal(parseNumber('char'), 4);
+  assert.equal(parseNumber('ikyaavan'), 51);
+  assert.equal(parseNumber('ninyaanve'), 99);
+  assert.equal(parseNumber('ek sau taees'), 123);
+  assert.equal(parseNumber('ek so taees'), 123);
+  assert.equal(parseNumber('do hazaar paanch'), 2005);
+  assert.equal(parseNumber('paanch'), 5);
+  assert.equal(parseNumber('panch'), 5);
+  assert.equal(parseNumber('bees'), 20);
+  assert.equal(parseNumber('nabbe'), 90);
+  assert.equal(parseNumber('auth'), undefined);
+});
+
 test('hindi display commands map to the display intents', () => {
   assert.deepEqual(parseVoiceCommand('हाई कंट्रास्ट चालू करो'), {
     type: 'highContrastOn',
@@ -554,6 +861,85 @@ test('hindi display commands map to the display intents', () => {
   assert.deepEqual(parseVoiceCommand('ब्रेल के लिए पढ़ो'), {
     type: 'readForBraille',
   });
+});
+
+test('romanised hindi numbers parse like devanagari ones', () => {
+  assert.equal(parseNumber('bayaalees'), 42);
+  assert.equal(parseNumber('saat'), 7);
+  assert.equal(parseNumber('ikyaavan'), 51);
+  assert.equal(parseNumber('ninyaanve'), 99);
+  assert.equal(parseNumber('ek sau teees'), 123);
+  assert.equal(parseNumber('paanch'), 5);
+  assert.equal(parseNumber('panch'), 5);
+  assert.equal(parseNumber('bees'), 20);
+  assert.equal(parseNumber('nabbe'), 90);
+  // English still works alongside.
+  assert.equal(parseNumber('forty two'), 42);
+  assert.equal(parseNumber('auth'), undefined);
+});
+
+test('romanised hindi commands map to the core intents', () => {
+  // The observed offline whisper output for "रीडमी फ़ाइल खोलो" is
+  // "Read me file kholo." — object-first, Latin letters.
+  assert.deepEqual(parseVoiceCommand('Read me file kholo.'), {
+    type: 'openFile',
+    name: 'read me',
+  });
+  // Base-model spelling of the same word: "kolo".
+  assert.deepEqual(parseVoiceCommand('Read me file kolo.'), {
+    type: 'openFile',
+    name: 'read me',
+  });
+  assert.deepEqual(parseVoiceCommand('file kholo auth'), {
+    type: 'openFile',
+    name: 'auth',
+  });
+  assert.deepEqual(parseVoiceCommand('kholo index'), {
+    type: 'openFile',
+    name: 'index',
+  });
+  assert.deepEqual(parseVoiceCommand('auth file kholo'), {
+    type: 'openFile',
+    name: 'auth',
+  });
+  assert.deepEqual(parseVoiceCommand('line bayaalees par jao'), {
+    type: 'goToLine',
+    line: 42,
+  });
+  assert.deepEqual(parseVoiceCommand('line 42 par jao'), {
+    type: 'goToLine',
+    line: 42,
+  });
+  assert.deepEqual(parseVoiceCommand('jao line saat par'), {
+    type: 'goToLine',
+    line: 7,
+  });
+  assert.deepEqual(parseVoiceCommand('line padho'), { type: 'readLine' });
+  assert.deepEqual(parseVoiceCommand('chayan padho'), { type: 'readSelection' });
+  assert.deepEqual(parseVoiceCommand('file padho'), { type: 'readFile' });
+  assert.deepEqual(parseVoiceCommand('aage padho'), { type: 'continueReading' });
+  assert.deepEqual(parseVoiceCommand('galtiyan padho'), { type: 'readProblems' });
+  assert.deepEqual(parseVoiceCommand('error padho'), { type: 'readProblems' });
+  assert.deepEqual(parseVoiceCommand('agli galti'), { type: 'nextError' });
+  assert.deepEqual(parseVoiceCommand('pichli galti'), { type: 'prevError' });
+  assert.deepEqual(parseVoiceCommand('sahejo'), { type: 'save' });
+  assert.deepEqual(parseVoiceCommand('save karo'), { type: 'save' });
+  assert.deepEqual(parseVoiceCommand('chalao'), { type: 'run' });
+  assert.deepEqual(parseVoiceCommand('test chalao'), { type: 'runTests' });
+  assert.deepEqual(parseVoiceCommand('build karo'), { type: 'build' });
+  assert.deepEqual(parseVoiceCommand('ruko'), { type: 'stopListening' });
+  assert.deepEqual(parseVoiceCommand('sunna band karo'), { type: 'stopListening' });
+  assert.deepEqual(parseVoiceCommand('band karo'), { type: 'closeEditor' });
+  assert.deepEqual(parseVoiceCommand('terminal padho'), { type: 'readTerminal' });
+  assert.deepEqual(parseVoiceCommand('terminal kholo'), { type: 'showTerminal' });
+  assert.deepEqual(parseVoiceCommand('high contrast chalu karo'), {
+    type: 'highContrastOn',
+  });
+  assert.deepEqual(parseVoiceCommand('text bada karo'), {
+    type: 'fontSizeBigger',
+  });
+  // A Romanised line jump to a non-number is not a line jump.
+  assert.equal(parseVoiceCommand('line auth par jao').type, 'unknown');
 });
 
 test('display and accessibility intents', () => {
@@ -592,6 +978,26 @@ test('display and accessibility intents', () => {
   });
   assert.deepEqual(parseVoiceCommand('make a braille copy'), {
     type: 'readForBraille',
+  });
+  assert.deepEqual(parseVoiceCommand('show braille'), {
+    type: 'showBraille',
+  });
+  assert.deepEqual(parseVoiceCommand('braille display'), {
+    type: 'showBraille',
+  });
+  assert.deepEqual(parseVoiceCommand('pan braille forward'), {
+    type: 'braillePanForward',
+  });
+  assert.deepEqual(parseVoiceCommand('pan braille back'), {
+    type: 'braillePanBack',
+  });
+  assert.deepEqual(parseVoiceCommand('route to braille cell five'), {
+    type: 'brailleRouteToCell',
+    cell: 5,
+  });
+  assert.deepEqual(parseVoiceCommand('route to cell 12'), {
+    type: 'brailleRouteToCell',
+    cell: 12,
   });
 });
 
@@ -791,10 +1197,16 @@ test('diff-review intents', () => {
   assert.deepEqual(parseVoiceCommand('approve this change'), {
     type: 'approveDiffHunk',
   });
+  assert.deepEqual(parseVoiceCommand('approve this hunk'), {
+    type: 'approveDiffHunk',
+  });
   assert.deepEqual(parseVoiceCommand('keep this change'), {
     type: 'approveDiffHunk',
   });
   assert.deepEqual(parseVoiceCommand('undo this change'), {
+    type: 'undoDiffHunk',
+  });
+  assert.deepEqual(parseVoiceCommand('undo this hunk'), {
     type: 'undoDiffHunk',
   });
   assert.deepEqual(parseVoiceCommand('revert this change'), {
@@ -802,6 +1214,117 @@ test('diff-review intents', () => {
   });
   // "what changed" stays git status, not diff review.
   assert.deepEqual(parseVoiceCommand('what changed'), { type: 'gitStatus' });
+});
+
+test('muse review and fix intents', () => {
+  clearAllPendingConfirms();
+  assert.deepEqual(parseVoiceCommand('review this file with Muse'), {
+    type: 'reviewFileWithMuse',
+  });
+  assert.deepEqual(parseVoiceCommand('review this file'), {
+    type: 'reviewFileWithMuse',
+  });
+  assert.deepEqual(parseVoiceCommand('ask Muse to review this file'), {
+    type: 'reviewFileWithMuse',
+  });
+  // File review stays file review, not diff review.
+  assert.deepEqual(parseVoiceCommand('review the file'), {
+    type: 'reviewFileWithMuse',
+  });
+  assert.deepEqual(parseVoiceCommand('suggest a fix'), { type: 'suggestFix' });
+  assert.deepEqual(parseVoiceCommand('suggest a fix with Muse'), {
+    type: 'suggestFix',
+  });
+  assert.deepEqual(parseVoiceCommand('how do I fix this'), {
+    type: 'suggestFix',
+  });
+  assert.deepEqual(parseVoiceCommand('confirm fix'), { type: 'confirmFix' });
+  assert.deepEqual(parseVoiceCommand('apply the fix'), { type: 'confirmFix' });
+  assert.deepEqual(parseVoiceCommand('yes fix it'), { type: 'confirmFix' });
+  assert.deepEqual(parseVoiceCommand('cancel fix'), { type: 'cancelFix' });
+  assert.deepEqual(parseVoiceCommand("don't apply the fix"), {
+    type: 'cancelFix',
+  });
+});
+
+test('voice GitHub intents', () => {
+  assert.deepEqual(parseVoiceCommand('create a pull request'), {
+    type: 'createPullRequest',
+  });
+  assert.deepEqual(parseVoiceCommand('create pull request'), {
+    type: 'createPullRequest',
+  });
+  assert.deepEqual(
+    parseVoiceCommand('title it voice github end to end'),
+    { type: 'setPrTitle', title: 'voice github end to end' },
+  );
+  assert.deepEqual(
+    parseVoiceCommand('title the pull request voice github end to end'),
+    { type: 'setPrTitle', title: 'voice github end to end' },
+  );
+  assert.deepEqual(
+    parseVoiceCommand('describe it as lets me review pull requests by voice'),
+    {
+      type: 'setPrDescription',
+      description: 'lets me review pull requests by voice',
+    },
+  );
+  assert.deepEqual(parseVoiceCommand('confirm pull request'), {
+    type: 'confirmPullRequest',
+  });
+  assert.deepEqual(parseVoiceCommand('create it'), {
+    type: 'confirmPullRequest',
+  });
+  assert.deepEqual(parseVoiceCommand('cancel the pull request'), {
+    type: 'cancelPullRequest',
+  });
+  assert.deepEqual(parseVoiceCommand('review the pull request'), {
+    type: 'reviewPullRequest',
+  });
+  assert.deepEqual(parseVoiceCommand('review this pull request'), {
+    type: 'reviewPullRequest',
+  });
+  assert.deepEqual(parseVoiceCommand('review pull request 42'), {
+    type: 'reviewPullRequest',
+    number: 42,
+  });
+  assert.deepEqual(parseVoiceCommand('review pull request number twelve'), {
+    type: 'reviewPullRequest',
+    number: 12,
+  });
+  assert.deepEqual(parseVoiceCommand('resolve the conflict'), {
+    type: 'resolveConflict',
+  });
+  assert.deepEqual(parseVoiceCommand('resolve the conflict keep ours'), {
+    type: 'resolveConflict',
+    choice: 'ours',
+  });
+  assert.deepEqual(
+    parseVoiceCommand('resolve conflict in src/auth.ts keep both'),
+    { type: 'resolveConflict', choice: 'both', file: 'src/auth.ts' },
+  );
+  assert.deepEqual(parseVoiceCommand('keep theirs'), {
+    type: 'resolveConflictChoice',
+    choice: 'theirs',
+  });
+  assert.deepEqual(parseVoiceCommand('use both'), {
+    type: 'resolveConflictChoice',
+    choice: 'both',
+  });
+  assert.deepEqual(parseVoiceCommand('merge the pull request'), {
+    type: 'mergePullRequest',
+  });
+  assert.deepEqual(parseVoiceCommand('set github token'), {
+    type: 'setGitHubToken',
+  });
+  assert.deepEqual(parseVoiceCommand('clear github token'), {
+    type: 'clearGitHubToken',
+  });
+  // Local diff review is untouched by the PR phrases.
+  assert.deepEqual(parseVoiceCommand('review changes'), {
+    type: 'reviewDiff',
+  });
+  assert.deepEqual(parseVoiceCommand('next hunk'), { type: 'nextDiffHunk' });
 });
 
 test('conditional breakpoint intents', () => {
@@ -867,6 +1390,26 @@ test('macro management intents', () => {
     phrase: 'wrap up',
   });
 });
+test('settings sync intents', () => {
+  assert.deepEqual(parseVoiceCommand('export my settings'), {
+    type: 'exportSettings',
+  });
+  assert.deepEqual(parseVoiceCommand('export settings'), {
+    type: 'exportSettings',
+  });
+  assert.deepEqual(parseVoiceCommand('save my settings to a file'), {
+    type: 'exportSettings',
+  });
+  assert.deepEqual(parseVoiceCommand('import my settings'), {
+    type: 'importSettings',
+  });
+  assert.deepEqual(parseVoiceCommand('import settings'), {
+    type: 'importSettings',
+  });
+  assert.deepEqual(parseVoiceCommand('load my settings from a file'), {
+    type: 'importSettings',
+  });
+});
 
 test('taught phrases run only after built-ins, and never shadow them', () => {
   const macros = [{ phrase: 'ship it' }, { phrase: 'save' }];
@@ -883,4 +1426,209 @@ test('taught phrases run only after built-ins, and never shadow them', () => {
   // Without the macro list, a taught phrase is unknown.
   assert.equal(parseVoiceCommand('ship it').type, 'unknown');
   assert.equal(parseVoiceCommand('ship it now', macros).type, 'unknown');
+});
+
+test('ask-the-codebase intents keep the whole question', () => {
+  assert.deepEqual(parseVoiceCommand('ask the codebase where do we handle login'), {
+    type: 'askCodebase',
+    question: 'where do we handle login',
+  });
+  assert.deepEqual(parseVoiceCommand('ask codebase how do we validate tokens'), {
+    type: 'askCodebase',
+    question: 'how do we validate tokens',
+  });
+  assert.deepEqual(parseVoiceCommand('where do we handle login'), {
+    type: 'askCodebase',
+    question: 'where do we handle login',
+  });
+  assert.deepEqual(parseVoiceCommand('where is login handled'), {
+    type: 'askCodebase',
+    question: 'where is login handled',
+  });
+  assert.deepEqual(parseVoiceCommand('how do we store sessions'), {
+    type: 'askCodebase',
+    question: 'how do we store sessions',
+  });
+  assert.deepEqual(parseVoiceCommand('how does authentication work'), {
+    type: 'askCodebase',
+    question: 'how does authentication work',
+  });
+  assert.deepEqual(parseVoiceCommand('what does auth do'), {
+    type: 'askCodebase',
+    question: 'what does auth do',
+  });
+  // "where is this used" stays a usage search, not a codebase question.
+  assert.deepEqual(parseVoiceCommand('where is this used'), { type: 'findUsages' });
+  assert.deepEqual(parseVoiceCommand('where is login used'), {
+    type: 'findUsages',
+    name: 'login',
+  });
+});
+
+test('walk-the-repo and describe-file intents', () => {
+  for (const phrase of [
+    'walk me through this repo',
+    'walk me through the repo',
+    'explain this repo',
+    'give me a tour of the repo',
+    'how is this repo organized',
+    'what is in this repo',
+    'repo overview',
+  ]) {
+    assert.deepEqual(parseVoiceCommand(phrase), { type: 'walkRepo' }, phrase);
+  }
+  for (const phrase of [
+    'what does this file do',
+    'what does this file contain',
+    'explain this file',
+    'what is this file for',
+    'summarize this file',
+  ]) {
+    assert.deepEqual(parseVoiceCommand(phrase), { type: 'describeFile' }, phrase);
+  }
+  // "what does this do" stays a function explanation.
+  assert.deepEqual(parseVoiceCommand('what does this do'), { type: 'explainFunction' });
+});
+
+test('go-there follow-up and dismiss intents', () => {
+  clearAllPendingConfirms();
+  for (const phrase of [
+    'go there',
+    'take me there',
+    'yes go there',
+    'yes',
+    'yes please',
+    'show me',
+    'show me the code',
+    'take me to it',
+  ]) {
+    assert.deepEqual(parseVoiceCommand(phrase), { type: 'goThere' }, phrase);
+  }
+  for (const phrase of ['no', 'no thanks', 'never mind', 'cancel', "don't go there"]) {
+    assert.deepEqual(parseVoiceCommand(phrase), { type: 'dismissPending' }, phrase);
+  }
+  // "yes replace" stays a replace confirmation, not a bare yes.
+  assert.deepEqual(parseVoiceCommand('yes replace'), { type: 'confirmReplace' });
+});
+
+test('app-builder intents: every template by voice', () => {
+  assert.deepEqual(parseVoiceCommand('build me a login page'), {
+    type: 'buildApp',
+    template: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('build a login page'), {
+    type: 'buildApp',
+    template: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('create a sign up form'), {
+    type: 'buildApp',
+    template: 'signup',
+  });
+  assert.deepEqual(parseVoiceCommand('make a signup form'), {
+    type: 'buildApp',
+    template: 'signup',
+  });
+  assert.deepEqual(parseVoiceCommand('build a contact form'), {
+    type: 'buildApp',
+    template: 'form',
+  });
+  assert.deepEqual(parseVoiceCommand('build me a navbar'), {
+    type: 'buildApp',
+    template: 'navbar',
+  });
+  assert.deepEqual(parseVoiceCommand('generate a navigation bar'), {
+    type: 'buildApp',
+    template: 'navbar',
+  });
+  assert.deepEqual(parseVoiceCommand('build a dashboard'), {
+    type: 'buildApp',
+    template: 'dashboard',
+  });
+  assert.deepEqual(parseVoiceCommand('please build me a login page.'), {
+    type: 'buildApp',
+    template: 'login',
+  });
+});
+
+test('app-builder intents never swallow neighbouring commands', () => {
+  // The plain build task, code generation and dictation are untouched.
+  assert.deepEqual(parseVoiceCommand('build'), { type: 'build' });
+  assert.deepEqual(parseVoiceCommand('build the project'), { type: 'build' });
+  assert.deepEqual(parseVoiceCommand('build me a to-do list').type, 'unknown');
+  assert.deepEqual(parseVoiceCommand('make a function called login'), {
+    type: 'generateCode',
+    request: 'make a function called login',
+  });
+  assert.deepEqual(parseVoiceCommand('create a class called user'), {
+    type: 'generateCode',
+    request: 'create a class called user',
+  });
+  assert.deepEqual(parseVoiceCommand('build me a sandwich').type, 'unknown');
+});
+
+test('app-builder walkthrough and overwrite confirm intents', () => {
+  assert.deepEqual(parseVoiceCommand('what did you just build'), {
+    type: 'describeLastBuild',
+  });
+  assert.deepEqual(parseVoiceCommand('what did you build'), {
+    type: 'describeLastBuild',
+  });
+  assert.deepEqual(parseVoiceCommand('describe what you built'), {
+    type: 'describeLastBuild',
+  });
+  assert.deepEqual(parseVoiceCommand('yes, replace it'), {
+    type: 'confirmAppBuild',
+  });
+  assert.deepEqual(parseVoiceCommand('replace it'), {
+    type: 'confirmAppBuild',
+  });
+  assert.deepEqual(parseVoiceCommand('yes replace them'), {
+    type: 'confirmAppBuild',
+  });
+  assert.deepEqual(parseVoiceCommand('no, keep it'), {
+    type: 'cancelAppBuild',
+  });
+  assert.deepEqual(parseVoiceCommand('keep them'), {
+    type: 'cancelAppBuild',
+  });
+  assert.deepEqual(parseVoiceCommand("don't replace it"), {
+    type: 'cancelAppBuild',
+  });
+  // Bare "yes" stays out of the app-builder confirm: with nothing
+  // pending it is the pair programmer's "go there", never a build
+  // confirm — and it must not swallow a pending replace confirm.
+  assert.deepEqual(parseVoiceCommand('yes replace'), {
+    type: 'confirmReplace',
+  });
+  assert.deepEqual(parseVoiceCommand("don't replace"), {
+    type: 'cancelReplace',
+  });
+  assert.equal(parseVoiceCommand('yes').type, 'goThere');
+});
+test('web preview reader intents', () => {
+  assert.deepEqual(parseVoiceCommand('read this page'), { type: 'readPage' });
+  assert.deepEqual(parseVoiceCommand('preview this page'), { type: 'readPage' });
+  assert.deepEqual(parseVoiceCommand("what's on this page"), { type: 'readPage' });
+  assert.deepEqual(parseVoiceCommand('read this page http://localhost:3000/'), {
+    type: 'readPage',
+    url: 'http://localhost:3000/',
+  });
+  assert.deepEqual(parseVoiceCommand('preview https://example.com/docs'), {
+    type: 'readPage',
+    url: 'https://example.com/docs',
+  });
+  assert.deepEqual(parseVoiceCommand('read this page example.com'), {
+    type: 'readPage',
+    url: 'http://example.com',
+  });
+  assert.deepEqual(parseVoiceCommand('preview localhost:5173'), {
+    type: 'readPage',
+    url: 'http://localhost:5173',
+  });
+  assert.deepEqual(parseVoiceCommand('read the headings'), { type: 'readPageHeadings' });
+  assert.deepEqual(parseVoiceCommand('what buttons are there'), { type: 'readPageButtons' });
+  assert.deepEqual(parseVoiceCommand('read the links'), { type: 'readPageLinks' });
+  assert.deepEqual(parseVoiceCommand('which images are missing alt text'), {
+    type: 'readPageMissingAlt',
+  });
 });
