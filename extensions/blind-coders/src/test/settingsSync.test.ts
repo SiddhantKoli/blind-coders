@@ -1,0 +1,200 @@
+/**
+  * Settings-sync unit tests — plain node:test, no VS Code host, no API
+  * key, no mic. Run with: npm run test:unit   (after `npm run compile`)
+  */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  DEFAULT_VOICE_SETTINGS,
+  SETTINGS_SYNC_SCHEMA_VERSION,
+  buildSettingsExport,
+  parseSettingsExport,
+  validateVoiceSettings,
+} from '../settingsSync';
+import type { SettingsExport, VoiceSettings } from '../settingsSync';
+import type { Macro } from '../macros';
+
+const SHIP_IT: Macro = {
+  phrase: 'ship it',
+  actions: [
+    { command: 'blindCoders.gitCommit', args: { message: 'tidy up' } },
+    { command: 'blindCoders.gitPush' },
+  ],
+};
+
+const SETTINGS: VoiceSettings = {
+  ...DEFAULT_VOICE_SETTINGS,
+  sourceLanguage: 'hi',
+  targetLanguage: 'en',
+  voiceId: 'voice-123',
+  silenceTimeoutMs: 3000,
+};
+
+function validFile(overrides: Record<string, unknown> = {}): string {
+  const data: Record<string, unknown> = {
+    schemaVersion: SETTINGS_SYNC_SCHEMA_VERSION,
+    app: 'blind-coders',
+    exportedAt: '2026-12-11T09:00:00.000Z',
+    macros: [SHIP_IT],
+    settings: { ...SETTINGS },
+    ...overrides,
+  };
+  return JSON.stringify(data);
+}
+
+test('export round-trips: build then parse returns the same macros and settings', () => {
+  const text = buildSettingsExport([SHIP_IT], SETTINGS, '2026-12-11T09:00:00.000Z');
+  const parsed = parseSettingsExport(text);
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) {
+    return;
+  }
+  assert.equal(parsed.data.schemaVersion, SETTINGS_SYNC_SCHEMA_VERSION);
+  assert.equal(parsed.data.app, 'blind-coders');
+  assert.deepEqual(parsed.data.macros, [SHIP_IT]);
+  assert.deepEqual(parsed.data.settings, SETTINGS);
+});
+
+test('export never carries an API key field', () => {
+  const text = buildSettingsExport([SHIP_IT], SETTINGS);
+  assert.doesNotMatch(text, /apiKey/i);
+  assert.doesNotMatch(text, /secret/i);
+  const parsed = JSON.parse(text) as SettingsExport;
+  assert.deepEqual(Object.keys(parsed.settings).sort(), [
+    'autoStopOnSilence',
+    'earconsEnabled',
+    'offlineFallback',
+    'pushToTalkKey',
+    'silenceTimeoutMs',
+    'sourceLanguage',
+    'targetLanguage',
+    'voiceId',
+  ]);
+});
+
+test('import refuses text that is not JSON, and JSON that is not a settings file', () => {
+  for (const bad of ['not json at all', '{', '', '[]', '"hello"', '42']) {
+    const parsed = parseSettingsExport(bad);
+    assert.equal(parsed.ok, false, bad);
+    if (!parsed.ok) {
+      assert.match(parsed.error, /not a Blind Coders settings file|could not read/i);
+    }
+  }
+});
+
+test('import refuses a file with no version, and a newer version', () => {
+  const noVersion = parseSettingsExport(
+    JSON.stringify({ app: 'blind-coders', macros: [], settings: {} }),
+  );
+  assert.equal(noVersion.ok, false);
+  if (!noVersion.ok) {
+    assert.match(noVersion.error, /no version number/);
+  }
+
+  const newer = parseSettingsExport(
+    validFile({ schemaVersion: SETTINGS_SYNC_SCHEMA_VERSION + 1 }),
+  );
+  assert.equal(newer.ok, false);
+  if (!newer.ok) {
+    assert.match(newer.error, /version 2/);
+  }
+});
+
+test('import refuses a file for a different app, with no macros, or no settings', () => {
+  assert.equal(parseSettingsExport(validFile({ app: 'other-app' })).ok, false);
+  assert.equal(parseSettingsExport(validFile({ macros: 'nope' })).ok, false);
+  const noSettings = parseSettingsExport(
+    JSON.stringify({
+      schemaVersion: SETTINGS_SYNC_SCHEMA_VERSION,
+      app: 'blind-coders',
+      macros: [],
+    }),
+  );
+  assert.equal(noSettings.ok, false);
+  if (!noSettings.ok) {
+    assert.match(noSettings.error, /no voice settings/);
+  }
+});
+
+test('import refuses a bad macro inside the file, naming which one', () => {
+  const parsed = parseSettingsExport(
+    validFile({
+      macros: [
+        SHIP_IT,
+        {
+          phrase: 'do evil',
+          actions: [{ command: 'workbench.action.terminal.kill' }],
+        },
+      ],
+    }),
+  );
+  assert.equal(parsed.ok, false);
+  if (!parsed.ok) {
+    assert.match(parsed.error, /custom command 2/);
+  }
+});
+
+test('import refuses a wrong-typed setting, naming the setting', () => {
+  const badTimeout = parseSettingsExport(
+    validFile({ settings: { ...SETTINGS, silenceTimeoutMs: 'soon' } }),
+  );
+  assert.equal(badTimeout.ok, false);
+  if (!badTimeout.ok) {
+    assert.match(badTimeout.error, /silenceTimeoutMs/);
+  }
+
+  const badFlag = parseSettingsExport(
+    validFile({ settings: { ...SETTINGS, earconsEnabled: 'yes' } }),
+  );
+  assert.equal(badFlag.ok, false);
+  if (!badFlag.ok) {
+    assert.match(badFlag.error, /earconsEnabled/);
+  }
+
+  const tooShort = parseSettingsExport(
+    validFile({ settings: { ...SETTINGS, silenceTimeoutMs: 100 } }),
+  );
+  assert.equal(tooShort.ok, false);
+  if (!tooShort.ok) {
+    assert.match(tooShort.error, /silenceTimeoutMs/);
+  }
+});
+
+test('import ignores unknown extra fields and fills missing settings with defaults', () => {
+  const parsed = parseSettingsExport(
+    validFile({
+      apiKey: 'sk-should-never-be-here',
+      settings: { sourceLanguage: 'hi', someFutureField: true },
+    }),
+  );
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) {
+    return;
+  }
+  assert.equal(parsed.data.settings.sourceLanguage, 'hi');
+  assert.equal(
+    parsed.data.settings.targetLanguage,
+    DEFAULT_VOICE_SETTINGS.targetLanguage,
+  );
+  assert.doesNotMatch(JSON.stringify(parsed.data), /sk-should-never-be-here/);
+});
+
+test('validateVoiceSettings accepts a full object and defaults a partial one', () => {
+  const full = validateVoiceSettings({ ...SETTINGS });
+  assert.equal(full.ok, true);
+  if (full.ok) {
+    assert.deepEqual(full.settings, SETTINGS);
+  }
+  const partial = validateVoiceSettings({ voiceId: 'v1' });
+  assert.equal(partial.ok, true);
+  if (partial.ok) {
+    assert.equal(partial.settings.voiceId, 'v1');
+    assert.equal(
+      partial.settings.sourceLanguage,
+      DEFAULT_VOICE_SETTINGS.sourceLanguage,
+    );
+  }
+  assert.equal(validateVoiceSettings('nope').ok, false);
+  assert.equal(validateVoiceSettings([]).ok, false);
+});

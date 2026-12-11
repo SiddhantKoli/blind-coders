@@ -1,0 +1,451 @@
+/**
+ * Pure workspace index and deterministic retrieval — no VS Code
+ * dependency, no network, no AI.
+ *
+ * The "ask the codebase" feature needs to answer questions out loud
+ * about a workspace the user cannot see. This module builds a small
+ * in-memory index (files, symbols, doc headings) from file contents
+ * and ranks entries against a question with plain token scoring, so
+ * the deterministic fallback answer never depends on a model or a
+ * network round trip. The VS Code wiring that reads the real workspace
+ * and speaks the answer lives in pairProgrammer.ts.
+ */
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+/** One file handed to the indexer: a workspace-relative path and text. */
+export interface CodebaseFile {
+  path: string;
+  content: string;
+}
+
+export type CodebaseEntryKind = 'file' | 'symbol' | 'doc';
+
+/** One index entry: a file, a symbol inside a file, or a doc heading. */
+export interface CodebaseEntry {
+  /** Workspace-relative path, e.g. `src/auth.ts`. */
+  path: string;
+  /** Symbol name, file base name, or heading text. */
+  name: string;
+  kind: CodebaseEntryKind;
+  /** 1-based line number. */
+  line: number;
+  /** Short plain-language summary, spoken aloud. */
+  summary: string;
+  /** Lower-case search tokens: name, path and summary words. */
+  keywords: string[];
+}
+
+/** One ranked search result. */
+export interface RankedHit {
+  entry: CodebaseEntry;
+  score: number;
+}
+
+// ---------------------------------------------------------------------------
+// Tokenising
+// ---------------------------------------------------------------------------
+
+/** Words that carry no meaning in a question ("where do we handle …"). */
+export const STOPWORDS = new Set([
+  'a', 'an', 'the', 'is', 'are', 'was', 'were', 'be', 'been', 'do', 'does',
+  'did', 'where', 'what', 'how', 'when', 'why', 'which', 'who', 'we', 'you',
+  'i', 'it', 'its', 'in', 'on', 'at', 'to', 'of', 'for', 'this', 'that',
+  'these', 'those', 'with', 'by', 'and', 'or', 'from', 'as', 'about', 'into',
+  'our', 'my', 'me', 'us', 'there', 'here', 'please', 'can', 'could', 'would',
+  'should', 'tell', 'show', 'explain', 'codebase', 'code', 'repo',
+  'repository', 'file', 'files', 'handle', 'handles', 'handled', 'handling',
+]);
+
+/** Split text into lower-case word tokens, dropping stopwords and 1-letter words. */
+export function tokenize(text: string): string[] {
+  return (text.toLowerCase().match(/[a-z0-9_]+/g) ?? [])
+    .filter((token) => token.length > 1 && !STOPWORDS.has(token));
+}
+
+/** Split an identifier or path into word tokens ("auth.ts" -> auth, ts). */
+export function splitName(name: string): string[] {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((token) => token.length > 1);
+}
+
+function baseName(path: string): string {
+  return path.split('/').pop() ?? path;
+}
+
+function truncate(text: string, limit: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  return clean.length > limit ? `${clean.slice(0, limit - 1)}…` : clean;
+}
+
+// ---------------------------------------------------------------------------
+// Index building
+// ---------------------------------------------------------------------------
+
+/** File extensions the indexer reads as text. */
+const TEXT_EXTENSIONS = new Set([
+  'ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'py', 'json', 'md', 'txt', 'html',
+  'css', 'scss', 'yml', 'yaml', 'toml', 'xml', 'sh', 'rs', 'go', 'java',
+  'c', 'cpp', 'h', 'cs', 'rb', 'php', 'swift', 'kt',
+]);
+
+/** How many characters of a file the indexer reads (the rest is skipped). */
+export const MAX_FILE_CHARS = 100_000;
+
+/** Is this path worth indexing? Skips binaries and generated output. */
+export function isIndexablePath(path: string): boolean {
+  const lower = path.toLowerCase();
+  if (
+    lower.includes('/node_modules/') || lower.startsWith('node_modules/') ||
+    lower.includes('/.git/') || lower.startsWith('.git/') ||
+    lower.includes('/out/') || lower.startsWith('out/') ||
+    lower.includes('/dist/') || lower.startsWith('dist/') ||
+    lower.includes('/build/') || lower.startsWith('build/') ||
+    lower.includes('/.vscode-test/')
+  ) {
+    return false;
+  }
+  const ext = lower.split('.').pop() ?? '';
+  return TEXT_EXTENSIONS.has(ext);
+}
+
+interface SymbolPattern {
+  kind: 'function' | 'class' | 'interface' | 'enum' | 'type' | 'variable';
+  pattern: RegExp;
+}
+
+const SYMBOL_PATTERNS: SymbolPattern[] = [
+  { kind: 'function', pattern: /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(/ },
+  { kind: 'class', pattern: /^\s*(?:export\s+)?(?:default\s+)?(?:abstract\s+)?class\s+([A-Za-z_$][\w$]*)\b/ },
+  { kind: 'interface', pattern: /^\s*(?:export\s+)?interface\s+([A-Za-z_$][\w$]*)\b/ },
+  { kind: 'enum', pattern: /^\s*(?:export\s+)?(?:const\s+)?enum\s+([A-Za-z_$][\w$]*)\b/ },
+  { kind: 'type', pattern: /^\s*(?:export\s+)?type\s+([A-Za-z_$][\w$]*)\s*=/ },
+  { kind: 'function', pattern: /^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s+)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/ },
+  { kind: 'function', pattern: /^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s+)?function\b/ },
+  { kind: 'function', pattern: /^\s*def\s+([A-Za-z_]\w*)\s*\(/ },
+  { kind: 'class', pattern: /^\s*class\s+([A-Za-z_]\w*)\b/ },
+];
+
+const KIND_LABELS: Record<SymbolPattern['kind'], string> = {
+  function: 'function',
+  class: 'class',
+  interface: 'interface',
+  enum: 'enum',
+  type: 'type',
+  variable: 'variable',
+};
+
+/** Extract the symbols declared in one file's lines. */
+export function extractSymbols(
+  path: string,
+  lines: string[],
+): CodebaseEntry[] {
+  const entries: CodebaseEntry[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < lines.length; i++) {
+    for (const { kind, pattern } of SYMBOL_PATTERNS) {
+      const match = lines[i].match(pattern);
+      if (!match) {
+        continue;
+      }
+      const name = match[1];
+      const key = `${kind}:${name}`;
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      entries.push({
+        path,
+        name,
+        kind: 'symbol',
+        line: i + 1,
+        summary: `${KIND_LABELS[kind]} ${name}`,
+        keywords: [...new Set([...splitName(name), ...splitName(path)])],
+      });
+      break;
+    }
+  }
+  return entries;
+}
+
+/**
+ * Summarise a file from its leading comment (or, failing that, its
+ * first non-empty, non-import line). Markdown files use their first
+ * heading instead.
+ */
+export function extractFileSummary(path: string, lines: string[]): string {
+  const isMarkdown = path.toLowerCase().endsWith('.md');
+  const commentLines: string[] = [];
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) {
+      if (commentLines.length > 0) {
+        break;
+      }
+      continue;
+    }
+    if (isMarkdown) {
+      if (line.startsWith('#')) {
+        return truncate(line.replace(/^#+\s*/, ''), 140);
+      }
+      return truncate(line, 140);
+    }
+    if (/^(\/\/|#|\*)/.test(line)) {
+      commentLines.push(line.replace(/^(\/\/|#|\*)\s?/, ''));
+      if (commentLines.length >= 2) {
+        break;
+      }
+      continue;
+    }
+    if (line.startsWith('/*') || line.startsWith('"""') || line.startsWith("'''")) {
+      commentLines.push(line.replace(/^(\/\*|"""|''')\s?/, ''));
+      continue;
+    }
+    if (line.startsWith('*/')) {
+      break;
+    }
+    // A code line ends a leading comment block — the comment is the
+    // summary, the code line is not.
+    if (commentLines.length > 0) {
+      break;
+    }
+    if (/^(import|export\s+.*\s+from|require\()/.test(line)) {
+      continue;
+    }
+    return truncate(line, 140);
+  }
+  if (commentLines.length > 0) {
+    return truncate(commentLines.join(' '), 140);
+  }
+  return 'No summary available.';
+}
+
+/** One index entry per Markdown heading, with its first paragraph. */
+export function extractDocEntries(path: string, lines: string[]): CodebaseEntry[] {
+  const entries: CodebaseEntry[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const heading = lines[i].match(/^(#{1,3})\s+(.+)$/);
+    if (!heading) {
+      continue;
+    }
+    const name = heading[2].trim();
+    let summary = '';
+    for (let j = i + 1; j < lines.length; j++) {
+      const line = lines[j].trim();
+      if (!line) {
+        continue;
+      }
+      if (line.startsWith('#')) {
+        break;
+      }
+      summary = truncate(line.replace(/[*_`]/g, ''), 140);
+      break;
+    }
+    entries.push({
+      path,
+      name,
+      kind: 'doc',
+      line: i + 1,
+      summary: summary || name,
+      keywords: [...new Set([...splitName(name), ...splitName(path)])],
+    });
+  }
+  return entries;
+}
+
+/** Build the whole workspace index from file contents. */
+export function buildWorkspaceIndex(files: CodebaseFile[]): CodebaseEntry[] {
+  const entries: CodebaseEntry[] = [];
+  for (const file of files) {
+    if (!isIndexablePath(file.path)) {
+      continue;
+    }
+    const content = file.content.slice(0, MAX_FILE_CHARS);
+    const lines = content.split('\n');
+    const summary = extractFileSummary(file.path, lines);
+    entries.push({
+      path: file.path,
+      name: baseName(file.path),
+      kind: 'file',
+      line: 1,
+      summary,
+      keywords: [...new Set([...splitName(file.path), ...tokenize(summary)])],
+    });
+    entries.push(...extractSymbols(file.path, lines));
+    if (file.path.toLowerCase().endsWith('.md')) {
+      entries.push(...extractDocEntries(file.path, lines));
+    }
+  }
+  return entries;
+}
+
+// ---------------------------------------------------------------------------
+// Retrieval
+// ---------------------------------------------------------------------------
+
+/** How many hits a spoken answer names. */
+export const RETRIEVAL_LIMIT = 3;
+
+function scoreEntry(entry: CodebaseEntry, tokens: string[]): number {
+  let score = 0;
+  const nameTokens = splitName(entry.name);
+  const summaryTokens = tokenize(entry.summary);
+  const pathTokens = splitName(entry.path);
+  for (const token of tokens) {
+    if (nameTokens.includes(token)) {
+      score += 10;
+    } else if (entry.name.toLowerCase().includes(token)) {
+      score += 6;
+    }
+    if (entry.keywords.includes(token)) {
+      score += 3;
+    }
+    if (pathTokens.includes(token)) {
+      score += 2;
+    }
+    if (summaryTokens.includes(token)) {
+      score += 1;
+    }
+  }
+  if (score === 0) {
+    return 0;
+  }
+  if (tokens.length === 1 && nameTokens.includes(tokens[0])) {
+    score += 15;
+  }
+  // A symbol is a more precise answer than the file that holds it.
+  if (entry.kind === 'symbol') {
+    score += 3;
+  } else if (entry.kind === 'doc') {
+    score += 1;
+  }
+  return score;
+}
+
+/** Rank index entries against a question; empty when nothing matches. */
+export function searchIndex(
+  index: CodebaseEntry[],
+  question: string,
+  limit = RETRIEVAL_LIMIT,
+): RankedHit[] {
+  const tokens = tokenize(question);
+  if (tokens.length === 0) {
+    return [];
+  }
+  return index
+    .map((entry) => ({ entry, score: scoreEntry(entry, tokens) }))
+    .filter((hit) => hit.score > 0)
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        a.entry.path.localeCompare(b.entry.path) ||
+        a.entry.line - b.entry.line,
+    )
+    .slice(0, limit);
+}
+
+// ---------------------------------------------------------------------------
+// Spoken answers (deterministic path)
+// ---------------------------------------------------------------------------
+
+/** How a hit is named aloud: "auth.js, line 1". */
+export function describeHit(hit: RankedHit): string {
+  const { entry } = hit;
+  return `${baseName(entry.path)}, line ${entry.line}`;
+}
+
+/**
+ * Render ranked hits as one short spoken answer, ending with the
+ * follow-up that actually navigates ("say go there to jump to it").
+ */
+export function formatRetrievalAnswer(
+  question: string,
+  hits: RankedHit[],
+): string {
+  if (hits.length === 0) {
+    return (
+      `I couldn't find anything about ${question} in this workspace. ` +
+      `Try different words, or say walk me through this repo for an overview.`
+    );
+  }
+  const top = hits[0];
+  const detail = top.entry.kind === 'symbol' || top.entry.kind === 'doc'
+    ? `${top.entry.summary}`
+    : top.entry.summary;
+  let answer = `Found in ${describeHit(top)} — ${detail}.`;
+  if (hits.length > 1) {
+    const others = hits
+      .slice(1)
+      .map((hit) => describeHit(hit))
+      .join(', ');
+    answer += ` Also ${others}.`;
+  }
+  answer += ' Say go there to jump to it.';
+  return answer;
+}
+
+/** Describe one file: its summary plus the symbols it defines. */
+export function formatFileDescription(
+  fileEntry: CodebaseEntry,
+  symbols: CodebaseEntry[],
+): string {
+  const shown = symbols.slice(0, 10);
+  const listed = shown
+    .map((s) => `${s.summary}, line ${s.line}`)
+    .join('; ');
+  const extra =
+    symbols.length > shown.length
+      ? ` And ${symbols.length - shown.length} more.`
+      : '';
+  const defines = symbols.length === 0
+    ? 'It defines no symbols I can list.'
+    : `It defines ${listed}.${extra}`;
+  return `${baseName(fileEntry.path)} — ${fileEntry.summary} ${defines}`;
+}
+
+/** The entries of one file: its file entry plus its symbols. */
+export function entriesForFile(
+  index: CodebaseEntry[],
+  path: string,
+): { fileEntry?: CodebaseEntry; symbols: CodebaseEntry[] } {
+  return {
+    fileEntry: index.find((e) => e.path === path && e.kind === 'file'),
+    symbols: index.filter((e) => e.path === path && e.kind === 'symbol'),
+  };
+}
+
+/**
+ * A spoken tour of the whole repo: file/symbol counts, where the code
+ * lives, and what the README says the project is.
+ */
+export function summarizeWorkspace(index: CodebaseEntry[]): string {
+  const files = index.filter((e) => e.kind === 'file');
+  const symbols = index.filter((e) => e.kind === 'symbol');
+  if (files.length === 0) {
+    return 'This workspace looks empty — no files indexed.';
+  }
+  const byDir = new Map<string, number>();
+  for (const file of files) {
+    const dir = file.path.includes('/') ? file.path.split('/')[0] : '(root)';
+    byDir.set(dir, (byDir.get(dir) ?? 0) + 1);
+  }
+  const topDirs = [...byDir.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([dir, count]) => `${dir} (${count} file${count === 1 ? '' : 's'})`)
+    .join(', ');
+  const readme = files.find((f) => /readme\.md$/i.test(f.path));
+  const readmePart = readme
+    ? ` The readme says: ${readme.summary}`
+    : '';
+  return (
+    `This repo has ${files.length} files and ${symbols.length} symbols. ` +
+    `Most of the code lives in ${topDirs}.${readmePart} ` +
+    `Ask the codebase about anything in it, for example where do we handle login.`
+  );
+}

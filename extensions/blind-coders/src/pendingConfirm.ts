@@ -1,0 +1,49 @@
+/**
+ * Pending confirmations — what a bare "yes" / "no" answers right now.
+ *
+ * Several features ask a yes/no question out loud: the TDD loop proposes
+ * a fix ("say yes if that sounds right"), Muse review proposes a fix
+ * ("say confirm fix"), and the pair programmer offers a jump target
+ * ("want me to go there?"). The parser is stateless, so without this
+ * registry a bare "yes" could only ever mean one of them — whichever
+ * phrase block comes first in the parser wins, and the other flows'
+ * documented confirm phrases silently stop working.
+ *
+ * Instead, the feature that makes an offer registers its kind here, and
+ * the parser routes the ambiguous confirm/cancel phrases to the most
+ * recently registered offer. The registry is deliberately tiny and
+ * imports nothing, so the parser can use it without an import cycle.
+ * Handlers clear their kind when the offer is answered, dropped, or
+ * replaced; when nothing is registered, the parser falls through to
+ * its long-standing defaults (bare "yes" jumps to a pair target, if
+ * any — the handler says so when there is nothing to go to).
+ */
+
+export type PendingConfirmKind = 'tddFix' | 'museFix' | 'pairTarget';
+
+let current: PendingConfirmKind | undefined;
+
+/** Record that `kind` is the offer a bare yes/no should answer. */
+export function setPendingConfirm(kind: PendingConfirmKind): void {
+  current = kind;
+}
+
+/**
+ * Drop a pending offer — but only when it is still the current one,
+ * so answering one offer never silently drops a newer one.
+ */
+export function clearPendingConfirm(kind: PendingConfirmKind): void {
+  if (current === kind) {
+    current = undefined;
+  }
+}
+
+/** The offer a bare yes/no answers right now, if any. */
+export function pendingConfirmKind(): PendingConfirmKind | undefined {
+  return current;
+}
+
+/** Drop every pending offer (tests only). */
+export function clearAllPendingConfirms(): void {
+  current = undefined;
+}
