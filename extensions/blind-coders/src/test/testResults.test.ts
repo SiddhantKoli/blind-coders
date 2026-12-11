@@ -114,3 +114,201 @@ test('formatTestSummary says so when no test output was found', () => {
   );
   assert.match(spoken, /could not find any test results/);
 });
+
+const PYTEST_VERBOSE_OUTPUT = [
+  'test_auth.py::test_rejects_bad_password FAILED                               [ 33%]',
+  'test_auth.py::test_accepts_good_password PASSED                              [ 66%]',
+  'test_auth.py::test_slow SKIPPED                                              [100%]',
+  '===== 1 failed, 1 passed, 1 skipped in 0.10s =====',
+];
+
+test('parseTestOutput reads a pytest -v run: per-test lines and summary', () => {
+  const summary = parseTestOutput(PYTEST_VERBOSE_OUTPUT);
+  assert.equal(summary.detected, true);
+  assert.equal(summary.passed, 1);
+  assert.equal(summary.failed, 1);
+  assert.equal(summary.skipped, 1);
+  assert.equal(summary.total, 3);
+  assert.equal(summary.failures.length, 1);
+  assert.equal(summary.failures[0].name, 'test_rejects_bad_password');
+  assert.equal(summary.failures[0].file, 'test_auth.py');
+});
+
+const PYTEST_OUTPUT = [
+  '============================= test session starts ==============================',
+  'platform linux -- Python 3.12.0, pytest-8.3.0',
+  'collected 3 items',
+  '',
+  'test_auth.py .F.                                                           [100%]',
+  '',
+  '=================================== FAILURES ===================================',
+  '_________________________ test_rejects_bad_password _________________________',
+  '',
+  '    def test_rejects_bad_password():',
+  '>       assert False',
+  'E       AssertionError: assert False',
+  '',
+  'test_auth.py:12: AssertionError',
+  '=========================== short test summary info ============================',
+  'FAILED test_auth.py::test_rejects_bad_password - AssertionError: assert False',
+  '========================= 1 failed, 2 passed in 0.42s =========================',
+];
+
+test('parseTestOutput reads a pytest run (default output): counts, failure, reason, location', () => {
+  const summary = parseTestOutput(PYTEST_OUTPUT);
+  assert.equal(summary.detected, true);
+  assert.equal(summary.passed, 2);
+  assert.equal(summary.failed, 1);
+  assert.equal(summary.total, 3);
+  assert.equal(summary.failures.length, 1);
+  const failure = summary.failures[0];
+  assert.equal(failure.name, 'test_rejects_bad_password');
+  assert.equal(failure.file, 'test_auth.py');
+  assert.equal(failure.line, 12);
+  assert.equal(failure.reason, 'AssertionError: assert False');
+});
+
+test('parseTestOutput counts a pytest failure once without a summary line', () => {
+  // Truncated output: progress line tallies the failure, the FAILURES
+  // header only names it — the two must not add up to 2 failed.
+  const summary = parseTestOutput([
+    'test_auth.py .F. [100%]',
+    '_____ test_rejects_bad_password _____',
+    'test_auth.py:12: AssertionError',
+  ]);
+  assert.equal(summary.detected, true);
+  assert.equal(summary.passed, 2);
+  assert.equal(summary.failed, 1);
+  assert.equal(summary.total, 3);
+  assert.equal(summary.failures[0].name, 'test_rejects_bad_password');
+  assert.equal(summary.failures[0].line, 12);
+});
+
+const GO_OUTPUT = [
+  '=== RUN   TestRejectsBadPassword',
+  '=== RUN   TestAcceptsGoodPassword',
+  '=== RUN   TestSlow',
+  '--- PASS: TestAcceptsGoodPassword (0.00s)',
+  '--- FAIL: TestRejectsBadPassword (0.00s)',
+  '    auth_test.go:12: expected false, got true',
+  '--- SKIP: TestSlow (0.00s)',
+  'FAIL',
+  'FAIL\texample.com/auth\t0.123s',
+  'ok  \texample.com/other\t0.045s',
+];
+
+test('parseTestOutput reads a go test run: counts, failure, reason, location, package', () => {
+  const summary = parseTestOutput(GO_OUTPUT);
+  assert.equal(summary.detected, true);
+  assert.equal(summary.passed, 1);
+  assert.equal(summary.failed, 1);
+  assert.equal(summary.skipped, 1);
+  assert.equal(summary.total, 3);
+  assert.deepEqual(summary.suitesFailed, ['example.com/auth']);
+  assert.equal(summary.failures.length, 1);
+  const failure = summary.failures[0];
+  assert.equal(failure.name, 'TestRejectsBadPassword');
+  assert.equal(failure.file, 'auth_test.go');
+  assert.equal(failure.line, 12);
+  assert.equal(failure.reason, 'expected false, got true');
+});
+
+test('parseTestOutput reads non-verbose go test output (no PASS lines)', () => {
+  // Without -v, go prints no per-test PASS lines, so passing tests are
+  // invisible: the counts only cover what the runner actually reported.
+  // Run `go test -v` for full counts.
+  const summary = parseTestOutput([
+    '--- FAIL: TestRejectsBadPassword (0.00s)',
+    '    auth_test.go:12: expected false, got true',
+    'FAIL',
+    'FAIL\texample.com/auth\t0.123s',
+    'ok  \texample.com/other\t0.045s',
+  ]);
+  assert.equal(summary.detected, true);
+  assert.equal(summary.failed, 1);
+  assert.equal(summary.passed, 0);
+  assert.equal(summary.failures[0].name, 'TestRejectsBadPassword');
+});
+
+const CARGO_OUTPUT = [
+  '   Compiling auth v0.1.0',
+  '    Finished `test` profile',
+  '     Running unittests src/lib.rs',
+  '',
+  'running 3 tests',
+  'test auth::accepts_good_password ... ok',
+  'test auth::rejects_bad_password ... FAILED',
+  'test auth::slow_test ... ignored',
+  '',
+  'failures:',
+  '',
+  '---- auth::rejects_bad_password stdout ----',
+  "thread 'auth::rejects_bad_password' panicked at src/auth.rs:12:5:",
+  'assertion `left == right` failed',
+  '  left: true',
+  ' right: false',
+  'note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace',
+  '',
+  'failures:',
+  '    auth::rejects_bad_password',
+  '',
+  'test result: FAILED. 1 passed; 1 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s',
+];
+
+test('parseTestOutput reads a cargo test run: counts, failure, panic location, assertion', () => {
+  const summary = parseTestOutput(CARGO_OUTPUT);
+  assert.equal(summary.detected, true);
+  assert.equal(summary.passed, 1);
+  assert.equal(summary.failed, 1);
+  assert.equal(summary.skipped, 1);
+  assert.equal(summary.total, 3);
+  assert.equal(summary.failures.length, 1);
+  const failure = summary.failures[0];
+  assert.equal(failure.name, 'auth::rejects_bad_password');
+  assert.equal(failure.file, 'src/auth.rs');
+  assert.equal(failure.line, 12);
+  assert.equal(failure.reason, 'assertion `left == right` failed');
+});
+
+test('parseTestOutput accumulates cargo test result lines across targets', () => {
+  const summary = parseTestOutput([
+    'test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s',
+    'test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s',
+  ]);
+  assert.equal(summary.detected, true);
+  assert.equal(summary.passed, 2);
+  assert.equal(summary.failed, 1);
+  assert.equal(summary.total, 3);
+});
+
+test('formatTestSummary speaks a pytest run in the same shape as jest', () => {
+  const spoken = formatTestSummary(parseTestOutput(PYTEST_OUTPUT));
+  assert.match(spoken, /1 failed, 2 passed, 3 total/);
+  assert.match(spoken, /test_rejects_bad_password/);
+  assert.match(spoken, /test_auth\.py line 12/);
+  assert.match(spoken, /AssertionError: assert False/);
+});
+
+test('formatTestSummary speaks a cargo run in the same shape as jest', () => {
+  const spoken = formatTestSummary(parseTestOutput(CARGO_OUTPUT));
+  assert.match(spoken, /1 failed, 1 passed, 1 skipped, 3 total/);
+  assert.match(spoken, /auth::rejects_bad_password/);
+  assert.match(spoken, /auth\.rs line 12/);
+  assert.match(spoken, /assertion `left == right` failed/);
+});
+
+test('parseTestOutput counts a jest failure once without a summary line', () => {
+  // A ● header and its ✕ line name the same failure; without a summary
+  // line they must not add up to 2 failed.
+  const summary = parseTestOutput([
+    '  ● auth › rejects a bad password',
+    '    Expected: false',
+    '  ✕ rejects a bad password (5 ms)',
+    '  ✓ accepts a good password',
+  ]);
+  assert.equal(summary.detected, true);
+  assert.equal(summary.passed, 1);
+  assert.equal(summary.failed, 1);
+  assert.equal(summary.total, 2);
+  assert.equal(summary.failures.length, 1);
+});
