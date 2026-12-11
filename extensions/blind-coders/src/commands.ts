@@ -16,12 +16,33 @@ import type { Intent } from './parser';
 import type { TerminalReaderLike } from './terminal';
 import { detectLanguage, generateCode, generateSnippet, indentUnit } from './codegen';
 import { parseTestOutput, formatTestSummary } from './testResults';
+import * as appBuilder from './appBuilder';
+import {
+  PreviewFetchError,
+  clearLastPage,
+  fetchPageHtml,
+  formatButtons,
+  formatHeadings,
+  formatLinks,
+  formatMissingAlt,
+  formatPageSummary,
+  getLastPage,
+  parsePageAccessibility,
+  setLastPage,
+} from './previewReader';
 import * as debug from './debug';
 import * as edit from './edit';
 import * as git from './git';
+import * as github from './github';
+import * as tdd from './tddHandler';
 import * as understand from './understand';
+import * as museReview from './museReview';
+import * as testgen from './testgenHandler';
+import * as pairProgrammer from './pairProgrammer';
 import * as display from './display';
 import * as braille from './braille';
+import * as sonify from './sonifyHandlers';
+import { formatOfflineMatrix } from './offlineMatrix';
 import {
   describeMacro,
   findMacro,
@@ -33,6 +54,13 @@ import {
   validateMacro,
 } from './macros';
 import type { Macro, MacroAction } from './macros';
+import {
+  buildSettingsExport,
+  parseSettingsExport,
+  DEFAULT_VOICE_SETTINGS,
+  VOICE_SETTING_KEYS,
+} from './settingsSync';
+import type { VoiceSettings } from './settingsSync';
 
 export type SpeakFn = (text: string) => Promise<void>;
 
@@ -45,11 +73,39 @@ export interface IntentHooks {
   terminalReader?: TerminalReaderLike;
   onCloneVoice?: () => Promise<void>;
   museSecrets?: vscode.SecretStorage;
+  /** GitHub token store (VS Code SecretStorage, owned by extension.ts). */
+  githubSecrets?: vscode.SecretStorage;
+  /** Prompt for a GitHub token (password input box, owned by extension.ts). */
+  onSetGitHubToken?: () => Promise<void>;
+  /** Fetch override for GitHub calls (tests pass a mock). */
+  githubFetch?: typeof fetch;
   /** Start the guided "teach me a command" flow (owned by extension.ts). */
   onTeachCommand?: () => Promise<void>;
+  /** Play synthesized sonify tones (owned by extension.ts, AudioPlayer). */
+  onPlaySonify?: (pcm: Uint8Array) => void;
+  /**
+    * Live offline-voice status line for "what works offline" (owned by
+    * extension.ts). When absent, the static matrix speaks on its own.
+    */
+  offlineStatus?: () => Promise<string>;
   /** Macro store overrides; when absent the blindCoders.macros setting is used. */
   getMacros?: () => Macro[];
   saveMacros?: (macros: Macro[]) => Promise<void>;
+  /** Settings-file sync overrides (file pickers + file IO); when absent
+    * the VS Code save/open dialogs and workspace.fs are used. Tests
+    * supply these so export/import run without a VS Code window. */
+  pickSavePath?: () => Promise<string | undefined>;
+  pickOpenPath?: () => Promise<string | undefined>;
+  readFileText?: (path: string) => Promise<string>;
+  writeFileText?: (path: string, text: string) => Promise<void>;
+}
+
+/** Deps for the GitHub handlers: token store + fetch override. */
+function githubDeps(hooks: IntentHooks): github.GitHubDeps {
+  return {
+    secrets: hooks.githubSecrets,
+    fetchFn: hooks.githubFetch,
+  };
 }
 
 /** How many lines of a file one spoken chunk covers. */
@@ -284,6 +340,122 @@ export async function readTestResults(
   }
   await speak(formatTestSummary(parseTestOutput(lines)));
   reader.markAllRead();
+}
+
+/**
+  * Web preview reader — "read this page".
+  *
+  * Fetches the URL (spoken, or the `blindCoders.previewUrl` setting when
+  * none was spoken), parses the returned HTML into its accessibility
+  * structure, and speaks the summary. The fetch is plain Node http/https
+  * and the parse is local: no browser, no JavaScript execution. A page
+  * that only renders through JavaScript parses as (nearly) empty, and
+  * the summary says so.
+  */
+export type FetchPageHtmlFn = typeof fetchPageHtml;
+
+/** Default preview URL from settings ("" when unset). */
+export function loadPreviewUrl(): string {
+  return (
+    vscode.workspace
+      .getConfiguration('blindCoders')
+      .get<string>('previewUrl', '')
+      .trim()
+  );
+}
+
+function previewFetchErrorMessage(error: PreviewFetchError, url: string): string {
+  switch (error.kind) {
+    case 'invalidUrl':
+      return 'That doesn\'t look like a web address. Say a full address starting with http, like read this page http://localhost:3000.';
+    case 'unreachable':
+      return `I couldn't reach ${url}. Check the address and that the server is running.`;
+    case 'timeout':
+      return `The page at ${url} took too long to load.`;
+    case 'httpError':
+      return `The page returned error ${error.status ?? 'unknown'}.`;
+    case 'notHtml':
+      return 'That address didn\'t return a web page, so there is nothing to read.';
+    case 'tooLarge':
+      return 'That page is too big to read aloud.';
+    case 'tooManyRedirects':
+      return `The page at ${url} redirected too many times.`;
+  }
+}
+
+export async function readPage(
+  url: string | undefined,
+  speak: SpeakFn,
+  fetchHtml: FetchPageHtmlFn = fetchPageHtml,
+): Promise<void> {
+  const target = (url ?? '').trim() || loadPreviewUrl();
+  if (!target) {
+    await speak(
+      'Which page? Say a URL, like read this page http://localhost:3000, or set blindCoders.previewUrl to your local preview address.',
+    );
+    return;
+  }
+  let html: string;
+  try {
+    html = await fetchHtml(target);
+  } catch (error) {
+    if (error instanceof PreviewFetchError) {
+      await speak(previewFetchErrorMessage(error, target));
+      return;
+    }
+    await speak(`I couldn't read ${target}.`);
+    return;
+  }
+  const page = parsePageAccessibility(html, target);
+  setLastPage(page);
+  await speak(formatPageSummary(page));
+}
+
+/** Read back one section of the last page read ("read the headings"). */
+async function readLastPageSection(
+  section: 'headings' | 'buttons' | 'links' | 'missingAlt',
+  speak: SpeakFn,
+): Promise<void> {
+  const page = getLastPage();
+  if (!page) {
+    await speak('No page read yet. Say read this page first, then ask again.');
+    return;
+  }
+  switch (section) {
+    case 'headings':
+      await speak(formatHeadings(page));
+      return;
+    case 'buttons':
+      await speak(formatButtons(page));
+      return;
+    case 'links':
+      await speak(formatLinks(page));
+      return;
+    case 'missingAlt':
+      await speak(formatMissingAlt(page));
+      return;
+  }
+}
+
+export async function readPageHeadings(speak: SpeakFn): Promise<void> {
+  await readLastPageSection('headings', speak);
+}
+
+export async function readPageButtons(speak: SpeakFn): Promise<void> {
+  await readLastPageSection('buttons', speak);
+}
+
+export async function readPageLinks(speak: SpeakFn): Promise<void> {
+  await readLastPageSection('links', speak);
+}
+
+export async function readPageMissingAlt(speak: SpeakFn): Promise<void> {
+  await readLastPageSection('missingAlt', speak);
+}
+
+/** Clear the remembered page (used by tests; navigation follows a read). */
+export function clearPreviewPage(): void {
+  clearLastPage();
 }
 
 /** Read the problems (errors/warnings) in the active file aloud. */
@@ -758,6 +930,176 @@ async function setMacros(macros: Macro[], hooks: IntentHooks): Promise<void> {
   }
 }
 
+/**
+  * Settings + macros sync (local file). "Export my settings" writes the
+  * macros and the voice settings to a versioned JSON file the user picks;
+  * "import my settings" reads one back. No account, no network — the
+  * cloud path is documented in docs/PLAN.md, not built here.
+  *
+  * API keys are never in the file: `blindCoders.apiKey` and the Muse key
+  * stay on this machine, and import ignores any key-like field a
+  * hand-edited file claims to carry.
+  */
+
+/** Default name for an exported settings file. */
+export const SETTINGS_EXPORT_FILE_NAME = 'blind-coders-settings.json';
+
+/** Read the voice settings that travel in a settings file. */
+export function readVoiceSettingsForExport(): VoiceSettings {
+  const cfg = vscode.workspace.getConfiguration('blindCoders');
+  return {
+    sourceLanguage: cfg.get<string>(
+      'sourceLanguage',
+      DEFAULT_VOICE_SETTINGS.sourceLanguage,
+    ),
+    targetLanguage: cfg.get<string>(
+      'targetLanguage',
+      DEFAULT_VOICE_SETTINGS.targetLanguage,
+    ),
+    autoStopOnSilence: cfg.get<boolean>(
+      'autoStopOnSilence',
+      DEFAULT_VOICE_SETTINGS.autoStopOnSilence,
+    ),
+    silenceTimeoutMs: cfg.get<number>(
+      'silenceTimeoutMs',
+      DEFAULT_VOICE_SETTINGS.silenceTimeoutMs,
+    ),
+    voiceId: cfg.get<string>('voiceId', DEFAULT_VOICE_SETTINGS.voiceId),
+    earconsEnabled: cfg.get<boolean>(
+      'earconsEnabled',
+      DEFAULT_VOICE_SETTINGS.earconsEnabled,
+    ),
+    offlineFallback: cfg.get<boolean>(
+      'offlineFallback',
+      DEFAULT_VOICE_SETTINGS.offlineFallback,
+    ),
+    pushToTalkKey: cfg.get<string>(
+      'pushToTalkKey',
+      DEFAULT_VOICE_SETTINGS.pushToTalkKey,
+    ),
+  };
+}
+
+/** Write the imported voice settings back to the `blindCoders` settings. */
+export async function applyVoiceSettings(
+  settings: VoiceSettings,
+): Promise<void> {
+  const cfg = vscode.workspace.getConfiguration('blindCoders');
+  for (const key of VOICE_SETTING_KEYS) {
+    await cfg.update(key, settings[key], vscode.ConfigurationTarget.Global);
+  }
+}
+
+function settingsFileName(filePath: string): string {
+  return filePath.split(/[\\/]/).pop() ?? filePath;
+}
+
+async function defaultPickSavePath(): Promise<string | undefined> {
+  const folder = vscode.workspace.workspaceFolders?.[0];
+  const uri = await vscode.window.showSaveDialog({
+    defaultUri: folder
+      ? vscode.Uri.joinPath(folder.uri, SETTINGS_EXPORT_FILE_NAME)
+      : undefined,
+    filters: { 'Blind Coders settings': ['json'] },
+    saveLabel: 'Export settings',
+  });
+  return uri?.fsPath;
+}
+
+async function defaultPickOpenPath(): Promise<string | undefined> {
+  const uris = await vscode.window.showOpenDialog({
+    canSelectMany: false,
+    filters: { 'Blind Coders settings': ['json'] },
+    openLabel: 'Import settings',
+  });
+  return uris?.[0]?.fsPath;
+}
+
+async function defaultReadFileText(filePath: string): Promise<string> {
+  const bytes = await vscode.workspace.fs.readFile(vscode.Uri.file(filePath));
+  return new TextDecoder('utf-8').decode(bytes);
+}
+
+async function defaultWriteFileText(
+  filePath: string,
+  text: string,
+): Promise<void> {
+  await vscode.workspace.fs.writeFile(
+    vscode.Uri.file(filePath),
+    new TextEncoder().encode(text),
+  );
+}
+
+/** "Export my settings": write macros + voice settings to a chosen file. */
+export async function exportSettings(
+  speak: SpeakFn,
+  hooks: IntentHooks,
+): Promise<void> {
+  const filePath = hooks.pickSavePath
+    ? await hooks.pickSavePath()
+    : await defaultPickSavePath();
+  if (!filePath) {
+    await speak('Cancelled — nothing was exported.');
+    return;
+  }
+  const macros = getMacros(hooks);
+  const text = buildSettingsExport(macros, readVoiceSettingsForExport());
+  try {
+    if (hooks.writeFileText) {
+      await hooks.writeFileText(filePath, text);
+    } else {
+      await defaultWriteFileText(filePath, text);
+    }
+  } catch {
+    await speak(
+      `I could not write to ${settingsFileName(filePath)}. Check the folder is writable and try again.`,
+    );
+    return;
+  }
+  await speak(
+    `Exported ${macros.length} custom command${macros.length === 1 ? '' : 's'} and your voice settings to ${settingsFileName(filePath)}. Your API keys were not included.`,
+  );
+}
+
+/**
+  * "Import my settings": read a settings file back and apply it. A bad
+  * or missing file is spoken as a clear error — never a crash, never a
+  * silent half-import: nothing is applied unless the whole file validates.
+  */
+export async function importSettings(
+  speak: SpeakFn,
+  hooks: IntentHooks,
+): Promise<void> {
+  const filePath = hooks.pickOpenPath
+    ? await hooks.pickOpenPath()
+    : await defaultPickOpenPath();
+  if (!filePath) {
+    await speak('Cancelled — nothing was imported.');
+    return;
+  }
+  let text: string;
+  try {
+    text = hooks.readFileText
+      ? await hooks.readFileText(filePath)
+      : await defaultReadFileText(filePath);
+  } catch {
+    await speak(
+      `I could not read ${settingsFileName(filePath)}. Check the file is still there and try again.`,
+    );
+    return;
+  }
+  const parsed = parseSettingsExport(text);
+  if (!parsed.ok) {
+    await speak(`I could not import that file: ${parsed.error}.`);
+    return;
+  }
+  await setMacros(parsed.data.macros, hooks);
+  await applyVoiceSettings(parsed.data.settings);
+  await speak(
+    `Imported ${parsed.data.macros.length} custom command${parsed.data.macros.length === 1 ? '' : 's'} and your voice settings from ${settingsFileName(filePath)}.`,
+  );
+}
+
 /** Run one macro step: a validated command ID plus its fixed arguments. */
 export async function runMacroAction(
   action: MacroAction,
@@ -996,6 +1338,22 @@ export async function forgetMacro(
   * translation) are delegated to hooks owned by extension.ts; everything
   * else runs here.
   */
+/**
+ * "What works offline" — read the capability matrix aloud, prefixed
+ * with the live offline-voice state when the extension provides it.
+ * With no hook (tests, or no offline voice) the static matrix speaks
+ * on its own.
+ */
+export async function offlineStatus(
+  speak: SpeakFn,
+  hooks: IntentHooks = {},
+): Promise<void> {
+  const live = await hooks.offlineStatus?.();
+  await speak(
+    live ? `${live} ${formatOfflineMatrix()}` : formatOfflineMatrix(),
+  );
+}
+
 export async function executeIntent(
   intent: Intent,
   speak: SpeakFn,
@@ -1032,6 +1390,21 @@ export async function executeIntent(
     case 'readTestResults':
       await readTestResults(speak, hooks.terminalReader);
       return;
+    case 'readPage':
+      await readPage(intent.url, speak);
+      return;
+    case 'readPageHeadings':
+      await readPageHeadings(speak);
+      return;
+    case 'readPageButtons':
+      await readPageButtons(speak);
+      return;
+    case 'readPageLinks':
+      await readPageLinks(speak);
+      return;
+    case 'readPageMissingAlt':
+      await readPageMissingAlt(speak);
+      return;
     case 'readProblems':
       await readProblems(speak);
       return;
@@ -1046,6 +1419,21 @@ export async function executeIntent(
       return;
     case 'runTests':
       await runTask('test', speak);
+      return;
+    case 'tddTestFunction':
+      await tdd.testThisFunction(speak);
+      return;
+    case 'tddRunAndFix':
+      await tdd.runTestsAndFix(speak);
+      return;
+    case 'tddFixFailure':
+      await tdd.fixThisFailure(speak, hooks);
+      return;
+    case 'tddConfirmFix':
+      await tdd.confirmTddFix(speak);
+      return;
+    case 'tddCancelFix':
+      await tdd.cancelTddFix(speak);
       return;
     case 'build':
       await runTask('build', speak);
@@ -1102,6 +1490,18 @@ export async function executeIntent(
     case 'insertSnippet':
       await insertSnippetAtCursor(intent.kind, intent.name, speak);
       return;
+    case 'buildApp':
+      await appBuilder.buildApp(intent.template, speak, hooks.museSecrets);
+      return;
+    case 'describeLastBuild':
+      await appBuilder.describeLastBuild(speak);
+      return;
+    case 'confirmAppBuild':
+      await appBuilder.confirmAppBuild(speak);
+      return;
+    case 'cancelAppBuild':
+      await appBuilder.cancelAppBuild(speak);
+      return;
     case 'setBreakpoint':
       await debug.setBreakpointAtCursor(speak);
       return;
@@ -1156,6 +1556,24 @@ export async function executeIntent(
     case 'explainFunction':
       await understand.explainFunction(speak);
       return;
+    case 'generateTests':
+      await testgen.generateTestsForFunction(speak, hooks.museSecrets, false);
+      return;
+    case 'generateTestsWithMuse':
+      await testgen.generateTestsForFunction(speak, hooks.museSecrets, true);
+      return;
+    case 'sonifyFile':
+      await sonify.sonifyFileStructure(speak, hooks.onPlaySonify);
+      return;
+    case 'describeFileStructure':
+      await sonify.describeFileStructure(speak);
+      return;
+    case 'nextSonifiedFunction':
+      await sonify.nextSonifiedFunction(speak);
+      return;
+    case 'prevSonifiedFunction':
+      await sonify.prevSonifiedFunction(speak);
+      return;
     case 'findUsages':
       await understand.findUsages(intent.name, speak);
       return;
@@ -1168,20 +1586,133 @@ export async function executeIntent(
     case 'askMuseAboutError':
       await understand.explainWithMuse('error', speak, hooks.museSecrets);
       return;
+    case 'askMuseFollowUp':
+      await understand.askMuseFollowUp(intent.question, speak, hooks.museSecrets);
+      return;
+    case 'explainMore':
+      await understand.askMuseFollowUp(
+        'Explain this in more detail.',
+        speak,
+        hooks.museSecrets,
+      );
+      return;
+    case 'reviewFileWithMuse':
+      await museReview.reviewFileWithMuse(speak, hooks.museSecrets);
+      return;
+    case 'suggestFix':
+      await museReview.suggestFix(speak, hooks.museSecrets);
+      return;
+    case 'confirmFix':
+      await museReview.confirmFix(speak);
+      return;
+    case 'cancelFix':
+      await museReview.cancelFix(speak);
+      return;
+    case 'askCodebase':
+      await pairProgrammer.askCodebase(intent.question, speak, hooks.museSecrets);
+      return;
+    case 'walkRepo':
+      await pairProgrammer.walkRepo(speak);
+      return;
+    case 'describeFile':
+      await pairProgrammer.describeFile(speak, hooks.museSecrets);
+      return;
+    case 'goThere':
+      await pairProgrammer.goToPendingTarget(speak);
+      return;
+    case 'dismissPending':
+      await pairProgrammer.dismissPendingTarget(speak);
+      return;
+    case 'offlineStatus':
+      await offlineStatus(speak, hooks);
+      return;
     case 'reviewDiff':
       await git.reviewDiff(speak);
       return;
     case 'nextDiffHunk':
-      await git.nextDiffHunk(speak);
+      // During a PR review the same phrases walk the PR's hunks.
+      if (github.isPrReviewActive()) {
+        await github.nextPrHunk(speak);
+      } else {
+        await git.nextDiffHunk(speak);
+      }
       return;
     case 'prevDiffHunk':
-      await git.prevDiffHunk(speak);
+      if (github.isPrReviewActive()) {
+        await github.prevPrHunk(speak);
+      } else {
+        await git.prevDiffHunk(speak);
+      }
       return;
     case 'approveDiffHunk':
-      await git.approveDiffHunk(speak);
+      if (github.isPrReviewActive()) {
+        await github.approvePrHunk(speak, githubDeps(hooks));
+      } else {
+        await git.approveDiffHunk(speak);
+      }
       return;
     case 'undoDiffHunk':
-      await git.undoDiffHunk(speak);
+      if (github.isPrReviewActive()) {
+        await github.undoPrHunk(speak, githubDeps(hooks));
+      } else {
+        await git.undoDiffHunk(speak);
+      }
+      return;
+    case 'createPullRequest':
+      await github.createPullRequest(speak, githubDeps(hooks));
+      return;
+    case 'setPrTitle':
+      await github.setPrTitle(intent.title, speak);
+      return;
+    case 'setPrDescription':
+      await github.setPrDescription(intent.description, speak);
+      return;
+    case 'confirmPullRequest':
+      await github.confirmPullRequest(speak, githubDeps(hooks));
+      return;
+    case 'cancelPullRequest':
+      await github.cancelPullRequest(speak);
+      return;
+    case 'reviewPullRequest':
+      await github.reviewPullRequest(intent.number, speak, githubDeps(hooks));
+      return;
+    case 'resolveConflict':
+      await github.resolveConflict(
+        intent.choice,
+        intent.file,
+        speak,
+        githubDeps(hooks),
+      );
+      return;
+    case 'resolveConflictChoice':
+      await github.resolveConflictChoice(
+        intent.choice,
+        speak,
+        githubDeps(hooks),
+      );
+      return;
+    case 'mergePullRequest':
+      await github.mergePullRequest(speak, githubDeps(hooks));
+      return;
+    case 'setGitHubToken':
+      if (hooks.onSetGitHubToken) {
+        await hooks.onSetGitHubToken();
+      } else {
+        await speak(
+          'To set a GitHub token, run Blind Coders: Set GitHub Token from the Command Palette.',
+        );
+      }
+      return;
+    case 'clearGitHubToken':
+      if (!hooks.githubSecrets) {
+        await speak('GitHub token storage is not available.');
+        return;
+      }
+      if (await github.clearGitHubToken(hooks.githubSecrets)) {
+        await speak('GitHub token cleared.');
+      } else {
+        await speak('Could not clear the GitHub token from secure storage.');
+      }
       return;
     case 'highContrastOn':
       await display.setHighContrast(true, speak);
@@ -1209,6 +1740,18 @@ export async function executeIntent(
       return;
     case 'readForBraille':
       await braille.readForBraille(speak);
+      return;
+    case 'showBraille':
+      await braille.showBraille(speak);
+      return;
+    case 'braillePanForward':
+      await braille.panBraille('forward', speak);
+      return;
+    case 'braillePanBack':
+      await braille.panBraille('back', speak);
+      return;
+    case 'brailleRouteToCell':
+      await braille.routeBrailleCursorToCell(intent.cell, speak);
       return;
     case 'stopListening':
       hooks.onStopListening?.();
@@ -1250,6 +1793,12 @@ export async function executeIntent(
       return;
     case 'runMacro':
       await runMacro(intent.phrase, speak, hooks);
+      return;
+    case 'exportSettings':
+      await exportSettings(speak, hooks);
+      return;
+    case 'importSettings':
+      await importSettings(speak, hooks);
       return;
     case 'unknown':
       await speak(
