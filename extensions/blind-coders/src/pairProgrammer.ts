@@ -1,0 +1,309 @@
+/**
+ * "Ask the codebase" — the AI pair programmer by voice.
+ *
+ * Voice commands: "ask the codebase …", "where do we handle …",
+ * "walk me through this repo", "what does this file do". Answers are
+ * short and navigable: the top hit is named ("found in auth.ts, line
+ * 42") and a follow-up — "go there" or "yes" — actually jumps to it.
+ *
+ * Two answer paths, same shape:
+ * - With a Muse API key (SecretStorage only, never logged), the
+ *   deterministic retrieval picks the relevant files and Muse answers
+ *   the question from those excerpts in plain spoken language.
+ * - Without a key, the deterministic retrieval answer is spoken
+ *   instead. It never fails silently: no key, no match, and no
+ *   workspace each get a spoken explanation of what to do next.
+ *
+ * The pure index, scoring and answer formatting live in codebase.ts,
+ * which never imports 'vscode'; this module is the VS Code wiring
+ * that reads the real workspace and moves the editor.
+ */
+
+import * as vscode from 'vscode';
+import type { SpeakFn } from './commands';
+import { requestMuseExplanation } from './museExplain';
+import { MUSE_API_KEY_SECRET } from './understand';
+import { clearPendingConfirm, setPendingConfirm } from './pendingConfirm';
+import {
+  buildWorkspaceIndex,
+  describeHit,
+  entriesForFile,
+  formatFileDescription,
+  formatRetrievalAnswer,
+  isIndexablePath,
+  searchIndex,
+  summarizeWorkspace,
+} from './codebase';
+import type { CodebaseFile, CodebaseEntry, RankedHit } from './codebase';
+
+/** How many files the index reads per question (keeps indexing quick). */
+const INDEX_FILE_LIMIT = 500;
+/** How many lines around a hit go to Muse as context. */
+const CONTEXT_LINES_AROUND_HIT = 10;
+/** Total context characters sent to Muse across all hits. */
+const CONTEXT_CHAR_LIMIT = 3000;
+
+/** The last place an answer offered to jump to ("want me to go there?"). */
+interface PendingTarget {
+  uri: vscode.Uri;
+  /** 1-based line number. */
+  line: number;
+  label: string;
+}
+
+let pendingTarget: PendingTarget | undefined;
+
+/** Clear the pending "go there" target (used by tests and dismiss). */
+export function clearPendingTarget(): void {
+  pendingTarget = undefined;
+  clearPendingConfirm('pairTarget');
+}
+
+function baseName(fsPath: string): string {
+  return fsPath.split(/[\\/]/).pop() ?? fsPath;
+}
+
+function relativePath(uri: vscode.Uri): string {
+  const folders = vscode.workspace.workspaceFolders;
+  if (folders?.length) {
+    const root = folders[0].uri.fsPath.replace(/\\/g, '/');
+    const full = uri.fsPath.replace(/\\/g, '/');
+    if (full.startsWith(`${root}/`)) {
+      return full.slice(root.length + 1);
+    }
+  }
+  return baseName(uri.fsPath);
+}
+
+/**
+ * Read one document's text through the editor API (line by line, so
+ * it works for any openable document, including untitled ones).
+ */
+async function readDocumentText(uri: vscode.Uri): Promise<string> {
+  const doc = await vscode.workspace.openTextDocument(uri);
+  const lines: string[] = [];
+  for (let i = 0; i < doc.lineCount; i++) {
+    lines.push(doc.lineAt(i).text);
+  }
+  return lines.join('\n');
+}
+
+/**
+ * Build the workspace index: every indexable file under the first
+ * workspace folder, excluding node_modules, .git, out, dist and build.
+ * Returns the entries plus the file contents, so excerpts for Muse
+ * can be cut from the same read.
+ */
+async function buildIndex(): Promise<{ entries: CodebaseEntry[]; files: CodebaseFile[] }> {
+  const folders = vscode.workspace.workspaceFolders;
+  if (!folders || folders.length === 0) {
+    return { entries: [], files: [] };
+  }
+  const uris = await vscode.workspace.findFiles(
+    '**/*',
+    '**/{node_modules,.git,out,dist,build}/**',
+    INDEX_FILE_LIMIT,
+  );
+  const files: CodebaseFile[] = [];
+  for (const uri of uris) {
+    const path = relativePath(uri);
+    if (!isIndexablePath(path)) {
+      continue;
+    }
+    try {
+      const content = await readDocumentText(uri);
+      files.push({ path, content });
+    } catch {
+      // An unreadable file (binary, locked) is skipped, not fatal.
+      continue;
+    }
+  }
+  return { entries: buildWorkspaceIndex(files), files };
+}
+
+/** Cut the lines around a hit out of its file, for Muse context. */
+function hitExcerpt(files: CodebaseFile[], hit: RankedHit): string {
+  const file = files.find((f) => f.path === hit.entry.path);
+  if (!file) {
+    return '';
+  }
+  const lines = file.content.split('\n');
+  const start = Math.max(0, hit.entry.line - 1 - CONTEXT_LINES_AROUND_HIT);
+  const end = Math.min(lines.length, hit.entry.line + CONTEXT_LINES_AROUND_HIT);
+  const excerpt = lines.slice(start, end).join('\n');
+  return `${hit.entry.path}, line ${hit.entry.line}:\n${excerpt}`;
+}
+
+async function readMuseKey(
+  secrets: vscode.SecretStorage | undefined,
+  speak: SpeakFn,
+): Promise<string | undefined> {
+  try {
+    return (await secrets?.get(MUSE_API_KEY_SECRET))?.trim() || undefined;
+  } catch {
+    await speak('Could not read the Muse API key from secure storage.');
+    return undefined;
+  }
+}
+
+/** Offer the top hit as the "go there" target, if there is one. */
+function offerTarget(hit: RankedHit | undefined, folders: readonly vscode.WorkspaceFolder[] | undefined): void {
+  pendingTarget = undefined;
+  clearPendingConfirm('pairTarget');
+  if (!hit || !folders || folders.length === 0) {
+    return;
+  }
+  setPendingConfirm('pairTarget');
+  pendingTarget = {
+    uri: vscode.Uri.file(`${folders[0].uri.fsPath}/${hit.entry.path}`),
+    line: hit.entry.line,
+    label: describeHit(hit),
+  };
+}
+
+/**
+ * "Ask the codebase …" / "where do we handle …" — retrieve the
+ * relevant files, then answer with Muse when a key exists, or with
+ * the deterministic retrieval answer when it does not.
+ */
+export async function askCodebase(
+  question: string,
+  speak: SpeakFn,
+  secrets?: vscode.SecretStorage,
+): Promise<void> {
+  const trimmed = question.trim();
+  if (!trimmed) {
+    await speak('What do you want to ask the codebase?');
+    return;
+  }
+  if (!vscode.workspace.workspaceFolders?.length) {
+    await speak('Open a folder first, then ask the codebase.');
+    return;
+  }
+  const { entries, files } = await buildIndex();
+  if (entries.length === 0) {
+    await speak('This workspace has no files I can search yet.');
+    return;
+  }
+  const hits = searchIndex(entries, trimmed);
+  if (hits.length === 0) {
+    await speak(formatRetrievalAnswer(trimmed, hits));
+    return;
+  }
+  offerTarget(hits[0], vscode.workspace.workspaceFolders);
+  const apiKey = await readMuseKey(secrets, speak);
+  if (!apiKey) {
+    await speak(
+      `${formatRetrievalAnswer(trimmed, hits)} ` +
+        `This answer is from the code on your machine — no AI was used, because no Muse API key is set.`,
+    );
+    return;
+  }
+  const context = hits
+    .map((hit) => hitExcerpt(files, hit))
+    .filter(Boolean)
+    .join('\n\n')
+    .slice(0, CONTEXT_CHAR_LIMIT);
+  const config = vscode.workspace.getConfiguration('blindCoders');
+  const answer = await requestMuseExplanation({
+    apiKey,
+    model: config.get<string>('museModel'),
+    baseUrl: config.get<string>('museBaseUrl'),
+  }, { code: context, question: trimmed });
+  await speak(`${answer} Found in ${describeHit(hits[0])} — want me to go there?`);
+}
+
+/** "Walk me through this repo" — a spoken tour from the index. */
+export async function walkRepo(speak: SpeakFn): Promise<void> {
+  if (!vscode.workspace.workspaceFolders?.length) {
+    await speak('Open a folder first, then ask for a tour of the repo.');
+    return;
+  }
+  const { entries } = await buildIndex();
+  await speak(summarizeWorkspace(entries));
+}
+
+/**
+ * "What does this file do?" — the current file's summary and symbols,
+ * or a Muse answer from the file's text when a key exists.
+ */
+export async function describeFile(
+  speak: SpeakFn,
+  secrets?: vscode.SecretStorage,
+): Promise<void> {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor) {
+    await speak('No file is open.');
+    return;
+  }
+  const path = relativePath(editor.document.uri);
+  const { entries } = await buildIndex();
+  const { fileEntry, symbols } = entriesForFile(entries, path);
+  if (!fileEntry) {
+    await speak(
+      `${baseName(editor.document.fileName)} is not a file I can describe — ` +
+        `it may be a binary or generated file.`,
+    );
+    return;
+  }
+  const apiKey = await readMuseKey(secrets, speak);
+  if (!apiKey) {
+    await speak(
+      `${formatFileDescription(fileEntry, symbols)} ` +
+        `This answer is from the code on your machine — no AI was used, because no Muse API key is set.`,
+    );
+    return;
+  }
+  const doc = editor.document;
+  const lines: string[] = [];
+  for (let i = 0; i < doc.lineCount && lines.join('\n').length < CONTEXT_CHAR_LIMIT; i++) {
+    lines.push(doc.lineAt(i).text);
+  }
+  const config = vscode.workspace.getConfiguration('blindCoders');
+  const answer = await requestMuseExplanation({
+    apiKey,
+    model: config.get<string>('museModel'),
+    baseUrl: config.get<string>('museBaseUrl'),
+  }, {
+    code: lines.join('\n'),
+    question: `What does the file ${baseName(editor.document.fileName)} do?`,
+  });
+  await speak(answer);
+}
+
+/**
+ * "Go there" / "yes" after an answer — jump to the offered file and
+ * line and read that line aloud. With no pending target, says so
+ * instead of guessing.
+ */
+export async function goToPendingTarget(speak: SpeakFn): Promise<void> {
+  if (!pendingTarget) {
+    await speak(
+      'There is nowhere to go to yet. Ask the codebase something first.',
+    );
+    return;
+  }
+  const { uri, line, label } = pendingTarget;
+  pendingTarget = undefined;
+  clearPendingConfirm('pairTarget');
+  const doc = await vscode.workspace.openTextDocument(uri);
+  await vscode.window.showTextDocument(doc);
+  const editor = vscode.window.activeTextEditor;
+  if (!editor) {
+    await speak('Could not open the file to jump to.');
+    return;
+  }
+  const target = Math.max(1, Math.min(line, doc.lineCount)) - 1;
+  const pos = new vscode.Position(target, 0);
+  editor.selection = new vscode.Selection(pos, pos);
+  editor.revealRange(new vscode.Range(pos, pos));
+  const text = doc.lineAt(target).text || '(blank line)';
+  await speak(`Jumped to ${label}: ${text}`);
+}
+
+/** "No" / "never mind" after an answer — drop the pending target. */
+export async function dismissPendingTarget(speak: SpeakFn): Promise<void> {
+  pendingTarget = undefined;
+  clearPendingConfirm('pairTarget');
+  await speak('Okay, never mind.');
+}

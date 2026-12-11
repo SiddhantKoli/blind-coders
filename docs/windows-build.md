@@ -67,8 +67,9 @@ GitHub Actions retains it for 14 days.
    variants ship with desktop updates disabled. The workflow skips remote
    server archives, builds x64 only, and performs no release signing or
    GitHub Release publication.
-- The installer uses the existing upstream Windows icons. Live microphone
-   capture requires SoX on Windows.
+- The installer uses the Blind Coders icon set (dark tile, gold
+  braille-dot "B") from `src/stable/resources/win32/`. Live microphone
+  capture requires SoX on Windows.
 - The earlier Linux run verified extension bundling through VS Code's
    extension staging and stopped at the full client esbuild step under
    memory pressure. The Windows installer build and artifact upload require
@@ -76,4 +77,9 @@ GitHub Actions retains it for 14 days.
 - After a successful run, smoke-test installation and launch on Windows.
    Check the app branding and the Blind Coders commands, exercise voice
    input with SoX, and verify MSI installation and upgrade behavior before
-   manually attaching the artifacts to a GitHub Release.
+   manually attaching the artifacts to a GitHub Release. Icons are the
+   Blind Coders set (dark tile, gold braille-dot "B") — see
+   `icons/README.md` and `icons/generate_blindcoders_icons.py`; the
+   installer uses the committed files under
+   `src/stable/resources/win32/` and
+   `build/windows/msi/resources/stable/`.

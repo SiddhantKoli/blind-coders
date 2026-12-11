@@ -21,17 +21,26 @@ import { GradiumVoice, NoApiKeyError, readVoiceSettings } from './gradium';
 import type { SttSession, S2sSession } from './gradium';
 import { AudioPlayer, startMicCapture } from './audio';
 import type { MicHandle } from './audio';
-import { OfflineVoice, WHISPER_DOWNLOAD_MB, resolveTtsVoice } from './offlineVoice';
+import { OfflineVoice, WHISPER_FULL_DOWNLOAD_MB, resolveTtsVoice } from './offlineVoice';
+import { formatOfflineVoiceStatus } from './offlineMatrix';
+import { LocalModel, LOCAL_MODEL_DOWNLOAD_MB, formatLocalModelStatus } from './localModel';
 import { VoiceSidebarProvider } from './sidebar';
 import type { VoiceStatus } from './sidebar';
 import { cloneVoiceFlow } from './voiceclone';
 import * as cmd from './commands';
+import * as appBuilder from './appBuilder';
 import * as debug from './debug';
 import * as edit from './edit';
 import * as git from './git';
+import * as github from './github';
+import * as tdd from './tddHandler';
 import * as understand from './understand';
+import * as museReview from './museReview';
+import * as testgen from './testgenHandler';
+import * as pairProgrammer from './pairProgrammer';
 import * as display from './display';
 import * as braille from './braille';
+import * as sonify from './sonifyHandlers';
 import { parseVoiceCommand } from './parser';
 import { TeachSession } from './macros';
 import { TerminalReader } from './terminalReader';
@@ -43,6 +52,8 @@ let museSecrets: vscode.SecretStorage | undefined;
 let audioPlayer: AudioPlayer | undefined;
 /** Offline fallback (OS TTS + local whisper STT); undefined before activate. */
 let offline: OfflineVoice | undefined;
+/** Local small-model scaffold (llama.cpp + Qwen2.5-Coder); undefined before activate. */
+let localModel: LocalModel | undefined;
 /** Cached at activation: is OS text-to-speech available for readback? */
 let offlineTtsAvailable = false;
 let listening = false;
@@ -219,9 +230,39 @@ async function dispatchVoiceCommand(transcript: string): Promise<void> {
     terminalReader,
     onCloneVoice: () => cloneVoiceCommand(),
     museSecrets,
+    githubSecrets: museSecrets,
+    onSetGitHubToken: () => setGitHubTokenCommand(),
     onTeachCommand: () => startTeachSession(),
+    onPlaySonify: (pcm) => audioPlayer?.play(pcm),
+    offlineStatus: async () => offlineStatusLine(),
   });
   sidebar?.addCommand(transcript, lastSpoken || intent.type);
+}
+
+/** Prompt for a GitHub token and store it in SecretStorage only. */
+async function setGitHubTokenCommand(): Promise<void> {
+  // The token is typed into a password input box and stored in VS Code
+  // SecretStorage only — it is never spoken, logged or written to a file.
+  const token = (
+    await vscode.window.showInputBox({
+      prompt: 'Enter your GitHub token (stored in VS Code SecretStorage only)',
+      password: true,
+      validateInput: (value) =>
+        value.trim() ? undefined : 'Enter a GitHub token.',
+    })
+  )?.trim();
+  if (!token) {
+    return;
+  }
+  if (!museSecrets) {
+    await speak('Secure storage is not available.');
+    return;
+  }
+  if (await github.storeGitHubToken(museSecrets, token)) {
+    await speak('GitHub token saved.');
+  } else {
+    await speak('Could not save the GitHub token in secure storage.');
+  }
 }
 
 /** Start (or restart) the guided "teach me a command" flow. */
@@ -336,10 +377,10 @@ async function startOfflineListening(): Promise<void> {
     );
     return;
   }
-  if (!stt.binary || !stt.model) {
+  if (!stt.binary || (!stt.model && !stt.baseModel)) {
     void vscode.window.showWarningMessage(
       'Blind Coders: no API key, and the offline voice model is not downloaded yet. ' +
-        'Run "Blind Coders: Check Offline Voice" to download it (about 85 MB, once), or set blindCoders.apiKey.',
+        'Run "Blind Coders: Check Offline Voice" to download it (about 227 MB, once: binary + tiny + base models), or set blindCoders.apiKey.',
     );
     return;
   }
@@ -374,7 +415,13 @@ function stopListening(message = 'Stopped listening.'): void {
     offlinePcm = [];
     const language = readVoiceSettings().sourceLanguage;
     void (async () => {
-      const text = await offline?.transcribePcm(pcm, language);
+      // Streamed: partial transcripts reach the sidebar as each window
+      // finishes, so the user hears/reads what was caught so far instead
+      // of waiting for the whole utterance.
+      const text = await offline?.transcribePcmStreaming(pcm, language, (partial, isFinal) => {
+        log(`heard (offline, partial): ${partial}`);
+        sidebar?.setTranscript(partial, isFinal);
+      });
       if (text) {
         log(`heard (offline): ${text}`);
         sidebar?.setTranscript(text, true);
@@ -460,9 +507,78 @@ async function cloneVoiceCommand(): Promise<void> {
 }
 
 /**
+  * Live offline-voice status line for the "what works offline" voice
+  * command: what the OS TTS can do and whether the offline STT files
+  * are downloaded. Empty when there is no offline voice at all, so the
+  * static capability matrix speaks on its own.
+  */
+function offlineStatusLine(): string {
+  if (!offline) {
+    return '';
+  }
+  const tts = offline.isTtsAvailable();
+  const stt = offline.sttStatus();
+  return formatOfflineVoiceStatus({
+    ttsAvailable: tts.available,
+    ttsDetail: tts.detail,
+    sttBinary: stt.binary,
+    sttModel: stt.model,
+    sttUnsupported: stt.unsupported,
+  });
+}
+
+/**
+  * Report the local small-model scaffold's state and, when it is
+  * missing and the `blindCoders.localModelEnabled` setting is on,
+  * offer the one-time download (~494 MB). The status always says
+  * plainly that the model is unproven until a prompt runs through it.
+  */
+async function checkLocalModel(): Promise<void> {
+  if (!localModel) {
+    return;
+  }
+  const status = localModel.status();
+  await speak(formatLocalModelStatus(status));
+  if (status.unsupported || (status.runtime && status.model)) {
+    return;
+  }
+  const enabled = vscode.workspace
+    .getConfiguration('blindCoders')
+    .get<boolean>('localModelEnabled', false);
+  if (!enabled) {
+    await speak(
+      'The local model is off by default. Turn on blindCoders.localModelEnabled to download it.',
+    );
+    return;
+  }
+  const choice = await vscode.window.showInformationMessage(
+    `Blind Coders: the local small model needs a one-time download of about ${LOCAL_MODEL_DOWNLOAD_MB} MB ` +
+      '(llama.cpp runtime + Qwen2.5-Coder model). Download now?',
+    'Download local model',
+  );
+  if (choice !== 'Download local model') {
+    return;
+  }
+  await speak('Downloading the local model. This takes a few minutes on a fast connection.');
+  const ok = await localModel.ensure((label, downloaded, total) => {
+    const mb = Math.floor(downloaded / 1048576);
+    log(
+      `download ${label}: ${mb} MB` +
+        (total ? ` of ${(total / 1048576).toFixed(0)} MB` : ''),
+    );
+  });
+  await speak(
+    ok
+      ? 'Local model downloaded. It still needs a first prompt to prove it runs on this machine.'
+      : 'Local model download failed. See the Blind Coders output channel for details.',
+  );
+}
+
+/**
   * Report the offline fallback's state and, when the STT model is missing,
-  * offer the one-time download (~85 MB). Spoken as well as shown, so a
-  * blind user gets the answer without reading the screen.
+  * offer the one-time download (~227 MB: binary + tiny + base models).
+  * Spoken as well as shown, so a blind user gets the answer without
+  * reading the screen.
   */
 async function checkOfflineVoice(): Promise<void> {
   if (!offline) {
@@ -472,18 +588,40 @@ async function checkOfflineVoice(): Promise<void> {
   const stt = offline.sttStatus();
   const sttLine = stt.unsupported
     ? `Commands (STT): unavailable — ${stt.unsupported}.`
-    : `Commands (STT): binary ${stt.binary ? 'downloaded' : 'not downloaded'}, model ${stt.model ? 'downloaded' : 'not downloaded'}.`;
+    : `Commands (STT): binary ${stt.binary ? 'downloaded' : 'not downloaded'}, ` +
+      `tiny model ${stt.model ? 'downloaded' : 'not downloaded'}, ` +
+      `base model ${stt.baseModel ? 'downloaded' : 'not downloaded'} (base is used for Hindi).`;
   const report =
     'Offline voice, used when Gradium has no key or no network. ' +
     `Readback (TTS): ${tts.available ? `available — ${tts.detail}.` : `unavailable — ${tts.detail}.`} ` +
     sttLine;
   await speak(report);
-  if (stt.unsupported || (stt.binary && stt.model)) {
+  if (stt.unsupported || (stt.binary && stt.model && stt.baseModel)) {
+    return;
+  }
+  // Tiny + binary present but base missing: offer just the base model
+  // (~142 MB) instead of re-downloading everything.
+  if (stt.binary && stt.model && !stt.baseModel) {
+    const baseChoice = await vscode.window.showInformationMessage(
+      'Blind Coders: offline commands work, but Hindi uses the tiny model. ' +
+        'Download the base model (about 142 MB, once) for better Hindi?',
+      'Download base model',
+    );
+    if (baseChoice !== 'Download base model') {
+      return;
+    }
+    await speak('Downloading the base model. This takes about a minute on a fast connection.');
+    const baseOk = await offline.ensureBaseModel();
+    await speak(
+      baseOk
+        ? 'Base model downloaded. Hindi commands should work better now.'
+        : 'Base model download failed. Offline commands still work with the tiny model.',
+    );
     return;
   }
   const choice = await vscode.window.showInformationMessage(
-    `Blind Coders: offline commands need a one-time download of about ${WHISPER_DOWNLOAD_MB} MB ` +
-      '(whisper.cpp binary + tiny speech model). Download now?',
+    `Blind Coders: offline commands need a one-time download of about ${WHISPER_FULL_DOWNLOAD_MB} MB ` +
+      '(whisper.cpp binary + tiny speech model + base model for Hindi). Download now?',
     'Download offline voice',
   );
   if (choice !== 'Download offline voice') {
@@ -533,6 +671,10 @@ export function activate(context: vscode.ExtensionContext): void {
   offline = new OfflineVoice({
     storageDir: context.globalStorageUri.fsPath,
     play: (chunk) => audioPlayer?.play(chunk),
+    onLog: (message) => log(message),
+  });
+  localModel = new LocalModel({
+    storageDir: context.globalStorageUri.fsPath,
     onLog: (message) => log(message),
   });
   // Probe once at activation (the Windows SAPI probe takes ~1 s); the
@@ -638,6 +780,18 @@ export function activate(context: vscode.ExtensionContext): void {
   register('readErrors', () => void cmd.readProblems(speak));
   register('fileOutline', () => void understand.fileOutline(speak));
   register('explainFunction', () => void understand.explainFunction(speak));
+  register('generateTests', () =>
+    void testgen.generateTestsForFunction(speak, context.secrets, false),
+  );
+  register('generateTestsWithMuse', () =>
+    void testgen.generateTestsForFunction(speak, context.secrets, true),
+  );
+  register('sonifyFile', () =>
+    void sonify.sonifyFileStructure(speak, (pcm) => audioPlayer?.play(pcm)),
+  );
+  register('describeFileStructure', () => void sonify.describeFileStructure(speak));
+  register('nextSonifiedFunction', () => void sonify.nextSonifiedFunction(speak));
+  register('prevSonifiedFunction', () => void sonify.prevSonifiedFunction(speak));
   register('findUsages', async () => {
     const name = await vscode.window.showInputBox({
       prompt: 'Symbol to find usages for (leave empty for the symbol under the cursor)',
@@ -648,6 +802,34 @@ export function activate(context: vscode.ExtensionContext): void {
   register('explainError', () => void understand.explainError(speak));
   register('explainWithMuse', () => understand.explainWithMuse('code', speak, context.secrets));
   register('askMuseAboutError', () => understand.explainWithMuse('error', speak, context.secrets));
+  register('askMuseFollowUp', async () => {
+    const question = (await vscode.window.showInputBox({
+      prompt: 'Follow-up question about the last Muse explanation',
+      placeHolder: 'Why is it slow?',
+    }))?.trim();
+    if (!question) {
+      return;
+    }
+    await understand.askMuseFollowUp(question, speak, context.secrets);
+  });
+  register('explainMore', () =>
+    understand.askMuseFollowUp('Explain this in more detail.', speak, context.secrets));
+  register('reviewFileWithMuse', () => museReview.reviewFileWithMuse(speak, context.secrets));
+  register('suggestFixWithMuse', () => museReview.suggestFix(speak, context.secrets));
+  register('confirmFix', () => museReview.confirmFix(speak));
+  register('cancelFix', () => museReview.cancelFix(speak));
+  register('askCodebase', async () => {
+    const question = await vscode.window.showInputBox({
+      prompt: 'Ask the codebase (e.g. "where do we handle login?")',
+      placeHolder: 'where do we handle login',
+    });
+    if (question?.trim()) {
+      await pairProgrammer.askCodebase(question, speak, context.secrets);
+    }
+  });
+  register('walkRepo', () => void pairProgrammer.walkRepo(speak));
+  register('describeFile', () => void pairProgrammer.describeFile(speak, context.secrets));
+  register('goThere', () => void pairProgrammer.goToPendingTarget(speak));
   register('setMuseApiKey', async () => {
     const key = (await vscode.window.showInputBox({
       prompt: 'Enter your Muse API key',
@@ -677,6 +859,18 @@ export function activate(context: vscode.ExtensionContext): void {
   register('readTerminal', () => void cmd.readTerminal(speak, terminalReader));
   register('readTerminalAll', () => void cmd.readTerminalAll(speak, terminalReader));
   register('readTestResults', () => void cmd.readTestResults(speak, terminalReader));
+  register('readPage', async () => {
+    const url = await vscode.window.showInputBox({
+      prompt: 'Page to read aloud (leave empty to use blindCoders.previewUrl)',
+      placeHolder: 'http://localhost:3000',
+      value: cmd.loadPreviewUrl(),
+    });
+    await cmd.readPage(url?.trim() || undefined, speak);
+  });
+  register('readPageHeadings', () => void cmd.readPageHeadings(speak));
+  register('readPageButtons', () => void cmd.readPageButtons(speak));
+  register('readPageLinks', () => void cmd.readPageLinks(speak));
+  register('readPageMissingAlt', () => void cmd.readPageMissingAlt(speak));
   register('setBreakpoint', () => void debug.setBreakpointAtCursor(speak));
   register('removeBreakpoint', () => void debug.removeBreakpointAtCursor(speak));
   register('listBreakpoints', () => void debug.listBreakpoints(speak));
@@ -732,11 +926,94 @@ export function activate(context: vscode.ExtensionContext): void {
     }
   });
   register('reviewDiff', () => void git.reviewDiff(speak));
-  register('nextDiffHunk', () => void git.nextDiffHunk(speak));
-  register('prevDiffHunk', () => void git.prevDiffHunk(speak));
-  register('approveDiffHunk', () => void git.approveDiffHunk(speak));
-  register('undoDiffHunk', () => void git.undoDiffHunk(speak));
+  // During a PR review the same palette commands walk the PR's hunks.
+  register('nextDiffHunk', () =>
+    void (github.isPrReviewActive()
+      ? github.nextPrHunk(speak)
+      : git.nextDiffHunk(speak)),
+  );
+  register('prevDiffHunk', () =>
+    void (github.isPrReviewActive()
+      ? github.prevPrHunk(speak)
+      : git.prevDiffHunk(speak)),
+  );
+  register('approveDiffHunk', () =>
+    void (github.isPrReviewActive()
+      ? github.approvePrHunk(speak, { secrets: context.secrets })
+      : git.approveDiffHunk(speak)),
+  );
+  register('undoDiffHunk', () =>
+    void (github.isPrReviewActive()
+      ? github.undoPrHunk(speak, { secrets: context.secrets })
+      : git.undoDiffHunk(speak)),
+  );
+  register('createPullRequest', () =>
+    void github.createPullRequest(speak, { secrets: context.secrets }),
+  );
+  register('reviewPullRequest', async () => {
+    const input = await vscode.window.showInputBox({
+      prompt:
+        'Pull request number (leave empty to review the active pull request)',
+      placeHolder: '42',
+    });
+    const trimmed = input?.trim() ?? '';
+    if (!trimmed) {
+      await github.reviewPullRequest(undefined, speak, {
+        secrets: context.secrets,
+      });
+      return;
+    }
+    const number = parseInt(trimmed, 10);
+    if (Number.isNaN(number)) {
+      await speak('That is not a pull request number.');
+      return;
+    }
+    await github.reviewPullRequest(number, speak, {
+      secrets: context.secrets,
+    });
+  });
+  register('resolveConflict', async () => {
+    const choice = await vscode.window.showQuickPick(['ours', 'theirs', 'both'], {
+      placeHolder: 'Keep ours, theirs, or both?',
+    });
+    if (!choice) {
+      return;
+    }
+    await github.resolveConflict(
+      choice as 'ours' | 'theirs' | 'both',
+      undefined,
+      speak,
+      { secrets: context.secrets },
+    );
+  });
+  register('mergePullRequest', () =>
+    void github.mergePullRequest(speak, { secrets: context.secrets }),
+  );
+  register('setGitHubToken', () => void setGitHubTokenCommand());
+  register('clearGitHubToken', async () => {
+    if (await github.clearGitHubToken(context.secrets)) {
+      await speak('GitHub token cleared.');
+    } else {
+      await speak('Could not clear the GitHub token from secure storage.');
+    }
+  });
   register('simulateVoiceCommand', () => void simulateVoiceCommand());
+  register('buildLoginPage', () =>
+    void appBuilder.buildApp('login', speak, context.secrets),
+  );
+  register('buildSignupForm', () =>
+    void appBuilder.buildApp('signup', speak, context.secrets),
+  );
+  register('buildForm', () =>
+    void appBuilder.buildApp('form', speak, context.secrets),
+  );
+  register('buildNavbar', () =>
+    void appBuilder.buildApp('navbar', speak, context.secrets),
+  );
+  register('buildDashboard', () =>
+    void appBuilder.buildApp('dashboard', speak, context.secrets),
+  );
+  register('describeLastBuild', () => void appBuilder.describeLastBuild(speak));
   register('renameSymbol', async () => {
     const name = await vscode.window.showInputBox({
       prompt: 'New name for the symbol under the cursor',
@@ -850,6 +1127,12 @@ export function activate(context: vscode.ExtensionContext): void {
     );
   });
   register('checkOfflineVoice', () => void checkOfflineVoice());
+  register('checkLocalModel', () => void checkLocalModel());
+  register('offlineStatus', () =>
+    void cmd.executeIntent({ type: 'offlineStatus' }, speak, {
+      offlineStatus: async () => offlineStatusLine(),
+    }),
+  );
   register('startTranslation', () => void startTranslation());
   register('stopTranslation', () => stopTranslation());
   register('cloneVoice', () => void cloneVoiceCommand());
@@ -862,6 +1145,24 @@ export function activate(context: vscode.ExtensionContext): void {
   register('screenReaderOn', () => void display.setScreenReaderMode(true, speak));
   register('screenReaderOff', () => void display.setScreenReaderMode(false, speak));
   register('readForBraille', () => void braille.readForBraille(speak));
+  register('showBraille', () => void braille.showBraille(speak));
+  register('braillePanForward', () => void braille.panBraille('forward', speak));
+  register('braillePanBack', () => void braille.panBraille('back', speak));
+  register('brailleRouteToCell', async (...args: unknown[]) => {
+    const n = args[0];
+    const cell =
+      typeof n === 'number'
+        ? n
+        : Number(
+            await vscode.window.showInputBox({
+              prompt: 'Braille cell number (1-based, in the visible window)',
+              placeHolder: '5',
+            }),
+          );
+    if (Number.isInteger(cell) && cell >= 1) {
+      await braille.routeBrailleCursorToCell(cell, speak);
+    }
+  });
   register('openFile', async (...args: unknown[]) => {
     const name = args[0];
     const query =
@@ -876,10 +1177,19 @@ export function activate(context: vscode.ExtensionContext): void {
     }
   });
   register('runTests', () => void cmd.runTask('test', speak));
+  register('tddTestFunction', () => void tdd.testThisFunction(speak));
+  register('tddRunAndFix', () => void tdd.runTestsAndFix(speak));
+  register('tddFixFailure', () =>
+    void tdd.fixThisFailure(speak, { terminalReader, museSecrets: context.secrets }),
+  );
+  register('tddConfirmFix', () => void tdd.confirmTddFix(speak));
+  register('tddCancelFix', () => void tdd.cancelTddFix(speak));
   register('build', () => void cmd.runTask('build', speak));
   register('run', () => void cmd.runTask('run', speak));
   register('teachCommand', () => void startTeachSession());
   register('listCommands', () => void cmd.listMacros(speak, {}));
+  register('exportSettings', () => void cmd.exportSettings(speak, {}));
+  register('importSettings', () => void cmd.importSettings(speak, {}));
   register('forgetCommand', async () => {
     const phrase = await vscode.window.showInputBox({
       prompt: 'Which custom command should I forget? (its spoken phrase)',

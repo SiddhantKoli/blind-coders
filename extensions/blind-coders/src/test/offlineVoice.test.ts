@@ -14,16 +14,20 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import {
   OfflineVoice,
+  STREAM_OVERLAP_SECONDS,
+  STREAM_WINDOW_SECONDS,
   buildTtsCommand,
   concatPcm,
   decodeWav,
   downloadFile,
   escapePowerShellString,
+  mergePartialTranscripts,
   parseWhisperOutput,
   pcmToChunks,
   probeTts,
   resampleTo48k,
   resolveTtsVoice,
+  splitPcmWindows,
   whisperDownloadInfo,
   writeWav,
 } from '../offlineVoice';
@@ -226,12 +230,257 @@ test('OfflineVoice transcribeWav uses a stub whisper binary and parses output', 
       play: () => {},
       whisperDirOverride: whisperDir,
     });
-    assert.deepEqual(voice.sttStatus(), { binary: true, model: true });
+    assert.deepEqual(voice.sttStatus(), { binary: true, model: true, baseModel: false });
     const wavPath = path.join(dir, 'clip.wav');
     fs.writeFileSync(wavPath, writeWav(sinePcm(16000, 0.5), 16000));
     assert.equal(await voice.transcribeWav(wavPath, 'en'), 'go to line 42.');
     // Too-short PCM is ignored without spawning anything.
     assert.equal(await voice.transcribePcm([new Uint8Array(100)], 'en'), undefined);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('splitPcmWindows makes overlapping windows with a short tail', () => {
+  assert.equal(STREAM_WINDOW_SECONDS, 4);
+  assert.equal(STREAM_OVERLAP_SECONDS, 1);
+  // 10 s of 24 kHz mono PCM = 480000 bytes: [0-4s], [3-7s], [6-10s].
+  const pcm = new Uint8Array(10 * 24000 * 2);
+  const windows = splitPcmWindows(pcm, 24000);
+  assert.equal(windows.length, 3);
+  assert.deepEqual(windows[0], { startByte: 0, endByte: 192000 });
+  assert.deepEqual(windows[1], { startByte: 144000, endByte: 336000 });
+  assert.deepEqual(windows[2], { startByte: 288000, endByte: 480000 });
+  // A short recording is a single window, not dropped.
+  assert.equal(splitPcmWindows(new Uint8Array(14400), 24000).length, 1);
+  assert.deepEqual(splitPcmWindows(new Uint8Array(0), 24000), []);
+});
+
+test('mergePartialTranscripts drops overlap words, joins the rest', () => {
+  assert.equal(mergePartialTranscripts(['go to line', 'line 42']), 'go to line 42');
+  assert.equal(
+    mergePartialTranscripts(['open file', 'file readme', 'readme']),
+    'open file readme',
+  );
+  assert.equal(mergePartialTranscripts(['hello', 'world']), 'hello world');
+  assert.equal(mergePartialTranscripts(['hello world', 'hello world']), 'hello world');
+  assert.equal(mergePartialTranscripts([]), '');
+  assert.equal(mergePartialTranscripts(['', '  ']), '');
+  // A window cut mid-word ("the fun is" for "the function ...") is
+  // repaired by the next window: its re-transcribed overlap replaces
+  // the cut-off tail instead of duplicating it.
+  assert.equal(
+    mergePartialTranscripts([
+      'Open File Read Me Go to line 42 Read the errors',
+      'Open File Read Me go to line 42 Read the errors save the file and run the tests Tell me what the fun is',
+      'Tell me what the function does',
+    ]),
+    'Open File Read Me Go to line 42 Read the errors save the file and run the tests Tell me what the function does',
+  );
+  // No overlap at all: windows are appended whole, nothing is dropped.
+  assert.equal(
+    mergePartialTranscripts(['open file readme', 'go to line 42']),
+    'open file readme go to line 42',
+  );
+});
+
+test('selectModel prefers base for Hindi, tiny for English, falls back', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-offline-'));
+  try {
+    const whisperDir = path.join(dir, 'whisper');
+    fs.mkdirSync(whisperDir, { recursive: true });
+    fs.writeFileSync(path.join(whisperDir, 'whisper-cli'), '');
+    const voice = new OfflineVoice({
+      storageDir: dir,
+      play: () => {},
+      whisperDirOverride: whisperDir,
+    });
+    assert.equal(voice.selectModel('en'), undefined);
+    fs.writeFileSync(path.join(whisperDir, 'ggml-tiny.bin'), Buffer.alloc(8));
+    assert.deepEqual(voice.selectModel('en')?.model, 'tiny');
+    assert.deepEqual(voice.selectModel('hi')?.model, 'tiny');
+    fs.writeFileSync(path.join(whisperDir, 'ggml-base.bin'), Buffer.alloc(8));
+    assert.deepEqual(voice.selectModel('hi')?.model, 'base');
+    assert.deepEqual(voice.selectModel('en')?.model, 'tiny');
+    assert.deepEqual(voice.selectModel('auto')?.model, 'tiny');
+    // Base-only install still transcribes English.
+    fs.unlinkSync(path.join(whisperDir, 'ggml-tiny.bin'));
+    assert.deepEqual(voice.selectModel('en')?.model, 'base');
+    assert.deepEqual(voice.selectModel('hi')?.model, 'base');
+    assert.equal(voice.sttStatus().baseModel, true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('transcribeWav passes the selected model and explicit language to whisper', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-offline-'));
+  try {
+    const whisperDir = path.join(dir, 'whisper');
+    fs.mkdirSync(whisperDir, { recursive: true });
+    const argsFile = path.join(dir, 'args.json');
+    // Fake whisper-cli: records argv, prints canned output.
+    const stub = path.join(whisperDir, 'whisper-cli');
+    fs.writeFileSync(
+      stub,
+      '#!/usr/bin/env node\n' +
+        `'use strict';\n` +
+        `const fs = require('node:fs');\n` +
+        `fs.writeFileSync(process.env.STUB_ARGS_FILE, JSON.stringify(process.argv.slice(2)));\n` +
+        `process.stdout.write('[00:00:00.000 --> 00:00:01.000]   ok.\\n');\n`,
+    );
+    fs.chmodSync(stub, 0o755);
+    fs.writeFileSync(path.join(whisperDir, 'ggml-tiny.bin'), Buffer.alloc(8));
+    fs.writeFileSync(path.join(whisperDir, 'ggml-base.bin'), Buffer.alloc(8));
+    const voice = new OfflineVoice({
+      storageDir: dir,
+      play: () => {},
+      whisperDirOverride: whisperDir,
+    });
+    process.env.STUB_ARGS_FILE = argsFile;
+    try {
+      const wavPath = path.join(dir, 'clip.wav');
+      fs.writeFileSync(wavPath, writeWav(sinePcm(16000, 0.5), 16000));
+      assert.equal(await voice.transcribeWav(wavPath, 'hi'), 'ok.');
+      let args = JSON.parse(fs.readFileSync(argsFile, 'utf8')) as string[];
+      assert.ok(args[args.indexOf('-m') + 1].endsWith('ggml-base.bin'));
+      assert.equal(args[args.indexOf('-l') + 1], 'hi');
+      assert.equal(await voice.transcribeWav(wavPath, 'en'), 'ok.');
+      args = JSON.parse(fs.readFileSync(argsFile, 'utf8')) as string[];
+      assert.ok(args[args.indexOf('-m') + 1].endsWith('ggml-tiny.bin'));
+      assert.equal(args[args.indexOf('-l') + 1], 'en');
+      assert.equal(await voice.transcribeWav(wavPath, 'auto'), 'ok.');
+      args = JSON.parse(fs.readFileSync(argsFile, 'utf8')) as string[];
+      assert.equal(args.includes('-l'), false);
+    } finally {
+      delete process.env.STUB_ARGS_FILE;
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('ensureBaseModel downloads from the override URL and reports failure', async () => {
+  const http = await import('node:http');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-offline-'));
+  try {
+    const payload = Buffer.from('fake base model');
+    const server = http.createServer((req, res) => {
+      if (req.url === '/missing') {
+        res.writeHead(404);
+        res.end();
+        return;
+      }
+      res.writeHead(200, { 'content-length': String(payload.length) });
+      res.end(payload);
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = (server.address() as { port: number }).port;
+    try {
+      const voice = new OfflineVoice({
+        storageDir: dir,
+        play: () => {},
+        modelUrlOverrides: { base: `http://127.0.0.1:${port}/base.bin` },
+      });
+      assert.equal(await voice.ensureBaseModel(), true);
+      assert.deepEqual(
+        fs.readFileSync(path.join(dir, 'whisper', 'ggml-base.bin')),
+        payload,
+      );
+      const failing = new OfflineVoice({
+        storageDir: path.join(dir, 'other'),
+        play: () => {},
+        modelUrlOverrides: { base: `http://127.0.0.1:${port}/missing` },
+      });
+      assert.equal(await failing.ensureBaseModel(), false);
+      assert.equal(failing.sttStatus().baseModel, false);
+    } finally {
+      server.close();
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('ensureStt stays usable when the base-model fetch fails', async () => {
+  const http = await import('node:http');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-offline-'));
+  try {
+    const server = http.createServer((_req, res) => {
+      res.writeHead(404);
+      res.end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = (server.address() as { port: number }).port;
+    try {
+      const whisperDir = path.join(dir, 'whisper');
+      fs.mkdirSync(whisperDir, { recursive: true });
+      fs.writeFileSync(path.join(whisperDir, 'whisper-cli'), '');
+      fs.writeFileSync(path.join(whisperDir, 'ggml-tiny.bin'), Buffer.alloc(8));
+      const voice = new OfflineVoice({
+        storageDir: dir,
+        play: () => {},
+        whisperDirOverride: whisperDir,
+        modelUrlOverrides: { base: `http://127.0.0.1:${port}/base.bin` },
+      });
+      // Base fetch 404s, but tiny is present so offline STT is ready.
+      assert.equal(await voice.ensureStt(), true);
+      assert.equal(voice.sttStatus().baseModel, false);
+      assert.equal(voice.selectModel('hi')?.model, 'tiny');
+    } finally {
+      server.close();
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('transcribePcmStreaming emits growing partials and merges windows', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-offline-'));
+  try {
+    const whisperDir = path.join(dir, 'whisper');
+    fs.mkdirSync(whisperDir, { recursive: true });
+    const counterFile = path.join(dir, 'count.txt');
+    fs.writeFileSync(counterFile, '0');
+    // Fake whisper-cli: each call prints the next canned window text.
+    const stub = path.join(whisperDir, 'whisper-cli');
+    fs.writeFileSync(
+      stub,
+      '#!/usr/bin/env node\n' +
+        `'use strict';\n` +
+        `const fs = require('node:fs');\n` +
+        `const texts = ['open file', 'file readme', 'readme'];\n` +
+        `const n = parseInt(fs.readFileSync(process.env.STUB_COUNTER, 'utf8'), 10);\n` +
+        `fs.writeFileSync(process.env.STUB_COUNTER, String(n + 1));\n` +
+        `process.stdout.write('[00:00:00.000 --> 00:00:01.000]   ' + (texts[n] ?? '') + '.\\n');\n`,
+    );
+    fs.chmodSync(stub, 0o755);
+    fs.writeFileSync(path.join(whisperDir, 'ggml-tiny.bin'), Buffer.alloc(8));
+    const voice = new OfflineVoice({
+      storageDir: dir,
+      play: () => {},
+      whisperDirOverride: whisperDir,
+    });
+    process.env.STUB_COUNTER = counterFile;
+    try {
+      // 10 s of PCM -> 3 windows (see splitPcmWindows test).
+      const pcm = sinePcm(24000, 10);
+      const partials: { text: string; isFinal: boolean }[] = [];
+      const result = await voice.transcribePcmStreaming(
+        [pcm],
+        'en',
+        (text, isFinal) => partials.push({ text, isFinal }),
+      );
+      assert.equal(result, 'open file readme');
+      assert.equal(fs.readFileSync(counterFile, 'utf8'), '3');
+      assert.ok(partials.length >= 2);
+      assert.equal(partials[0].text, 'open file');
+      assert.equal(partials[0].isFinal, false);
+      assert.equal(partials[partials.length - 1].text, 'open file readme');
+      assert.equal(partials[partials.length - 1].isFinal, true);
+    } finally {
+      delete process.env.STUB_COUNTER;
+    }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

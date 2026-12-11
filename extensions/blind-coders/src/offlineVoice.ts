@@ -13,6 +13,16 @@
   *   first use and then spawned per utterance. No Node native module is
   *   involved anywhere — the extension host only spawns ordinary binaries,
   *   so there is no Electron-ABI rebuild problem.
+  * - STT, base model (day-offline, 2026-12-11): `ensureStt()` also tries
+  *   to fetch `ggml-base.bin` (142 MB) into the same cache dir. The base
+  *   model is preferred for Hindi (and any non-English language) because
+  *   the tiny model mangles Hindi; if the fetch fails or the machine is
+  *   offline, transcription falls back to tiny and still works. No model
+  *   binary is ever committed to the repo — both live in user storage.
+  * - STT, streaming (day-offline): `transcribePcmStreaming()` splits a
+  *   recording into overlapping windows and emits a partial transcript
+  *   after each window, so the sidebar shows what was heard so far
+  *   instead of waiting for the whole utterance.
   *
   * Proven on this VM 2026-12-10 (see docs/PLAN.md, Phase 3): espeak-ng
   * synthesised a fixed string to a real 2.85 s wav in 23 ms; whisper-cli
@@ -22,6 +32,13 @@
   * on an idle machine. Hindi via the tiny model is weak
   * ("readme file kholo" -> "Reedme file.co") — English commands are the
   * reliable case; see PLAN.md for the honest limits.
+  * Day-offline re-measurement 2026-12-11 (Gradium TTS voice samples,
+  * same VM, loaded): tiny -l hi gives "Read me file kholo." and base
+  * -l hi gives "Read me file kolo." — both Romanised, both usable;
+  * explicit `-l hi` beats auto-detect ("Read Me File Colo." /
+  * "Read me file color."). The parser now understands Romanised Hindi
+  * ("kholo" = open), so the Hindi command works end to end. Numbers
+  * are in docs/PLAN.md.
   *
   * Nothing here touches the Gradium path: GradiumVoice is always tried
   * first, and this module only runs when it fails or has no key.
@@ -43,8 +60,17 @@ export const WHISPER_RELEASE = 'b5907';
 export const WHISPER_MODEL_FILE = 'ggml-tiny.bin';
 export const WHISPER_MODEL_URL =
   'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin';
+/** Base model: better Hindi (and other non-English) accuracy, ~2x slower. */
+export const WHISPER_BASE_MODEL_FILE = 'ggml-base.bin';
+export const WHISPER_BASE_MODEL_URL =
+  'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin';
 /** Approximate one-time download: ~10 MB binary + ~74 MB model. */
 export const WHISPER_DOWNLOAD_MB = 85;
+/** Same, including the optional base model (~142 MB): binary + tiny + base. */
+export const WHISPER_FULL_DOWNLOAD_MB = 227;
+/** Streaming windows: transcribe in 4 s windows with 1 s of overlap. */
+export const STREAM_WINDOW_SECONDS = 4;
+export const STREAM_OVERLAP_SECONDS = 1;
 
 export interface TtsAvailability {
   available: boolean;
@@ -54,8 +80,10 @@ export interface TtsAvailability {
 export interface SttStatus {
   /** True when the whisper binary is present in storage. */
   binary: boolean;
-  /** True when the model file is present in storage. */
+  /** True when the tiny model file is present in storage. */
   model: boolean;
+  /** True when the base model file is present in storage. */
+  baseModel: boolean;
   /** Set when this platform has no prebuilt whisper binary at all. */
   unsupported?: string;
 }
@@ -211,6 +239,96 @@ export function parseWhisperOutput(stdout: string): string {
     .replace(/(\d)-(\d)/g, '$1$2')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/**
+  * Split 16-bit mono PCM bytes into overlapping windows for streaming
+  * transcription. Each window is `windowSeconds` long (except the last,
+  * which may be shorter) and starts `windowSeconds - overlapSeconds`
+  * after the previous one. Windows shorter than 0.5 s are dropped unless
+  * the whole recording is that short. Returns byte ranges into `pcm`.
+  */
+export function splitPcmWindows(
+  pcm: Uint8Array,
+  sampleRate: number,
+  windowSeconds = STREAM_WINDOW_SECONDS,
+  overlapSeconds = STREAM_OVERLAP_SECONDS,
+): { startByte: number; endByte: number }[] {
+  const bytesPerSecond = sampleRate * 2;
+  const windowBytes = Math.round(windowSeconds * bytesPerSecond);
+  const stepBytes = Math.round((windowSeconds - overlapSeconds) * bytesPerSecond);
+  if (pcm.length === 0 || windowBytes <= 0 || stepBytes <= 0) {
+    return [];
+  }
+  const minBytes = Math.round(0.5 * bytesPerSecond);
+  const windows: { startByte: number; endByte: number }[] = [];
+  for (let start = 0; start < pcm.length; start += stepBytes) {
+    const end = Math.min(start + windowBytes, pcm.length);
+    if (end - start < minBytes && windows.length > 0) {
+      break;
+    }
+    windows.push({ startByte: start, endByte: end });
+    if (end >= pcm.length) {
+      break;
+    }
+  }
+  return windows;
+}
+
+/**
+  * Merge window transcripts into one string, dropping the words the
+  * overlap already produced. Finds the longest suffix of the words so
+  * far that matches a prefix of the new window's words (at least one
+  * word) and drops that prefix; a window fully contained in the text
+  * so far adds nothing. A window can also end mid-word ("the fun is"
+  * for "the function ..."), so the match may skip up to two trailing
+  * words of the text so far — those are the cut-off tail the next
+  * window re-transcribes. A skip match needs at least two overlapping
+  * words, so a single-word coincidence never drops real words; when
+  * nothing matches, the window is appended whole and nothing is lost.
+  */
+export function mergePartialTranscripts(partials: string[]): string {
+  const merged: string[] = [];
+  for (const partial of partials) {
+    // Whisper ends each segment with a period ("open file."); strip
+    // sentence punctuation per word so overlap matching sees the same
+    // words across windows and the merged text stays parseable.
+    const words = partial
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((w) => w.replace(/[.!?,;:]+$/, ''))
+      .filter(Boolean);
+    if (words.length === 0) {
+      continue;
+    }
+    let drop = 0;
+    let skip = 0;
+    outer: for (let s = 0; s <= 2; s++) {
+      if (s > merged.length) {
+        break;
+      }
+      const maxOverlap = Math.min(merged.length - s, words.length);
+      for (let k = maxOverlap; k >= (s > 0 ? 2 : 1); k--) {
+        let same = true;
+        for (let i = 0; i < k; i++) {
+          if (merged[merged.length - s - k + i].toLowerCase() !== words[i].toLowerCase()) {
+            same = false;
+            break;
+          }
+        }
+        if (same) {
+          drop = k;
+          skip = s;
+          break outer;
+        }
+      }
+    }
+    if (skip > 0) {
+      merged.length -= skip;
+    }
+    merged.push(...words.slice(drop));
+  }
+  return merged.join(' ');
 }
 
 /**
@@ -379,6 +497,11 @@ export interface OfflineVoiceOptions {
   /** Test overrides: point at a fake whisper dir / TTS binary. */
   whisperDirOverride?: string;
   ttsBinaryOverride?: string;
+  /**
+    * Test overrides: fetch the models from a local server instead of
+    * HuggingFace (used by unit tests; never set in production).
+    */
+  modelUrlOverrides?: { tiny?: string; base?: string };
 }
 
 export class OfflineVoice {
@@ -415,15 +538,54 @@ export class OfflineVoice {
     return path.join(this.whisperDir, WHISPER_MODEL_FILE);
   }
 
+  get baseModelPath(): string {
+    return path.join(this.whisperDir, WHISPER_BASE_MODEL_FILE);
+  }
+
   sttStatus(): SttStatus {
     const info = whisperDownloadInfo(process.platform, process.arch);
     if ('unsupported' in info) {
-      return { binary: false, model: false, unsupported: info.unsupported };
+      return { binary: false, model: false, baseModel: false, unsupported: info.unsupported };
     }
     return {
       binary: fs.existsSync(this.whisperBinaryPath),
       model: fs.existsSync(this.modelPath),
+      baseModel: fs.existsSync(this.baseModelPath),
     };
+  }
+
+  /**
+    * Which model to transcribe with. Hindi (and any non-English
+    * language) prefers the base model when it is downloaded — the tiny
+    * model mangles Hindi — and falls back to tiny. English prefers tiny
+    * (same command accuracy on the test clips, about half the latency)
+    * and falls back to base. 'auto' behaves like English: detection
+    * still runs, the model choice only affects accuracy, not language.
+    * Returns undefined when no model is downloaded at all.
+    */
+  selectModel(language: string): { path: string; model: 'base' | 'tiny' } | undefined {
+    const status = this.sttStatus();
+    if (!status.binary) {
+      return undefined;
+    }
+    const lang = (language || 'auto').trim().toLowerCase();
+    const preferBase = lang !== 'auto' && lang !== 'en';
+    if (preferBase) {
+      if (status.baseModel) {
+        return { path: this.baseModelPath, model: 'base' };
+      }
+      if (status.model) {
+        return { path: this.modelPath, model: 'tiny' };
+      }
+      return undefined;
+    }
+    if (status.model) {
+      return { path: this.modelPath, model: 'tiny' };
+    }
+    if (status.baseModel) {
+      return { path: this.baseModelPath, model: 'base' };
+    }
+    return undefined;
   }
 
   /**
@@ -476,12 +638,18 @@ export class OfflineVoice {
   }
 
   /**
-    * Download the whisper binary + tiny model into storage (once), with
-    * progress callbacks. Returns true when both are present afterwards.
+    * Download the whisper binary + tiny model into storage (once), then
+    * try the base model as well, with progress callbacks. Returns true
+    * when the binary and at least one model are present afterwards.
+    * The base-model fetch is best-effort: if it fails (offline, or the
+    * release is unreachable) the failure is logged and tiny still
+    * works — this method still returns true. Pass
+    * `{ includeBaseModel: false }` to skip the base fetch entirely.
     * Never throws — returns false and logs on any failure.
     */
   async ensureStt(
     onProgress?: (label: string, downloaded: number, total: number | undefined) => void,
+    opts?: { includeBaseModel?: boolean },
   ): Promise<boolean> {
     const info = whisperDownloadInfo(process.platform, process.arch);
     if ('unsupported' in info) {
@@ -499,31 +667,72 @@ export class OfflineVoice {
         fs.unlinkSync(archive);
       }
       if (!fs.existsSync(this.modelPath)) {
-        this.log(`downloading whisper tiny model (~74 MB) from ${WHISPER_MODEL_URL}`);
-        await downloadFile(WHISPER_MODEL_URL, this.modelPath, (d, t) =>
+        const tinyUrl = this.opts.modelUrlOverrides?.tiny ?? WHISPER_MODEL_URL;
+        this.log(`downloading whisper tiny model (~74 MB) from ${tinyUrl}`);
+        await downloadFile(tinyUrl, this.modelPath, (d, t) =>
           onProgress?.('whisper tiny model', d, t),
         );
       }
+      if (opts?.includeBaseModel !== false && !fs.existsSync(this.baseModelPath)) {
+        // Best-effort: a failed base fetch must not break offline STT.
+        try {
+          await this.ensureBaseModel(onProgress);
+        } catch (err) {
+          this.log(
+            `base model download failed, continuing with tiny: ` +
+              `${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
+      }
       const done = this.sttStatus();
-      return done.binary && done.model;
+      return done.binary && (done.model || done.baseModel);
     } catch (err) {
       this.log(`offline STT setup failed: ${err instanceof Error ? err.message : String(err)}`);
       return false;
     }
   }
 
+  /**
+    * Download the base model into storage (once). Returns true when it
+    * is present afterwards, false on any failure. Throws nothing — but
+    * callers that want to distinguish "already there" from "failed"
+    * should check `sttStatus().baseModel` afterwards.
+    */
+  async ensureBaseModel(
+    onProgress?: (label: string, downloaded: number, total: number | undefined) => void,
+  ): Promise<boolean> {
+    try {
+      fs.mkdirSync(this.whisperDir, { recursive: true });
+      if (fs.existsSync(this.baseModelPath)) {
+        return true;
+      }
+      const baseUrl = this.opts.modelUrlOverrides?.base ?? WHISPER_BASE_MODEL_URL;
+      this.log(`downloading whisper base model (~142 MB) from ${baseUrl}`);
+      await downloadFile(baseUrl, this.baseModelPath, (d, t) =>
+        onProgress?.('whisper base model', d, t),
+      );
+      return fs.existsSync(this.baseModelPath);
+    } catch (err) {
+      this.log(`offline base model setup failed: ${err instanceof Error ? err.message : String(err)}`);
+      return false;
+    }
+  }
+
   /** Transcribe a wav file (any sample rate) with the local whisper binary. */
   async transcribeWav(wavPath: string, language: string): Promise<string | undefined> {
-    const status = this.sttStatus();
-    if (!status.binary || !status.model) {
+    const selected = this.selectModel(language);
+    if (!selected) {
       return undefined;
     }
     const lang = (language || 'auto').trim().toLowerCase();
     const args = [
-      '-m', this.modelPath,
+      '-m', selected.path,
       '-f', wavPath,
       '--no-prints',
       '-t', '2',
+      // Always pass the language explicitly when the user set one:
+      // auto-detect mangles Hindi ("Read Me File Colo." instead of
+      // "Read me file kholo."). 'auto' means "let whisper decide".
       ...(lang !== 'auto' ? ['-l', lang] : []),
     ];
     try {
@@ -560,6 +769,58 @@ export class OfflineVoice {
         // Already gone — fine.
       }
     }
+  }
+
+  /**
+    * Transcribe mic PCM chunks (24 kHz, 16-bit mono — the format
+    * startMicCapture produces) in overlapping windows, calling
+    * `onPartial` with the merged transcript so far after each window.
+    * The first partial arrives after the first window's transcription
+    * instead of after the whole utterance — on a long utterance that
+    * is seconds sooner. The final return is the merged transcript of
+    * all windows, or undefined when nothing was recognised. Windows
+    * overlap by 1 s so words straddling a boundary are still heard;
+    * `mergePartialTranscripts` drops the duplicated overlap words.
+    * Cost: one whisper-cli spawn (with model load) per window, so this
+    * is slower in total wall time than `transcribePcm` — it trades
+    * total time for time-to-first-partial.
+    */
+  async transcribePcmStreaming(
+    chunks: Uint8Array[],
+    language: string,
+    onPartial?: (partial: string, isFinal: boolean) => void,
+  ): Promise<string | undefined> {
+    const pcm = concatPcm(chunks);
+    if (pcm.length < OFFLINE_SAMPLE_RATE * 2 * 0.2) {
+      return undefined; // under ~0.2 s of audio — almost certainly nothing said
+    }
+    const windows = splitPcmWindows(pcm, OFFLINE_SAMPLE_RATE);
+    const partials: string[] = [];
+    const wavPath = this.tempWavPath('stt-stream');
+    try {
+      for (const window of windows) {
+        const windowPcm = pcm.subarray(window.startByte, window.endByte);
+        fs.writeFileSync(wavPath, writeWav(windowPcm, OFFLINE_SAMPLE_RATE));
+        const text = await this.transcribeWav(wavPath, language);
+        if (text) {
+          partials.push(text);
+          const merged = mergePartialTranscripts(partials);
+          onPartial?.(merged, false);
+        }
+      }
+    } finally {
+      try {
+        fs.unlinkSync(wavPath);
+      } catch {
+        // Already gone — fine.
+      }
+    }
+    const merged = mergePartialTranscripts(partials);
+    if (merged) {
+      onPartial?.(merged, true);
+      return merged;
+    }
+    return undefined;
   }
 
   private tempWavPath(kind = 'tts'): string {

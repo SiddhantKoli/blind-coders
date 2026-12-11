@@ -37,6 +37,30 @@
         "title": "Blind Coders: Explain This Function"
       },
       {
+        "command": "blindCoders.generateTests",
+        "title": "Blind Coders: Generate Tests for This Function"
+      },
+      {
+        "command": "blindCoders.generateTestsWithMuse",
+        "title": "Blind Coders: Generate Tests for This Function with Muse"
+      },
+      {
+        "command": "blindCoders.sonifyFile",
+        "title": "Blind Coders: Play the Structure of This File (Sonify)"
+      },
+      {
+        "command": "blindCoders.describeFileStructure",
+        "title": "Blind Coders: What Does This File Look Like"
+      },
+      {
+        "command": "blindCoders.nextSonifiedFunction",
+        "title": "Blind Coders: Next Function in Sonified Map"
+      },
+      {
+        "command": "blindCoders.prevSonifiedFunction",
+        "title": "Blind Coders: Previous Function in Sonified Map"
+      },
+      {
         "command": "blindCoders.findUsages",
         "title": "Blind Coders: Where Is This Used"
       },
@@ -51,6 +75,46 @@
       {
         "command": "blindCoders.askMuseAboutError",
         "title": "Blind Coders: Ask Muse About This Error"
+      },
+      {
+        "command": "blindCoders.askMuseFollowUp",
+        "title": "Blind Coders: Ask Muse a Follow-Up"
+      },
+      {
+        "command": "blindCoders.explainMore",
+        "title": "Blind Coders: Explain More (Muse Follow-Up)"
+      },
+      {
+        "command": "blindCoders.reviewFileWithMuse",
+        "title": "Blind Coders: Review This File with Muse"
+      },
+      {
+        "command": "blindCoders.suggestFixWithMuse",
+        "title": "Blind Coders: Suggest a Fix with Muse"
+      },
+      {
+        "command": "blindCoders.confirmFix",
+        "title": "Blind Coders: Confirm Proposed Fix"
+      },
+      {
+        "command": "blindCoders.cancelFix",
+        "title": "Blind Coders: Cancel Proposed Fix"
+      },
+      {
+        "command": "blindCoders.askCodebase",
+        "title": "Blind Coders: Ask the Codebase"
+      },
+      {
+        "command": "blindCoders.walkRepo",
+        "title": "Blind Coders: Walk Me Through This Repo"
+      },
+      {
+        "command": "blindCoders.describeFile",
+        "title": "Blind Coders: What Does This File Do"
+      },
+      {
+        "command": "blindCoders.goThere",
+        "title": "Blind Coders: Go There (Jump to the Last Answer)"
       },
       {
         "command": "blindCoders.setMuseApiKey",
@@ -71,6 +135,26 @@
       {
         "command": "blindCoders.readTestResults",
         "title": "Blind Coders: Read Test Results Aloud — Which Tests Failed and Why"
+      },
+      {
+        "command": "blindCoders.readPage",
+        "title": "Blind Coders: Read This Page Aloud (Web Preview)"
+      },
+      {
+        "command": "blindCoders.readPageHeadings",
+        "title": "Blind Coders: Read the Headings of the Last Page Read"
+      },
+      {
+        "command": "blindCoders.readPageButtons",
+        "title": "Blind Coders: Read the Buttons of the Last Page Read"
+      },
+      {
+        "command": "blindCoders.readPageLinks",
+        "title": "Blind Coders: Read the Links of the Last Page Read"
+      },
+      {
+        "command": "blindCoders.readPageMissingAlt",
+        "title": "Blind Coders: Which Images Are Missing Alt Text"
       },
       {
         "command": "blindCoders.simulateVoiceCommand",
@@ -217,12 +301,36 @@
         "title": "Blind Coders: Read for Braille (clean text copy)"
       },
       {
+        "command": "blindCoders.showBraille",
+        "title": "Blind Coders: Show Braille (live braille view)"
+      },
+      {
+        "command": "blindCoders.braillePanForward",
+        "title": "Blind Coders: Pan Braille Forward"
+      },
+      {
+        "command": "blindCoders.braillePanBack",
+        "title": "Blind Coders: Pan Braille Back"
+      },
+      {
+        "command": "blindCoders.brailleRouteToCell",
+        "title": "Blind Coders: Route Cursor to Braille Cell"
+      },
+      {
         "command": "blindCoders.teachCommand",
         "title": "Blind Coders: Teach Me a Command"
       },
       {
         "command": "blindCoders.listCommands",
         "title": "Blind Coders: What Are My Commands?"
+      },
+      {
+        "command": "blindCoders.exportSettings",
+        "title": "Blind Coders: Export My Settings to a File"
+      },
+      {
+        "command": "blindCoders.importSettings",
+        "title": "Blind Coders: Import My Settings from a File"
       },
       {
         "command": "blindCoders.forgetCommand",
@@ -237,6 +345,26 @@
         "title": "Blind Coders: Run Tests"
       },
       {
+        "command": "blindCoders.tddTestFunction",
+        "title": "Blind Coders: Test This Function (Spoken TDD Loop)"
+      },
+      {
+        "command": "blindCoders.tddRunAndFix",
+        "title": "Blind Coders: Run the Tests and Fix What Fails"
+      },
+      {
+        "command": "blindCoders.tddFixFailure",
+        "title": "Blind Coders: Fix This Failure"
+      },
+      {
+        "command": "blindCoders.tddConfirmFix",
+        "title": "Blind Coders: Yes — Confirm the TDD Fix"
+      },
+      {
+        "command": "blindCoders.tddCancelFix",
+        "title": "Blind Coders: No — Cancel the TDD Fix"
+      },
+      {
         "command": "blindCoders.build",
         "title": "Blind Coders: Build Project"
       },
@@ -247,6 +375,14 @@
       {
         "command": "blindCoders.checkOfflineVoice",
         "title": "Blind Coders: Check Offline Voice (no-key fallback)"
+      },
+      {
+        "command": "blindCoders.checkLocalModel",
+        "title": "Blind Coders: Check Local Small Model (scaffold, unproven)"
+      },
+      {
+        "command": "blindCoders.offlineStatus",
+        "title": "Blind Coders: What Works Offline"
       },
       {
         "command": "blindCoders.showVoiceView",
@@ -295,13 +431,65 @@
       {
         "command": "blindCoders.insertSnippet",
         "title": "Blind Coders: Insert Snippet"
-      }
+      },
+      {
+        "command": "blindCoders.createPullRequest",
+        "title": "Blind Coders: Create Pull Request"
+      },
+      {
+        "command": "blindCoders.reviewPullRequest",
+        "title": "Blind Coders: Review Pull Request"
+      },
+      {
+        "command": "blindCoders.resolveConflict",
+        "title": "Blind Coders: Resolve Merge Conflict"
+      },
+      {
+        "command": "blindCoders.mergePullRequest",
+        "title": "Blind Coders: Merge Pull Request"
+      },
+      {
+        "command": "blindCoders.setGitHubToken",
+        "title": "Blind Coders: Set GitHub Token"
+      },
+      {
+        "command": "blindCoders.clearGitHubToken",
+        "title": "Blind Coders: Clear GitHub Token"
+      },
+      {
+        "command": "blindCoders.buildLoginPage",
+        "title": "Blind Coders: Build a Login Page"
+      },
+      {
+        "command": "blindCoders.buildSignupForm",
+        "title": "Blind Coders: Build a Signup Form"
+      },
+      {
+        "command": "blindCoders.buildForm",
+        "title": "Blind Coders: Build a Form"
+      },
+      {
+        "command": "blindCoders.buildNavbar",
+        "title": "Blind Coders: Build a Navbar"
+      },
+      {
+        "command": "blindCoders.buildDashboard",
+        "title": "Blind Coders: Build a Dashboard"
+      },
+      {
+        "command": "blindCoders.describeLastBuild",
+        "title": "Blind Coders: What Did You Just Build"      }
     ],
     "configuration": {
       "properties": {
         "blindCoders.apiKey": {
           "default": "",
           "description": "Gradium API key. Leave empty to use the GRADIUM_API_KEY environment variable instead. Never commit a key to the repo.",
+          "type": "string"
+        },
+        "blindCoders.previewUrl": {
+          "default": "",
+          "description": "Default page for \"read this page\" (your local preview address, e.g. http://localhost:3000). A URL spoken with the command wins over this setting.",
           "type": "string"
         },
         "blindCoders.museModel": {
@@ -345,7 +533,18 @@
           "description": "Gradium voice UID used for spoken readback. Leave empty for the default voice.",
           "type": "string"
         },
-        "blindCoders.earconsEnabled": {
+        "blindCoders.brailleDisplayWidth": {
+        "default": 40,
+        "description": "Cells per row on your refreshable braille display (10-80). The live braille view pans one display-width at a time.",
+        "type": "number"
+      },
+      "blindCoders.brailleGrade": {
+        "default": "computer",
+        "description": "Braille code for the live braille view: 'computer' (BANA computer braille, unambiguous for code) or 'grade1' (uncontracted UEB).",
+        "enum": ["computer", "grade1"],
+        "type": "string"
+      },
+      "blindCoders.earconsEnabled": {
           "default": true,
           "description": "Play short tones (earcons) for a passed build, a failed test run, new errors, an accepted command and listening start. The tones are generated locally; turning this off silences all of them.",
           "type": "boolean"
@@ -388,6 +587,11 @@
         "blindCoders.offlineFallback": {
           "default": true,
           "description": "When Gradium is unavailable (no API key or no network), fall back to on-device speech: the OS text-to-speech for readback and a downloaded whisper.cpp model for commands. Turn off to keep the old visible-messages-only behaviour.",
+          "type": "boolean"
+        },
+        "blindCoders.localModelEnabled": {
+          "default": false,
+          "description": "Allow the local small language model (llama.cpp + Qwen2.5-Coder 0.5B, about 490 MB downloaded once). Off by default: a prompt has run through it on Linux, but it has not run on Windows yet, so it is not proven on the platform this extension targets.",
           "type": "boolean"
         }
       },
@@ -451,7 +655,7 @@
     "test": "npm run test:unit && npm run test:e2e",
     "watch": "tsc -watch -p ./",
     "test:vscode": "node ./out/test/runTest.js",
-    "test:unit": "node --test out/test/parser.test.js out/test/terminal.test.js out/test/codegen.test.js out/test/voiceSample.test.js out/test/errorExplanations.test.js out/test/understand.test.js out/test/editUtils.test.js out/test/testResults.test.js out/test/diffReview.test.js out/test/earcons.test.js out/test/cues.test.js out/test/macros.test.js out/test/offlineVoice.test.js out/test/museExplain.test.js",
+                "test:unit": "node --test out/test/parser.test.js out/test/terminal.test.js out/test/codegen.test.js out/test/appTemplates.test.js out/test/voiceSample.test.js out/test/errorExplanations.test.js out/test/understand.test.js out/test/editUtils.test.js out/test/testResults.test.js out/test/diffReview.test.js out/test/earcons.test.js out/test/cues.test.js out/test/macros.test.js out/test/offlineVoice.test.js out/test/museExplain.test.js out/test/museReview.test.js out/test/brailleCells.test.js out/test/brailleDisplay.test.js out/test/testgen.test.js out/test/settingsSync.test.js out/test/codebase.test.js out/test/githubApi.test.js out/test/sonify.test.js out/test/tddLoop.test.js out/test/pendingConfirm.test.js out/test/previewReader.test.js out/test/retrieval.test.js out/test/offlineMatrix.test.js out/test/localModel.test.js",
     "test:e2e": "node test/simulate-e2e.cjs",
     "verify": "npx tsc --noEmit && npm run compile && npm run test:unit && npm run test:e2e"
   },

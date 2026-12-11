@@ -19,7 +19,16 @@
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
 import { explainErrorMessage, formatExplanation } from './errorExplanations';
-import { MUSE_KEY_NEEDED, requestMuseExplanation } from './museExplain';
+import { MUSE_KEY_NEEDED, requestMuseExplanation, requestMuseFollowUp } from './museExplain';
+import {
+  extractErrorSymbol,
+  extractLeadingComment,
+  findSymbolOccurrences,
+  formatRetrievalHits,
+  formatSymbolOccurrences,
+  retrieve,
+} from './retrieval';
+import type { RetrievalDoc } from './retrieval';
 import {
   formatOutline,
   formatStructureSummary,
@@ -87,7 +96,7 @@ function toOutlineEntry(
   };
 }
 
-async function documentSymbols(
+export async function documentSymbols(
   uri: vscode.Uri,
 ): Promise<(vscode.DocumentSymbol | vscode.SymbolInformation)[] | undefined> {
   return vscode.commands.executeCommand<
@@ -97,6 +106,117 @@ async function documentSymbols(
 
 function baseName(fsPath: string): string {
   return fsPath.split(/[\\/]/).pop() ?? fsPath;
+}
+
+// ---------------------------------------------------------------------------
+// Offline retrieval — grounds explanations in the workspace itself.
+// ---------------------------------------------------------------------------
+
+/** Read a whole document as text (full-range getText). */
+async function readDocText(uri: vscode.Uri): Promise<string> {
+  const doc = await vscode.workspace.openTextDocument(uri);
+  const last = doc.lineAt(doc.lineCount - 1);
+  return doc.getText(
+    new vscode.Range(new vscode.Position(0, 0), last.range.end),
+  );
+}
+
+/**
+ * README files as retrieval docs, one paragraph per doc, so a hit can
+ * name the file and roughly the line. Capped at 3 READMEs / 20
+ * paragraphs — this runs on every explain, so it must stay quick.
+ */
+async function readmeDocs(): Promise<RetrievalDoc[]> {
+  const out: RetrievalDoc[] = [];
+  let uris: vscode.Uri[] = [];
+  try {
+    uris = await vscode.workspace.findFiles(
+      '**/README.md',
+      '**/node_modules/**',
+      3,
+    );
+  } catch {
+    return out;
+  }
+  for (const uri of uris) {
+    let text: string;
+    try {
+      text = await readDocText(uri);
+    } catch {
+      continue;
+    }
+    const lines = text.split('\n');
+    let paragraph: string[] = [];
+    let paragraphStart = 1;
+    const flush = (): void => {
+      const joined = paragraph.join(' ').trim();
+      if (joined.length >= 20) {
+        out.push({
+          id: `${uri.fsPath}:${paragraphStart}`,
+          kind: 'readme',
+          title: baseName(uri.fsPath),
+          text: joined.slice(0, 2000),
+          line: paragraphStart,
+        });
+      }
+      paragraph = [];
+    };
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].trim() === '') {
+        flush();
+        paragraphStart = i + 2;
+      } else {
+        if (paragraph.length === 0) {
+          paragraphStart = i + 1;
+        }
+        paragraph.push(lines[i].trim());
+      }
+    }
+    flush();
+    if (out.length >= 20) {
+      break;
+    }
+  }
+  return out.slice(0, 20);
+}
+
+/**
+ * Reference locations for a symbol, excluding the definition itself.
+ * Shared by findUsages and the function explainer's caller list.
+ */
+async function referenceLocations(
+  uri: vscode.Uri,
+  position: vscode.Position,
+): Promise<UsageLocation[]> {
+  const references = await vscode.commands.executeCommand<vscode.Location[]>(
+    'vscode.executeReferenceProvider',
+    uri,
+    position,
+  );
+  if (!references) {
+    return [];
+  }
+  const seen = new Set<string>();
+  const locations: UsageLocation[] = [];
+  for (const ref of references) {
+    if (
+      ref.uri.toString() === uri.toString() &&
+      ref.range.start.line === position.line
+    ) {
+      continue;
+    }
+    const key = `${ref.uri.toString()}:${ref.range.start.line}`;
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    locations.push({
+      file: baseName(ref.uri.fsPath),
+      line: ref.range.start.line + 1,
+    });
+  }
+  locations.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+  return locations;
 }
 
 /** "What's in this file?" — list the file's symbols with line numbers. */
@@ -118,9 +238,11 @@ export async function fileOutline(speak: SpeakFn): Promise<void> {
 
 /**
   * Smallest symbol whose range contains `position`, preferring functions
-  * and methods when several nest at the same spot.
+  * and methods when several nest at the same spot. Exported for the
+  * test-generation handler, which needs the same function-under-cursor
+  * lookup as "explain this function".
   */
-function enclosingSymbol(
+export function enclosingSymbol(
   symbols: (vscode.DocumentSymbol | vscode.SymbolInformation)[],
   position: vscode.Position,
   functionsOnly = false,
@@ -227,9 +349,42 @@ export async function explainFunction(speak: SpeakFn): Promise<void> {
   const docsPart = docs
     ? `Documentation says: ${docs}.`
     : 'No documentation found for this function.';
+  // Retrieval: what the workspace itself says about this function.
+  // Each source is optional and failure-proof — a missing README or a
+  // provider that throws must never take down the base explanation.
+  const grounded: string[] = [];
+  try {
+    const linesBefore: string[] = [];
+    for (let i = 0; i < startLine; i++) {
+      linesBefore.push(doc.lineAt(i).text);
+    }
+    const comment = extractLeadingComment(linesBefore, startLine);
+    if (comment) {
+      grounded.push(`The comment above it says: ${comment}.`);
+    }
+    const readmeHits = retrieve(
+      `${symbol.name} ${docs.slice(0, 120)}`,
+      await readmeDocs(),
+      2,
+    );
+    const readmeSpoken = formatRetrievalHits(readmeHits);
+    if (readmeSpoken) {
+      grounded.push(readmeSpoken);
+    }
+    const callers = await referenceLocations(
+      doc.uri,
+      new vscode.Position(startLine, 0),
+    );
+    if (callers.length > 0) {
+      grounded.push(formatUsages(symbol.name, callers));
+    }
+  } catch {
+    // Retrieval is a bonus; the deterministic explanation stands alone.
+  }
   await speak(
     `${kindLabel(symbol.kind)} ${symbol.name}, lines ${startLine + 1} to ${endLine + 1}. ` +
       `Signature: ${signature}. ${docsPart} ` +
+      (grounded.length > 0 ? `${grounded.join(' ')} ` : '') +
       `${formatStructureSummary(structure)} ` +
       `This explanation is built from the code and documentation on your machine — no AI or network was used.`,
   );
@@ -270,38 +425,82 @@ export async function findUsages(name: string | undefined, speak: SpeakFn): Prom
     }
     symbolName = doc.getText(wordRange);
   }
-  const references = await vscode.commands.executeCommand<vscode.Location[]>(
-    'vscode.executeReferenceProvider',
-    uri,
-    position,
-  );
-  if (!references || references.length === 0) {
+  const references = await referenceLocations(uri, position);
+  if (references.length === 0) {
     await speak(`${symbolName} is not used anywhere else in the workspace.`);
     return;
   }
-  const seen = new Set<string>();
-  const locations: UsageLocation[] = [];
-  for (const ref of references) {
-    // The definition itself is a reference too; the question is where
-    // the symbol is *used*, so leave it out.
-    if (
-      ref.uri.toString() === uri.toString() &&
-      ref.range.start.line === position.line
-    ) {
-      continue;
+  await speak(formatUsages(symbolName, references));
+}
+
+/**
+ * Where a symbol named in an error actually lives in the workspace.
+ * Prefers the language server's symbol index; falls back to a
+ * whole-word text scan of workspace files (capped, so it stays quick
+ * and never touches node_modules). The current file is included, but
+ * the error's own line is skipped — that line is already being read.
+ */
+async function searchWorkspaceSymbol(
+  symbol: string,
+  currentDoc: vscode.TextDocument,
+  errorLine: number,
+): Promise<{ file: string; line: number; text: string }[]> {
+  try {
+    const found = await vscode.commands.executeCommand<
+      vscode.SymbolInformation[]
+    >('vscode.executeWorkspaceSymbolProvider', symbol);
+    const exact = found?.find(
+      (s) => s.name.toLowerCase() === symbol.toLowerCase(),
+    );
+    if (exact) {
+      return [
+        {
+          file: baseName(exact.location.uri.fsPath),
+          line: exact.location.range.start.line + 1,
+          text: '',
+        },
+      ];
     }
-    const key = `${ref.uri.toString()}:${ref.range.start.line}`;
-    if (seen.has(key)) {
-      continue;
-    }
-    seen.add(key);
-    locations.push({
-      file: baseName(ref.uri.fsPath),
-      line: ref.range.start.line + 1,
-    });
+  } catch {
+    // Fall through to the text scan.
   }
-  locations.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
-  await speak(formatUsages(symbolName, locations));
+  const occurrences: { file: string; line: number; text: string }[] = [];
+  let uris: vscode.Uri[] = [];
+  try {
+    uris = await vscode.workspace.findFiles(
+      '**/*',
+      '**/node_modules/**',
+      50,
+    );
+  } catch {
+    return occurrences;
+  }
+  const codeFile = /\.(ts|tsx|js|jsx|py|md)$/i;
+  let scanned = 0;
+  for (const uri of uris) {
+    if (occurrences.length >= 5 || scanned >= 30) {
+      break;
+    }
+    if (!codeFile.test(uri.fsPath) || /\.min\.js$/i.test(uri.fsPath)) {
+      continue;
+    }
+    scanned += 1;
+    try {
+      const doc = await vscode.workspace.openTextDocument(uri);
+      const lines: string[] = [];
+      for (let i = 0; i < doc.lineCount && i < 500; i++) {
+        lines.push(doc.lineAt(i).text);
+      }
+      const skip =
+        uri.toString() === currentDoc.uri.toString() ? errorLine : -1;
+      occurrences.push(
+        ...findSymbolOccurrences(symbol, lines, baseName(uri.fsPath), skip, 5),
+      );
+    } catch {
+      continue;
+    }
+  }
+  return occurrences.slice(0, 5);
 }
 
 /**
@@ -321,14 +520,41 @@ export async function explainError(speak: SpeakFn): Promise<void> {
   }
   const line = diagnostic.range.start.line + 1;
   const explanation = explainErrorMessage(diagnostic.message);
+  // Retrieval: where the named symbol lives, and — when the knowledge
+  // base has no entry — what the workspace docs say about the error.
+  const grounded: string[] = [];
+  try {
+    const symbol = extractErrorSymbol(diagnostic.message);
+    if (symbol) {
+      const occurrences = await searchWorkspaceSymbol(
+        symbol,
+        editor.document,
+        diagnostic.range.start.line,
+      );
+      const spoken = formatSymbolOccurrences(symbol, occurrences);
+      if (spoken) {
+        grounded.push(spoken);
+      }
+    }
+    if (!explanation) {
+      const readmeHits = retrieve(diagnostic.message, await readmeDocs(), 2);
+      const readmeSpoken = formatRetrievalHits(readmeHits);
+      if (readmeSpoken) {
+        grounded.push(readmeSpoken);
+      }
+    }
+  } catch {
+    // Retrieval is a bonus; the error explanation stands alone.
+  }
+  const extra = grounded.length > 0 ? ` ${grounded.join(' ')}` : '';
   if (!explanation) {
     await speak(
       `I don't have a plain-language explanation for this error yet. ` +
-        `The error says, line ${line}: ${diagnostic.message}`,
+        `The error says, line ${line}: ${diagnostic.message}${extra}`,
     );
     return;
   }
-  await speak(`Line ${line}. ${formatExplanation(explanation, diagnostic.message)}`);
+  await speak(`Line ${line}. ${formatExplanation(explanation, diagnostic.message)}${extra}`);
 }
 
 const NO_DIAGNOSTIC = 'No problems in this file, so there is no error to explain.';
@@ -402,4 +628,44 @@ export async function explainWithMuse(
     model: config.get<string>('museModel'),
     baseUrl: config.get<string>('museBaseUrl'),
   }, { code, diagnostic: diagnosticMessage }));
+}
+
+/**
+  * Follow up on the last Muse explanation: the follow-up question plus
+  * that explanation (and its code) go back to Muse as context, and the
+  * new answer becomes the explanation a further follow-up refers to.
+  * An empty question (bare "ask a follow-up") prompts for one instead.
+  * The key is read from SecretStorage, as in explainWithMuse; with no
+  * key, there is no local fallback — a follow-up only makes sense
+  * against a Muse answer.
+  */
+export async function askMuseFollowUp(
+  question: string,
+  speak: SpeakFn,
+  secrets?: vscode.SecretStorage,
+): Promise<void> {
+  if (!question.trim()) {
+    await speak(
+      'Say a follow-up question after "ask a follow-up" — for example, ' +
+        '"ask a follow-up, why is it slow?" Or say "explain more".',
+    );
+    return;
+  }
+  let apiKey: string | undefined;
+  try {
+    apiKey = (await secrets?.get(MUSE_API_KEY_SECRET))?.trim();
+  } catch {
+    await speak('Could not read the Muse API key from secure storage.');
+    return;
+  }
+  if (!apiKey) {
+    await speak(MUSE_KEY_NEEDED);
+    return;
+  }
+  const config = vscode.workspace.getConfiguration('blindCoders');
+  await speak(await requestMuseFollowUp({
+    apiKey,
+    model: config.get<string>('museModel'),
+    baseUrl: config.get<string>('museBaseUrl'),
+  }, question));
 }

@@ -19,6 +19,8 @@ import { spawnSync } from 'child_process';
 import { record } from 'node-record-lpcm16';
 import { earconPcm } from './earcons';
 import type { EarconKind } from './earcons';
+import { sonifyPcm } from './sonify';
+import type { SonifyNote } from './sonify';
 
 export interface MicHandle {
   /** Stop capture. Safe to call more than once. */
@@ -231,5 +233,14 @@ export class AudioPlayer {
     */
   playEarcon(kind: EarconKind): void {
     this.play(earconPcm(kind));
+  }
+
+  /**
+    * Play a sonified code map (see sonify.ts) through the same webview
+    * panel as speech and earcons. The tones are synthesized locally
+    * from the note sequence; no key, network or sound file is involved.
+    */
+  playSonify(notes: SonifyNote[]): void {
+    this.play(sonifyPcm(notes));
   }
 }

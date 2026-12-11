@@ -1,3 +1,7 @@
+import { resolveSpokenTemplateName } from './appTemplates';
+import { pendingConfirmKind } from './pendingConfirm';
+import type { AppTemplateId } from './appTemplates';
+
 /**
   * Voice command parser — pure TypeScript, no VS Code dependency.
   *
@@ -23,6 +27,11 @@ export type Intent =
   | { type: 'prevError' }
   | { type: 'run' }
   | { type: 'runTests' }
+  | { type: 'tddTestFunction' }
+  | { type: 'tddRunAndFix' }
+  | { type: 'tddFixFailure' }
+  | { type: 'tddConfirmFix' }
+  | { type: 'tddCancelFix' }
   | { type: 'build' }
   | { type: 'save' }
   | { type: 'closeEditor' }
@@ -50,10 +59,27 @@ export type Intent =
   | { type: 'gitBranch' }
   | { type: 'fileOutline' }
   | { type: 'explainFunction' }
+  | { type: 'generateTests' }
+  | { type: 'generateTestsWithMuse' }
+  | { type: 'sonifyFile' }
+  | { type: 'describeFileStructure' }
+  | { type: 'nextSonifiedFunction' }
+  | { type: 'prevSonifiedFunction' }
   | { type: 'findUsages'; name?: string }
   | { type: 'explainError' }
   | { type: 'explainWithMuse' }
   | { type: 'askMuseAboutError' }
+  | { type: 'askMuseFollowUp'; question: string }
+  | { type: 'explainMore' }
+  | { type: 'reviewFileWithMuse' }
+  | { type: 'suggestFix' }
+  | { type: 'confirmFix' }
+  | { type: 'cancelFix' }
+  | { type: 'askCodebase'; question: string }
+  | { type: 'walkRepo' }
+  | { type: 'describeFile' }
+  | { type: 'goThere' }
+  | { type: 'dismissPending' }
   | { type: 'renameSymbol'; newName: string; expectedOldName?: string }
   | { type: 'extractFunction'; name?: string }
   | { type: 'findAll'; text: string; scope: 'file' | 'workspace' }
@@ -68,11 +94,35 @@ export type Intent =
       name?: string;
     }
   | { type: 'readTestResults' }
+  | { type: 'readPage'; url?: string }
+  | { type: 'readPageHeadings' }
+  | { type: 'readPageButtons' }
+  | { type: 'readPageLinks' }
+  | { type: 'readPageMissingAlt' }
   | { type: 'reviewDiff' }
   | { type: 'nextDiffHunk' }
   | { type: 'prevDiffHunk' }
   | { type: 'approveDiffHunk' }
   | { type: 'undoDiffHunk' }
+  | { type: 'createPullRequest' }
+  | { type: 'setPrTitle'; title: string }
+  | { type: 'setPrDescription'; description: string }
+  | { type: 'confirmPullRequest' }
+  | { type: 'cancelPullRequest' }
+  | { type: 'reviewPullRequest'; number?: number }
+  | {
+      type: 'resolveConflict';
+      choice?: 'ours' | 'theirs' | 'both';
+      file?: string;
+    }
+  | { type: 'resolveConflictChoice'; choice: 'ours' | 'theirs' | 'both' }
+  | { type: 'mergePullRequest' }
+  | { type: 'setGitHubToken' }
+  | { type: 'clearGitHubToken' }
+  | { type: 'buildApp'; template: AppTemplateId }
+  | { type: 'describeLastBuild' }
+  | { type: 'confirmAppBuild' }
+  | { type: 'cancelAppBuild' }
   | { type: 'setConditionalBreakpoint'; condition: string }
   | { type: 'listConditionalBreakpoints' }
   | { type: 'removeBreakpointCondition' }
@@ -85,11 +135,18 @@ export type Intent =
   | { type: 'screenReaderOn' }
   | { type: 'screenReaderOff' }
   | { type: 'readForBraille' }
+  | { type: 'showBraille' }
+  | { type: 'braillePanForward' }
+  | { type: 'braillePanBack' }
+  | { type: 'brailleRouteToCell'; cell: number }
   | { type: 'teachCommand' }
   | { type: 'teachMacro'; phrase: string; actionsText: string }
   | { type: 'listMacros' }
   | { type: 'forgetMacro'; phrase: string }
   | { type: 'runMacro'; phrase: string }
+  | { type: 'exportSettings' }
+  | { type: 'importSettings' }
+  | { type: 'offlineStatus' }
   | { type: 'unknown'; raw: string };
 
 /**
@@ -164,49 +221,154 @@ export function resolveLanguageName(name: string): string | undefined {
 export const HINDI_COMMANDS: Record<string, Intent> = {
   // Save / run / stop / close
   सहेजो: { type: 'save' },
+  'सहेज लो': { type: 'save' },
   'सेव करो': { type: 'save' },
+  'सेव कर दो': { type: 'save' },
   'फ़ाइल सहेजो': { type: 'save' },
   'फाइल सहेजो': { type: 'save' },
+  'फ़ाइल को सहेजो': { type: 'save' },
+  'फाइल को सहेजो': { type: 'save' },
+  'इसे सहेजो': { type: 'save' },
   चलाओ: { type: 'run' },
   'रन करो': { type: 'run' },
+  'रन कर दो': { type: 'run' },
   'इसे चलाओ': { type: 'run' },
+  'इसे रन करो': { type: 'run' },
+  'कोड चलाओ': { type: 'run' },
+  'प्रोग्राम चलाओ': { type: 'run' },
   'टेस्ट चलाओ': { type: 'runTests' },
   'टेस्ट करो': { type: 'runTests' },
-  'बिल्ड करो': { type: 'build' },
+  'टेस्ट बनाओ': { type: 'generateTests' },
+  'इस फंक्शन के लिए टेस्ट बनाओ': { type: 'generateTests' },  'टेस्ट्स चलाओ': { type: 'runTests' },  'बिल्ड करो': { type: 'build' },
+  'प्रोजेक्ट बिल्ड करो': { type: 'build' },
   रुको: { type: 'stopListening' },
   'रुक जाओ': { type: 'stopListening' },
+  'रुकिए': { type: 'stopListening' },
+  'अब रुको': { type: 'stopListening' },
+  'बस करो': { type: 'stopListening' },
   'सुनना बंद करो': { type: 'stopListening' },
   'सुनना रोक दो': { type: 'stopListening' },
+  'सुनना बंद': { type: 'stopListening' },
   'बंद करो': { type: 'closeEditor' },
   'फ़ाइल बंद करो': { type: 'closeEditor' },
   'फाइल बंद करो': { type: 'closeEditor' },
+  'फ़ाइल को बंद करो': { type: 'closeEditor' },
+  'फाइल को बंद करो': { type: 'closeEditor' },
+  'एडिटर बंद करो': { type: 'closeEditor' },
+  'इसे बंद करो': { type: 'closeEditor' },
   // Reading
   'लाइन पढ़ो': { type: 'readLine' },
   'यह लाइन पढ़ो': { type: 'readLine' },
   'इस लाइन को पढ़ो': { type: 'readLine' },
+  'वर्तमान लाइन पढ़ो': { type: 'readLine' },
+  'यह लाइन क्या है': { type: 'readLine' },
   'चयन पढ़ो': { type: 'readSelection' },
   'चुने हुए को पढ़ो': { type: 'readSelection' },
+  'यह पढ़ो': { type: 'readSelection' },
+  'इसे पढ़ो': { type: 'readSelection' },
   'फ़ाइल पढ़ो': { type: 'readFile' },
   'फाइल पढ़ो': { type: 'readFile' },
   'पूरी फ़ाइल पढ़ो': { type: 'readFile' },
   'पूरी फाइल पढ़ो': { type: 'readFile' },
+  'सारी फ़ाइल पढ़ो': { type: 'readFile' },
+  'सारी फाइल पढ़ो': { type: 'readFile' },
   'आगे पढ़ो': { type: 'continueReading' },
   'पढ़ते रहो': { type: 'continueReading' },
+  'और पढ़ो': { type: 'continueReading' },
+  'पढ़ना जारी रखो': { type: 'continueReading' },
   // Errors
   'गलतियाँ पढ़ो': { type: 'readProblems' },
   'गलतियां पढ़ो': { type: 'readProblems' },
-  'एरर पढ़ो': { type: 'readProblems' },
   'समस्याएँ पढ़ो': { type: 'readProblems' },
+  'समस्याएं पढ़ो': { type: 'readProblems' },
+  'त्रुटियाँ पढ़ो': { type: 'readProblems' },
+  'त्रुटियां पढ़ो': { type: 'readProblems' },
+  'एरर पढ़ो': { type: 'readProblems' },
   'क्या गलत है': { type: 'readProblems' },
+  'क्या गलत हुआ': { type: 'readProblems' },
+  'क्या गड़बड़ है': { type: 'readProblems' },
   'अगली गलती': { type: 'nextError' },
   'अगली समस्या': { type: 'nextError' },
+  'अगली त्रुटि': { type: 'nextError' },
   'अगला एरर': { type: 'nextError' },
   'पिछली गलती': { type: 'prevError' },
   'पिछली समस्या': { type: 'prevError' },
+  'पिछली त्रुटि': { type: 'prevError' },
   'पिछला एरर': { type: 'prevError' },
   // Terminal
   'टर्मिनल पढ़ो': { type: 'readTerminal' },
+  'टर्मिनल में क्या हुआ': { type: 'readTerminal' },
+  'टर्मिनल क्या बोला': { type: 'readTerminal' },
+  'पूरा टर्मिनल पढ़ो': { type: 'readTerminalAll' },
+  'सारा टर्मिनल पढ़ो': { type: 'readTerminalAll' },
   'टर्मिनल खोलो': { type: 'showTerminal' },
+  'टर्मिनल दिखाओ': { type: 'showTerminal' },
+  'साइडबार दिखाओ': { type: 'toggleSidebar' },
+  'साइडबार छिपाओ': { type: 'toggleSidebar' },
+  'फ़ाइल एक्सप्लोरर दिखाओ': { type: 'toggleSidebar' },
+  'फाइल एक्सप्लोरर दिखाओ': { type: 'toggleSidebar' },
+  'पैनल दिखाओ': { type: 'togglePanel' },
+  'पैनल छिपाओ': { type: 'togglePanel' },
+  // Test results
+  'टेस्ट रिजल्ट पढ़ो': { type: 'readTestResults' },
+  'टेस्ट का नतीजा बताओ': { type: 'readTestResults' },
+  'कौन से टेस्ट फेल हुए': { type: 'readTestResults' },
+  // Git
+  'गिट स्टेटस': { type: 'gitStatus' },
+  'क्या बदला है': { type: 'gitStatus' },
+  'बदलाव दिखाओ': { type: 'gitStatus' },
+  'किस ब्रांच पर हूँ': { type: 'gitBranch' },
+  'करंट ब्रांच क्या है': { type: 'gitBranch' },
+  'पुश करो': { type: 'gitPush' },
+  'गिट पुश करो': { type: 'gitPush' },
+  // Diff review
+  'बदलाव देखो': { type: 'reviewDiff' },
+  'डिफ़ देखो': { type: 'reviewDiff' },
+  'डिफ देखो': { type: 'reviewDiff' },
+  'अगला बदलाव': { type: 'nextDiffHunk' },
+  'अगला हंक': { type: 'nextDiffHunk' },
+  'पिछला बदलाव': { type: 'prevDiffHunk' },
+  'पिछला हंक': { type: 'prevDiffHunk' },
+  'इस बदलाव को रखो': { type: 'approveDiffHunk' },
+  'बदलाव मंज़ूर करो': { type: 'approveDiffHunk' },
+  'यह बदलाव हटाओ': { type: 'undoDiffHunk' },
+  'बदलाव वापस लो': { type: 'undoDiffHunk' },
+  // Debugging
+  'ब्रेकपॉइंट लगाओ': { type: 'setBreakpoint' },
+  'ब्रेकपॉइंट यहाँ लगाओ': { type: 'setBreakpoint' },
+  'ब्रेकपॉइंट हटाओ': { type: 'removeBreakpoint' },
+  'ब्रेकपॉइंट दिखाओ': { type: 'listBreakpoints' },
+  'ब्रेकपॉइंट्स की सूची': { type: 'listBreakpoints' },
+  'डीबग करो': { type: 'startDebugging' },
+  'डीबगिंग शुरू करो': { type: 'startDebugging' },
+  डीबग: { type: 'startDebugging' },
+  'डीबगिंग बंद करो': { type: 'stopDebugging' },
+  'डीबगिंग रोको': { type: 'stopDebugging' },
+  'स्टेप ओवर': { type: 'debugStep', step: 'over' },
+  'स्टेप इन': { type: 'debugStep', step: 'into' },
+  'स्टेप आउट': { type: 'debugStep', step: 'out' },
+  'जारी रखो': { type: 'debugContinue' },
+  'डीबगिंग जारी रखो': { type: 'debugContinue' },
+  // Understand: outline, explain, usages, errors
+  'इस फ़ाइल में क्या है': { type: 'fileOutline' },
+  'इस फाइल में क्या है': { type: 'fileOutline' },
+  'फंक्शन्स की सूची': { type: 'fileOutline' },
+  'यह फंक्शन क्या करता है': { type: 'explainFunction' },
+  'यह क्या करता है': { type: 'explainFunction' },
+  'यह कहाँ इस्तेमाल होता है': { type: 'findUsages' },
+  'यह कहाँ उपयोग होता है': { type: 'findUsages' },
+  'इस एरर का क्या मतलब है': { type: 'explainError' },
+  'इस गलती का क्या मतलब है': { type: 'explainError' },
+  // Translation / voice clone / Muse
+  'अनुवाद शुरू करो': { type: 'startTranslation' },
+  'अनुवाद बंद करो': { type: 'stopTranslation' },
+  'मेरी आवाज़ क्लोन करो': { type: 'cloneVoice' },
+  'आवाज़ क्लोन करो': { type: 'cloneVoice' },
+  'म्यूज़ से समझाओ': { type: 'explainWithMuse' },
+  'म्यूज़ से इस एरर के बारे में पूछो': { type: 'askMuseAboutError' },
+  // Taught commands
+  'मुझे कमांड सिखाओ': { type: 'teachCommand' },
+  'मेरे कमांड क्या हैं': { type: 'listMacros' },
   // Display / accessibility
   'हाई कंट्रास्ट चालू करो': { type: 'highContrastOn' },
   'हाई कंट्रास्ट बंद करो': { type: 'highContrastOff' },
@@ -217,6 +379,244 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'स्क्रीन रीडर चालू करो': { type: 'screenReaderOn' },
   'स्क्रीन रीडर बंद करो': { type: 'screenReaderOff' },
   'ब्रेल के लिए पढ़ो': { type: 'readForBraille' },
+  'ब्रेल दिखाओ': { type: 'showBraille' },
+  'ब्रेल आगे': { type: 'braillePanForward' },
+  'ब्रेल पीछे': { type: 'braillePanBack' },
+};
+
+/**
+  * Romanised Hindi (Hinglish) command words — the same intents as
+  * HINDI_COMMANDS, for transcripts that spell Hindi in Latin letters.
+  * This is what the offline whisper models actually produce: with
+  * `-l hi` they output "Read me file kholo." (Romanised), not
+  * "रीडमी फ़ाइल खोलो" (Devanagari), so the Devanagari table above
+  * never matches an offline Hindi transcript. Gradium S2S returns
+  * English for translated speech, so this table is mainly the offline
+  * path. Spelling follows common Romanisation (kholo, padho, karo);
+  * where whisper varies, both spellings are listed.
+  */
+export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
+  // Save / run / stop / close
+  sahejo: { type: 'save' },
+  'save karo': { type: 'save' },
+  'file save karo': { type: 'save' },
+  chalao: { type: 'run' },
+  'run karo': { type: 'run' },
+  'ise chalao': { type: 'run' },
+  'test chalao': { type: 'runTests' },
+  'test karo': { type: 'runTests' },
+  'build karo': { type: 'build' },
+  ruko: { type: 'stopListening' },
+  'ruk jao': { type: 'stopListening' },
+  'sunna band karo': { type: 'stopListening' },
+  'sunna rok do': { type: 'stopListening' },
+  'band karo': { type: 'closeEditor' },
+  'file band karo': { type: 'closeEditor' },
+  // Reading
+  'line padho': { type: 'readLine' },
+  'yeh line padho': { type: 'readLine' },
+  'is line ko padho': { type: 'readLine' },
+  'chayan padho': { type: 'readSelection' },
+  'chune hue ko padho': { type: 'readSelection' },
+  'file padho': { type: 'readFile' },
+  'poori file padho': { type: 'readFile' },
+  'aage padho': { type: 'continueReading' },
+  'padhte raho': { type: 'continueReading' },
+  // Errors
+  'galtiyan padho': { type: 'readProblems' },
+  'galtiya padho': { type: 'readProblems' },
+  'error padho': { type: 'readProblems' },
+  'samasyaen padho': { type: 'readProblems' },
+  'kya galat hai': { type: 'readProblems' },
+  'agli galti': { type: 'nextError' },
+  'agli samasya': { type: 'nextError' },
+  'agla error': { type: 'nextError' },
+  'pichli galti': { type: 'prevError' },
+  'pichli samasya': { type: 'prevError' },
+  'pichla error': { type: 'prevError' },
+  // Terminal
+  'terminal padho': { type: 'readTerminal' },
+  'terminal kholo': { type: 'showTerminal' },
+  // Display / accessibility
+  'high contrast chalu karo': { type: 'highContrastOn' },
+  'high contrast band karo': { type: 'highContrastOff' },
+  'text bada karo': { type: 'fontSizeBigger' },
+  'text chhota karo': { type: 'fontSizeSmaller' },
+  'word wrap chalu karo': { type: 'wordWrapOn' },
+  'word wrap band karo': { type: 'wordWrapOff' },
+  'screen reader chalu karo': { type: 'screenReaderOn' },
+  'screen reader band karo': { type: 'screenReaderOff' },
+  'braille ke liye padho': { type: 'readForBraille' },
+  'braille dikhao': { type: 'showBraille' },
+  'braille aage': { type: 'braillePanForward' },
+  'braille peechhe': { type: 'braillePanBack' },
+};
+
+/**
+  * Transliterated (Roman-script / Hinglish) command phrases — the same
+  * intents as HINDI_COMMANDS, for speakers whose STT returns Hindi in
+  * Latin letters ("save karo", "file kholo", "agli galti"). Spelling
+  * varies by speaker, so the most common single spelling is listed per
+  * phrase; the table-driven test in parser.test.ts asserts every entry
+  * here (and in HINDI_COMMANDS) routes to its intent, so the two maps
+  * cannot drift apart silently. Parameterized commands (open by name,
+  * go to a line, dictate, commit, checkout, …) are regexes in
+  * parseVoiceCommand below, not entries here.
+  */
+export const HINGLISH_COMMANDS: Record<string, Intent> = {
+  // Save / run / stop / close
+  sahejo: { type: 'save' },
+  'sahej lo': { type: 'save' },
+  'save karo': { type: 'save' },
+  'save kar do': { type: 'save' },
+  'file sahejo': { type: 'save' },
+  'file ko sahejo': { type: 'save' },
+  'ise sahejo': { type: 'save' },
+  chalao: { type: 'run' },
+  'run karo': { type: 'run' },
+  'run kar do': { type: 'run' },
+  'ise chalao': { type: 'run' },
+  'ise run karo': { type: 'run' },
+  'code chalao': { type: 'run' },
+  'program chalao': { type: 'run' },
+  'test chalao': { type: 'runTests' },
+  'test karo': { type: 'runTests' },
+  'tests chalao': { type: 'runTests' },
+  'test banao': { type: 'generateTests' },
+  'is function ke liye test banao': { type: 'generateTests' },
+  'build karo': { type: 'build' },
+  'project build karo': { type: 'build' },
+  ruko: { type: 'stopListening' },
+  'ruk jao': { type: 'stopListening' },
+  rukiye: { type: 'stopListening' },
+  'ab ruko': { type: 'stopListening' },
+  'bas karo': { type: 'stopListening' },
+  'sunna band karo': { type: 'stopListening' },
+  'sunna rok do': { type: 'stopListening' },
+  'sunna band': { type: 'stopListening' },
+  'band karo': { type: 'closeEditor' },
+  'file band karo': { type: 'closeEditor' },
+  'file ko band karo': { type: 'closeEditor' },
+  'editor band karo': { type: 'closeEditor' },
+  'ise band karo': { type: 'closeEditor' },
+  // Reading
+  'line padho': { type: 'readLine' },
+  'yeh line padho': { type: 'readLine' },
+  'is line ko padho': { type: 'readLine' },
+  'vartamaan line padho': { type: 'readLine' },
+  'yeh line kya hai': { type: 'readLine' },
+  'chayan padho': { type: 'readSelection' },
+  'chune hue ko padho': { type: 'readSelection' },
+  'yeh padho': { type: 'readSelection' },
+  'ise padho': { type: 'readSelection' },
+  'file padho': { type: 'readFile' },
+  'poori file padho': { type: 'readFile' },
+  'saari file padho': { type: 'readFile' },
+  'aage padho': { type: 'continueReading' },
+  'padhte raho': { type: 'continueReading' },
+  'aur padho': { type: 'continueReading' },
+  'padhna jaari rakho': { type: 'continueReading' },
+  // Errors
+  'galtiyan padho': { type: 'readProblems' },
+  'galtiyaan padho': { type: 'readProblems' },
+  'samasyaen padho': { type: 'readProblems' },
+  'trutiyan padho': { type: 'readProblems' },
+  'error padho': { type: 'readProblems' },
+  'kya galat hai': { type: 'readProblems' },
+  'kya galat hua': { type: 'readProblems' },
+  'kya gadbad hai': { type: 'readProblems' },
+  'agli galti': { type: 'nextError' },
+  'agli samasya': { type: 'nextError' },
+  'agli truti': { type: 'nextError' },
+  'agla error': { type: 'nextError' },
+  'pichhli galti': { type: 'prevError' },
+  'pichhli samasya': { type: 'prevError' },
+  'pichhli truti': { type: 'prevError' },
+  'pichhla error': { type: 'prevError' },
+  // Terminal
+  'terminal padho': { type: 'readTerminal' },
+  'terminal mein kya hua': { type: 'readTerminal' },
+  'terminal kya bola': { type: 'readTerminal' },
+  'poora terminal padho': { type: 'readTerminalAll' },
+  'saara terminal padho': { type: 'readTerminalAll' },
+  'terminal kholo': { type: 'showTerminal' },
+  'terminal dikhao': { type: 'showTerminal' },
+  'sidebar dikhao': { type: 'toggleSidebar' },
+  'sidebar chhipao': { type: 'toggleSidebar' },
+  'file explorer dikhao': { type: 'toggleSidebar' },
+  'panel dikhao': { type: 'togglePanel' },
+  'panel chhipao': { type: 'togglePanel' },
+  // Test results
+  'test result padho': { type: 'readTestResults' },
+  'test ka nateeja batao': { type: 'readTestResults' },
+  'kaun se test fail hue': { type: 'readTestResults' },
+  // Git
+  'git status': { type: 'gitStatus' },
+  'kya badla hai': { type: 'gitStatus' },
+  'badlav dikhao': { type: 'gitStatus' },
+  'kis branch par hoon': { type: 'gitBranch' },
+  'current branch kya hai': { type: 'gitBranch' },
+  'push karo': { type: 'gitPush' },
+  'git push karo': { type: 'gitPush' },
+  // Diff review
+  'badlav dekho': { type: 'reviewDiff' },
+  'diff dekho': { type: 'reviewDiff' },
+  'agla badlav': { type: 'nextDiffHunk' },
+  'agla hunk': { type: 'nextDiffHunk' },
+  'pichhla badlav': { type: 'prevDiffHunk' },
+  'pichhla hunk': { type: 'prevDiffHunk' },
+  'is badlav ko rakho': { type: 'approveDiffHunk' },
+  'badlav manzoor karo': { type: 'approveDiffHunk' },
+  'yeh badlav hatao': { type: 'undoDiffHunk' },
+  'badlav wapas lo': { type: 'undoDiffHunk' },
+  // Debugging
+  'breakpoint lagao': { type: 'setBreakpoint' },
+  'breakpoint yahan lagao': { type: 'setBreakpoint' },
+  'breakpoint hatao': { type: 'removeBreakpoint' },
+  'breakpoint dikhao': { type: 'listBreakpoints' },
+  'breakpoints ki soochi': { type: 'listBreakpoints' },
+  'debug karo': { type: 'startDebugging' },
+  'debugging shuru karo': { type: 'startDebugging' },
+  debug: { type: 'startDebugging' },
+  'debugging band karo': { type: 'stopDebugging' },
+  'debugging roko': { type: 'stopDebugging' },
+  'step over': { type: 'debugStep', step: 'over' },
+  'step in': { type: 'debugStep', step: 'into' },
+  'step out': { type: 'debugStep', step: 'out' },
+  'jaari rakho': { type: 'debugContinue' },
+  'debugging jaari rakho': { type: 'debugContinue' },
+  // Understand: outline, explain, usages, errors
+  'is file mein kya hai': { type: 'fileOutline' },
+  'functions ki soochi': { type: 'fileOutline' },
+  'yeh function kya karta hai': { type: 'explainFunction' },
+  'yeh kya karta hai': { type: 'explainFunction' },
+  'yeh kahan istemal hota hai': { type: 'findUsages' },
+  'yeh kahan upyog hota hai': { type: 'findUsages' },
+  'is error ka kya matlab hai': { type: 'explainError' },
+  'is galti ka kya matlab hai': { type: 'explainError' },
+  // Translation / voice clone / Muse
+  'anuvaad shuru karo': { type: 'startTranslation' },
+  'anuvaad band karo': { type: 'stopTranslation' },
+  'meri awaaz clone karo': { type: 'cloneVoice' },
+  'awaaz clone karo': { type: 'cloneVoice' },
+  'muse se samjhao': { type: 'explainWithMuse' },
+  'muse se is error ke baare mein puchho': { type: 'askMuseAboutError' },
+  // Taught commands
+  'mujhe command sikhao': { type: 'teachCommand' },
+  'mere command kya hain': { type: 'listMacros' },
+  // Display / accessibility
+  'high contrast chalu karo': { type: 'highContrastOn' },
+  'high contrast band karo': { type: 'highContrastOff' },
+  'text bada karo': { type: 'fontSizeBigger' },
+  'text chhota karo': { type: 'fontSizeSmaller' },
+  'word wrap chalu karo': { type: 'wordWrapOn' },
+  'word wrap band karo': { type: 'wordWrapOff' },
+  'screen reader chalu karo': { type: 'screenReaderOn' },
+  'screen reader band karo': { type: 'screenReaderOff' },
+  'braille ke liye padho': { type: 'readForBraille' },
+  'braille dikhao': { type: 'showBraille' },
+  'braille aage': { type: 'braillePanForward' },
+  'braille peechhe': { type: 'braillePanBack' },
 };
 
 const ONES: Record<string, number> = {
@@ -268,9 +668,50 @@ const HINDI_NUMBERS: Record<string, number> = {
 };
 
 /**
+  * Transliterated (Roman-script) Hindi number words -> values. Same
+  * coverage as HINDI_NUMBERS (1-19, the tens, every compound 21-99),
+  * most common single spelling per number — Roman Hindi spelling
+  * varies by speaker, so only the dominant spelling is listed.
+  * parseNumber checks this table alongside HINDI_NUMBERS, so "line
+  * bayalees par jao" jumps to 42 exactly like "लाइन बयालीस पर जाओ".
+  *
+  * Keys are stored vowel-normalized (long "aa" -> "a", long "ee" ->
+  * "i") and parseNumber normalizes the input word the same way before
+  * lookup, so the spellings a speaker or STT engine actually produces
+  * — "bayaalees", "bayalees", "bayalis" — all land on 42. ("oo" is
+  * deliberately NOT collapsed: "do" = 2 must stay "do", never "du".)
+  */
+const HINGLISH_NUMBERS: Record<string, number> = {
+  ek: 1, do: 2, tin: 3, char: 4, panch: 5, chhah: 6, chhi: 6, chheh: 6, // chheh: single-e spelling of 6
+  sat: 7, ath: 8, nau: 9, das: 10, gyarah: 11, barah: 12, terah: 13,
+  chaudah: 14, pandrah: 15, solah: 16, satrah: 17, atharah: 18, unnis: 19,
+  bis: 20, ikkis: 21, bais: 22, tais: 23, ties: 23, chaubis: 24, pachchis: 25,
+  chhabbis: 26, satais: 27, athais: 28, sattais: 27, atthais: 28, untis: 29, tis: 30,
+  iktis: 31, battis: 32, taintis: 33, chauntis: 34, paintis: 35,
+  chhattis: 36, saintis: 37, adtis: 38, untalis: 39, chalis: 40,
+  iktalis: 41, bayalis: 42, taintalis: 43, chauvalis: 44, paintalis: 45,
+  chhiyalis: 46, saintalis: 47, adtalis: 48, unchas: 49, pachas: 50,
+  ikyavan: 51, bavan: 52, tirepan: 53, chauvan: 54, pachpan: 55,
+  chhappan: 56, sattavan: 57, athavan: 58, atthavan: 58, unsath: 59, sath: 60,
+  iksath: 61, basath: 62, tiresath: 63, chaunsath: 64, painsath: 65,
+  chhiyasath: 66, sadsath: 67, adsath: 68, unhattar: 69, satar: 70, sattar: 70,
+  ikhattar: 71, bahattar: 72, tihattar: 73, chauhattar: 74, pachhattar: 75,
+  chhihattar: 76, satahattar: 77, athhattar: 78, unasi: 79, asi: 80,
+  ikyasi: 81, bayasi: 82, tirasi: 83, chaurasi: 84, pachasi: 85,
+  chhiyasi: 86, sattasi: 87, athasi: 88, atthasi: 88, navasi: 89, nabbe: 90,
+  ikyanve: 91, banve: 92, tiranve: 93, chauranve: 94, pachanve: 95,
+  chhiyanve: 96, sattanve: 97, athanve: 98, atthanve: 98, ninyanve: 99,
+};
+
+/** Collapse Roman Hindi long vowels the way HINGLISH_NUMBERS is keyed. */
+function normalizeRomanHindiWord(word: string): string {
+  return word.replace(/aa/g, 'a').replace(/ee/g, 'i');
+}
+/**
   * Parse a number written as digits ("42", "४२") or words ("forty two",
   * "one hundred and twenty three", "two thousand and five", "बयालीस",
-  * "एक सौ तेईस"). Returns undefined when the text is not a number.
+  * "एक सौ तेईस", "bayalees", "ek sau taees"). Returns undefined when
+  * the text is not a number.
   */
 export function parseNumber(text: string): number | undefined {
   const trimmed = text
@@ -296,15 +737,29 @@ export function parseNumber(text: string): number | undefined {
     } else if (word in TENS) {
       current += TENS[word];
       seen = true;
-    } else if (word === 'hundred' || word === 'सौ') {
+    } else if (
+      word === 'hundred' ||
+      word === 'सौ' ||
+      word === 'sau' ||
+      word === 'so'
+    ) {
       current = (current || 1) * 100;
       seen = true;
-    } else if (word === 'thousand' || word === 'हजार' || word === 'हज़ार') {
+    } else if (
+      word === 'thousand' ||
+      word === 'हजार' ||
+      word === 'हज़ार' ||
+      word === 'hazaar' ||
+      word === 'hazar'
+    ) {
       result += (current || 1) * 1000;
       current = 0;
       seen = true;
     } else if (word in HINDI_NUMBERS) {
       current += HINDI_NUMBERS[word];
+      seen = true;
+    } else if (normalizeRomanHindiWord(word) in HINGLISH_NUMBERS) {
+      current += HINGLISH_NUMBERS[normalizeRomanHindiWord(word)];
       seen = true;
     } else {
       return undefined;
@@ -428,6 +883,32 @@ export function isCodeGenRequest(text: string): boolean {
   * `macros` are the user's taught phrases; a transcript that matches one
   * runs it — but only after every built-in intent has had its chance, so
   * a taught phrase can never shadow a built-in command. */
+/**
+  * Pull a URL out of a normalized transcript ("read this page
+  * http://localhost:3000", "preview example.com"). Bare hostnames get
+  * an http:// prefix; anything without a scheme, a localhost prefix or
+  * a dot is not a URL, so "read this page" on its own returns
+  * undefined and the caller falls back to the previewUrl setting.
+  */
+export function extractSpokenUrl(text: string): string | undefined {
+  for (const rawToken of text.split(' ')) {
+    const token = rawToken.replace(/^["']|["']$/g, '');
+    if (!token) {
+      continue;
+    }
+    if (/^https?:\/\/\S+$/.test(token)) {
+      return token;
+    }
+    if (/^localhost(?::\d+)?(?:\/\S*)?$/.test(token)) {
+      return `http://${token}`;
+    }
+    if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/\S*)?$/.test(token)) {
+      return `http://${token}`;
+    }
+  }
+  return undefined;
+}
+
 export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Intent {
   const raw = input.trim();
   const text = normalizeTranscript(raw);
@@ -444,6 +925,121 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   }
   if (text === 'ask muse about this error') {
     return { type: 'askMuseAboutError' };
+  }
+  // Follow-ups talk about the last Muse explanation. "ask a follow-up"
+  // takes the question after it ("ask a follow-up, why is it slow?");
+  // bare "ask a follow-up" has no question, so the handler prompts for
+  // one. "explain more" is the same flow with a preset question.
+  // Speech recognition may drop the hyphen, so "follow up" matches too.
+  const followUpMatch = /^ask a follow[- ]?up(?:[,\s]+(.*))?$/.exec(text);
+  if (followUpMatch) {
+    return { type: 'askMuseFollowUp', question: (followUpMatch[1] ?? '').trim() };
+  }
+  if (
+    text === 'explain more' ||
+    text === 'explain more about this' ||
+    text === 'tell me more' ||
+    text === 'tell me more about this'
+  ) {
+    return { type: 'explainMore' };
+  }
+  // --- Muse review + fix suggestion (two-step: propose, then confirm) ---
+  // These sit here with the other Muse phrases so "review this file"
+  // never falls through to the diff-review ("review changes") handler.
+  if (
+    text === 'review this file with muse' ||
+    text === 'review this file' ||
+    text === 'review the file with muse' ||
+    text === 'review the file' ||
+    text === 'review the current file with muse' ||
+    text === 'ask muse to review this file' ||
+    text === 'review with muse'
+  ) {
+    return { type: 'reviewFileWithMuse' };
+  }
+  if (
+    text === 'suggest a fix' ||
+    text === 'suggest a fix with muse' ||
+    text === 'suggest a fix for this' ||
+    text === 'suggest a fix for this error' ||
+    text === 'how do i fix this' ||
+    text === 'how can i fix this' ||
+    text === 'propose a fix'
+  ) {
+    return { type: 'suggestFix' };
+  }
+  // --- Pending confirmations (bare yes/no) ------------------------------
+  // "yes" / "no" / "apply the fix" / "cancel fix" answer the most
+  // recent pending offer: a TDD fix, a Muse fix, or a "go there"
+  // target. Without this, the first phrase block below would claim
+  // them for one feature and the other features' documented confirm
+  // phrases would silently stop working (see pendingConfirm.ts).
+  // With nothing pending this block does not fire, and the defaults
+  // below apply (bare "yes" jumps to a pair target, if any).
+  const pending = pendingConfirmKind();
+  if (pending === 'tddFix') {
+    if (
+      text === 'yes' ||
+      text === 'yes apply it' ||
+      text === 'yes fix it' ||
+      text === 'yes do it' ||
+      text === 'apply the fix' ||
+      text === 'yes apply the fix' ||
+      text === 'go ahead'
+    ) {
+      return { type: 'tddConfirmFix' };
+    }
+    if (
+      text === 'no' ||
+      text === 'no do not fix it' ||
+      text === "don't fix it" ||
+      text === 'do not fix it' ||
+      text === 'cancel the fix' ||
+      text === 'cancel fix' ||
+      text === 'never mind'
+    ) {
+      return { type: 'tddCancelFix' };
+    }
+  }
+  if (pending === 'museFix') {
+    if (
+      text === 'confirm fix' ||
+      text === 'confirm the fix' ||
+      text === 'apply the fix' ||
+      text === 'apply fix' ||
+      text === 'yes apply the fix' ||
+      text === 'yes fix it'
+    ) {
+      return { type: 'confirmFix' };
+    }
+    if (
+      text === 'cancel fix' ||
+      text === 'cancel the fix' ||
+      text === 'discard the fix' ||
+      text === 'do not apply the fix' ||
+      text === "don't apply the fix"
+    ) {
+      return { type: 'cancelFix' };
+    }
+  }
+  if (
+    text === 'confirm fix' ||
+    text === 'confirm the fix' ||
+    text === 'apply the fix' ||
+    text === 'apply fix' ||
+    text === 'yes apply the fix' ||
+    text === 'yes fix it'
+  ) {
+    return { type: 'confirmFix' };
+  }
+  if (
+    text === 'cancel fix' ||
+    text === 'cancel the fix' ||
+    text === 'discard the fix' ||
+    text === 'do not apply the fix' ||
+    text === "don't apply the fix"
+  ) {
+    return { type: 'cancelFix' };
   }
   if (
     text === "what's in this file" ||
@@ -475,6 +1071,67 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     return { type: 'explainFunction' };
   }
   if (
+    text === 'generate tests for this function with muse' ||
+    text === 'generate tests with muse' ||
+    text === 'write tests for this function with muse' ||
+    text === 'create tests for this function with muse' ||
+    text === 'ask muse to generate tests for this function' ||
+    text === 'ask muse to generate tests'
+  ) {
+    return { type: 'generateTestsWithMuse' };
+  }
+  if (
+    text === 'generate tests for this function' ||
+    text === 'generate tests for this' ||
+    text === 'generate tests' ||
+    text === 'generate a test for this function' ||
+    text === 'write tests for this function' ||
+    text === 'create tests for this function' ||
+    text === 'make tests for this function' ||
+    text === 'write a test for this function'
+  ) {
+    return { type: 'generateTests' };
+  }
+  if (
+    text === 'play the structure of this file' ||
+    text === 'play the structure' ||
+    text === 'play file structure' ||
+    text === 'sonify this file' ||
+    text === 'sonify this' ||
+    text === 'sonify file' ||
+    text === 'hear the structure of this file' ||
+    text === 'play the structure of the file'
+  ) {
+    return { type: 'sonifyFile' };
+  }
+  if (
+    text === 'what does this file look like' ||
+    text === 'what does this file look like?' ||
+    text === 'describe this file' ||
+    text === 'describe the structure of this file' ||
+    text === 'describe this file structure' ||
+    text === 'how is this file structured' ||
+    text === 'file structure summary'
+  ) {
+    return { type: 'describeFileStructure' };
+  }
+  if (
+    text === 'next function' ||
+    text === 'next function in the map' ||
+    text === 'go to next function' ||
+    text === 'go to the next function'
+  ) {
+    return { type: 'nextSonifiedFunction' };
+  }
+  if (
+    text === 'previous function' ||
+    text === 'previous function in the map' ||
+    text === 'go to previous function' ||
+    text === 'go to the previous function'
+  ) {
+    return { type: 'prevSonifiedFunction' };
+  }
+  if (
     text === 'where is this used' ||
     text === 'where is this used?' ||
     text === 'find usages' ||
@@ -485,6 +1142,12 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'who calls this'
   ) {
     return { type: 'findUsages' };
+  }
+  // "Where is X handled" is a codebase question, not a usage search —
+  // it must be checked before the usages regex below would read
+  // "login handled" as a symbol name.
+  if (/^where (?:is|are)\s+.+?\s+handled$/.test(text)) {
+    return { type: 'askCodebase', question: text };
   }
   const usagesMatch = text.match(
     /^(?:where is|find usages of|show usages of|who uses|who calls)\s+(.+?)(?:\s+used)?$/,
@@ -497,6 +1160,93 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     if (name) {
       return { type: 'findUsages', name };
     }
+  }
+  // --- Ask the codebase (pair programmer) --------------------------------
+  // These sit before "explain this function" below: "what does this file
+  // do" is a file question, not a function explanation, and "where do we
+  // handle …" must not fall through to the generic symbol handlers.
+  // The whole question is kept so retrieval and Muse both see it.
+  const askMatch = text.match(/^ask (?:the )?codebase\s+(.+)$/);
+  if (askMatch) {
+    const question = askMatch[1].trim();
+    if (question) {
+      return { type: 'askCodebase', question };
+    }
+  }
+  if (
+    /^(?:where do we|how do we)\s+.+/.test(text) ||
+    /^how does\s+.+?\s+work$/.test(text)
+  ) {
+    return { type: 'askCodebase', question: text };
+  }
+  const whatDoesMatch = text.match(/^what does\s+(?!this\b)(.+?)\s+do$/);
+  if (whatDoesMatch) {
+    return { type: 'askCodebase', question: text };
+  }
+  if (
+    text === 'walk me through this repo' ||
+    text === 'walk me through the repo' ||
+    text === 'walk me through this repository' ||
+    text === 'walk me through the repository' ||
+    text === 'explain this repo' ||
+    text === 'explain the repo' ||
+    text === 'explain this repository' ||
+    text === 'give me a tour of the repo' ||
+    text === 'tour of the repo' ||
+    text === 'tour the repo' ||
+    text === 'how is this repo organized' ||
+    text === 'how is this repository organized' ||
+    text === 'what is in this repo' ||
+    text === 'what is in this repository' ||
+    text === 'repo overview' ||
+    text === 'overview of the repo' ||
+    text === 'overview of this repo'
+  ) {
+    return { type: 'walkRepo' };
+  }
+  if (
+    text === 'what does this file do' ||
+    text === 'what does this file contain' ||
+    text === 'explain this file' ||
+    text === 'what is this file for' ||
+    text === 'what is this file' ||
+    text === 'summarize this file' ||
+    text === 'summarise this file' ||
+    text === 'describe this file'
+  ) {
+    return { type: 'describeFile' };
+  }
+  // --- "Go there" follow-up ----------------------------------------------
+  // After an ask-the-codebase answer, "go there" / "yes" jumps to the
+  // offered file and line; "no" / "never mind" drops the offer. This
+  // is the default when nothing else is pending — a pending TDD or
+  // Muse fix claims bare "yes" / "no" first (see the pending
+  // confirmations block above). The handler says so when there is
+  // nothing to go to.
+  if (
+    text === 'go there' ||
+    text === 'take me there' ||
+    text === 'yes go there' ||
+    text === 'yes take me there' ||
+    text === 'yes' ||
+    text === 'yes please' ||
+    text === 'show me' ||
+    text === 'show me the code' ||
+    text === 'take me to it' ||
+    text === 'go to it'
+  ) {
+    return { type: 'goThere' };
+  }
+  if (
+    text === 'no' ||
+    text === 'no thanks' ||
+    text === 'never mind' ||
+    text === 'nevermind' ||
+    text === 'cancel' ||
+    text === "don't go there" ||
+    text === 'do not go there'
+  ) {
+    return { type: 'dismissPending' };
   }
   if (
     text === 'what does this error mean' ||
@@ -511,17 +1261,43 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   ) {
     return { type: 'explainError' };
   }
+  // "What works offline" is a status question, not an explain command:
+  // "explain this offline" is not a phrase — the existing explain
+  // commands already work offline. This one reads the capability
+  // matrix aloud.
+  if (
+    text === 'what works offline' ||
+    text === 'what works offline?' ||
+    text === 'what works without internet' ||
+    text === 'what works without the internet' ||
+    text === 'what works without the internet?' ||
+    text === 'what can i do offline' ||
+    text === 'what can i do offline?' ||
+    text === 'offline status' ||
+    text === 'what works with no internet'
+  ) {
+    return { type: 'offlineStatus' };
+  }
   // --- Hindi commands ------------------------------------------------------
-  // Exact-phrase table first (see HINDI_COMMANDS above). Devanagari
-  // cannot collide with the English patterns below, so this runs first
-  // for clarity, not for disambiguation.
+  // Exact-phrase tables first (see HINDI_COMMANDS / HINGLISH_COMMANDS
+  // above). Devanagari cannot collide with the English patterns below,
+  // and the Roman phrases are checked here too, before the English
+  // sections — so "commit karo fix" is a Hindi commit, not English
+  // "commit …" with message "karo fix", and "type karo hello" (dictate)
+  // is handled by the Hindi dictate regexes, not English "type …".
   if (text in HINDI_COMMANDS) {
     return HINDI_COMMANDS[text];
   }
-  // Parameterized Hindi: "फ़ाइल खोलो auth" / "खोलो auth" (open by name).
+  if (text in HINGLISH_COMMANDS) {
+    return HINGLISH_COMMANDS[text];
+  }
+  // Parameterized Hindi: "फ़ाइल खोलो auth" / "खोलो auth" /
+  // "file kholo auth" / "kholo auth" (open by name).
   const hindiOpenMatch =
     text.match(/^(?:फ़ाइल|फाइल|फ़ाईल)\s+(?:खोलो|खोल)\s+(.+)$/) ||
-    text.match(/^खोलो\s+(.+)$/);
+    text.match(/^खोलो\s+(.+)$/) ||
+    text.match(/^file\s+(?:kholo|khol)\s+(.+)$/) ||
+    text.match(/^(?:kholo|khol)\s+(.+)$/);
   if (hindiOpenMatch) {
     const name = hindiOpenMatch[1].replace(/^["']|["']$/g, '').trim();
     if (name) {
@@ -529,21 +1305,158 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     }
   }
   // Parameterized Hindi: "लाइन ४२ पर जाओ" / "लाइन बयालीस पर जाओ" /
-  // "जाओ लाइन ४२ पर" (go to a line). parseNumber handles Devanagari
-  // digits and Hindi number words.
+  // "जाओ लाइन ४२ पर" / "line 42 par jao" / "line bayalees par jao"
+  // (go to a line). parseNumber handles Devanagari digits, Hindi number
+  // words, and their Roman transliterations.
   const hindiLineMatch =
-    text.match(/^(?:लाइन|पंक्ति)\s+(.+)$/) ||
-    text.match(/^(?:जाओ|जाइए)\s+(?:लाइन|पंक्ति)\s+(.+)$/);
+    text.match(/^(?:लाइन|पंक्ति|line|pankti)\s+(.+)$/) ||
+    text.match(
+      /^(?:जाओ|जाइए|jao|jaaiye|ja)\s+(?:लाइन|पंक्ति|line|pankti)\s+(.+)$/,
+    );
   if (hindiLineMatch) {
     const numberText = hindiLineMatch[1]
-      .replace(/\s*(?:पर\s+जाओ|पर\s+जाइए|पर\s+जाना|जाओ|जाइए|पर)$/, '')
+      .replace(
+        /\s*(?:पर\s+जाओ|पर\s+जाइए|पर\s+जाना|par\s+jao|par\s+jaaiye|par\s+jaana|जाओ|जाइए|jao|jaaiye|पर|par)$/,
+        '',
+      )
       .trim();
     const line = parseNumber(numberText);
     if (line !== undefined) {
       return { type: 'goToLine', line };
     }
   }
-
+  // --- Romanised Hindi commands -------------------------------------------
+  // Same intents, Latin spelling — this is what offline whisper outputs
+  // ("read me file kholo", "line bayaalees par jao"). Exact-phrase
+  // table first, then the parameterized forms.
+  if (text in ROMAN_HINDI_COMMANDS) {
+    return ROMAN_HINDI_COMMANDS[text];
+  }
+  // Parameterized Romanised Hindi, verb-first: "file kholo auth" /
+  // "kholo auth" (open by name). "kolo" is the base model's spelling
+  // of the same word ("Read me file kolo.").
+  const romanOpenMatch =
+    text.match(/^(?:file\s+)?(?:kholo|kolo)\s+(.+)$/) ||
+    text.match(/^khol\s+(.+)$/);
+  if (romanOpenMatch) {
+    const name = romanOpenMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (name) {
+      return { type: 'openFile', name };
+    }
+  }
+  // Parameterized Romanised Hindi, object-first (Hindi word order):
+  // "readme file kholo" / "auth file kholo" (open by name). The
+  // observed whisper output for "रीडमी फ़ाइल खोलो" is exactly this
+  // shape ("read me file kholo", base model: "read me file kolo").
+  const romanOpenObjectMatch = text.match(/^(.+?)\s+(?:file\s+)?(?:kholo|kolo)$/);
+  if (romanOpenObjectMatch) {
+    const name = romanOpenObjectMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (name) {
+      return { type: 'openFile', name };
+    }
+  }
+  // Parameterized Romanised Hindi: "line bayaalees par jao" /
+  // "line 42 par jao" / "jao line 42 par" (go to a line). parseNumber
+  // handles digits and Romanised Hindi number words.
+  const romanLineMatch =
+    text.match(/^(?:line|pankti)\s+(.+)$/) ||
+    text.match(/^(?:jao|jaaiye)\s+(?:line|pankti)\s+(.+)$/);
+  if (romanLineMatch) {
+    const numberText = romanLineMatch[1]
+      .replace(/\s*(?:par\s+jao|par\s+jaaiye|par\s+jana|jao|jaaiye|par)$/, '')
+      .trim();
+    const line = parseNumber(numberText);
+    if (line !== undefined) {
+      return { type: 'goToLine', line };
+    }
+  }
+  // Parameterized Hindi: "जाओ फंक्शन auth पर" / "jao function auth"
+  // (go to a symbol).
+  const hindiSymbolMatch =
+    text.match(/^(?:जाओ|जाइए)\s+(?:फ़ंक्शन|फंक्शन|सिंबल|क्लास)\s+(.+?)(?:\s+पर)?$/) ||
+    text.match(/^(?:jao|jaaiye|ja)\s+(?:function|symbol|class)\s+(.+?)(?:\s+par)?$/);
+  if (hindiSymbolMatch) {
+    const name = hindiSymbolMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (name) {
+      return { type: 'goToSymbol', name };
+    }
+  }
+  // Parameterized Hindi: "कमिट करो fix bug" / "commit karo fix bug"
+  // (git commit with a message).
+  const hindiCommitMatch =
+    text.match(/^(?:कमिट|commit)\s+करो\s+(.+)$/) ||
+    text.match(/^commit\s+karo\s+(.+)$/);
+  if (hindiCommitMatch) {
+    const message = hindiCommitMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (message) {
+      return { type: 'gitCommit', message };
+    }
+  }
+  // Parameterized Hindi: "ब्रांच बदलो main" / "branch badlo main" /
+  // "चेकआउट main" / "checkout karo main" (git checkout).
+  const hindiCheckoutMatch =
+    text.match(/^(?:ब्रांच\s+बदलो|branch\s+badlo)\s+(.+?)(?:\s+(?:ब्रांच|branch))?$/) ||
+    text.match(
+      /^(?:चेकआउट|checkout)(?:\s+(?:करो|karo))?(?:\s+branch)?\s+(.+?)(?:\s+(?:ब्रांच|branch))?$/,
+    );
+  if (hindiCheckoutMatch) {
+    const branch = hindiCheckoutMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (branch) {
+      return { type: 'gitCheckout', branch };
+    }
+  }
+  // Parameterized Hindi: "count की वैल्यू क्या है" / "count ki value
+  // kya hai" (show a variable's value while debugging).
+  const hindiValueMatch = text.match(
+    /^(.+?)\s+(?:की\s+वैल्यू\s+क्या\s+है|ki\s+value\s+kya\s+hai)$/,
+  );
+  if (hindiValueMatch) {
+    const name = hindiValueMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (name) {
+      return { type: 'debugValue', name };
+    }
+  }
+  // Parameterized Hindi: "auth ढूंढो" / "auth dhoondho" (find in the
+  // workspace, like English "find all auth").
+  const hindiFindMatch = text.match(/^(.+?)\s+(?:ढूंढो|खोजो|dhoondho|khojo)$/);
+  if (hindiFindMatch) {
+    const query = hindiFindMatch[1].trim();
+    if (query) {
+      return { type: 'findAll', text: query, scope: 'workspace' };
+    }
+  }
+  // Parameterized Hindi: "अगली पाँच लाइनें चुनो" / "agli 5 lines chuno"
+  // (select the next/previous N lines; "अगली लाइन चुनो" is one line).
+  const hindiSelectMatch = text.match(
+    /^(अगली|agli|पिछली|pichhli)\s+(.+?)\s+(?:लाइनें|लाइन|linein|lines?)\s+(?:चुनो|chuno)$/,
+  );
+  if (hindiSelectMatch) {
+    const count = parseNumber(hindiSelectMatch[2]);
+    if (count !== undefined) {
+      return {
+        type: 'selectLines',
+        direction:
+          hindiSelectMatch[1] === 'अगली' || hindiSelectMatch[1] === 'agli'
+            ? 'next'
+            : 'previous',
+        count,
+      };
+    }
+  }
+  const hindiSelectOneMatch = text.match(
+    /^(अगली|agli|पिछली|pichhli)\s+(?:लाइन|line)\s+(?:चुनो|chuno)$/,
+  );
+  if (hindiSelectOneMatch) {
+    return {
+      type: 'selectLines',
+      direction:
+        hindiSelectOneMatch[1] === 'अगली' ||
+        hindiSelectOneMatch[1] === 'agli'
+          ? 'next'
+          : 'previous',
+      count: 1,
+    };
+  }
   // --- Debugging ---------------------------------------------------------
   // "stop debugging" must be checked before the generic "stop" handling
   // below would swallow it — it does not, but keep the family together.
@@ -750,6 +1663,38 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   ) {
     return { type: 'cancelReplace' };
   }
+  // --- App-builder overwrite confirm -------------------------------------
+  // Deliberately NOT bare "yes" / "no": those would be ambiguous next to
+  // the replace confirm above. The builder asks for "yes, replace it" /
+  // "no, keep it", so only those wordings confirm or cancel it.
+  if (
+    text === 'yes replace it' ||
+    text === 'yes, replace it' ||
+    text === 'replace it' ||
+    text === 'yes replace them' ||
+    text === 'yes, replace them' ||
+    text === 'replace them' ||
+    text === 'do replace it' ||
+    text === 'go ahead and replace it'
+  ) {
+    return { type: 'confirmAppBuild' };
+  }
+  if (
+    text === 'no keep it' ||
+    text === 'no, keep it' ||
+    text === 'keep it' ||
+    text === 'no keep them' ||
+    text === 'no, keep them' ||
+    text === 'keep them' ||
+    text === "don't replace it" ||
+    text === 'do not replace it' ||
+    text === "don't replace them" ||
+    text === 'do not replace them' ||
+    text === 'cancel the build' ||
+    text === 'cancel building'
+  ) {
+    return { type: 'cancelAppBuild' };
+  }
   const findMatch = text.match(
     /^find\s+all\s+(.+?)(?:\s+in\s+(?:the\s+)?workspace|\s+in\s+(?:this\s+)?file)?$/,
   );
@@ -850,6 +1795,55 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     }
   }
 
+  // --- Settings sync (local file) -----------------------------------------
+  // "export my settings" writes macros + voice settings to a versioned
+  // JSON file; "import my settings" reads one back. Both are built-ins,
+  // so a taught phrase can never shadow them (see findMacroCollision).
+  if (
+    text === 'export my settings' ||
+    text === 'export settings' ||
+    text === 'save my settings' ||
+    text === 'save my settings to a file' ||
+    text === 'export my commands and settings'
+  ) {
+    return { type: 'exportSettings' };
+  }
+  if (
+    text === 'import my settings' ||
+    text === 'import settings' ||
+    text === 'load my settings' ||
+    text === 'load my settings from a file' ||
+    text === 'import my commands and settings'
+  ) {
+    return { type: 'importSettings' };
+  }
+
+  // --- App builder ("build me a login page", "build a dashboard") -----
+  // Must run BEFORE code generation: "make a login page" is a page, not
+  // a code snippet. The verb is stripped and the rest must be an exact
+  // template name, so "build the project" still means the build task and
+  // "make a function called login" still reaches the code generator.
+  const appBuildMatch = text.match(
+    /^(?:build|create|make|generate)(?:\s+me)?(?:\s+(?:a|an|the))?\s+(.+)$/,
+  );
+  if (appBuildMatch) {
+    const template = resolveSpokenTemplateName(appBuildMatch[1]);
+    if (template) {
+      return { type: 'buildApp', template };
+    }
+  }
+  if (
+    text === 'what did you just build' ||
+    text === 'what did you build' ||
+    text === 'what did you just make' ||
+    text === 'what did you just create' ||
+    text === 'what did you make' ||
+    text === 'describe what you built' ||
+    text === 'tell me what you built'
+  ) {
+    return { type: 'describeLastBuild' };
+  }
+
   // --- Code generation ("make a function …", "log …", …) ------------------
   // Must run BEFORE the generic dictate branch below, or "dictate …"
   // is not the only risk: a bare code phrase has no dictate prefix, but
@@ -892,7 +1886,12 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   }
 
   // --- Dictation ("dictate …" / "type …" / "insert …") ------------------
-  const dictateMatch = text.match(/^(?:dictate|type|insert)\s+(.+)$/);
+  // Hindi/Roman prefixes first: "type karo hello" must dictate "hello",
+  // not fall into English "type …" and dictate "karo hello".
+  const dictateMatch =
+    text.match(
+      /^(?:लिखो|टाइप\s+करो|बोलकर\s+लिखो|बोलो|likho|type\s+karo|bolkar\s+likho|bolo)\s+(.+)$/,
+    ) || text.match(/^(?:dictate|type|insert)\s+(.+)$/);
   if (dictateMatch) {
     return { type: 'dictate', text: dictateMatch[1].trim() };
   }
@@ -994,6 +1993,35 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'braille copy'
   ) {
     return { type: 'readForBraille' };
+  }
+  if (
+    text === 'show braille' ||
+    text === 'show braille display' ||
+    text === 'braille display' ||
+    text === 'show the braille display'
+  ) {
+    return { type: 'showBraille' };
+  }
+  if (
+    text === 'pan braille forward' ||
+    text === 'braille forward' ||
+    text === 'braille pan forward'
+  ) {
+    return { type: 'braillePanForward' };
+  }
+  if (
+    text === 'pan braille back' ||
+    text === 'braille back' ||
+    text === 'braille pan back'
+  ) {
+    return { type: 'braillePanBack' };
+  }
+  const routeMatch = text.match(/^route to (?:braille )?cell (.+)$/);
+  if (routeMatch) {
+    const cell = parseNumber(routeMatch[1].trim());
+    if (cell !== undefined && cell >= 1) {
+      return { type: 'brailleRouteToCell', cell };
+    }
   }
 
   // --- Open a file ------------------------------------------------------
@@ -1123,6 +2151,121 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   ) {
     return { type: 'readTestResults' };
   }
+  // --- Spoken TDD loop ------------------------------------------------
+  // "test this function" generates the test, runs it, and arms the loop;
+  // "fix this failure" reads the failure and proposes a fix, applied
+  // only after two yeses. Bare "yes" / "no" answer the pending fix and
+  // safely say so when nothing is waiting.
+  if (
+    text === 'test this function' ||
+    text === 'test this function and fix it' ||
+    text === 'test this'
+  ) {
+    return { type: 'tddTestFunction' };
+  }
+  if (
+    text === 'run the tests and fix what fails' ||
+    text === 'run tests and fix what fails' ||
+    text === 'run the tests and fix them' ||
+    text === 'test and fix' ||
+    text === 'run tests and fix failures'
+  ) {
+    return { type: 'tddRunAndFix' };
+  }
+  if (
+    text === 'fix this failure' ||
+    text === 'fix the failure' ||
+    text === 'fix this test failure' ||
+    text === 'fix it' ||
+    text === 'fix the failing test'
+  ) {
+    return { type: 'tddFixFailure' };
+  }
+  if (
+    text === 'yes' ||
+    text === 'yes apply it' ||
+    text === 'yes fix it' ||
+    text === 'yes do it' ||
+    text === 'apply the fix' ||
+    text === 'yes apply the fix' ||
+    text === 'go ahead'
+  ) {
+    return { type: 'tddConfirmFix' };
+  }
+  if (
+    text === 'no' ||
+    text === 'no do not fix it' ||
+    text === "don't fix it" ||
+    text === 'do not fix it' ||
+    text === 'cancel the fix' ||
+    text === 'cancel fix' ||
+    text === 'never mind'
+  ) {
+    return { type: 'tddCancelFix' };
+  }
+
+  // --- Web preview reader -------------------------------------------------
+  // "read this page" reads the URL from the blindCoders.previewUrl
+  // setting; "read this page <url>" / "preview <url>" reads that URL.
+  // The page is fetched and its HTML parsed — no browser involved, so
+  // JavaScript-rendered pages come back (nearly) empty.
+  if (
+    text === 'read this page' ||
+    text === 'read the page' ||
+    text === 'preview this page' ||
+    text === 'preview the page' ||
+    text === 'read this preview' ||
+    text === "what's on this page" ||
+    text === 'what is on this page'
+  ) {
+    return { type: 'readPage' };
+  }
+  if (
+    text.startsWith('read this page ') ||
+    text.startsWith('read the page ') ||
+    text.startsWith('preview this page ') ||
+    text.startsWith('preview the page ') ||
+    text.startsWith('preview page ') ||
+    text.startsWith('preview ')
+  ) {
+    return { type: 'readPage', url: extractSpokenUrl(text) };
+  }
+  if (
+    text === 'read the headings' ||
+    text === 'read headings' ||
+    text === 'list headings' ||
+    text === 'what headings are there' ||
+    text === 'show headings'
+  ) {
+    return { type: 'readPageHeadings' };
+  }
+  if (
+    text === 'what buttons are there' ||
+    text === 'read the buttons' ||
+    text === 'list buttons' ||
+    text === 'what buttons' ||
+    text === 'show buttons'
+  ) {
+    return { type: 'readPageButtons' };
+  }
+  if (
+    text === 'read the links' ||
+    text === 'read links' ||
+    text === 'list links' ||
+    text === 'what links are there' ||
+    text === 'show links'
+  ) {
+    return { type: 'readPageLinks' };
+  }
+  if (
+    text === 'which images are missing alt text' ||
+    text === 'which images have no alt text' ||
+    text === 'what images are missing alt text' ||
+    text === 'images missing alt text' ||
+    text === 'read images missing alt text'
+  ) {
+    return { type: 'readPageMissingAlt' };
+  }
   if (
     text === 'run tests' ||
     text === 'run the tests' ||
@@ -1208,6 +2351,125 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     }
   }
 
+  // --- Voice GitHub: pull requests --------------------------------------
+  // "create a pull request" drafts from the branch's commits and asks
+  // for confirmation before anything is created on GitHub. "review the
+  // pull request" starts a hunk-by-hunk PR review (the same next /
+  // previous / approve / undo phrases as local diff review then apply
+  // to the PR). Conflict choices are ours / theirs / both, per block
+  // or for a whole file.
+  if (
+    text === 'create a pull request' ||
+    text === 'create pull request' ||
+    text === 'open a pull request' ||
+    text === 'open pull request' ||
+    text === 'make a pull request'
+  ) {
+    return { type: 'createPullRequest' };
+  }
+  const prTitleMatch = text.match(
+    /^(?:title (?:it|the pull request|this pull request)|set (?:the )?pull request title(?: to)?) (.+)$/,
+  );
+  if (prTitleMatch) {
+    const title = prTitleMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (title) {
+      return { type: 'setPrTitle', title };
+    }
+  }
+  const prDescMatch = text.match(
+    /^(?:describe (?:it|the pull request|this pull request)(?: as)?|(?:the )?pull request description is|set (?:the )?pull request description(?: to)?) (.+)$/,
+  );
+  if (prDescMatch) {
+    const description = prDescMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (description) {
+      return { type: 'setPrDescription', description };
+    }
+  }
+  if (
+    text === 'confirm pull request' ||
+    text === 'confirm the pull request' ||
+    text === 'yes create the pull request' ||
+    text === 'yes create it' ||
+    text === 'create it'
+  ) {
+    return { type: 'confirmPullRequest' };
+  }
+  if (
+    text === 'cancel the pull request' ||
+    text === 'cancel pull request' ||
+    text === 'never mind the pull request' ||
+    text === 'discard the pull request'
+  ) {
+    return { type: 'cancelPullRequest' };
+  }
+  if (
+    text === 'review the pull request' ||
+    text === 'review this pull request' ||
+    text === 'review pull request' ||
+    text === 'review the pr' ||
+    text === 'review this pr'
+  ) {
+    return { type: 'reviewPullRequest' };
+  }
+  const reviewPrMatch = text.match(
+    /^review (?:the |this )?pull request(?: number)? (.+)$/,
+  );
+  if (reviewPrMatch) {
+    const number = parseNumber(reviewPrMatch[1].trim());
+    if (number !== undefined) {
+      return { type: 'reviewPullRequest', number };
+    }
+  }
+  const resolveMatch = text.match(
+    /^resolve (?:the )?conflicts?(?: in ([a-z0-9._\-/]+))?(?:,? (?:keep|use) (ours|theirs|both))?$/,
+  );
+  if (resolveMatch) {
+    return {
+      type: 'resolveConflict',
+      ...(resolveMatch[2]
+        ? { choice: resolveMatch[2] as 'ours' | 'theirs' | 'both' }
+        : {}),
+      ...(resolveMatch[1] ? { file: resolveMatch[1] } : {}),
+    };
+  }
+  if (
+    text === 'fix the conflict' ||
+    text === 'fix the merge conflict' ||
+    text === 'resolve the merge conflict'
+  ) {
+    return { type: 'resolveConflict' };
+  }
+  const choiceMatch = text.match(/^(?:keep|use) (ours|theirs|both)$/);
+  if (choiceMatch) {
+    return {
+      type: 'resolveConflictChoice',
+      choice: choiceMatch[1] as 'ours' | 'theirs' | 'both',
+    };
+  }
+  if (
+    text === 'merge the pull request' ||
+    text === 'merge this pull request' ||
+    text === 'merge pull request' ||
+    text === 'merge the pr'
+  ) {
+    return { type: 'mergePullRequest' };
+  }
+  if (
+    text === 'set github token' ||
+    text === 'set my github token' ||
+    text === 'set the github token' ||
+    text === 'save github token'
+  ) {
+    return { type: 'setGitHubToken' };
+  }
+  if (
+    text === 'clear github token' ||
+    text === 'remove github token' ||
+    text === 'delete github token'
+  ) {
+    return { type: 'clearGitHubToken' };
+  }
+
   // --- Diff review -------------------------------------------------------
   // "what changed" stays gitStatus (a file list); these are the hunk-by-
   // hunk review walkthrough.
@@ -1248,6 +2510,8 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'approve this change' ||
     text === 'approve change' ||
     text === 'approve this' ||
+    text === 'approve this hunk' ||
+    text === 'approve hunk' ||
     text === 'keep this change' ||
     text === 'keep change' ||
     text === 'approve'
@@ -1258,9 +2522,12 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'undo this change' ||
     text === 'undo change' ||
     text === 'undo this' ||
+    text === 'undo this hunk' ||
+    text === 'undo hunk' ||
     text === 'revert this change' ||
     text === 'revert change' ||
-    text === 'revert this'
+    text === 'revert this' ||
+    text === 'revert this hunk'
   ) {
     return { type: 'undoDiffHunk' };
   }
