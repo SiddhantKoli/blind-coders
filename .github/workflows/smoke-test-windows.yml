@@ -1,0 +1,139 @@
+name: Smoke test - Windows installer
+
+# Downloads the latest successful "Build - Windows installer" artifact,
+# installs the MSI silently, launches the editor, and verifies the bundled
+# blind-coders extension is present. See docs/PLAN.md ("Windows smoke test").
+#
+# NOTE: workflow files cannot be pushed via the GitHub API (GitHub Apps get
+# 403 on .github/workflows), so this file must reach master via the web UI
+# (browser upload). It can only be proven by a real Actions run after that.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: smoke-test-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  smoke-test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Find latest successful Windows build
+        id: find-run
+        run: |
+          $runs = gh run list --workflow build-windows.yml --branch master `
+            --status success --limit 1 --json databaseId | ConvertFrom-Json
+          if (-not $runs -or $runs.Count -eq 0) {
+            Write-Error "SMOKE TEST FAILED: no successful run of 'Build - Windows installer' (build-windows.yml) on master found. Run that workflow first."
+            exit 1
+          }
+          $runId = $runs[0].databaseId
+          Write-Host "Latest successful Windows build run: $runId"
+          "run-id=$runId" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Download Windows installer artifact
+        env:
+          RUN_ID: ${{ steps.find-run.outputs.run-id }}
+        run: |
+          gh run download "$env:RUN_ID" `
+            --name blindcoders-windows-x64 --dir artifacts
+          Get-ChildItem -Recurse artifacts | Select-Object FullName, Length
+
+      - name: Verify installer assets
+        id: assets
+        run: |
+          $patterns = @(
+            'BlindCodersSetup-x64-*.exe',
+            'BlindCodersUserSetup-x64-*.exe',
+            'BlindCoders-x64-*.msi',
+            'BlindCoders-x64-updates-disabled-*.msi',
+            'BlindCoders-win32-x64-*.zip',
+            'blindcoders-cli-win32-x64-*.tar.gz'
+          )
+          foreach ($pattern in $patterns) {
+            $hits = Get-ChildItem -Recurse -Filter $pattern artifacts
+            if ($hits.Count -eq 0) {
+              Write-Error "SMOKE TEST FAILED: expected asset '$pattern' missing from blindcoders-windows-x64 artifact."
+              exit 1
+            }
+            if ($hits.Count -gt 1) {
+              Write-Error "SMOKE TEST FAILED: multiple files match '$pattern': $($hits.FullName -join ', ')."
+              exit 1
+            }
+            Write-Host "Found: $($hits[0].FullName)"
+          }
+          $msi = (Get-ChildItem -Recurse -Filter 'BlindCoders-x64-*.msi' artifacts)[0].FullName
+          "msi=$msi" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Install the MSI silently
+        env:
+          MSI_PATH: ${{ steps.assets.outputs.msi }}
+        run: |
+          $msi = $env:MSI_PATH
+          Write-Host "Installing: $msi"
+          $proc = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart /L*v install.log" -Wait -PassThru
+          if ($proc.ExitCode -eq 0) {
+            Write-Host 'MSI installed successfully.'
+          } elseif ($proc.ExitCode -eq 3010) {
+            Write-Host 'MSI installed successfully; reboot requested (3010), continuing without reboot.'
+          } else {
+            Write-Error "SMOKE TEST FAILED: msiexec exited with code $($proc.ExitCode). See install.log."
+            if (Test-Path install.log) { Get-Content install.log -Tail 100 }
+            exit 1
+          }
+
+      - name: Verify installed editor and bundled extension
+        id: verify
+        run: |
+          $installDir = Join-Path ${env:ProgramFiles} 'Blind Coders'
+          $exe = Join-Path $installDir 'BlindCoders.exe'
+          if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
+            Write-Error "SMOKE TEST FAILED: installed editor not found at $exe."
+            exit 1
+          }
+          Write-Host "Installed editor found: $exe"
+
+          $extensionDir = Join-Path $installDir 'resources\app\extensions\blind-coders'
+          foreach ($file in @('package.json', 'out\extension.js')) {
+            $path = Join-Path $extensionDir $file
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+              Write-Error "SMOKE TEST FAILED: bundled blind-coders extension file missing: $path."
+              exit 1
+            }
+            Write-Host "Extension file present: $path"
+          }
+          "exe=$exe" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Launch editor and check it stays alive
+        env:
+          EXE_PATH: ${{ steps.verify.outputs.exe }}
+        run: |
+          $exe = $env:EXE_PATH
+          Write-Host "Launching: $exe"
+          $proc = Start-Process -FilePath $exe -ArgumentList '--no-sandbox' -PassThru
+          try {
+            Start-Sleep -Seconds 30
+            $running = Get-Process -Id $proc.Id -ErrorAction SilentlyContinue
+            if (-not $running) {
+              Write-Error "SMOKE TEST FAILED: BlindCoders.exe (PID $($proc.Id)) exited within 30s of launch."
+              exit 1
+            }
+            Write-Host "Smoke test passed: BlindCoders.exe still running after 30s (PID $($proc.Id))."
+          } finally {
+            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+          }
