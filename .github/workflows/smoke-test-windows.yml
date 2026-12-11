@@ -57,27 +57,32 @@ jobs:
       - name: Verify installer assets
         id: assets
         run: |
-          $patterns = @(
-            'BlindCodersSetup-x64-*.exe',
-            'BlindCodersUserSetup-x64-*.exe',
-            'BlindCoders-x64-[0-9]*.msi',
-            'BlindCoders-x64-updates-disabled-*.msi',
-            'BlindCoders-win32-x64-*.zip',
-            'blindcoders-cli-win32-x64-*.tar.gz'
+          # NOTE: Get-ChildItem -Filter only supports * and ? wildcards (no
+          # [0-9] character classes), so the regular MSI is matched by
+          # excluding the updates-disabled one by name.
+          $assets = @(
+            @{ Pattern = 'BlindCodersSetup-x64-*.exe'; Exclude = $null },
+            @{ Pattern = 'BlindCodersUserSetup-x64-*.exe'; Exclude = $null },
+            @{ Pattern = 'BlindCoders-x64-*.msi'; Exclude = '*updates-disabled*' },
+            @{ Pattern = 'BlindCoders-x64-updates-disabled-*.msi'; Exclude = $null },
+            @{ Pattern = 'BlindCoders-win32-x64-*.zip'; Exclude = $null },
+            @{ Pattern = 'blindcoders-cli-win32-x64-*.tar.gz'; Exclude = $null }
           )
-          foreach ($pattern in $patterns) {
-            $hits = Get-ChildItem -Recurse -Filter $pattern artifacts
+          $msi = $null
+          foreach ($asset in $assets) {
+            $hits = @(Get-ChildItem -Recurse -Filter $asset.Pattern artifacts |
+              Where-Object { -not $asset.Exclude -or $_.Name -notlike $asset.Exclude })
             if ($hits.Count -eq 0) {
-              Write-Error "SMOKE TEST FAILED: expected asset '$pattern' missing from blindcoders-windows-x64 artifact."
+              Write-Error "SMOKE TEST FAILED: expected asset '$($asset.Pattern)' missing from blindcoders-windows-x64 artifact."
               exit 1
             }
             if ($hits.Count -gt 1) {
-              Write-Error "SMOKE TEST FAILED: multiple files match '$pattern': $($hits.FullName -join ', ')."
+              Write-Error "SMOKE TEST FAILED: multiple files match '$($asset.Pattern)': $($hits.FullName -join ', ')."
               exit 1
             }
             Write-Host "Found: $($hits[0].FullName)"
+            if ($asset.Pattern -eq 'BlindCoders-x64-*.msi') { $msi = $hits[0].FullName }
           }
-          $msi = (Get-ChildItem -Recurse -Filter 'BlindCoders-x64-[0-9]*.msi' artifacts)[0].FullName
           "msi=$msi" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       - name: Install the MSI silently
