@@ -105,10 +105,33 @@ jobs:
       - name: Verify installed editor and bundled extension
         id: verify
         run: |
-          $installDir = Join-Path ${env:ProgramFiles} 'Blind Coders'
-          $exe = Join-Path $installDir 'BlindCoders.exe'
-          if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
-            Write-Error "SMOKE TEST FAILED: installed editor not found at $exe."
+          # Do not hardcode the install path: the MSI folder comes from the
+          # product name ("Blind Coders") and the exe name from the build,
+          # so search the candidate install directories for the editor exe.
+          $candidates = @(
+            (Join-Path $env:ProgramFiles 'Blind Coders'),
+            (Join-Path $env:ProgramFiles 'BlindCoders'),
+            (Join-Path ${env:ProgramFiles(x86)} 'Blind Coders'),
+            (Join-Path ${env:ProgramFiles(x86)} 'BlindCoders'),
+            (Join-Path $env:LOCALAPPDATA 'Programs\Blind Coders'),
+            (Join-Path $env:LOCALAPPDATA 'Programs\BlindCoders')
+          )
+          $exe = $null
+          $installDir = $null
+          foreach ($dir in $candidates) {
+            if (Test-Path -LiteralPath $dir) {
+              $found = Get-ChildItem -LiteralPath $dir -Filter '*.exe' -File |
+                Where-Object { $_.Name -like 'Blind*' -and $_.Name -notlike '*Setup*' -and $_.Name -notlike 'unins*' } |
+                Select-Object -First 1
+              if ($found) { $exe = $found.FullName; $installDir = $dir; break }
+              Write-Host "Install dir exists but no editor exe in it: $dir"
+              Get-ChildItem -LiteralPath $dir | Select-Object -ExpandProperty Name
+            }
+          }
+          if (-not $exe) {
+            Write-Host "Program Files contents:"
+            Get-ChildItem $env:ProgramFiles | Select-Object -ExpandProperty Name
+            Write-Error "SMOKE TEST FAILED: installed editor exe not found in any candidate install directory."
             exit 1
           }
           Write-Host "Installed editor found: $exe"
