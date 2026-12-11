@@ -28,6 +28,14 @@
 
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
+import type { BrailleGrade } from './brailleCells';
+import {
+  BrailleSession,
+  ScreenReaderBrailleDisplay,
+  clampBrailleWidth,
+  describeBrailleTransport,
+  type BrailleDisplay,
+} from './brailleDisplay';
 
 /** One numbered line of source, for the formatter. */
 export interface BrailleLine {
@@ -92,4 +100,171 @@ export async function readForBraille(speak: SpeakFn): Promise<void> {
   await speak(
     `Braille copy ready: ${count} ${count === 1 ? 'line' : 'lines'} from ${name} in a new document. Your screen reader can send it to your braille display.`,
   );
+}
+
+// ---------------------------------------------------------------------------
+// Live braille view: the current line (or selection) as braille cells,
+// panned one display-width at a time, with routing back to the source.
+// ---------------------------------------------------------------------------
+
+/** Settings for the live braille view. */
+export interface BrailleViewSettings {
+  width: number;
+  grade: BrailleGrade;
+}
+
+/** Read the live-view settings, with safe defaults. */
+export function brailleViewSettings(): BrailleViewSettings {
+  const config = vscode.workspace.getConfiguration('blindCoders');
+  const width = clampBrailleWidth(
+    config.get<number>('brailleDisplayWidth', 40),
+  );
+  const grade = config.get<string>('brailleGrade', 'computer');
+  return { width, grade: grade === 'grade1' ? 'grade1' : 'computer' };
+}
+
+/** Live-view state: the session, its document, and its source. */
+let liveSession: BrailleSession | undefined;
+let liveDisplay: BrailleDisplay | undefined;
+let liveDoc: vscode.TextDocument | undefined;
+let liveSource:
+  | { uri: vscode.Uri; startLine: number; fileName: string }
+  | undefined;
+
+/**
+  * Render the live braille document: a header line, the visible braille
+  * cells, and a status line. Always exactly three lines, so panning can
+  * replace the whole document in place.
+  */
+async function renderLiveBraille(cells: string): Promise<void> {
+  if (!liveSession || !liveSource) {
+    return;
+  }
+  const lines = [
+    `${liveSource.fileName} — braille view`,
+    cells,
+    `${liveSession.statusText()} · ${describeBrailleTransport(process.platform)}`,
+  ];
+  const content = lines.join('\n');
+  if (liveDoc) {
+    const edit = new vscode.WorkspaceEdit();
+    const lastLine = liveDoc.lineAt(liveDoc.lineCount - 1);
+    edit.set(liveDoc.uri, [
+      new vscode.TextEdit(
+        new vscode.Range(new vscode.Position(0, 0), lastLine.range.end),
+        content,
+      ),
+    ]);
+    const applied = await vscode.workspace.applyEdit(edit);
+    if (applied) {
+      return;
+    }
+    liveDoc = undefined;
+  }
+  liveDoc = await vscode.workspace.openTextDocument({
+    content,
+    language: 'plaintext',
+  });
+  await vscode.window.showTextDocument(liveDoc);
+}
+
+/**
+  * "Show braille": render the selection (or the current line) as
+  * braille cells in a live document, one display-width at a time.
+  * The document is the screen-reader path: NVDA, JAWS or Narrator
+  * reads it and drives the display. Pan with `panBraille`, route the
+  * cursor to a cell with `routeBrailleCursorToCell`.
+  */
+export async function showBraille(speak: SpeakFn): Promise<void> {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor) {
+    await speak('No file is open.');
+    return;
+  }
+  const doc = editor.document;
+  const name = doc.fileName.split(/[\\/]/).pop() ?? doc.fileName;
+  const selection = editor.selection;
+  const startLine = selection.isEmpty
+    ? selection.active.line
+    : selection.start.line;
+  const endLine = selection.isEmpty
+    ? selection.active.line
+    : selection.end.line;
+  const lines: string[] = [];
+  for (let i = startLine; i <= endLine; i++) {
+    lines.push(doc.lineAt(i).text.replace(/\t/g, '  '));
+  }
+  const settings = brailleViewSettings();
+  const session = new BrailleSession(settings.width);
+  session.setText(lines, settings.grade);
+  liveSession = session;
+  liveSource = { uri: doc.uri, startLine, fileName: name };
+  liveDoc = undefined;
+  liveDisplay = new ScreenReaderBrailleDisplay(
+    async (cells) => {
+      await renderLiveBraille(cells);
+    },
+  );
+  await liveDisplay.connect();
+  await liveDisplay.write(session.windowCells(), 0);
+  const gradeName =
+    settings.grade === 'grade1' ? 'grade 1 braille' : 'computer braille';
+  await speak(
+    `Braille view ready: ${session.totalCells} cells from ${name}, ${gradeName}. Your screen reader sends this to your braille display. Say "pan braille forward" to move along the line.`,
+  );
+}
+
+/** Pan the live braille view one display-width forward or back. */
+export async function panBraille(
+  direction: 'forward' | 'back',
+  speak: SpeakFn,
+): Promise<void> {
+  if (!liveSession || !liveDisplay) {
+    await speak('No braille view open. Say "show braille" first.');
+    return;
+  }
+  const moved =
+    direction === 'forward'
+      ? liveSession.panForward()
+      : liveSession.panBack();
+  if (!moved) {
+    await speak(
+      direction === 'forward'
+        ? 'Already at the end of the braille text.'
+        : 'Already at the start of the braille text.',
+    );
+    return;
+  }
+  await liveDisplay.write(liveSession.windowCells(), 0);
+  await speak(`Braille: ${liveSession.statusText()}.`);
+}
+
+/**
+  * Route the editor cursor to a braille cell: `cellNumber` is 1-based
+  * within the visible window, the way cells are counted on the
+  * display. The cursor lands on the source character that cell came
+  * from, and the source file is shown again.
+  */
+export async function routeBrailleCursorToCell(
+  cellNumber: number,
+  speak: SpeakFn,
+): Promise<void> {
+  if (!liveSession || !liveSource) {
+    await speak('No braille view open. Say "show braille" first.');
+    return;
+  }
+  const globalCell = liveSession.windowStart + cellNumber - 1;
+  const pos = liveSession.routeToCell(globalCell);
+  if (!pos) {
+    await speak(
+      `Cell ${cellNumber} is past the end of the braille text.`,
+    );
+    return;
+  }
+  const line = liveSource.startLine + pos.line;
+  const sourceDoc = await vscode.workspace.openTextDocument(liveSource.uri);
+  const sourceEditor = await vscode.window.showTextDocument(sourceDoc);
+  const at = new vscode.Position(line, pos.character);
+  sourceEditor.selection = new vscode.Selection(at, at);
+  await speak(`Cursor at line ${line + 1}, column ${pos.character + 1}.`);
 }
