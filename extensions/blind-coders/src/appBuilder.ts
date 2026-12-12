@@ -30,8 +30,8 @@ import {
   parseMuseScaffold,
 } from './appTemplates';
 import type { AppTemplate, AppTemplateId, ScaffoldFile } from './appTemplates';
-import { requestMuseAppBuild } from './museExplain';
-import { MUSE_API_KEY_SECRET } from './understand';
+import { aiProviderLabel, requestMuseAppBuild } from './museExplain';
+import { resolveAiSettings } from './aiProvider';
 
 /** A scaffold held back because its files already exist. */
 interface PendingAppBuild {
@@ -146,45 +146,39 @@ async function holdForOverwrite(
 }
 
 /**
-  * Ask Muse to build this template when a key is saved. Returns the
-  * validated Muse files, or the deterministic template files (with
-  * `enhanced: false`) when there is no key, Muse fails, or its answer
-  * does not validate — the caller always has something to write.
+  * Ask the AI provider to build this template when a key is saved.
+  * Returns the validated AI files, or the deterministic template files
+  * (with `enhanced: false`) when there is no key, the provider fails,
+  * or its answer does not validate — the caller always has something
+  * to write. `helpFrom` names the provider for the spoken intro.
   */
-async function maybeEnhanceWithMuse(
+async function maybeEnhanceWithAi(
   template: AppTemplate,
   speak: SpeakFn,
   secrets: vscode.SecretStorage | undefined,
-): Promise<{ files: ScaffoldFile[]; enhanced: boolean }> {
-  let apiKey: string | undefined;
-  try {
-    apiKey = (await secrets?.get(MUSE_API_KEY_SECRET))?.trim();
-  } catch {
-    await speak('Could not read the Muse API key from secure storage. Using the built-in template.');
-    return { files: template.files, enhanced: false };
-  }
-  if (!apiKey) {
-    return { files: template.files, enhanced: false };
-  }
-  const config = vscode.workspace.getConfiguration('blindCoders');
-  const answer = await requestMuseAppBuild(
-    {
-      apiKey,
-      model: config.get<string>('museModel'),
-      baseUrl: config.get<string>('museBaseUrl'),
-    },
-    template,
+): Promise<{ files: ScaffoldFile[]; enhanced: boolean; helpFrom?: string }> {
+  const resolution = await resolveAiSettings(
+    secrets,
+    vscode.workspace.getConfiguration('blindCoders'),
   );
+  if ('problem' in resolution) {
+    if (resolution.problem === 'unreadable') {
+      await speak('Could not read the AI API key from secure storage. Using the built-in template.');
+    }
+    return { files: template.files, enhanced: false };
+  }
+  const label = aiProviderLabel(resolution.settings);
+  const answer = await requestMuseAppBuild(resolution.settings, template);
   if (!answer) {
-    await speak('Muse could not build this right now, so I used the built-in template.');
+    await speak(`${label} could not build this right now, so I used the built-in template.`);
     return { files: template.files, enhanced: false };
   }
   const parsed = parseMuseScaffold(answer, template);
   if (!parsed) {
-    await speak('Muse sent back something I could not use, so I used the built-in template.');
+    await speak(`${label} sent back something I could not use, so I used the built-in template.`);
     return { files: template.files, enhanced: false };
   }
-  return { files: parsed, enhanced: true };
+  return { files: parsed, enhanced: true, helpFrom: label };
 }
 
 /**
@@ -212,8 +206,8 @@ export async function buildApp(
     await holdForOverwrite(template, template.files, root, existing, speak);
     return;
   }
-  const { files, enhanced } = await maybeEnhanceWithMuse(template, speak, secrets);
-  // Overwrite protection, second check: the Muse call above can take
+  const { files, enhanced, helpFrom } = await maybeEnhanceWithAi(template, speak, secrets);
+  // Overwrite protection, second check: the AI call above can take
   // seconds — a file created meanwhile must not be clobbered silently.
   const appeared = await existingTargets(root, files);
   if (appeared.length > 0) {
@@ -225,7 +219,7 @@ export async function buildApp(
     files,
     root,
     speak,
-    enhanced ? 'Built with a little help from Muse. ' : '',
+    enhanced ? `Built with a little help from ${helpFrom}. ` : '',
   );
 }
 

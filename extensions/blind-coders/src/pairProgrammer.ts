@@ -22,7 +22,8 @@
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
 import { requestMuseExplanation } from './museExplain';
-import { MUSE_API_KEY_SECRET } from './understand';
+import { aiUnavailableMessage, resolveAiSettings } from './aiProvider';
+import type { AiProblem } from './aiProvider';
 import { clearPendingConfirm, setPendingConfirm } from './pendingConfirm';
 import {
   buildWorkspaceIndex,
@@ -137,16 +138,22 @@ function hitExcerpt(files: CodebaseFile[], hit: RankedHit): string {
   return `${hit.entry.path}, line ${hit.entry.line}:\n${excerpt}`;
 }
 
-async function readMuseKey(
-  secrets: vscode.SecretStorage | undefined,
+/**
+ * Why the deterministic local answer was used, for the spoken suffix.
+ * An unreadable keyring is also spoken on its own first, as before.
+ */
+async function localAnswerSuffix(
+  problem: AiProblem,
   speak: SpeakFn,
-): Promise<string | undefined> {
-  try {
-    return (await secrets?.get(MUSE_API_KEY_SECRET))?.trim() || undefined;
-  } catch {
-    await speak('Could not read the Muse API key from secure storage.');
-    return undefined;
+): Promise<string> {
+  if (problem === 'unreadable') {
+    await speak(aiUnavailableMessage('unreadable'));
+    return 'because the AI API key could not be read from secure storage.';
   }
+  if (problem === 'off') {
+    return 'because AI explanations are turned off in settings.';
+  }
+  return 'because no AI key is set.';
 }
 
 /** Offer the top hit as the "go there" target, if there is one. */
@@ -201,11 +208,15 @@ export async function askCodebase(
     return;
   }
   offerTarget(hits[0], vscode.workspace.workspaceFolders);
-  const apiKey = await readMuseKey(secrets, speak);
-  if (!apiKey) {
+  const resolution = await resolveAiSettings(
+    secrets,
+    vscode.workspace.getConfiguration('blindCoders'),
+  );
+  if ('problem' in resolution) {
+    const why = await localAnswerSuffix(resolution.problem, speak);
     await speak(
       `${formatRetrievalAnswer(trimmed, hits)} ` +
-        `This answer is from the code on your machine — no AI was used, because no Muse API key is set.`,
+        `This answer is from the code on your machine — no AI was used, ${why}`,
     );
     return;
   }
@@ -214,17 +225,15 @@ export async function askCodebase(
     .filter(Boolean)
     .join('\n\n')
     .slice(0, CONTEXT_CHAR_LIMIT);
-  const config = vscode.workspace.getConfiguration('blindCoders');
   let answer: string;
   try {
-    answer = await requestMuseExplanation({
-      apiKey,
-      model: config.get<string>('museModel'),
-      baseUrl: config.get<string>('museBaseUrl'),
-    }, { code: context, question: trimmed });
+    answer = await requestMuseExplanation(
+      resolution.settings,
+      { code: context, question: trimmed },
+    );
   } catch {
     await speak(
-      `${formatRetrievalAnswer(trimmed, hits)} Muse could not answer just now, so that is from the code on your machine.`,
+      `${formatRetrievalAnswer(trimmed, hits)} The AI could not answer just now, so that is from the code on your machine.`,
     );
     return;
   }
@@ -274,11 +283,15 @@ export async function describeFile(
     );
     return;
   }
-  const apiKey = await readMuseKey(secrets, speak);
-  if (!apiKey) {
+  const resolution = await resolveAiSettings(
+    secrets,
+    vscode.workspace.getConfiguration('blindCoders'),
+  );
+  if ('problem' in resolution) {
+    const why = await localAnswerSuffix(resolution.problem, speak);
     await speak(
       `${formatFileDescription(fileEntry, symbols)} ` +
-        `This answer is from the code on your machine — no AI was used, because no Muse API key is set.`,
+        `This answer is from the code on your machine — no AI was used, ${why}`,
     );
     return;
   }
@@ -290,20 +303,15 @@ export async function describeFile(
     lines.push(text);
     chars += text.length + 1;
   }
-  const config = vscode.workspace.getConfiguration('blindCoders');
   try {
-    const answer = await requestMuseExplanation({
-      apiKey,
-      model: config.get<string>('museModel'),
-      baseUrl: config.get<string>('museBaseUrl'),
-    }, {
+    const answer = await requestMuseExplanation(resolution.settings, {
       code: lines.join('\n'),
       question: `What does the file ${baseName(editor.document.fileName)} do?`,
     });
     await speak(answer);
   } catch {
     await speak(
-      `${formatFileDescription(fileEntry, symbols)} Muse could not answer just now, so that is from the code on your machine.`,
+      `${formatFileDescription(fileEntry, symbols)} The AI could not answer just now, so that is from the code on your machine.`,
     );
   }
 }

@@ -22,14 +22,15 @@
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
 import { detectLanguage } from './codegen';
-import { MUSE_KEY_NEEDED, requestMuseTests } from './museExplain';
+import { aiProviderLabel, requestMuseTests } from './museExplain';
+import { aiUnavailableMessage, resolveAiSettings } from './aiProvider';
 import {
   enclosingClassName,
   generateTests,
   parseFunctionSignature,
   testFileNameFor,
 } from './testgen';
-import { MUSE_API_KEY_SECRET, documentSymbols, enclosingSymbol } from './understand';
+import { documentSymbols, enclosingSymbol } from './understand';
 
 function baseName(fsPath: string): string {
   return fsPath.split(/[\\/]/).pop() ?? fsPath;
@@ -134,30 +135,26 @@ export async function generateTestsForFunction(
   let text: string | undefined;
   let spoken: string | undefined;
   if (preferMuse) {
-    let apiKey: string | undefined;
-    try {
-      apiKey = (await secrets?.get(MUSE_API_KEY_SECRET))?.trim();
-    } catch {
-      await speak('Could not read the Muse API key from secure storage.');
+    const resolution = await resolveAiSettings(
+      secrets,
+      vscode.workspace.getConfiguration('blindCoders'),
+    );
+    if ('problem' in resolution && resolution.problem === 'unreadable') {
+      await speak(aiUnavailableMessage('unreadable'));
       return undefined;
     }
-    if (!apiKey) {
+    if ('problem' in resolution) {
       const sketch = generateTests(signature, baseName(doc.fileName), language);
       text = sketch.text;
-      spoken = `${MUSE_KEY_NEEDED} I generated the deterministic test sketch instead. ${sketch.spoken}`;
+      spoken = `${aiUnavailableMessage(resolution.problem)} I generated the deterministic test sketch instead. ${sketch.spoken}`;
     } else {
-      const config = vscode.workspace.getConfiguration('blindCoders');
       const result = await requestMuseTests(
-        {
-          apiKey,
-          model: config.get<string>('museModel'),
-          baseUrl: config.get<string>('museBaseUrl'),
-        },
+        resolution.settings,
         { code: sourceLines.join('\n'), name: signature.name, language },
       );
       if ('code' in result) {
         text = result.code;
-        spoken = `Muse generated tests for ${signature.name} in ${fileName}. Review them, then run the tests.`;
+        spoken = `${aiProviderLabel(resolution.settings)} generated tests for ${signature.name} in ${fileName}. Review them, then run the tests.`;
       } else {
         const sketch = generateTests(signature, baseName(doc.fileName), language);
         text = sketch.text;

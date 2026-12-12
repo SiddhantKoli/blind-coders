@@ -19,8 +19,8 @@
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
 import { explainErrorMessage, formatExplanation } from './errorExplanations';
-import { MUSE_KEY_NEEDED, requestMuseExplanation, requestMuseFollowUp } from './museExplain';
-import { MUSE_API_KEY_SECRET } from './aiProvider';
+import { requestMuseExplanation, requestMuseFollowUp } from './museExplain';
+import { MUSE_API_KEY_SECRET, aiUnavailableMessage, resolveAiSettings } from './aiProvider';
 
 export { MUSE_API_KEY_SECRET };
 import {
@@ -578,16 +578,17 @@ export async function explainWithMuse(
   speak: SpeakFn,
   secrets?: vscode.SecretStorage,
 ): Promise<void> {
-  let apiKey: string | undefined;
-  try {
-    apiKey = (await secrets?.get(MUSE_API_KEY_SECRET))?.trim();
-  } catch {
-    await speak('Could not read the Muse API key from secure storage.');
-    return;
-  }
-  if (!apiKey) {
+  const resolution = await resolveAiSettings(
+    secrets,
+    vscode.workspace.getConfiguration('blindCoders'),
+  );
+  if ('problem' in resolution) {
+    if (resolution.problem === 'unreadable') {
+      await speak(aiUnavailableMessage('unreadable'));
+      return;
+    }
     const fallback = kind === 'error' ? explainError : explainFunction;
-    await fallback((text) => speak(`${MUSE_KEY_NEEDED} ${text}`));
+    await fallback((text) => speak(`${aiUnavailableMessage(resolution.problem)} ${text}`));
     return;
   }
 
@@ -624,12 +625,10 @@ export async function explainWithMuse(
     code = document.getText(symbol.range);
   }
 
-  const config = vscode.workspace.getConfiguration('blindCoders');
-  await speak(await requestMuseExplanation({
-    apiKey,
-    model: config.get<string>('museModel'),
-    baseUrl: config.get<string>('museBaseUrl'),
-  }, { code, diagnostic: diagnosticMessage }));
+  await speak(await requestMuseExplanation(
+    resolution.settings,
+    { code, diagnostic: diagnosticMessage },
+  ));
 }
 
 /**
@@ -653,21 +652,13 @@ export async function askMuseFollowUp(
     );
     return;
   }
-  let apiKey: string | undefined;
-  try {
-    apiKey = (await secrets?.get(MUSE_API_KEY_SECRET))?.trim();
-  } catch {
-    await speak('Could not read the Muse API key from secure storage.');
+  const resolution = await resolveAiSettings(
+    secrets,
+    vscode.workspace.getConfiguration('blindCoders'),
+  );
+  if ('problem' in resolution) {
+    await speak(aiUnavailableMessage(resolution.problem));
     return;
   }
-  if (!apiKey) {
-    await speak(MUSE_KEY_NEEDED);
-    return;
-  }
-  const config = vscode.workspace.getConfiguration('blindCoders');
-  await speak(await requestMuseFollowUp({
-    apiKey,
-    model: config.get<string>('museModel'),
-    baseUrl: config.get<string>('museBaseUrl'),
-  }, question));
+  await speak(await requestMuseFollowUp(resolution.settings, question));
 }

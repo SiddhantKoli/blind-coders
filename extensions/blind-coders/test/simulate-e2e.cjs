@@ -1079,7 +1079,7 @@ const translateTargets = [];
       await dispatch('open file math');
       currentEditor.selection = new Selection(new Position(1, 0), new Position(1, 0));
       await dispatch('generate tests for this function with muse', {
-        museSecrets: { get: async () => 'fake-muse-key' },
+        museSecrets: { get: async (name) => (name === 'blindCoders.museApiKey' ? 'fake-muse-key' : undefined) },
       });
     } finally {
       globalThis.fetch = realFetch;
@@ -1100,7 +1100,8 @@ const translateTargets = [];
       museSecrets: { get: async () => undefined },
     });
     assert.equal(calls.showTextDocument.at(-1).fileName, '/workspace/src/math.test.js');
-    assert.match(spoken.at(-1), /A Muse API key is needed/);
+    assert.match(spoken.at(-1), /An AI key is needed/);
+    assert.match(spoken.at(-1), /free Gemini API key/);
     assert.match(spoken.at(-1), /deterministic test sketch instead/);
     assert.match(
       FAKE_FILES['/workspace/src/math.test.js'].join('\n'),
@@ -1187,14 +1188,17 @@ const translateTargets = [];
       await dispatch('open file auth');
       currentEditor.selection = new Selection(new Position(4, 0), new Position(4, 0));
       await dispatch('Explain with Muse.', { museSecrets });
-      assert.match(spoken.at(-1), /Muse API key is needed for AI explanations/);
+      assert.match(spoken.at(-1), /An AI key is needed for AI explanations/);
       assert.match(spoken.at(-1), /function login, lines 1 to 7/);
       assert.match(spoken.at(-1), /no AI or network was used/);
 
       await dispatch('Ask Muse about this error.', { museSecrets });
-      assert.match(spoken.at(-1), /Muse API key is needed for AI explanations/);
+      assert.match(spoken.at(-1), /An AI key is needed for AI explanations/);
       assert.match(spoken.at(-1), /Line 5\. The error says: Missing semicolon/);
-      assert.deepEqual(secretReads, ['blindCoders.museApiKey', 'blindCoders.museApiKey']);
+      assert.deepEqual(secretReads, [
+        'blindCoders.geminiApiKey', 'blindCoders.museApiKey',
+        'blindCoders.geminiApiKey', 'blindCoders.museApiKey',
+      ]);
       assert.equal(requests, 0);
     } finally {
       globalThis.fetch = originalFetch;
@@ -1202,7 +1206,7 @@ const translateTargets = [];
   });
 
   await check('Muse voice commands read the model response for a selection, function, and diagnostic', async () => {
-    const museSecrets = { get: async () => 'test-muse-key' };
+    const museSecrets = { get: async (name) => (name === 'blindCoders.museApiKey' ? 'test-muse-key' : undefined) };
     const originalFetch = globalThis.fetch;
     const requests = [];
     const answer = 'The code signs in a user.';
@@ -1235,7 +1239,7 @@ const translateTargets = [];
   });
 
   await check('Muse follow-ups send the last explanation as context and chain', async () => {
-    const museSecrets = { get: async () => 'test-muse-key' };
+    const museSecrets = { get: async (name) => (name === 'blindCoders.museApiKey' ? 'test-muse-key' : undefined) };
     const originalFetch = globalThis.fetch;
     const requests = [];
     const answers = [
@@ -1277,6 +1281,107 @@ const translateTargets = [];
     }
   });
 
+  await check('explain with only a Gemini key routes to Gemini and speaks the answer', async () => {
+    const museSecrets = {
+      get: async (name) => (name === 'blindCoders.geminiApiKey' ? 'test-gemini-key' : undefined),
+    };
+    const originalFetch = globalThis.fetch;
+    const requests = [];
+    globalThis.fetch = async (url, init) => {
+      requests.push({ url: String(url), init });
+      return new Response(JSON.stringify({
+        candidates: [{
+          content: { parts: [{ text: 'Gemini says the code signs in a user.' }] },
+          finishReason: 'STOP',
+        }],
+      }));
+    };
+    try {
+      await dispatch('open file auth');
+      currentEditor.selection = new Selection(new Position(0, 9), new Position(0, 14));
+      await dispatch('explain with Muse', { museSecrets });
+      assert.equal(requests.length, 1);
+      assert.equal(
+        requests[0].url,
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',
+      );
+      assert.equal(
+        new Headers(requests[0].init.headers).get('x-goog-api-key'),
+        'test-gemini-key',
+      );
+      const body = JSON.parse(requests[0].init.body);
+      assert.equal(body.contents[0].parts[0].text, 'login');
+      assert.equal(spoken.at(-1), 'Gemini says the code signs in a user.');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  await check('with both keys set, auto prefers Gemini', async () => {
+    const museSecrets = {
+      get: async (name) => (name === 'blindCoders.geminiApiKey' ? 'test-gemini-key' : 'test-muse-key'),
+    };
+    const originalFetch = globalThis.fetch;
+    const urls = [];
+    globalThis.fetch = async (url) => {
+      urls.push(String(url));
+      return new Response(JSON.stringify({
+        candidates: [{ content: { parts: [{ text: 'From Gemini.' }] }, finishReason: 'STOP' }],
+      }));
+    };
+    try {
+      await dispatch('open file auth');
+      currentEditor.selection = new Selection(new Position(0, 9), new Position(0, 14));
+      await dispatch('explain with Muse', { museSecrets });
+      assert.deepEqual(urls, [
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',
+      ]);
+      assert.equal(spoken.at(-1), 'From Gemini.');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  await check('Gemini free-tier limit is spoken plainly', async () => {
+    const museSecrets = {
+      get: async (name) => (name === 'blindCoders.geminiApiKey' ? 'test-gemini-key' : undefined),
+    };
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () => new Response('quota', { status: 429 });
+    try {
+      await dispatch('open file auth');
+      currentEditor.selection = new Selection(new Position(0, 9), new Position(0, 14));
+      await dispatch('explain with Muse', { museSecrets });
+      assert.match(spoken.at(-1), /Gemini free-tier limit reached/);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  await check('aiProvider off explains locally and sends nothing', async () => {
+    const museSecrets = {
+      get: async (name) => (name === 'blindCoders.geminiApiKey' ? 'test-gemini-key' : undefined),
+    };
+    const originalFetch = globalThis.fetch;
+    let requests = 0;
+    globalThis.fetch = async () => {
+      requests += 1;
+      throw new Error('Unexpected AI request while off');
+    };
+    configStore['blindCoders.aiProvider'] = 'off';
+    try {
+      await dispatch('open file auth');
+      currentEditor.selection = new Selection(new Position(4, 0), new Position(4, 0));
+      await dispatch('explain with Muse', { museSecrets });
+      assert.match(spoken.at(-1), /AI explanations are turned off/);
+      assert.match(spoken.at(-1), /function login, lines 1 to 7/);
+      assert.equal(requests, 0);
+    } finally {
+      delete configStore['blindCoders.aiProvider'];
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   await check('review this file with Muse needs a key and sends nothing', async () => {
     const museSecrets = { get: async () => undefined };
     const originalFetch = globalThis.fetch;
@@ -1288,7 +1393,7 @@ const translateTargets = [];
     try {
       await dispatch('open file auth');
       await dispatch('Review this file with Muse.', { museSecrets });
-      assert.match(spoken.at(-1), /Muse API key is needed for AI explanations/);
+      assert.match(spoken.at(-1), /An AI key is needed for AI explanations/);
       assert.equal(requests, 0);
     } finally {
       globalThis.fetch = originalFetch;
@@ -1296,7 +1401,7 @@ const translateTargets = [];
   });
 
   await check('review this file with Muse sends the whole file and reads the findings', async () => {
-    const museSecrets = { get: async () => 'test-muse-key' };
+    const museSecrets = { get: async (name) => (name === 'blindCoders.museApiKey' ? 'test-muse-key' : undefined) };
     const originalFetch = globalThis.fetch;
     const requests = [];
     const answer = 'I found 1 finding. The logout function never checks the session.';
@@ -1334,7 +1439,7 @@ const translateTargets = [];
   };
 
   await check('suggest a fix proposes without changing anything, confirm fix applies it', async () => {
-    const museSecrets = { get: async () => 'test-muse-key' };
+    const museSecrets = { get: async (name) => (name === 'blindCoders.museApiKey' ? 'test-muse-key' : undefined) };
     const originalFetch = globalThis.fetch;
     const requests = [];
     globalThis.fetch = async (_url, init) => {
@@ -1361,7 +1466,7 @@ const translateTargets = [];
   });
 
   await check('suggest a fix then cancel fix changes nothing, and confirm afterwards is safe', async () => {
-    const museSecrets = { get: async () => 'test-muse-key' };
+    const museSecrets = { get: async (name) => (name === 'blindCoders.museApiKey' ? 'test-muse-key' : undefined) };
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () =>
       new Response(JSON.stringify({ output_text: JSON.stringify(FIX) }));
@@ -1381,7 +1486,7 @@ const translateTargets = [];
   });
 
   await check('suggest a fix with an unusable reply keeps nothing pending', async () => {
-    const museSecrets = { get: async () => 'test-muse-key' };
+    const museSecrets = { get: async (name) => (name === 'blindCoders.museApiKey' ? 'test-muse-key' : undefined) };
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () =>
       new Response(JSON.stringify({ output_text: 'You should add a comment to the throw line.' }));
@@ -1398,7 +1503,7 @@ const translateTargets = [];
   });
 
   await check('confirm fix drops a proposal whose code changed since it was made', async () => {
-    const museSecrets = { get: async () => 'test-muse-key' };
+    const museSecrets = { get: async (name) => (name === 'blindCoders.museApiKey' ? 'test-muse-key' : undefined) };
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () =>
       new Response(JSON.stringify({ output_text: JSON.stringify(FIX) }));
@@ -1429,7 +1534,7 @@ const translateTargets = [];
       await dispatch('where do we handle login');
       assert.match(spoken.at(-1), /Found in auth\.js, line 1 — function login\./);
       assert.match(spoken.at(-1), /Say go there to jump to it\./);
-      assert.match(spoken.at(-1), /no AI was used, because no Muse API key is set/);
+      assert.match(spoken.at(-1), /no AI was used, because no AI key is set/);
       assert.equal(requests, 0);
 
       await dispatch('go there');
@@ -1457,7 +1562,7 @@ const translateTargets = [];
   });
 
   await check('ask the codebase with a key answers from Muse, then yes jumps to the hit', async () => {
-    const museSecrets = { get: async () => 'test-muse-key' };
+    const museSecrets = { get: async (name) => (name === 'blindCoders.museApiKey' ? 'test-muse-key' : undefined) };
     const originalFetch = globalThis.fetch;
     const requests = [];
     globalThis.fetch = async (_url, init) => {
@@ -1498,7 +1603,7 @@ const translateTargets = [];
     assert.match(spoken.at(-1), /^auth\.js — function login\(user\) \{/);
     assert.match(spoken.at(-1), /function login, line 1/);
     assert.match(spoken.at(-1), /function logout, line 9/);
-    assert.match(spoken.at(-1), /no AI was used, because no Muse API key is set/);
+    assert.match(spoken.at(-1), /no AI was used, because no AI key is set/);
   });
 
   await check('read selection speaks the selected text', async () => {
@@ -1988,7 +2093,7 @@ const translateTargets = [];
       );
       await dispatch('fix this failure', {
         terminalReader: reader,
-        museSecrets: { get: async () => 'fake-muse-key' },
+        museSecrets: { get: async (name) => (name === 'blindCoders.museApiKey' ? 'fake-muse-key' : undefined) },
       });
     } finally {
       globalThis.fetch = realFetch;
@@ -3366,7 +3471,7 @@ const translateTargets = [];
         ok: true,
         json: async () => ({ output_text: JSON.stringify(museFiles) }),
       });
-      await dispatch('build a contact form', { museSecrets: { get: async () => 'test-muse-key' } });
+      await dispatch('build a contact form', { museSecrets: { get: async (name) => (name === 'blindCoders.museApiKey' ? 'test-muse-key' : undefined) } });
       assert.match(readFake('form.html'), /built by Muse/);
       assert.match(spoken.at(-1), /Built with a little help from Muse\./);
       assert.match(spoken.at(-1), /I built a form: 3 files\./);
@@ -3383,7 +3488,7 @@ const translateTargets = [];
         requests += 1;
         return { ok: true, json: async () => ({ output_text: '{"navbar.html": "not a page' }) };
       };
-      await dispatch('build a navbar', { museSecrets: { get: async () => 'test-muse-key' } });
+      await dispatch('build a navbar', { museSecrets: { get: async (name) => (name === 'blindCoders.museApiKey' ? 'test-muse-key' : undefined) } });
       assert.equal(requests, 1);
       assert.match(spoken.join(' '), /built-in template/);
       assertTemplateWritten('navbar');
