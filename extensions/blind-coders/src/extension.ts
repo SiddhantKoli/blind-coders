@@ -36,6 +36,7 @@ import * as github from './github';
 import * as tdd from './tddHandler';
 import * as understand from './understand';
 import * as museReview from './museReview';
+import { GEMINI_API_KEY_SECRET } from './aiProvider';
 import * as testgen from './testgenHandler';
 import * as pairProgrammer from './pairProgrammer';
 import * as display from './display';
@@ -875,6 +876,23 @@ export function activate(context: vscode.ExtensionContext): void {
       return;
     }
     await speak('Muse API key saved.');
+  });
+  register('setGeminiApiKey', async () => {
+    const key = (await vscode.window.showInputBox({
+      prompt: 'Enter your Gemini API key (free from aistudio.google.com)',
+      password: true,
+      validateInput: (value) => value.trim() ? undefined : 'Enter a Gemini API key.',
+    }))?.trim();
+    if (!key) {
+      return;
+    }
+    try {
+      await context.secrets.store(GEMINI_API_KEY_SECRET, key);
+    } catch {
+      await speak('Could not save the Gemini API key in secure storage.');
+      return;
+    }
+    await speak('Gemini API key saved. AI explanations will use Gemini.');
   });
   register('clearMuseApiKey', async () => {
     try {

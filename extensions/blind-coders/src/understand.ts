@@ -20,6 +20,9 @@ import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
 import { explainErrorMessage, formatExplanation } from './errorExplanations';
 import { MUSE_KEY_NEEDED, requestMuseExplanation, requestMuseFollowUp } from './museExplain';
+import { MUSE_API_KEY_SECRET } from './aiProvider';
+
+export { MUSE_API_KEY_SECRET };
 import {
   extractErrorSymbol,
   extractLeadingComment,
@@ -38,7 +41,6 @@ import {
 } from './understandPure';
 import type { OutlineEntry, UsageLocation } from './understandPure';
 
-export const MUSE_API_KEY_SECRET = 'blindCoders.museApiKey';
 
 // ---------------------------------------------------------------------------
 // VS Code wiring
