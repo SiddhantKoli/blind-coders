@@ -10,8 +10,8 @@
  * exactly once in the file, otherwise the fix is dropped, never applied
  * to the wrong place. "Cancel fix" drops the proposal unchanged.
  *
- * The Muse API key lives in VS Code SecretStorage only (same secret as
- * the explain commands) and is never written to a file, setting, or log.
+ * The AI key (Gemini or Muse, see aiProvider.ts) lives in VS Code
+ * SecretStorage only and is never written to a file, setting, or log.
  * A new proposal replaces any earlier one that is still waiting.
  */
 

@@ -7,9 +7,10 @@
  * 42") and a follow-up — "go there" or "yes" — actually jumps to it.
  *
  * Two answer paths, same shape:
- * - With a Muse API key (SecretStorage only, never logged), the
- *   deterministic retrieval picks the relevant files and Muse answers
- *   the question from those excerpts in plain spoken language.
+ * - With an AI key (Gemini or Muse, SecretStorage only, never
+ *   logged), the deterministic retrieval picks the relevant files and
+ *   the provider answers the question from those excerpts in plain
+ *   spoken language.
  * - Without a key, the deterministic retrieval answer is spoken
  *   instead. It never fails silently: no key, no match, and no
  *   workspace each get a spoken explanation of what to do next.

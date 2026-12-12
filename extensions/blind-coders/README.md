@@ -34,9 +34,9 @@ Voice-first coding for blind and low-vision developers, powered by
    one fix aloud, and it is applied only when you say "confirm fix";
    "cancel fix" drops it. A fix whose code changed since it was proposed,
    or that appears more than once, is dropped, never applied to the wrong
-   place. Needs a Meta Model API key: run **Blind Coders: Set Muse API
-   Key** — the key lives in VS Code SecretStorage only, never in a file,
-   setting, or log.
+   place. Needs an AI key — a free Gemini key is enough (see "Spoken AI
+   explanations" below); the key lives in VS Code SecretStorage only,
+   never in a file, setting, or log.
 - **Speech-to-speech** — speak in your language, hear the translated voice
    back. Say "translate to hindi" (or any supported language) to pick the
    pair for one session; the default pair is Hindi → English.
@@ -52,17 +52,17 @@ Voice-first coding for blind and low-vision developers, powered by
    input, does-not-throw) from deterministic templates — node:test for
    JavaScript/TypeScript, pytest for Python. The expected values are
    marked TODO for you to fill in; the file is a sketch, and it says so
-   aloud. Say "with Muse" and Muse writes the tests instead (needs the
-   Muse API key); without a key, or if Muse fails, it falls back to the
-   deterministic sketch. An existing test file is opened, never
+   aloud. Say "with Muse" and the AI provider writes the tests instead
+   (needs a Gemini or Muse API key); without a key, or if the provider
+   fails, it falls back to the deterministic sketch. An existing test file is opened, never
    overwritten.
 - **Voice app builder** — "build me a login page" scaffolds real working
    HTML/CSS/JS files into the workspace (login, signup, form, navbar,
    dashboard), opens the page, and walks through what was created by
    voice. Existing files are never overwritten without a spoken
-   "yes, replace it". With a saved Muse API key, Muse builds the same
-   files first and the answer is validated before anything is written;
-   without a key the built-in template is used.
+   "yes, replace it". With a saved AI key (Gemini or Muse), the provider
+   builds the same files first and the answer is validated before anything
+   is written; without a key the built-in template is used.
 - **Spoken TDD loop** — say "test this function" and the editor generates
   the test sketch for the function under the cursor, runs the tests, reads
   the failure aloud and suggests a fix. Say "fix this failure", then yes
@@ -71,8 +71,8 @@ Voice-first coding for blind and low-vision developers, powered by
   so instead of looping forever. Say "run the tests and fix what fails"
   to loop over tests that already exist. The deterministic fix fills in
   a sketch's TODO expected value from what the runner actually received;
-  anything else gets a spoken explanation — or a Muse suggestion when a
-  Muse key is stored — and no automatic edit.
+  anything else gets a spoken explanation — or an AI suggestion when a
+  Gemini or Muse key is stored — and no automatic edit.
 
 ## Dictate code — supported phrases
 
@@ -110,10 +110,10 @@ guessed-at code.
 After scaffolding, the main page opens and the walkthrough is spoken
 aloud. If any target file already exists, nothing is written until you
 say **yes, replace it** — or **no, keep it** to leave the files alone.
-With a Muse API key saved (Blind Coders: Set Muse API Key), Muse is
-asked to build the same files first; its answer is checked before
-anything is written, and the built-in template is used whenever the
-answer is missing or invalid. The same five builds are in the Command
+With an AI key saved (Blind Coders: Set Gemini API Key, or Set Muse
+API Key), the provider is asked to build the same files first; its
+answer is checked before anything is written, and the built-in
+template is used whenever the answer is missing or invalid. The same five builds are in the Command
 Palette as Blind Coders: Build a Login Page (and so on). The demo
 sign-in, sign-up and form-submit handlers accept the input locally —
 wire in your real server request where the code says so.
@@ -154,18 +154,39 @@ wire in your real server request where the code says so.
    locally and played through the same audio path as speech; hearing
    them for real needs a PC with audio.
 
-## Spoken AI explanations with Muse
+## Spoken AI explanations (Gemini or Muse)
 
-- Run **Blind Coders: Set Muse API Key** and enter your Meta Model API key
-  in the masked field. VS Code SecretStorage holds the key — it is never
-  written to a file, a setting, or a log. **Blind Coders: Clear Muse API
-  Key** removes it.
+The thinking features — explanations, follow-ups, code review, fix
+suggestions, test generation, the app builder, the pair programmer and
+TDD fix proposals — can use either of two AI providers:
+
+- **Gemini (free)** — get a free API key at
+  [aistudio.google.com](https://aistudio.google.com/app/apikey) (Google
+  sign-in, no credit card), then run **Blind Coders: Set Gemini API
+  Key** and paste it into the masked field. The free tier covers the
+  Flash models (`blindCoders.geminiModel`, default
+  `gemini-flash-latest`) with per-minute and daily request limits —
+  plenty for voice-driven coding; if you hit the limit the editor says
+  so and the offline answers still work.
+- **Muse** — run **Blind Coders: Set Muse API Key** and enter your
+  Meta Model API key. **Blind Coders: Clear Muse API Key** removes it.
+
+Keys live in VS Code SecretStorage only — never written to a file, a
+setting, or a log. (For testing, a `GEMINI_API_KEY` environment
+variable is also accepted.) Which brain answers is picked by
+`blindCoders.aiProvider`: `auto` (default) uses Gemini when a Gemini
+key is set, else Muse; `gemini` or `muse` pins one provider; `off`
+disables AI answers and keeps the offline explanations. With no key
+at all, every feature falls back to its deterministic offline answer.
+
 - Say **explain with Muse** to hear a short explanation of the selection or
   the function at the cursor, or **ask Muse about this error** for the
-  diagnostic on the current line.
+  diagnostic on the current line. (The command names keep saying Muse;
+  whichever provider is selected does the thinking, and spoken messages
+  name the provider that answered.)
 - Follow up on the last explanation: say **ask a follow-up, why is it
   slow?** or **explain more**. The follow-up and the previous explanation
-  (plus its code) go back to Muse as context, and the new answer becomes
+  (plus its code) go back as context, and the new answer becomes
   the explanation the next follow-up refers to. The last explanation lives
   in memory only. With no explanation yet, a follow-up says so and sends
   nothing. Both are also in the Command Palette as **Blind Coders: Ask Muse

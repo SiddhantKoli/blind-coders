@@ -9,7 +9,7 @@
   * documented in docs/PLAN.md, not built here).
   *
   * Deliberately NEVER exported: any API key. `blindCoders.apiKey` and the
-  * Muse API key (SecretStorage) stay on this machine — a settings file
+  * Gemini/Muse API keys (SecretStorage) stay on this machine — a settings file
   * is meant to be shareable, keys are not. Import likewise never writes
   * a key, even if a hand-edited file claims to carry one: unknown fields
   * are ignored.
