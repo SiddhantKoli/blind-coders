@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  AI_KEY_NEEDED,
   NO_PRIOR_MUSE_EXPLANATION,
   clearMuseFollowUpContext,
   hasMuseFollowUpContext,
+  isAiErrorMessage,
   requestMuseAppBuild,
   requestMuseExplanation,
+  requestMuseFixSuggestion,
   requestMuseFollowUp,
   parseFixSuggestion,
   requestMuseTests,
@@ -349,4 +352,155 @@ test('a fix that deletes lines (empty newText) parses', () => {
   );
   assert.equal(fix?.newText, '');
   assert.equal(fix?.summary, 'Remove the dead line.');
+});
+
+const geminiSettings = { provider: 'gemini' as const, apiKey: 'test-gemini-key' };
+
+function geminiAnswer(text: string): Response {
+  return new Response(JSON.stringify({
+    candidates: [{ content: { parts: [{ text }] }, finishReason: 'STOP' }],
+  }));
+}
+
+test('Gemini asks for a missing key without sending a request', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => {
+    throw new Error('Unexpected request');
+  });
+  assert.match(
+    await requestMuseExplanation({ provider: 'gemini', apiKey: '  ' }, input),
+    /Gemini API key is needed/,
+  );
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test('Gemini posts to generateContent with the key header and reads the parts', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(
+      url,
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',
+    );
+    assert.equal(init.method, 'POST');
+    assert.equal(new Headers(init.headers).get('x-goog-api-key'), 'test-gemini-key');
+    assert.equal(new Headers(init.headers).get('Authorization'), null);
+    assert.equal(init.redirect, 'error');
+    const body = JSON.parse(init.body as string);
+    assert.match(body.systemInstruction.parts[0].text, /plain language and 2 to 4 short sentences/);
+    assert.equal(body.contents[0].role, 'user');
+    assert.equal(body.contents[0].parts[0].text, input.code);
+    assert.equal(body.generationConfig, undefined);
+    return new Response(JSON.stringify({
+      candidates: [{
+        content: { parts: [
+          { text: 'It multiplies the price by the quantity. ' },
+          { text: 'It saves the result as the total.' },
+        ] },
+        finishReason: 'STOP',
+      }],
+    }));
+  });
+  assert.equal(await requestMuseExplanation(geminiSettings, input),
+    'It multiplies the price by the quantity. It saves the result as the total.');
+});
+
+test('Gemini uses the configured model in the URL', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    assert.match(url, /\/models\/gemini-2\.5-flash:generateContent$/);
+    return geminiAnswer('It multiplies.');
+  });
+  assert.equal(
+    await requestMuseExplanation({ ...geminiSettings, model: 'gemini-2.5-flash' }, input),
+    'It multiplies.',
+  );
+});
+
+test('Gemini explains a free-tier 429 without exposing the response body', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () =>
+    new Response(geminiSettings.apiKey, { status: 429 }));
+  const answer = await requestMuseExplanation(geminiSettings, input);
+  assert.match(answer, /Gemini free-tier limit reached/);
+  assert.ok(!answer.includes(geminiSettings.apiKey));
+});
+
+for (const status of [400, 401, 403] as const) {
+  test(`Gemini explains a rejected key on HTTP ${status}`, async (t) => {
+    t.mock.method(globalThis, 'fetch', async () =>
+      new Response(geminiSettings.apiKey, { status }));
+    const answer = await requestMuseExplanation(geminiSettings, input);
+    assert.match(answer, /Gemini rejected the API key/);
+    assert.ok(!answer.includes(geminiSettings.apiKey));
+  });
+}
+
+test('Gemini gives a spoken network error without exposing the fetch error', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => {
+    throw new Error(geminiSettings.apiKey);
+  });
+  const answer = await requestMuseExplanation(geminiSettings, input);
+  assert.match(answer, /Could not reach Gemini/);
+  assert.ok(!answer.includes(geminiSettings.apiKey));
+});
+
+test('Gemini reports a blocked answer and an empty answer in spoken form', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({
+    promptFeedback: { blockReason: 'SAFETY' },
+  })));
+  assert.match(await requestMuseExplanation(geminiSettings, input), /Gemini declined to answer/);
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({
+    candidates: [{ content: { parts: [] }, finishReason: 'STOP' }],
+  })));
+  assert.match(await requestMuseExplanation(geminiSettings, input), /Gemini returned no explanation/);
+});
+
+test('Gemini answer never leaks the API key', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () =>
+    geminiAnswer(`The key ${geminiSettings.apiKey} multiplies things.`));
+  const answer = await requestMuseExplanation(geminiSettings, input);
+  assert.ok(!answer.includes(geminiSettings.apiKey));
+  assert.match(answer, /\[redacted\]/);
+});
+
+test('Gemini fix suggestion asks for JSON and parses the suggestion', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(init.body as string);
+    assert.equal(body.generationConfig.responseMimeType, 'application/json');
+    return geminiAnswer(JSON.stringify({
+      summary: 'Use a constant for the rate.',
+      oldText: 'const total = price * quantity;',
+      newText: 'const total = price * quantity * RATE;',
+    }));
+  });
+  const result = await requestMuseFixSuggestion(geminiSettings, input);
+  assert.deepEqual(result, {
+    ok: true,
+    suggestion: {
+      summary: 'Use a constant for the rate.',
+      oldText: 'const total = price * quantity;',
+      newText: 'const total = price * quantity * RATE;',
+    },
+  });
+});
+
+test('Gemini app build returns the JSON answer and undefined on rate limit', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(init.body as string);
+    assert.equal(body.generationConfig.responseMimeType, 'application/json');
+    return geminiAnswer('{"login.html": "<html></html>"}');
+  });
+  assert.equal(
+    await requestMuseAppBuild(geminiSettings, appBuildTemplate),
+    '{"login.html": "<html></html>"}',
+  );
+  t.mock.method(globalThis, 'fetch', async () => new Response('slow down', { status: 429 }));
+  assert.equal(await requestMuseAppBuild(geminiSettings, appBuildTemplate), undefined);
+});
+
+test('AI error messages are recognised for both providers', () => {
+  assert.equal(isAiErrorMessage(AI_KEY_NEEDED), true);
+  assert.equal(isAiErrorMessage('Gemini free-tier limit reached. Wait a little and try again.'), true);
+  assert.equal(isAiErrorMessage('Gemini rejected the API key. Use Set Gemini API Key to replace it.'), true);
+  assert.equal(isAiErrorMessage('Could not reach Gemini. Check your network connection.'), true);
+  assert.equal(isAiErrorMessage('Muse has rate limited this request. Try again later.'), true);
+  assert.equal(isAiErrorMessage('Could not reach Muse. Check your network connection and Muse Base URL setting.'), true);
+  assert.equal(isAiErrorMessage('The code signs in a user.'), false);
+  assert.equal(isAiErrorMessage('Gemini is a constellation; this code draws it.'), true);
 });
