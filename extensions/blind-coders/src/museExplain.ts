@@ -21,6 +21,9 @@ export const GEMINI_KEY_NEEDED =
 /** Spoken when no AI key of either kind is set: free Gemini first. */
 export const AI_KEY_NEEDED =
   'An AI key is needed for AI explanations. Set a free Gemini API key with Set Gemini API Key, or set a Muse API key.';
+/** Spoken when AI answers are switched off in settings. */
+export const AI_OFF_MESSAGE =
+  'AI explanations are turned off. Set Blind Coders AI Provider to auto or gemini to turn them back on.';
 export const NO_PRIOR_MUSE_EXPLANATION =
   'There is no Muse explanation to follow up on yet. Say "explain with Muse" first.';
 export const FOLLOW_UP_NEEDS_QUESTION =
@@ -58,7 +61,7 @@ export function aiProviderLabel(settings: AiSettings): string {
  * as if it were a suggestion.
  */
 export function isAiErrorMessage(answer: string): boolean {
-  return answer === AI_KEY_NEEDED ||
+  return answer === AI_KEY_NEEDED || answer === AI_OFF_MESSAGE ||
     /^(Muse |Gemini |Could not reach (Muse|Gemini)|The Muse base URL|A (Muse|Gemini) API key is needed)/
       .test(answer);
 }
