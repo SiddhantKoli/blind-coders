@@ -11,7 +11,8 @@
   *   waits for "yes, replace it" or "no, keep it" (see
   *   confirmAppBuild / cancelAppBuild, mirroring the replace confirm
   *   in edit.ts).
-  * - When a Muse API key is saved, Muse is asked to build the same
+  * - When an AI key is saved (Gemini or Muse), the provider is asked
+  *   to build the same
   *   file set first; its answer is validated by parseMuseScaffold and
   *   anything unusable falls back to the deterministic template, so a
   *   bad model answer can never write broken files. With no key, the

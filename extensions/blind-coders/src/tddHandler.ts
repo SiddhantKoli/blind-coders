@@ -12,7 +12,7 @@
  *     existing test-readback path (`parseTestOutput` /
  *     `formatTestSummary`), speak the failure, and suggest a fix.
  *     The deterministic template comes first; when it has no safe
- *     automatic fix and a Muse key is stored, Muse is asked instead
+ *     automatic fix and an AI key is stored, the provider is asked instead
  *     (`requestMuseExplanation` with the failure as the diagnostic).
  *   "yes" twice — first yes agrees the fix sounds right, second yes
  *     applies the edit and re-runs the tests.

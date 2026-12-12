@@ -936,8 +936,8 @@ async function setMacros(macros: Macro[], hooks: IntentHooks): Promise<void> {
   * "import my settings" reads one back. No account, no network — the
   * cloud path is documented in docs/PLAN.md, not built here.
   *
-  * API keys are never in the file: `blindCoders.apiKey` and the Muse key
-  * stay on this machine, and import ignores any key-like field a
+  * API keys are never in the file: `blindCoders.apiKey` and the
+  * Gemini/Muse keys stay on this machine, and import ignores any key-like field a
   * hand-edited file claims to carry.
   */
 
