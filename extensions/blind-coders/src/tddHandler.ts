@@ -30,12 +30,12 @@ import { runTask } from './commands';
 import { generateTestsForFunction } from './testgenHandler';
 import { formatTestSummary, parseTestOutput } from './testResults';
 import type { TestFailure } from './testResults';
-import { MUSE_KEY_NEEDED, requestMuseExplanation } from './museExplain';
+import { isAiErrorMessage, requestMuseExplanation } from './museExplain';
+import { resolveAiSettings } from './aiProvider';
 import type { FixEdit } from './tddLoop';
 import * as tdd from './tddLoop';
 import { clearPendingConfirm, setPendingConfirm } from './pendingConfirm';
 import type { TerminalReaderLike } from './terminal';
-import { MUSE_API_KEY_SECRET } from './understand';
 
 let session = tdd.createTddSession();
 /** True after a fix was applied and the tests re-started: the next "fix this failure" is the verdict on that fix. */
@@ -94,35 +94,25 @@ async function findTestFile(
   return vscode.workspace.openTextDocument(pick);
 }
 
-/** Ask Muse for a fix suggestion; `undefined` when there is no key or Muse fails (caller falls back). */
-async function suggestFixWithMuse(
+/** Ask the AI provider for a fix suggestion; `undefined` when there is no key or it fails (caller falls back). */
+async function suggestFixWithAi(
   failure: TestFailure,
   testFileText: string,
   secrets?: vscode.SecretStorage,
 ): Promise<string | undefined> {
-  let apiKey: string | undefined;
-  try {
-    apiKey = (await secrets?.get(MUSE_API_KEY_SECRET))?.trim();
-  } catch {
+  const resolution = await resolveAiSettings(
+    secrets,
+    vscode.workspace.getConfiguration('blindCoders'),
+  );
+  if ('problem' in resolution) {
     return undefined;
   }
-  if (!apiKey) {
-    return undefined;
-  }
-  const config = vscode.workspace.getConfiguration('blindCoders');
   const answer = await requestMuseExplanation(
-    {
-      apiKey,
-      model: config.get<string>('museModel'),
-      baseUrl: config.get<string>('museBaseUrl'),
-    },
+    resolution.settings,
     { code: testFileText, diagnostic: failure.reason ?? failure.name },
   );
-  // A Muse error message is not a suggestion — fall back instead.
-  if (
-    answer === MUSE_KEY_NEEDED ||
-    /^(Muse |Could not reach Muse|The Muse base URL)/.test(answer)
-  ) {
+  // An AI error message is not a suggestion — fall back instead.
+  if (isAiErrorMessage(answer)) {
     return undefined;
   }
   return answer;
@@ -165,7 +155,7 @@ async function proposeFixForFailure(
   // No safe automatic fix: ask Muse when a key is stored, else the
   // deterministic explanation stands on its own.
   if (!suggestion.applicable && testFileLines) {
-    const museText = await suggestFixWithMuse(
+    const museText = await suggestFixWithAi(
       failure,
       testFileLines.join('\n'),
       hooks.museSecrets,
