@@ -45,6 +45,7 @@ import { parsePackerPhrase } from './packerPhrase';
 import { parseK8sPhrase } from './k8sPhrase';
 import { parseHelmPhrase } from './helmPhrase';
 import { parseKustomizePhrase } from './kustomizePhrase';
+import { parseDaggerPhrase } from './daggerPhrase';
 import { parseNixPhrase } from './nixPhrase';
 import { parseVagrantPhrase } from './vagrantPhrase';
 import { parseDenoPhrase } from './denoPhrase';
@@ -432,6 +433,9 @@ export type Intent =
   | { type: 'kustomizeExplain'; language?: 'hi' | 'en' }
   | { type: 'kustomizeImages'; language?: 'hi' | 'en' }
   | { type: 'kustomizePatches'; language?: 'hi' | 'en' }
+  | { type: 'daggerExplain'; language?: 'hi' | 'en' }
+  | { type: 'daggerFunctions'; language?: 'hi' | 'en' }
+  | { type: 'daggerDependencies'; language?: 'hi' | 'en' }
   | { type: 'nixExplain'; language?: 'hi' | 'en' }
   | { type: 'nixShellPackages'; language?: 'hi' | 'en' }
   | { type: 'nixFlakeInputs'; language?: 'hi' | 'en' }
@@ -3013,6 +3017,20 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const kustomizeIntent = parseKustomizePhrase(text, raw);
   if (kustomizeIntent) {
     return kustomizeIntent;
+  }
+  // Dagger module reader (explain this dagger module / list
+  // dagger functions / what dependencies does this dagger
+  // module use) — exact phrases in daggerPhrase.ts, scanner
+  // in daggerPure.ts. Before the ask-codebase catch-all and
+  // the AI explain phrases, so "explain this dagger module"
+  // is the static reader while "explain this dockerfile",
+  // "explain this file", "list dependencies" (package voice)
+  // and "what keys are here" (JSON/YAML navigation) keep
+  // their intents. Read-only: dagger is never run and no
+  // engine is started.
+  const daggerIntent = parseDaggerPhrase(text, raw);
+  if (daggerIntent) {
+    return daggerIntent;
   }
   // Nix flake / shell reader (explain this flake / what packages
   // does this shell provide / list flake inputs) — exact phrases
