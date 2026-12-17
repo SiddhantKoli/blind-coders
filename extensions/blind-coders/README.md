@@ -731,6 +731,26 @@ messages lose their original capitalisation.
   Against This Range Aloud**, **Latest Allowed Version Aloud**;
   405 commands in total), and "help with packages" (or "help with
   semver") speaks the phrases.
+- **tsconfig reader by voice** — "explain this tsconfig" reads
+  the open tsconfig / jsconfig (comments and trailing commas
+  included), or the workspace one when another file is open, and
+  speaks the merged settings: the extends chain with any base
+  that could not be found named as unresolved, target / module /
+  moduleResolution, strict mode with every strict-family flag on
+  or off one by one (including a flag explicitly turned off
+  under strict), outDir / rootDir, path aliases, include /
+  exclude / files counts, allowJs / checkJs and sourceMap /
+  declaration. Settings inherited from a base say which file set
+  them; a setting that might only live in a missing base is
+  reported as unknown, never guessed as a default. "Is strict
+  mode on" and "what target does this compile to" answer just
+  that part. Hindi too: "tsconfig samjhao" / "tsconfig समझाओ",
+  "kya strict mode on hai", "is tsconfig ka target kya hai". The
+  same three commands are in the Command Palette (**Blind
+  Coders: Explain This Tsconfig Aloud**, **Is Strict Mode On
+  Aloud (Tsconfig)**, **What Target Does This Compile To Aloud
+  (Tsconfig)**; 405 commands in total), and "help with packages"
+  (or "help with tsconfig") speaks the phrases.
 - **License reader by voice** — "what license is this project" (or
   "explain this license", "can i use this commercially") reads the
   current file when it is a license file, otherwise a LICENSE,
