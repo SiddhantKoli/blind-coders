@@ -68,26 +68,65 @@ export const STOPWORDS = new Set([
  * "login_user".
  */
 export function tokenize(text: string): string[] {
+  const seen = new Set<string>();
   const words: string[] = [];
-  for (const raw of text.split(/[^A-Za-z0-9_$]+/)) {
-    if (!raw) {
-      continue;
+  const push = (token: string): void => {
+    if (token.length > 1 && !STOPWORDS.has(token) && !seen.has(token)) {
+      seen.add(token);
+      words.push(token);
     }
+  };
+  for (const raw of text.match(/[A-Za-z0-9_$]+/g) ?? []) {
     // Split camelCase and snake_case into parts, keeping the whole
     // identifier as a token as well. Stopwords are dropped in both
     // forms — a query word like "explain" must not match docs.
-    const whole = raw.toLowerCase();
+    // Fast path: a plain lower-case word is its own only part, so the
+    // camel/snake splitting below would just rebuild the same string.
+    // Most prose and most identifiers take it.
+    if (/^[a-z0-9]+$/.test(raw)) {
+      push(raw);
+      continue;
+    }
+    push(raw.toLowerCase());
     const parts = raw
       .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-      .split(/[^A-Za-z0-9]+/)
-      .map((p) => p.toLowerCase())
-      .filter((p) => p.length > 1 && !STOPWORDS.has(p));
-    if (whole.length > 1 && !STOPWORDS.has(whole)) {
-      words.push(whole);
+      .split(/[^A-Za-z0-9]+/);
+    for (const part of parts) {
+      if (part) {
+        push(part.toLowerCase());
+      }
     }
-    words.push(...parts);
   }
-  return [...new Set(words)];
+  return words;
+}
+
+/**
+ * Per-doc token sets, computed once per doc object. Scoring used to
+ * re-tokenize every doc's full text on every query — and retrieve()
+ * tokenized it a second time to list the matched words. Docs are
+ * immutable chunks; the cached text/title are re-checked so a mutated
+ * doc can never be scored from stale tokens.
+ */
+const docTokenCache = new WeakMap<
+  RetrievalDoc,
+  { text: string; title: string; docTokens: Set<string>; titleTokens: Set<string> }
+>();
+
+function tokensFor(doc: RetrievalDoc): {
+  docTokens: Set<string>;
+  titleTokens: Set<string>;
+} {
+  let cached = docTokenCache.get(doc);
+  if (!cached || cached.text !== doc.text || cached.title !== doc.title) {
+    cached = {
+      text: doc.text,
+      title: doc.title,
+      docTokens: new Set(tokenize(doc.text)),
+      titleTokens: new Set(tokenize(doc.title)),
+    };
+    docTokenCache.set(doc, cached);
+  }
+  return cached;
 }
 
 /**
@@ -97,26 +136,35 @@ export function tokenize(text: string): string[] {
  * is the thing). Returns 0 when nothing matches.
  */
 export function scoreDoc(queryTokens: string[], doc: RetrievalDoc): number {
-  queryTokens = [...new Set(queryTokens)];
+  return scoreWithTokens([...new Set(queryTokens)], doc).score;
+}
+
+/** scoreDoc for an already-deduped query, also returning the matches. */
+function scoreWithTokens(
+  queryTokens: string[],
+  doc: RetrievalDoc,
+): { score: number; matched: string[] } {
   if (queryTokens.length === 0) {
-    return 0;
+    return { score: 0, matched: [] };
   }
-  const docTokens = new Set(tokenize(doc.text));
-  const titleTokens = new Set(tokenize(doc.title));
-  let matched = 0;
+  const { docTokens, titleTokens } = tokensFor(doc);
+  const matched: string[] = [];
   let titleBonus = 0;
   for (const token of queryTokens) {
     if (docTokens.has(token)) {
-      matched += 1;
+      matched.push(token);
       if (titleTokens.has(token)) {
         titleBonus += 1;
       }
     }
   }
-  if (matched === 0) {
-    return 0;
+  if (matched.length === 0) {
+    return { score: 0, matched };
   }
-  return matched / queryTokens.length + titleBonus * 0.25;
+  return {
+    score: matched.length / queryTokens.length + titleBonus * 0.25,
+    matched,
+  };
 }
 
 /** Rank docs for a query, best first, dropping anything that scores 0. */
@@ -131,16 +179,11 @@ export function retrieve(
   }
   const hits: RetrievalHit[] = [];
   for (const doc of docs) {
-    const score = scoreDoc(queryTokens, doc);
+    const { score, matched } = scoreWithTokens(queryTokens, doc);
     if (score <= 0) {
       continue;
     }
-    const docTokens = new Set(tokenize(doc.text));
-    hits.push({
-      doc,
-      score,
-      matched: queryTokens.filter((t) => docTokens.has(t)),
-    });
+    hits.push({ doc, score, matched });
   }
   hits.sort((a, b) => b.score - a.score || a.doc.title.localeCompare(b.doc.title));
   const seen = new Set<string>();

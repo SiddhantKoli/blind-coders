@@ -12,49 +12,103 @@
   */
 
 import * as vscode from 'vscode';
+import { lazyNamespace } from './lazyModule';
 import type { Intent } from './parser';
 import type { TerminalReaderLike } from './terminal';
-import { detectLanguage, generateCode, generateSnippet, indentUnit } from './codegen';
-import { parseTestOutput, formatTestSummary } from './testResults';
-import * as appBuilder from './appBuilder';
-import {
-  PreviewFetchError,
-  clearLastPage,
-  fetchPageHtml,
-  formatButtons,
-  formatHeadings,
-  formatLinks,
-  formatMissingAlt,
-  formatPageSummary,
-  getLastPage,
-  parsePageAccessibility,
-  setLastPage,
-} from './previewReader';
-import { redactUrlCredentials } from './githubApi';
-import * as debug from './debug';
-import * as edit from './edit';
-import * as git from './git';
-import * as github from './github';
-import * as tdd from './tddHandler';
-import * as understand from './understand';
-import * as museReview from './museReview';
-import * as testgen from './testgenHandler';
-import * as pairProgrammer from './pairProgrammer';
-import * as display from './display';
-import * as braille from './braille';
-import * as sonify from './sonifyHandlers';
-import * as symbolHandlers from './symbolHandlers';
-import * as bookmarkHandlers from './bookmarkHandlers';
-import * as fileExplorerHandlers from './fileExplorerHandlers';
-import * as terminalVoiceHandlers from './terminalVoiceHandlers';
-import * as refactorHandlers from './refactorHandlers';
-import * as testRunnerHandlers from './testRunnerHandlers';
-import * as settingsVoiceHandlers from './settingsVoiceHandlers';
-import * as packageVoiceHandlers from './packageVoiceHandlers';
-import * as docsVoiceHandlers from './docsVoiceHandlers';
-import * as selectEditHandlers from './selectEditHandlers';
-import * as tabVoiceHandlers from './tabVoiceHandlers';
-import * as aiSelectionHandlers from './aiSelectionHandlers';
+// Handler/heavy modules load lazily on first use (see
+// lazyModule.ts): dispatching "save" must not load GitHub, TDD,
+// preview, app-builder and every other handler first.
+const codegen = lazyNamespace<typeof import('./codegen')>(() =>
+  require('./codegen'),
+);
+const testResults = lazyNamespace<typeof import('./testResults')>(() =>
+  require('./testResults'),
+);
+const appBuilder = lazyNamespace<typeof import('./appBuilder')>(() =>
+  require('./appBuilder'),
+);
+const previewReader = lazyNamespace<typeof import('./previewReader')>(() =>
+  require('./previewReader'),
+);
+const githubApi = lazyNamespace<typeof import('./githubApi')>(() =>
+  require('./githubApi'),
+);
+const debug = lazyNamespace<typeof import('./debug')>(() =>
+  require('./debug'),
+);
+const edit = lazyNamespace<typeof import('./edit')>(() =>
+  require('./edit'),
+);
+const git = lazyNamespace<typeof import('./git')>(() =>
+  require('./git'),
+);
+const github = lazyNamespace<typeof import('./github')>(() =>
+  require('./github'),
+);
+const tdd = lazyNamespace<typeof import('./tddHandler')>(() =>
+  require('./tddHandler'),
+);
+const understand = lazyNamespace<typeof import('./understand')>(() =>
+  require('./understand'),
+);
+const museReview = lazyNamespace<typeof import('./museReview')>(() =>
+  require('./museReview'),
+);
+const testgen = lazyNamespace<typeof import('./testgenHandler')>(() =>
+  require('./testgenHandler'),
+);
+const pairProgrammer = lazyNamespace<typeof import('./pairProgrammer')>(() =>
+  require('./pairProgrammer'),
+);
+const display = lazyNamespace<typeof import('./display')>(() =>
+  require('./display'),
+);
+const braille = lazyNamespace<typeof import('./braille')>(() =>
+  require('./braille'),
+);
+const sonify = lazyNamespace<typeof import('./sonifyHandlers')>(() =>
+  require('./sonifyHandlers'),
+);
+const symbolHandlers = lazyNamespace<typeof import('./symbolHandlers')>(() =>
+  require('./symbolHandlers'),
+);
+const bookmarkHandlers = lazyNamespace<typeof import('./bookmarkHandlers')>(() =>
+  require('./bookmarkHandlers'),
+);
+const fileExplorerHandlers = lazyNamespace<typeof import('./fileExplorerHandlers')>(() =>
+  require('./fileExplorerHandlers'),
+);
+const terminalVoiceHandlers = lazyNamespace<typeof import('./terminalVoiceHandlers')>(() =>
+  require('./terminalVoiceHandlers'),
+);
+const refactorHandlers = lazyNamespace<typeof import('./refactorHandlers')>(() =>
+  require('./refactorHandlers'),
+);
+const testRunnerHandlers = lazyNamespace<typeof import('./testRunnerHandlers')>(() =>
+  require('./testRunnerHandlers'),
+);
+const settingsVoiceHandlers = lazyNamespace<typeof import('./settingsVoiceHandlers')>(() =>
+  require('./settingsVoiceHandlers'),
+);
+const packageVoiceHandlers = lazyNamespace<typeof import('./packageVoiceHandlers')>(() =>
+  require('./packageVoiceHandlers'),
+);
+const docsVoiceHandlers = lazyNamespace<typeof import('./docsVoiceHandlers')>(() =>
+  require('./docsVoiceHandlers'),
+);
+const selectEditHandlers = lazyNamespace<typeof import('./selectEditHandlers')>(() =>
+  require('./selectEditHandlers'),
+);
+const tabVoiceHandlers = lazyNamespace<typeof import('./tabVoiceHandlers')>(() =>
+  require('./tabVoiceHandlers'),
+);
+const aiSelectionHandlers = lazyNamespace<typeof import('./aiSelectionHandlers')>(() =>
+  require('./aiSelectionHandlers'),
+);
+const tutorialHandlers = lazyNamespace<typeof import('./tutorialHandlers')>(() =>
+  require('./tutorialHandlers'),
+);
+import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
 import {
@@ -66,7 +120,9 @@ import {
   spellText,
 } from './contextPure';
 import type { BreadcrumbSymbol } from './contextPure';
-import { formatHelp } from './help';
+const helpModule = lazyNamespace<typeof import('./help')>(() =>
+  require('./help'),
+);
 import {
   edgeError,
   formatErrorList,
@@ -88,16 +144,9 @@ import {
   resolveVerbosity,
   unknownCommandMessage,
 } from './spoken';
-import {
-  describeMacro,
-  findMacro,
-  findMacroCollision,
-  macroActionLabel,
-  normalizeActionArgs,
-  normalizeMacroPhrase,
-  parseSpokenActions,
-  validateMacro,
-} from './macros';
+const macrosModule = lazyNamespace<typeof import('./macros')>(() =>
+  require('./macros'),
+);
 import type { Macro, MacroAction } from './macros';
 import {
   buildSettingsExport,
@@ -142,10 +191,12 @@ export interface IntentHooks {
   offlineStatus?: () => Promise<string>;
   /** Bookmark persistence (context.workspaceState, owned by extension.ts). */
   bookmarkStore?: BookmarkStore;
+  /** Tutorial progress (context.globalState, owned by extension.ts). */
+  tutorialStore?: TutorialStore;
   /** Test-history persistence (context.workspaceState, owned by extension.ts). */
-  testHistoryStore?: testRunnerHandlers.TestHistoryStore;
+  testHistoryStore?: import('./testRunnerHandlers').TestHistoryStore;
   /** Outdated-report runner override; tests supply a fake CLI result. */
-  packageOutdatedRunner?: packageVoiceHandlers.OutdatedRunner;
+  packageOutdatedRunner?: import('./packageVoiceHandlers').OutdatedRunner;
   /** Macro store overrides; when absent the blindCoders.macros setting is used. */
   getMacros?: () => Macro[];
   saveMacros?: (macros: Macro[]) => Promise<void>;
@@ -159,7 +210,7 @@ export interface IntentHooks {
 }
 
 /** Deps for the GitHub handlers: token store + fetch override. */
-function githubDeps(hooks: IntentHooks): github.GitHubDeps {
+function githubDeps(hooks: IntentHooks): import('./github').GitHubDeps {
   return {
     secrets: hooks.githubSecrets,
     fetchFn: hooks.githubFetch,
@@ -187,7 +238,7 @@ const readingPositions = new Map<string, number>();
 export async function openFileByName(
   query: string,
   speak: SpeakFn,
-  store?: fileExplorerHandlers.FileExplorerStore,
+  store?: import('./fileExplorerHandlers').FileExplorerStore,
 ): Promise<void> {
   await fileExplorerHandlers.openFileByFuzzyName(query, speak, store);
 }
@@ -539,7 +590,7 @@ export async function readTerminalAll(
 export async function readTestResults(
   speak: SpeakFn,
   reader?: TerminalReaderLike,
-  store?: testRunnerHandlers.TestHistoryStore,
+  store?: import('./testRunnerHandlers').TestHistoryStore,
 ): Promise<void> {
   if (!reader) {
     await speak(
@@ -555,8 +606,8 @@ export async function readTestResults(
     );
     return;
   }
-  const parsed = parseTestOutput(lines);
-  const summary = formatTestSummary(parsed);
+  const parsed = testResults.parseTestOutput(lines);
+  const summary = testResults.formatTestSummary(parsed);
   reader.markAllRead();
   // The summary the user just heard is also the newest history entry,
   // so "test summary history" and "rerun the failed tests" agree
@@ -575,7 +626,7 @@ export async function readTestResults(
   * that only renders through JavaScript parses as (nearly) empty, and
   * the summary says so.
   */
-export type FetchPageHtmlFn = typeof fetchPageHtml;
+export type FetchPageHtmlFn = typeof previewReader.fetchPageHtml;
 
 /** Default preview URL from settings ("" when unset). */
 export function loadPreviewUrl(): string {
@@ -587,10 +638,10 @@ export function loadPreviewUrl(): string {
   );
 }
 
-function previewFetchErrorMessage(error: PreviewFetchError, rawUrl: string): string {
+function previewFetchErrorMessage(error: import('./previewReader').PreviewFetchError, rawUrl: string): string {
   // A preview URL may carry credentials (http://user:pass@host) —
   // never speak them back in an error.
-  const url = redactUrlCredentials(rawUrl);
+  const url = githubApi.redactUrlCredentials(rawUrl);
   switch (error.kind) {
     case 'invalidUrl':
       return 'That doesn\'t look like a web address. Say a full address starting with http, like read this page http://localhost:3000.';
@@ -612,7 +663,7 @@ function previewFetchErrorMessage(error: PreviewFetchError, rawUrl: string): str
 export async function readPage(
   url: string | undefined,
   speak: SpeakFn,
-  fetchHtml: FetchPageHtmlFn = fetchPageHtml,
+  fetchHtml: FetchPageHtmlFn = previewReader.fetchPageHtml,
 ): Promise<void> {
   const target = (url ?? '').trim() || loadPreviewUrl();
   if (!target) {
@@ -625,16 +676,16 @@ export async function readPage(
   try {
     html = await fetchHtml(target);
   } catch (error) {
-    if (error instanceof PreviewFetchError) {
+    if (error instanceof previewReader.PreviewFetchError) {
       await speak(previewFetchErrorMessage(error, target));
       return;
     }
-    await speak(`I couldn't read ${redactUrlCredentials(target)}.`);
+    await speak(`I couldn't read ${githubApi.redactUrlCredentials(target)}.`);
     return;
   }
-  const page = parsePageAccessibility(html, target);
-  setLastPage(page);
-  await speak(formatPageSummary(page));
+  const page = previewReader.parsePageAccessibility(html, target);
+  previewReader.setLastPage(page);
+  await speak(previewReader.formatPageSummary(page));
 }
 
 /** Read back one section of the last page read ("read the headings"). */
@@ -642,23 +693,23 @@ async function readLastPageSection(
   section: 'headings' | 'buttons' | 'links' | 'missingAlt',
   speak: SpeakFn,
 ): Promise<void> {
-  const page = getLastPage();
+  const page = previewReader.getLastPage();
   if (!page) {
     await speak('No page read yet. Say read this page first, then ask again.');
     return;
   }
   switch (section) {
     case 'headings':
-      await speak(formatHeadings(page));
+      await speak(previewReader.formatHeadings(page));
       return;
     case 'buttons':
-      await speak(formatButtons(page));
+      await speak(previewReader.formatButtons(page));
       return;
     case 'links':
-      await speak(formatLinks(page));
+      await speak(previewReader.formatLinks(page));
       return;
     case 'missingAlt':
-      await speak(formatMissingAlt(page));
+      await speak(previewReader.formatMissingAlt(page));
       return;
   }
 }
@@ -681,7 +732,7 @@ export async function readPageMissingAlt(speak: SpeakFn): Promise<void> {
 
 /** Clear the remembered page (used by tests; navigation follows a read). */
 export function clearPreviewPage(): void {
-  clearLastPage();
+  previewReader.clearLastPage();
 }
 
 function toErrorItem(d: vscode.Diagnostic, file?: string): ErrorItem {
@@ -1047,17 +1098,17 @@ export async function generateCodeAtCursor(
     return;
   }
   const doc = editor.document;
-  const language = detectLanguage(
+  const language = codegen.detectLanguage(
     doc.fileName,
     (doc as { languageId?: string }).languageId,
   );
   const options = editor.options ?? {};
-  const unit = indentUnit(
+  const unit = codegen.indentUnit(
     options.insertSpaces !== false,
     typeof options.tabSize === 'number' ? options.tabSize : 2,
   );
   const cursor = editor.selection.active;
-  const generated = generateCode(request, language, unit);
+  const generated = codegen.generateCode(request, language, unit);
   if (!generated) {
     await editor.edit((edit) => {
       edit.insert(cursor, request);
@@ -1099,7 +1150,7 @@ export async function insertSnippetAtCursor(
     return;
   }
   const doc = editor.document;
-  const language = detectLanguage(
+  const language = codegen.detectLanguage(
     doc.fileName,
     (doc as { languageId?: string }).languageId,
   );
@@ -1110,12 +1161,12 @@ export async function insertSnippetAtCursor(
     return;
   }
   const options = editor.options ?? {};
-  const unit = indentUnit(
+  const unit = codegen.indentUnit(
     options.insertSpaces !== false,
     typeof options.tabSize === 'number' ? options.tabSize : 2,
   );
   const cursor = editor.selection.active;
-  const generated = generateSnippet(kind, name, language, unit);
+  const generated = codegen.generateSnippet(kind, name, language, unit);
   if (!generated) {
     await speak("I don't have a snippet for that here.");
     return;
@@ -1147,7 +1198,7 @@ export function loadMacros(): Macro[] {
   if (!Array.isArray(raw)) {
     return [];
   }
-  return raw.filter((m): m is Macro => validateMacro(m).ok);
+  return raw.filter((m): m is Macro => macrosModule.validateMacro(m).ok);
 }
 
 /** Persist the whole macro list to the `blindCoders.macros` setting. */
@@ -1347,7 +1398,7 @@ export async function runMacroAction(
   speak: SpeakFn,
   hooks: IntentHooks,
 ): Promise<void> {
-  const args = normalizeActionArgs(action.command, action.args) ?? {};
+  const args = macrosModule.normalizeActionArgs(action.command, action.args) ?? {};
   const arg = (key: string): string => String(args[key] ?? '');
   switch (action.command) {
     case 'blindCoders.gitCommit':
@@ -1526,14 +1577,14 @@ export async function runMacro(
   speak: SpeakFn,
   hooks: IntentHooks,
 ): Promise<void> {
-  const macro = findMacro(phrase, getMacros(hooks));
+  const macro = macrosModule.findMacro(phrase, getMacros(hooks));
   if (!macro) {
     await speak(
       `I don't have a command called "${phrase}". Say "teach me a command" to teach me one.`,
     );
     return;
   }
-  const validation = validateMacro(macro);
+  const validation = macrosModule.validateMacro(macro);
   if (!validation.ok) {
     await speak(`I can't run "${macro.phrase}": ${validation.error}.`);
     return;
@@ -1541,12 +1592,12 @@ export async function runMacro(
   const steps = macro.actions.length;
   for (let i = 0; i < steps; i++) {
     const action = macro.actions[i];
-    await speak(`${macro.phrase}: ${macroActionLabel(action)}…`);
+    await speak(`${macro.phrase}: ${macrosModule.macroActionLabel(action)}…`);
     try {
       await runMacroAction(action, speak, hooks);
     } catch (err) {
       await speak(
-        `Stopped at step ${i + 1} of ${steps} (${macroActionLabel(action)}): ${err instanceof Error ? err.message : String(err)}`,
+        `Stopped at step ${i + 1} of ${steps} (${macrosModule.macroActionLabel(action)}): ${err instanceof Error ? err.message : String(err)}`,
       );
       return;
     }
@@ -1561,35 +1612,35 @@ export async function teachMacroFromVoice(
   speak: SpeakFn,
   hooks: IntentHooks,
 ): Promise<void> {
-  const collision = findMacroCollision(phrase);
+  const collision = macrosModule.findMacroCollision(phrase);
   if (collision) {
     await speak(`I can't teach that: ${collision}.`);
     return;
   }
   const macros = getMacros(hooks);
-  if (findMacro(phrase, macros)) {
+  if (macrosModule.findMacro(phrase, macros)) {
     await speak(
-      `You already have a command called "${normalizeMacroPhrase(phrase)}". Say "forget my command ${normalizeMacroPhrase(phrase)}" first.`,
+      `You already have a command called "${macrosModule.normalizeMacroPhrase(phrase)}". Say "forget my command ${macrosModule.normalizeMacroPhrase(phrase)}" first.`,
     );
     return;
   }
-  const parsed = parseSpokenActions(actionsText);
+  const parsed = macrosModule.parseSpokenActions(actionsText);
   if ('error' in parsed) {
     await speak(`I can't teach that: ${parsed.error}.`);
     return;
   }
   const macro: Macro = {
-    phrase: normalizeMacroPhrase(phrase),
+    phrase: macrosModule.normalizeMacroPhrase(phrase),
     actions: parsed.actions,
   };
-  const validation = validateMacro(macro);
+  const validation = macrosModule.validateMacro(macro);
   if (!validation.ok) {
     await speak(`I can't teach that: ${validation.error}.`);
     return;
   }
   await setMacros([...macros, macro], hooks);
   await speak(
-    `Saved. When you say "${macro.phrase}", I will ${describeMacro(macro)}.`,
+    `Saved. When you say "${macro.phrase}", I will ${macrosModule.describeMacro(macro)}.`,
   );
 }
 
@@ -1602,7 +1653,7 @@ export async function listMacros(speak: SpeakFn, hooks: IntentHooks): Promise<vo
     );
     return;
   }
-  const lines = macros.map((m) => `"${m.phrase}": ${describeMacro(m)}`);
+  const lines = macros.map((m) => `"${m.phrase}": ${macrosModule.describeMacro(m)}`);
   await speak(
     `You have ${macros.length} custom command${macros.length === 1 ? '' : 's'}: ${lines.join('; ')}.`,
   );
@@ -1615,9 +1666,9 @@ export async function forgetMacro(
   hooks: IntentHooks,
 ): Promise<void> {
   const macros = getMacros(hooks);
-  const normalized = normalizeMacroPhrase(phrase);
+  const normalized = macrosModule.normalizeMacroPhrase(phrase);
   const index = macros.findIndex(
-    (m) => normalizeMacroPhrase(m.phrase) === normalized,
+    (m) => macrosModule.normalizeMacroPhrase(m.phrase) === normalized,
   );
   if (index < 0) {
     await speak(`I don't have a command called "${normalized}".`);
@@ -1785,6 +1836,15 @@ export async function executeIntent(
     await speak(text);
   };
   await executeIntentInner(intent, recordingSpeak, hooks);
+  // Guided-tutorial practice: saying the current lesson's practice
+  // phrase (in any language — matched by intent) marks it done and
+  // says so, after the command's own readback. Never advances the
+  // lesson; "next lesson" stays the user's call.
+  await tutorialHandlers.noteTutorialPractice(
+    intent.type,
+    recordingSpeak,
+    hooks.tutorialStore,
+  );
   const editor = vscode.window.activeTextEditor;
   if (editor && EDITING_INTENTS.has(intent.type)) {
     sessionTracker.recordFileEdited(baseName(editor.document.fileName));
@@ -2701,10 +2761,34 @@ async function executeIntentInner(
       await repeatLastAnnouncement(speak);
       return;
     case 'help':
-      await speak(formatHelp(intent.topic));
+      await speak(helpModule.formatHelp(intent.topic));
       return;
     case 'welcome':
       await speak(formatWelcome());
+      return;
+    case 'startTutorial':
+      await tutorialHandlers.startTutorialLesson(speak, hooks.tutorialStore);
+      return;
+    case 'nextTutorialLesson':
+      await tutorialHandlers.nextTutorialLesson(speak, hooks.tutorialStore);
+      return;
+    case 'previousTutorialLesson':
+      await tutorialHandlers.previousTutorialLesson(
+        speak,
+        hooks.tutorialStore,
+      );
+      return;
+    case 'repeatTutorialLesson':
+      await tutorialHandlers.repeatTutorialLesson(speak, hooks.tutorialStore);
+      return;
+    case 'tutorialPractice':
+      await tutorialHandlers.tutorialPractice(speak, hooks.tutorialStore);
+      return;
+    case 'tutorialProgress':
+      await tutorialHandlers.tutorialProgress(speak, hooks.tutorialStore);
+      return;
+    case 'restartTutorial':
+      await tutorialHandlers.restartTutorialLesson(speak, hooks.tutorialStore);
       return;
     case 'unknown':
       await speak(

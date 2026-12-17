@@ -26,6 +26,7 @@ import {
   parseWhisperOutput,
   pcmToChunks,
   probeTts,
+  probeTtsAsync,
   resampleTo48k,
   resolveTtsVoice,
   splitPcmWindows,
@@ -712,4 +713,12 @@ test('downloadFile leaves no partial file behind on failure', async () => {
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('probeTtsAsync agrees with probeTts and never throws', async () => {
+  const sync = probeTts(process.platform);
+  const asyncResult = await probeTtsAsync(process.platform);
+  assert.deepEqual(asyncResult, sync);
+  const unsupported = await probeTtsAsync('aix' as NodeJS.Platform);
+  assert.equal(unsupported.available, false);
 });
