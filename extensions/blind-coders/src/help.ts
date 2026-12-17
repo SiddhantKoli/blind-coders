@@ -684,6 +684,12 @@ export const HELP_TOPICS: HelpTopic[] = [
       'timed summary',
       'brief summary',
       'listening time',
+      // Workflow planner aliases (aliases only, no example:
+      // the overview is 492/500 chars, so no new topic label,
+      // and this topic's spoken help stays unchanged;
+      // 'workflow'/'workflows' already belong to git).
+      'workflow planner',
+      'planner',
     ],
     examples: [
       'project summary',

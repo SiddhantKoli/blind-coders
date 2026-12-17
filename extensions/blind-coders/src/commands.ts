@@ -244,6 +244,9 @@ const intentRepairHandlers = lazyNamespace<
 const listenBudgetHandlers = lazyNamespace<
   typeof import('./listenBudgetHandlers')
 >(() => require('./listenBudgetHandlers'));
+const workflowPlanHandlers = lazyNamespace<
+  typeof import('./workflowPlanHandlers')
+>(() => require('./workflowPlanHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3567,6 +3570,15 @@ async function executeIntentInner(
       return;
     case 'listenBudgetContinue':
       await listenBudgetHandlers.continueListenSummary(
+    case 'workflowPlan':
+      await workflowPlanHandlers.planWorkflow(
+        speak,
+        intent.goal,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'workflowList':
+      await workflowPlanHandlers.listWorkflows(
         speak,
         intent.language ?? 'en',
       );
@@ -3580,6 +3592,12 @@ async function executeIntentInner(
       await listenBudgetHandlers.listeningTimeAloud(
         speak,
         intent.scope,
+      );
+      return;
+    case 'workflowCapabilities':
+      await workflowPlanHandlers.workflowCapabilities(
+        speak,
+        intent.goal,
         intent.language ?? 'en',
       );
       return;

@@ -259,6 +259,9 @@ const intentRepairHandlers = lazyNamespace<
 const listenBudgetHandlers = lazyNamespace<
   typeof import('./listenBudgetHandlers')
 >(() => require('./listenBudgetHandlers'));
+const workflowPlanHandlers = lazyNamespace<
+  typeof import('./workflowPlanHandlers')
+>(() => require('./workflowPlanHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3149,6 +3152,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('listeningTimeAloud', () =>
     void listenBudgetHandlers.listeningTimeAloud(speak, 'auto', 'en'),
+  );
+  register('planWorkflowAloud', () =>
+    void workflowPlanHandlers.planWorkflow(speak, undefined),
+  );
+  register('listWorkflowsAloud', () =>
+    void workflowPlanHandlers.listWorkflows(speak),
+  );
+  register('workflowCapabilitiesAloud', () =>
+    void workflowPlanHandlers.workflowCapabilities(speak, undefined),
   );
   register('explainNixFlakeAloud', () =>
     void nixHandlers.explainNixFlake(speak),
