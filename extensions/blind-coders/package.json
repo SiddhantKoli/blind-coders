@@ -877,6 +877,10 @@
         "title": "Blind Coders: Insert Snippet"
       },
       {
+        "command": "blindCoders.listSnippets",
+        "title": "Blind Coders: List Snippets"
+      },
+      {
         "command": "blindCoders.createPullRequest",
         "title": "Blind Coders: Create Pull Request"
       },
