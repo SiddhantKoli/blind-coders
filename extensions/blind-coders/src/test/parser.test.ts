@@ -1748,3 +1748,15 @@ test('Devanagari object-first open matches the Roman word order', () => {
   assert.equal(parseVoiceCommand('auth मत खोलो').type, 'unknown');
   assert.equal(parseVoiceCommand('फ़ाइल खोलो').type, 'unknown');
 });
+
+test('find/replace accept "in the file" as the file scope', () => {
+  assert.deepEqual(parseVoiceCommand('find all foo in the file'), {
+    type: 'findAll', text: 'foo', scope: 'file',
+  });
+  assert.deepEqual(parseVoiceCommand('replace foo with bar in the file'), {
+    type: 'replace', from: 'foo', to: 'bar', scope: 'file',
+  });
+  assert.deepEqual(parseVoiceCommand('replace foo with bar in the workspace'), {
+    type: 'replace', from: 'foo', to: 'bar', scope: 'workspace',
+  });
+});
