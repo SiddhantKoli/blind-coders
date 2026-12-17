@@ -171,7 +171,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'search',
     label: 'finding and replacing text',
-    aliases: ['search', 'find', 'finding', 'replace', 'replacing', 'matches'],
+    aliases: ['search', 'find', 'finding', 'replace', 'replacing', 'matches', 'regex', 'regular expressions'],
     examples: [
       'find login in this file',
       'find all login in the workspace',
@@ -184,6 +184,8 @@ export const HELP_TOPICS: HelpTopic[] = [
       'replace token with auth token',
       'confirm replace',
       'cancel replace',
+      'explain this regex',
+      'test this regex against abc123',
     ],
   },
   {
