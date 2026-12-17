@@ -54,6 +54,21 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: 'files',
+    label: 'files and folders',
+    aliases: ['files', 'file', 'folders', 'folder', 'file explorer', 'recent files'],
+    examples: [
+      'list files',
+      'list files in src',
+      'list folders',
+      'recent files',
+      'open file auth',
+      'create file notes.md',
+      'rename this file to login',
+      'delete this file',
+    ],
+  },
+  {
     id: 'bookmarks',
     label: 'bookmarks and clipboard',
     aliases: ['bookmarks', 'bookmark', 'clipboard', 'copy', 'paste'],

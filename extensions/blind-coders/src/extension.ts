@@ -50,6 +50,7 @@ import * as display from './display';
 import * as braille from './braille';
 import * as sonify from './sonifyHandlers';
 import * as bookmarkHandlers from './bookmarkHandlers';
+import * as fileExplorerHandlers from './fileExplorerHandlers';
 import { parseVoiceCommand } from './parser';
 import { sessionTracker } from './sessionRecap';
 import { formatHelp } from './help';
@@ -934,6 +935,19 @@ export function activate(context: vscode.ExtensionContext): void {
       sidebar,
     ),
   );
+  // Recent files track every editor the user lands in, however it
+  // was opened (voice, palette, mouse), so "recent files" and "open
+  // most recent file" reflect real use, not just voice opens.
+  context.subscriptions.push(
+    vscode.window.onDidChangeActiveTextEditor((editor) => {
+      if (editor) {
+        void fileExplorerHandlers.recordRecentFile(
+          editor.document.uri,
+          context.workspaceState,
+        );
+      }
+    }),
+  );
   statusBar = vscode.window.createStatusBarItem(
     vscode.StatusBarAlignment.Right,
     100,
@@ -1462,7 +1476,7 @@ export function activate(context: vscode.ExtensionContext): void {
             placeHolder: 'auth',
           });
     if (query?.trim()) {
-      await cmd.openFileByName(query, speak);
+      await cmd.openFileByName(query, speak, context.workspaceState);
     }
   });
   register('runTests', () => void cmd.runTask('test', speak));
@@ -1542,6 +1556,62 @@ export function activate(context: vscode.ExtensionContext): void {
   register('pasteClipboard', () => void bookmarkHandlers.pasteClipboard(speak));
   register('confirmPaste', () => void bookmarkHandlers.confirmPaste(speak));
   register('cancelPaste', () => void bookmarkHandlers.cancelPaste(speak));
+  register('listFiles', () =>
+    void fileExplorerHandlers.listEntries(speak),
+  );
+  register('listFolders', () =>
+    void fileExplorerHandlers.listEntries(speak, { only: 'folders' }),
+  );
+  register('recentFiles', () =>
+    void fileExplorerHandlers.listRecentFiles(speak, context.workspaceState),
+  );
+  register('openRecentFile', () =>
+    void fileExplorerHandlers.openRecentFile(speak, context.workspaceState),
+  );
+  register('createFile', async () => {
+    const name = await vscode.window.showInputBox({
+      prompt:
+        'New file name or project-relative path (you will be asked to confirm before it is created)',
+      placeHolder: 'notes.md or src/helper.ts',
+    });
+    if (name?.trim()) {
+      await fileExplorerHandlers.createFile(name.trim(), speak);
+    }
+  });
+  register('renameFile', async () => {
+    const newName = await vscode.window.showInputBox({
+      prompt:
+        'New name for this file (you will be asked to confirm before it is renamed)',
+      placeHolder: 'login',
+    });
+    if (newName?.trim()) {
+      await fileExplorerHandlers.renameFile(undefined, newName.trim(), speak);
+    }
+  });
+  register('deleteFile', async () => {
+    const name = await vscode.window.showInputBox({
+      prompt:
+        'File to move to the trash (leave empty for this file; you will be asked to confirm)',
+      placeHolder: 'old-notes',
+    });
+    if (name === undefined) {
+      return;
+    }
+    await fileExplorerHandlers.deleteFile(
+      name.trim() || undefined,
+      undefined,
+      speak,
+    );
+  });
+  register('confirmFileOperation', () =>
+    void fileExplorerHandlers.confirmFileOperation(
+      speak,
+      context.workspaceState,
+    ),
+  );
+  register('cancelFileOperation', () =>
+    void fileExplorerHandlers.cancelFileOperation(speak),
+  );
   register('showVoiceView', () =>
     void vscode.commands.executeCommand(
       'workbench.view.extension.blindCodersVoice',
@@ -1633,6 +1703,7 @@ export function deactivate(): void {
   sidebar = undefined;
   bookmarkStore = undefined;
   bookmarkHandlers.clearPendingPaste();
+  fileExplorerHandlers.clearPendingFileOperation();
   pairProgrammer.disposeIndexCache();
   speechQueue.stop();
   audioPlayer?.dispose();

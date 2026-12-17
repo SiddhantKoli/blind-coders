@@ -583,6 +583,42 @@
       {
         "command": "blindCoders.cancelPaste",
         "title": "Blind Coders: Cancel Paste"
+      },
+      {
+        "command": "blindCoders.listFiles",
+        "title": "Blind Coders: List Files in This Project"
+      },
+      {
+        "command": "blindCoders.listFolders",
+        "title": "Blind Coders: List Folders in This Project"
+      },
+      {
+        "command": "blindCoders.recentFiles",
+        "title": "Blind Coders: Recent Files"
+      },
+      {
+        "command": "blindCoders.openRecentFile",
+        "title": "Blind Coders: Open Most Recent File"
+      },
+      {
+        "command": "blindCoders.createFile",
+        "title": "Blind Coders: Create File (Asks Before Creating)"
+      },
+      {
+        "command": "blindCoders.renameFile",
+        "title": "Blind Coders: Rename This File (Asks Before Renaming)"
+      },
+      {
+        "command": "blindCoders.deleteFile",
+        "title": "Blind Coders: Delete File to Trash (Asks Before Deleting)"
+      },
+      {
+        "command": "blindCoders.confirmFileOperation",
+        "title": "Blind Coders: Confirm File Create, Rename or Delete"
+      },
+      {
+        "command": "blindCoders.cancelFileOperation",
+        "title": "Blind Coders: Cancel File Create, Rename or Delete"
       }
     ],
     "configuration": {
