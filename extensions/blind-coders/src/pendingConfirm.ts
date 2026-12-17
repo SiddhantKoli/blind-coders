@@ -12,7 +12,8 @@
  * everywhere, a listed quick fix waits for a number, then for
  * a yes on the read-back preview, test-runner voice proposes
  * a test command whose runner it could not identify, and package
- * voice proposes an install command read back exactly. The parser
+ * voice proposes an install command read back exactly, and tab
+ * voice asks before discarding a tab's unsaved changes. The parser
  * is stateless, so without this
  * registry a bare "yes" could only ever mean one of them — whichever
  * phrase block comes first in the parser wins, and the other flows'
@@ -42,7 +43,8 @@ export type PendingConfirmKind =
   | 'quickFixChoice'
   | 'quickFix'
   | 'testCommand'
-  | 'packageInstall';
+  | 'packageInstall'
+  | 'closeTab';
 
 let current: PendingConfirmKind | undefined;
 
