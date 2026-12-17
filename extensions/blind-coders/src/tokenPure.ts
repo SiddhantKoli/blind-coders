@@ -209,20 +209,20 @@ export function tokenNearOffset(
   if (usable.length === 0) {
     return undefined;
   }
+  const isTokenish = (value: string): boolean =>
+    value.length >= 12 || /[0-9]/.test(value) || /[./_~+-]/.test(value);
   const containing = usable.find(
     (run) => at >= run.start && at <= run.end,
   );
-  if (containing) {
+  if (containing && isTokenish(containing.cleaned)) {
     return { token: containing.cleaned, nearest: false };
   }
-  // Nearest only when it actually looks like a token (long, or with
-  // a digit/dot/slash): "const x = 1" must not identify "const".
-  const tokenish = usable.filter(
-    (run) =>
-      run.cleaned.length >= 12 ||
-      /[0-9]/.test(run.cleaned) ||
-      /[./_~+-]/.test(run.cleaned),
-  );
+  // Otherwise the nearest run that actually looks like a token
+  // (long, or with a digit/dot/slash): cursor on "const" in
+  // `const t = "<uuid>"` means the uuid, not the keyword. With no
+  // token-looking run at all there is nothing to identify: a
+  // plain short word can still be selected explicitly.
+  const tokenish = usable.filter((run) => isTokenish(run.cleaned));
   if (tokenish.length === 0) {
     return undefined;
   }
