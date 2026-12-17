@@ -537,9 +537,10 @@ export async function removeAllBreakpoints(speak: SpeakFn): Promise<void> {
     return;
   }
   removeAllArmedAt = 0;
+  const count = all.length;
   vscode.debug.removeBreakpoints([...all]);
   await speak(
-    `Removed all ${all.length} breakpoint${all.length === 1 ? '' : 's'}.`,
+    `Removed all ${count} breakpoint${count === 1 ? '' : 's'}.`,
   );
 }
 
