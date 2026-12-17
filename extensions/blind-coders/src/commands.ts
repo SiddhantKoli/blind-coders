@@ -14,6 +14,7 @@
 import * as vscode from 'vscode';
 import { lazyNamespace } from './lazyModule';
 import type { Intent } from './parser';
+import type { SnippetKind } from './codegen';
 import type { TerminalReaderLike } from './terminal';
 // Handler/heavy modules load lazily on first use (see
 // lazyModule.ts): dispatching "save" must not load GitHub, TDD,
@@ -75,6 +76,9 @@ const symbolHandlers = lazyNamespace<typeof import('./symbolHandlers')>(() =>
 const bookmarkHandlers = lazyNamespace<typeof import('./bookmarkHandlers')>(() =>
   require('./bookmarkHandlers'),
 );
+const noteHandlers = lazyNamespace<typeof import('./noteHandlers')>(() =>
+  require('./noteHandlers'),
+);
 const fileExplorerHandlers = lazyNamespace<typeof import('./fileExplorerHandlers')>(() =>
   require('./fileExplorerHandlers'),
 );
@@ -108,8 +112,12 @@ const aiSelectionHandlers = lazyNamespace<typeof import('./aiSelectionHandlers')
 const tutorialHandlers = lazyNamespace<typeof import('./tutorialHandlers')>(() =>
   require('./tutorialHandlers'),
 );
+const taskVoiceHandlers = lazyNamespace<typeof import('./taskVoiceHandlers')>(() =>
+  require('./taskVoiceHandlers'),
+);
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
+import type { NoteStore } from './noteHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
 import {
   displayPath,
@@ -191,6 +199,9 @@ export interface IntentHooks {
   offlineStatus?: () => Promise<string>;
   /** Bookmark persistence (context.workspaceState, owned by extension.ts). */
   bookmarkStore?: BookmarkStore;
+  /** Voice-notes persistence; falls back to bookmarkStore (same
+   * workspaceState) when extension.ts does not pass it separately. */
+  noteStore?: NoteStore;
   /** Tutorial progress (context.globalState, owned by extension.ts). */
   tutorialStore?: TutorialStore;
   /** Test-history persistence (context.workspaceState, owned by extension.ts). */
@@ -1140,7 +1151,7 @@ export async function generateCodeAtCursor(
   * instead of getting the wrong code.
   */
 export async function insertSnippetAtCursor(
-  kind: 'forLoop' | 'reactComponent' | 'function' | 'class',
+  kind: SnippetKind,
   name: string | undefined,
   speak: SpeakFn,
 ): Promise<void> {
@@ -1183,6 +1194,26 @@ export async function insertSnippetAtCursor(
   const newCursor = positionAfterInsert(cursor, placed.text, placed.cursorOffset);
   editor.selection = new vscode.Selection(newCursor, newCursor);
   await speak(`${generated.spoken}. ${placed.text}`);
+}
+
+/**
+  * Speak the snippets available in the active file's language ("list
+  * snippets") — Python hears try except and no React component,
+  * JavaScript hears try catch and the component. With no file open,
+  * both languages are described.
+  */
+export async function listSnippets(speak: SpeakFn): Promise<void> {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor) {
+    await speak(codegen.spokenSnippetList());
+    return;
+  }
+  const doc = editor.document;
+  const language = codegen.detectLanguage(
+    doc.fileName,
+    (doc as { languageId?: string }).languageId,
+  );
+  await speak(codegen.spokenSnippetList(language));
 }
 
 /**
@@ -2057,7 +2088,22 @@ async function executeIntentInner(
       await tdd.cancelTddFix(speak);
       return;
     case 'build':
-      await runTask('build', speak);
+      await taskVoiceHandlers.runBuildTask(speak);
+      return;
+    case 'listTasks':
+      await taskVoiceHandlers.listTasks(speak);
+      return;
+    case 'runNamedTask':
+      await taskVoiceHandlers.runNamedTask(intent.name, intent.kind, speak);
+      return;
+    case 'confirmRunTask':
+      await taskVoiceHandlers.confirmRunTask(speak);
+      return;
+    case 'cancelRunTask':
+      await taskVoiceHandlers.cancelRunTask(speak);
+      return;
+    case 'stopTask':
+      await taskVoiceHandlers.stopTask(intent.name, speak);
       return;
     case 'save':
       await saveFile(speak);
@@ -2183,6 +2229,9 @@ async function executeIntentInner(
       return;
     case 'insertSnippet':
       await insertSnippetAtCursor(intent.kind, intent.name, speak);
+      return;
+    case 'listSnippets':
+      await listSnippets(speak);
       return;
     case 'buildApp':
       await appBuilder.buildApp(intent.template, speak, hooks.museSecrets);
@@ -2744,6 +2793,34 @@ async function executeIntentInner(
       return;
     case 'cancelPaste':
       await bookmarkHandlers.cancelPaste(speak);
+      return;
+    case 'addNote':
+      await noteHandlers.addNote(
+        intent.text,
+        speak,
+        hooks.noteStore ?? hooks.bookmarkStore,
+      );
+      return;
+    case 'listNotes':
+      await noteHandlers.listNotes(
+        intent.scope,
+        speak,
+        hooks.noteStore ?? hooks.bookmarkStore,
+      );
+      return;
+    case 'readNote':
+      await noteHandlers.readNote(
+        intent,
+        speak,
+        hooks.noteStore ?? hooks.bookmarkStore,
+      );
+      return;
+    case 'deleteNote':
+      await noteHandlers.deleteNote(
+        intent,
+        speak,
+        hooks.noteStore ?? hooks.bookmarkStore,
+      );
       return;
     case 'sessionRecap':
       await sessionRecap(speak);

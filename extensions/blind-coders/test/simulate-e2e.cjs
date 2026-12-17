@@ -426,6 +426,8 @@ const openTerminals = [];
 // Fake system clipboard (vscode.env.clipboard).
 let clipboardText = '';
 
+// Running task executions the stop-task checks control directly.
+const fakeTaskExecutions = [];
 const FAKE_TASKS = [
   Object.assign(new Task({ type: 'npm', script: 'test' }, TaskScope.Workspace, 'test', 'npm'), { group: TaskGroup.Test }),
   Object.assign(new Task({ type: 'npm', script: 'build' }, TaskScope.Workspace, 'build', 'npm'), { group: TaskGroup.Build }),
@@ -1171,6 +1173,9 @@ const vscodeStub = {
   },
   tasks: {
     fetchTasks: () => Promise.resolve([...FAKE_TASKS]),
+    get taskExecutions() {
+      return fakeTaskExecutions;
+    },
     executeTask(task) {
       calls.executeTask.push(task);
       return Promise.resolve({ terminate: () => {} });
@@ -3895,6 +3900,49 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /only available in JavaScript or TypeScript/);
     assert.equal(currentEditor.document._lines[0], '');
   });
+
+  await check('snippets list, if and try by voice, Hindi included', async () => {
+    await dispatch('open file scratch.js');
+    await dispatch('list snippets');
+    assert.match(spoken.at(-1), /7 snippets for JavaScript/);
+    assert.match(spoken.at(-1), /try catch/);
+    assert.match(spoken.at(-1), /React component/);
+
+    currentEditor.selection = new Selection(new Position(4, 0), new Position(4, 0));
+    await dispatch('insert an if statement');
+    assert.equal(currentEditor.document._lines[4], 'if () {\n  \n}');
+    // Cursor sits in the empty condition, ready for dictation.
+    assert.equal(currentEditor.selection.active.line, 4);
+    assert.equal(currentEditor.selection.active.character, 4);
+    assert.match(spoken.at(-1), /Inserted an if statement/);
+
+    currentEditor.selection = new Selection(new Position(5, 0), new Position(5, 0));
+    await dispatch('insert a try catch');
+    assert.equal(
+      currentEditor.document._lines[5],
+      'try {\n  \n} catch (error) {\n  \n}',
+    );
+    assert.match(spoken.at(-1), /Inserted a try catch/);
+
+    // Python: try except, no React in the list, Hindi inserts too.
+    await dispatch('open file script.py');
+    await dispatch('snippets ki suchi');
+    assert.match(spoken.at(-1), /6 snippets for Python/);
+    assert.match(spoken.at(-1), /try except/);
+    assert.doesNotMatch(spoken.at(-1), /React/);
+
+    currentEditor.selection = new Selection(new Position(1, 0), new Position(1, 0));
+    await dispatch('ट्राई डालो');
+    assert.equal(
+      currentEditor.document._lines[1],
+      'try:\n    pass\nexcept Exception as error:\n    pass',
+    );
+    assert.match(spoken.at(-1), /Inserted a try except/);
+
+    currentEditor.selection = new Selection(new Position(2, 0), new Position(2, 0));
+    await dispatch('login naam ka function dalo');
+    assert.equal(currentEditor.document._lines[2], 'def login():\n    pass');
+  });
   await check('diff review by voice: review, walk, approve, undo reverts one hunk', async () => {
     gitCliCalls.diff = 0;
     gitCliCalls.apply.length = 0;
@@ -4427,6 +4475,121 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /could not read an outdated report/);
     assert.doesNotMatch(spoken.at(-1), /All packages are up to date/);
     restoreFakePackages();
+  });
+
+
+  // --- Tasks and scripts by voice ----------------------------------------
+  // List tasks+scripts together, run a known name directly, an
+  // unknown name only as a confirmed closest-match proposal, build
+  // with a confirmed fallback when no build task exists, and stop
+  // running tasks without ever stopping the wrong one.
+  await check('tasks by voice: list tasks and scripts together', async () => {
+    setFakePackages();
+    await dispatch('list tasks');
+    assert.match(spoken.at(-1), /2 tasks: test \(test group\)\. build \(build group\)/);
+    // The test script is covered by the test task, listed once.
+    assert.match(spoken.at(-1), /1 script: dev \(runs vite\)/);
+    await dispatch('task dikhao');
+    assert.match(spoken.at(-1), /2 tasks/);
+    await dispatch('टास्क और स्क्रिप्ट दिखाओ');
+    assert.match(spoken.at(-1), /1 script/);
+    restoreFakePackages();
+  });
+
+  await check('tasks by voice: known task and script run directly', async () => {
+    setFakePackages();
+    await dispatch('run task build');
+    assert.equal(calls.executeTask.at(-1).name, 'build');
+    assert.match(spoken.at(-1), /Started task build \(build group\)/);
+    await dispatch('run the dev script');
+    assert.equal(calls.executeTask.at(-1).name, 'dev');
+    assert.equal(calls.executeTask.at(-1).execution.commandLine, 'npm run dev');
+    assert.match(spoken.at(-1), /Started script dev: npm run dev/);
+    await dispatch('build');
+    assert.equal(calls.executeTask.at(-1).name, 'build');
+    await dispatch('build task chalao');
+    assert.equal(calls.executeTask.at(-1).name, 'build');
+    restoreFakePackages();
+  });
+
+  await check('tasks by voice: unknown name confirms closest, or nothing', async () => {
+    setFakePackages();
+    const before = calls.executeTask.length;
+    await dispatch('run task biuld');
+    assert.equal(calls.executeTask.length, before);
+    assert.match(spoken.at(-1), /no task called "biuld"\. The closest is the build task/);
+    assert.match(spoken.at(-1), /Say yes to run build/);
+    await dispatch('yes');
+    assert.equal(calls.executeTask.at(-1).name, 'build');
+    // No cancels the proposal; a far-off name proposes nothing.
+    await dispatch('run task biuld');
+    await dispatch('no');
+    assert.match(spoken.at(-1), /Cancelled\. build was not run/);
+    const beforeFar = calls.executeTask.length;
+    await dispatch('run task deployeverything');
+    assert.equal(calls.executeTask.length, beforeFar);
+    assert.match(spoken.at(-1), /nothing close to it\. Nothing ran/);
+    await dispatch('yes');
+    assert.equal(calls.executeTask.length, beforeFar);
+    restoreFakePackages();
+  });
+
+  await check('tasks by voice: build fallback needs a yes', async () => {
+    setFakePackages();
+    const buildTask = FAKE_TASKS.find((task) => task.name === 'build');
+    FAKE_TASKS.splice(FAKE_TASKS.indexOf(buildTask), 1);
+    try {
+      const before = calls.executeTask.length;
+      await dispatch('build');
+      assert.equal(calls.executeTask.length, before);
+      assert.match(spoken.at(-1), /No build task or build script is defined/);
+      assert.match(spoken.at(-1), /Say yes to run npm run build/);
+      await dispatch('हाँ');
+      assert.equal(calls.executeTask.at(-1).name, 'build');
+      assert.equal(
+        calls.executeTask.at(-1).execution.commandLine,
+        'npm run build',
+      );
+    } finally {
+      FAKE_TASKS.push(buildTask);
+      restoreFakePackages();
+    }
+  });
+
+  await check('tasks by voice: stop task stops only the right one', async () => {
+    const terminated = [];
+    const execution = (name) => ({
+      task: { name },
+      terminate() {
+        terminated.push(name);
+        const i = fakeTaskExecutions.findIndex((e) => e.task.name === name);
+        if (i >= 0) fakeTaskExecutions.splice(i, 1);
+      },
+    });
+    await dispatch('stop task');
+    assert.match(spoken.at(-1), /No task is running/);
+    fakeTaskExecutions.push(execution('build'), execution('dev'));
+    // Already-running tasks are not started twice.
+    const before = calls.executeTask.length;
+    await dispatch('run task build');
+    assert.equal(calls.executeTask.length, before);
+    assert.match(spoken.at(-1), /already running/);
+    // No name with several running stops none.
+    await dispatch('stop task');
+    assert.deepEqual(terminated, []);
+    assert.match(spoken.at(-1), /2 tasks are running: build, dev/);
+    // Unknown name stops none.
+    await dispatch('stop task nope');
+    assert.deepEqual(terminated, []);
+    assert.match(spoken.at(-1), /stopped nothing/);
+    await dispatch('stop the build task');
+    assert.deepEqual(terminated, ['build']);
+    assert.match(spoken.at(-1), /Stopped task build/);
+    // The last one stops by bare "stop task", Hindi included.
+    await dispatch('task band karo');
+    assert.deepEqual(terminated, ['build', 'dev']);
+    assert.match(spoken.at(-1), /Stopped task dev/);
+    fakeTaskExecutions.length = 0;
   });
 
   await check('hindi commands drive the same handlers (devanagari + transliterated)', async () => {
@@ -5084,6 +5247,75 @@ let stopSpeakingCancelled = 0;
     await dispatch('bookmark this line named login start');
     assert.match(spoken.at(-1), /Moved bookmark "login start" to src\/auth\.js line 3/);
     assert.equal(bookmarkState.get('blindCoders.bookmarks').length, 2);
+  });
+
+  await check('notes: add anchored, persist, list, read by number/keyword, delete', async () => {
+    resetBookmarks();
+    await dispatch('open file auth');
+    await dispatch('go to line 2');
+    await dispatch('add note check the token expiry before friday');
+    assert.match(spoken.at(-1), /Note 1 saved, src\/auth\.js line 2: check the token expiry/);
+    // Persisted in the fake workspaceState, not just spoken.
+    const stored = bookmarkState.get('blindCoders.notes');
+    assert.equal(stored.length, 1);
+    assert.equal(stored[0].text, 'check the token expiry before friday');
+    assert.equal(stored[0].pathLabel, 'src/auth.js');
+    assert.equal(stored[0].line, 2);
+    await dispatch('go to line 9');
+    await dispatch('add note logout should clear the session');
+    assert.match(spoken.at(-1), /Note 2 saved, src\/auth\.js line 9/);
+    await dispatch('list notes');
+    assert.match(spoken.at(-1), /2 notes: Note 1, src\/auth\.js line 2: check the token/);
+    await dispatch('notes for this file');
+    assert.match(spoken.at(-1), /2 notes for src\/auth\.js/);
+    await dispatch('notes on this line');
+    assert.match(spoken.at(-1), /1 note on src\/auth\.js line 9: Note 2/);
+    await dispatch('read note 1');
+    assert.match(spoken.at(-1), /Note 1, taken \d{4}-\d{2}-\d{2}, src\/auth\.js line 2: check the token expiry before friday/);
+    await dispatch('read latest note');
+    assert.match(spoken.at(-1), /Note 2.*logout should clear the session/);
+    await dispatch('read note about expiry');
+    assert.match(spoken.at(-1), /Note 1.*check the token expiry/);
+    await dispatch('delete note 1');
+    assert.match(spoken.at(-1), /Deleted note 1: check the token expiry.*1 note left/);
+    assert.equal(bookmarkState.get('blindCoders.notes').length, 1);
+    // The survivor renumbered to note 1.
+    await dispatch('read note 1');
+    assert.match(spoken.at(-1), /Note 1.*logout should clear the session/);
+    await dispatch('read note 5');
+    assert.match(spoken.at(-1), /There is no note 5\. You have 1 note/);
+  });
+
+  await check('notes: Hindi add/list/read/delete, ambiguous keyword, empty journal', async () => {
+    resetBookmarks();
+    await dispatch('list notes');
+    assert.match(spoken.at(-1), /No notes yet\. Say, add note/);
+    await dispatch('open file auth');
+    await dispatch('go to line 2');
+    await dispatch('नोट जोड़ो टोकन की expiry देखनी है');
+    assert.match(spoken.at(-1), /Note 1 saved, src\/auth\.js line 2/);
+    await dispatch('note jodo token refresh slow hai');
+    assert.match(spoken.at(-1), /Note 2 saved/);
+    await dispatch('मेरे नोट');
+    assert.match(spoken.at(-1), /2 notes:/);
+    await dispatch('is file ke notes');
+    assert.match(spoken.at(-1), /2 notes for src\/auth\.js/);
+    // Both notes mention token (one in Devanagari text, one Roman):
+    // a keyword matching several names them instead of guessing.
+    await dispatch('add note token cache idea');
+    await dispatch('read note about token');
+    assert.match(spoken.at(-1), /"token" matches 2 notes/);
+    await dispatch('नोट तीन पढ़ो');
+    assert.match(spoken.at(-1), /Note 3.*token cache idea/);
+    await dispatch('note teen hatao');
+    assert.match(spoken.at(-1), /Deleted note 3: token cache idea\. 2 notes left/);
+    await dispatch('note mat hatao');
+    assert.match(spoken.at(-1), /don't know that command/);
+    assert.equal(bookmarkState.get('blindCoders.notes').length, 2);
+    // Bare add teaches the form and journals nothing.
+    await dispatch('add a note');
+    assert.match(spoken.at(-1), /Say, add note, then your thought/);
+    assert.equal(bookmarkState.get('blindCoders.notes').length, 2);
   });
 
   await check('clipboard: copy line and selection, read back, blank line keeps clipboard', async () => {

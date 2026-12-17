@@ -1,7 +1,10 @@
 import { resolveSpokenTemplateName } from './appTemplates';
 import { pendingConfirmKind } from './pendingConfirm';
 import { isUsableBookmarkName } from './bookmarks';
+import { isUsableNoteText } from './notes';
 import { normalizeSpokenFileName } from './fileExplorer';
+import { parseHindiTaskPhrase, parseTaskPhrase } from './taskPhrase';
+import { parseHindiSnippetPhrase, parseSnippetPhrase } from './snippetPhrase';
 import type { AppTemplateId } from './appTemplates';
 
 /**
@@ -170,9 +173,17 @@ export type Intent =
   | { type: 'selectOccurrences'; text: string }
   | {
       type: 'insertSnippet';
-      kind: 'forLoop' | 'reactComponent' | 'function' | 'class';
+      kind:
+        | 'forLoop'
+        | 'reactComponent'
+        | 'function'
+        | 'class'
+        | 'if'
+        | 'ifElse'
+        | 'tryCatch';
       name?: string;
     }
+  | { type: 'listSnippets' }
   | { type: 'readTestResults' }
   | { type: 'readPage'; url?: string }
   | { type: 'readPageHeadings' }
@@ -233,6 +244,11 @@ export type Intent =
   | { type: 'confirmInstallPackage' }
   | { type: 'cancelInstallPackage' }
   | { type: 'checkOutdatedPackages' }
+  | { type: 'listTasks' }
+  | { type: 'runNamedTask'; name: string; kind?: 'task' | 'script' }
+  | { type: 'confirmRunTask' }
+  | { type: 'cancelRunTask' }
+  | { type: 'stopTask'; name?: string }
   | { type: 'addCommentAbove'; text: string }
   | { type: 'addTodo'; text?: string }
   | { type: 'listTodos'; scope: 'file' | 'workspace' }
@@ -279,6 +295,22 @@ export type Intent =
   | { type: 'pasteClipboard' }
   | { type: 'confirmPaste' }
   | { type: 'cancelPaste' }
+  | { type: 'addNote'; text?: string }
+  | { type: 'listNotes'; scope?: 'all' | 'file' | 'line' }
+  | {
+      type: 'readNote';
+      number?: number;
+      latest?: boolean;
+      keyword?: string;
+      thisLine?: boolean;
+    }
+  | {
+      type: 'deleteNote';
+      number?: number;
+      latest?: boolean;
+      keyword?: string;
+      thisLine?: boolean;
+    }
   | { type: 'sessionRecap' }
   | { type: 'undoHistory' }
   | { type: 'undoEdit' }
@@ -691,6 +723,19 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'इंस्टॉल पक्का करो': { type: 'confirmInstallPackage' },
   'इंस्टॉल मत करो': { type: 'cancelInstallPackage' },
   'इंस्टॉल रद्द करो': { type: 'cancelInstallPackage' },
+  // Tasks and scripts by voice (named forms are regexes below)
+  'टास्क दिखाओ': { type: 'listTasks' },
+  'टास्क्स दिखाओ': { type: 'listTasks' },
+  'टास्क की सूची': { type: 'listTasks' },
+  'कौन से टास्क हैं': { type: 'listTasks' },
+  'टास्क और स्क्रिप्ट दिखाओ': { type: 'listTasks' },
+  'टास्क बंद करो': { type: 'stopTask' },
+  'टास्क रोको': { type: 'stopTask' },
+  'चलता टास्क बंद करो': { type: 'stopTask' },
+  'बिल्ड बंद करो': { type: 'stopTask', name: 'build' },
+  'बिल्ड रोको': { type: 'stopTask', name: 'build' },
+  'हाँ टास्क चलाओ': { type: 'confirmRunTask' },
+  'टास्क मत चलाओ': { type: 'cancelRunTask' },
   // Comments / TODOs / docstrings (parameterized forms are regexes)
   'टूडू सूची': { type: 'listTodos', scope: 'file' },
   'टूडू की सूची': { type: 'listTodos', scope: 'file' },
@@ -811,6 +856,21 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'हाँ पेस्ट करो': { type: 'confirmPaste' },
   'पेस्ट मत करो': { type: 'cancelPaste' },
   'पेस्ट रद्द करो': { type: 'cancelPaste' },
+  // Voice notes / journal (parameterized forms are regexes below)
+  'नोट जोड़ो': { type: 'addNote' },
+  'नोट लिखो': { type: 'addNote' },
+  'मेरे नोट': { type: 'listNotes' },
+  'नोट दिखाओ': { type: 'listNotes' },
+  'नोट की सूची': { type: 'listNotes' },
+  'जर्नल दिखाओ': { type: 'listNotes' },
+  'इस फ़ाइल के नोट': { type: 'listNotes', scope: 'file' },
+  'इस फाइल के नोट': { type: 'listNotes', scope: 'file' },
+  'इस लाइन के नोट': { type: 'listNotes', scope: 'line' },
+  'नोट पढ़ो': { type: 'readNote', latest: true },
+  'आखिरी नोट पढ़ो': { type: 'readNote', latest: true },
+  'इस लाइन का नोट पढ़ो': { type: 'readNote', thisLine: true },
+  'आखिरी नोट हटाओ': { type: 'deleteNote', latest: true },
+  'इस लाइन का नोट हटाओ': { type: 'deleteNote', thisLine: true },
   // File explorer: list / recent / delete-this / confirm-cancel.
   // Parameterized forms (create, rename, delete by name, list in a
   // folder) are regexes in parseVoiceCommand, like open-by-name.
@@ -894,6 +954,34 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'ट्यूटोरियल प्रगति': { type: 'tutorialProgress' },
   'ट्यूटोरियल फिर से शुरू करो': { type: 'restartTutorial' },
   'ट्यूटोरियल दोबारा शुरू करो': { type: 'restartTutorial' },
+  // Snippets: list, and insert function/class/if/for/try by voice.
+  'स्निपेट्स की सूची': { type: 'listSnippets' },
+  'स्निपेट की सूची': { type: 'listSnippets' },
+  'स्निपेट बताओ': { type: 'listSnippets' },
+  'स्निपेट्स बताओ': { type: 'listSnippets' },
+  'कौन से स्निपेट हैं': { type: 'listSnippets' },
+  'फंक्शन डालो': { type: 'insertSnippet', kind: 'function' },
+  'फ़ंक्शन डालो': { type: 'insertSnippet', kind: 'function' },
+  'एक फंक्शन डालो': { type: 'insertSnippet', kind: 'function' },
+  'फंक्शन लगाओ': { type: 'insertSnippet', kind: 'function' },
+  'क्लास डालो': { type: 'insertSnippet', kind: 'class' },
+  'एक क्लास डालो': { type: 'insertSnippet', kind: 'class' },
+  'क्लास लगाओ': { type: 'insertSnippet', kind: 'class' },
+  'इफ डालो': { type: 'insertSnippet', kind: 'if' },
+  'एक इफ डालो': { type: 'insertSnippet', kind: 'if' },
+  'इफ स्टेटमेंट डालो': { type: 'insertSnippet', kind: 'if' },
+  'शर्त डालो': { type: 'insertSnippet', kind: 'if' },
+  'इफ एल्स डालो': { type: 'insertSnippet', kind: 'ifElse' },
+  'इफ एल्स स्टेटमेंट डालो': { type: 'insertSnippet', kind: 'ifElse' },
+  'फॉर लूप डालो': { type: 'insertSnippet', kind: 'forLoop' },
+  'फोर लूप डालो': { type: 'insertSnippet', kind: 'forLoop' },
+  'एक फॉर लूप डालो': { type: 'insertSnippet', kind: 'forLoop' },
+  'लूप डालो': { type: 'insertSnippet', kind: 'forLoop' },
+  'ट्राई डालो': { type: 'insertSnippet', kind: 'tryCatch' },
+  'ट्राई कैच डालो': { type: 'insertSnippet', kind: 'tryCatch' },
+  'ट्राई एक्सेप्ट डालो': { type: 'insertSnippet', kind: 'tryCatch' },
+  'ट्राई ब्लॉक डालो': { type: 'insertSnippet', kind: 'tryCatch' },
+  'रिएक्ट कंपोनेंट डालो': { type: 'insertSnippet', kind: 'reactComponent' },
   // Session recap / undo / redo / repeat
   'मैंने क्या किया': { type: 'sessionRecap' },
   'मैंने क्या क्या किया': { type: 'sessionRecap' },
@@ -1050,6 +1138,20 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'install pakka karo': { type: 'confirmInstallPackage' },
   'install mat karo': { type: 'cancelInstallPackage' },
   'install radd karo': { type: 'cancelInstallPackage' },
+  // Tasks and scripts by voice (named forms are regexes below)
+  'task dikhao': { type: 'listTasks' },
+  'tasks dikhao': { type: 'listTasks' },
+  'task ki soochi': { type: 'listTasks' },
+  'kaun se task hain': { type: 'listTasks' },
+  'task aur scripts dikhao': { type: 'listTasks' },
+  'tasks aur scripts dikhao': { type: 'listTasks' },
+  'task band karo': { type: 'stopTask' },
+  'task rok do': { type: 'stopTask' },
+  'chalta task band karo': { type: 'stopTask' },
+  'build band karo': { type: 'stopTask', name: 'build' },
+  'build rok do': { type: 'stopTask', name: 'build' },
+  'haan task chalao': { type: 'confirmRunTask' },
+  'task mat chalao': { type: 'cancelRunTask' },
   // Comments / TODOs / docstrings (parameterized forms are regexes)
   'todo soochi': { type: 'listTodos', scope: 'file' },
   'todo ki soochi': { type: 'listTodos', scope: 'file' },
@@ -1172,6 +1274,20 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'haan paste karo': { type: 'confirmPaste' },
   'paste mat karo': { type: 'cancelPaste' },
   'paste radd karo': { type: 'cancelPaste' },
+  // Voice notes / journal (parameterized forms are regexes below)
+  'note jodo': { type: 'addNote' },
+  'note likho': { type: 'addNote' },
+  'mere notes': { type: 'listNotes' },
+  'notes dikhao': { type: 'listNotes' },
+  'notes ki soochi': { type: 'listNotes' },
+  'journal dikhao': { type: 'listNotes' },
+  'is file ke notes': { type: 'listNotes', scope: 'file' },
+  'is line ke notes': { type: 'listNotes', scope: 'line' },
+  'note padho': { type: 'readNote', latest: true },
+  'aakhri note padho': { type: 'readNote', latest: true },
+  'is line ka note padho': { type: 'readNote', thisLine: true },
+  'aakhri note hatao': { type: 'deleteNote', latest: true },
+  'is line ka note hatao': { type: 'deleteNote', thisLine: true },
   // File explorer (parameterized forms are regexes below)
   'files dikhao': { type: 'listFiles' },
   'filein dikhao': { type: 'listFiles' },
@@ -1235,6 +1351,33 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'tutorial ki pragati': { type: 'tutorialProgress' },
   'tutorial phir se shuru karo': { type: 'restartTutorial' },
   'tutorial dobara shuru karo': { type: 'restartTutorial' },
+  // Snippets: list, and insert function/class/if/for/try by voice.
+  'snippets ki suchi': { type: 'listSnippets' },
+  'snippet ki suchi': { type: 'listSnippets' },
+  'snippet batao': { type: 'listSnippets' },
+  'snippets batao': { type: 'listSnippets' },
+  'kaun se snippets hain': { type: 'listSnippets' },
+  'function dalo': { type: 'insertSnippet', kind: 'function' },
+  'function daalo': { type: 'insertSnippet', kind: 'function' },
+  'ek function dalo': { type: 'insertSnippet', kind: 'function' },
+  'function lagao': { type: 'insertSnippet', kind: 'function' },
+  'class dalo': { type: 'insertSnippet', kind: 'class' },
+  'ek class dalo': { type: 'insertSnippet', kind: 'class' },
+  'class lagao': { type: 'insertSnippet', kind: 'class' },
+  'if dalo': { type: 'insertSnippet', kind: 'if' },
+  'ek if dalo': { type: 'insertSnippet', kind: 'if' },
+  'if statement dalo': { type: 'insertSnippet', kind: 'if' },
+  'shart dalo': { type: 'insertSnippet', kind: 'if' },
+  'if else dalo': { type: 'insertSnippet', kind: 'ifElse' },
+  'if else statement dalo': { type: 'insertSnippet', kind: 'ifElse' },
+  'for loop dalo': { type: 'insertSnippet', kind: 'forLoop' },
+  'ek for loop dalo': { type: 'insertSnippet', kind: 'forLoop' },
+  'loop dalo': { type: 'insertSnippet', kind: 'forLoop' },
+  'try dalo': { type: 'insertSnippet', kind: 'tryCatch' },
+  'try catch dalo': { type: 'insertSnippet', kind: 'tryCatch' },
+  'try except dalo': { type: 'insertSnippet', kind: 'tryCatch' },
+  'try block dalo': { type: 'insertSnippet', kind: 'tryCatch' },
+  'react component dalo': { type: 'insertSnippet', kind: 'reactComponent' },
   // Session recap / undo / redo / repeat
   'maine kya kiya': { type: 'sessionRecap' },
   'aaj maine kya kiya': { type: 'sessionRecap' },
@@ -1539,6 +1682,20 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'install pakka karo': { type: 'confirmInstallPackage' },
   'install mat karo': { type: 'cancelInstallPackage' },
   'install radd karo': { type: 'cancelInstallPackage' },
+  // Tasks and scripts by voice (named forms are regexes below)
+  'task dikhao': { type: 'listTasks' },
+  'tasks dikhao': { type: 'listTasks' },
+  'task ki soochi': { type: 'listTasks' },
+  'kaun se task hain': { type: 'listTasks' },
+  'task aur scripts dikhao': { type: 'listTasks' },
+  'tasks aur scripts dikhao': { type: 'listTasks' },
+  'task band karo': { type: 'stopTask' },
+  'task rok do': { type: 'stopTask' },
+  'chalta task band karo': { type: 'stopTask' },
+  'build band karo': { type: 'stopTask', name: 'build' },
+  'build rok do': { type: 'stopTask', name: 'build' },
+  'haan task chalao': { type: 'confirmRunTask' },
+  'task mat chalao': { type: 'cancelRunTask' },
   // Comments / TODOs / docstrings (parameterized forms are regexes)
   'todo soochi': { type: 'listTodos', scope: 'file' },
   'todo ki soochi': { type: 'listTodos', scope: 'file' },
@@ -1652,6 +1809,20 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'haan paste karo': { type: 'confirmPaste' },
   'paste mat karo': { type: 'cancelPaste' },
   'paste radd karo': { type: 'cancelPaste' },
+  // Voice notes / journal (parameterized forms are regexes below)
+  'note jodo': { type: 'addNote' },
+  'note likho': { type: 'addNote' },
+  'mere notes': { type: 'listNotes' },
+  'notes dikhao': { type: 'listNotes' },
+  'notes ki soochi': { type: 'listNotes' },
+  'journal dikhao': { type: 'listNotes' },
+  'is file ke notes': { type: 'listNotes', scope: 'file' },
+  'is line ke notes': { type: 'listNotes', scope: 'line' },
+  'note padho': { type: 'readNote', latest: true },
+  'aakhri note padho': { type: 'readNote', latest: true },
+  'is line ka note padho': { type: 'readNote', thisLine: true },
+  'aakhri note hatao': { type: 'deleteNote', latest: true },
+  'is line ka note hatao': { type: 'deleteNote', thisLine: true },
   // File explorer (parameterized forms are regexes below)
   'files dikhao': { type: 'listFiles' },
   'filein dikhao': { type: 'listFiles' },
@@ -1723,6 +1894,33 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'tutorial pragati': { type: 'tutorialProgress' },
   'tutorial phir se shuru karo': { type: 'restartTutorial' },
   'tutorial dobara shuru karo': { type: 'restartTutorial' },
+  // Snippets: list, and insert function/class/if/for/try by voice.
+  'snippets ki suchi': { type: 'listSnippets' },
+  'snippet ki suchi': { type: 'listSnippets' },
+  'snippet batao': { type: 'listSnippets' },
+  'snippets batao': { type: 'listSnippets' },
+  'kaun se snippets hain': { type: 'listSnippets' },
+  'function dalo': { type: 'insertSnippet', kind: 'function' },
+  'function daalo': { type: 'insertSnippet', kind: 'function' },
+  'ek function dalo': { type: 'insertSnippet', kind: 'function' },
+  'function lagao': { type: 'insertSnippet', kind: 'function' },
+  'class dalo': { type: 'insertSnippet', kind: 'class' },
+  'ek class dalo': { type: 'insertSnippet', kind: 'class' },
+  'class lagao': { type: 'insertSnippet', kind: 'class' },
+  'if dalo': { type: 'insertSnippet', kind: 'if' },
+  'ek if dalo': { type: 'insertSnippet', kind: 'if' },
+  'if statement dalo': { type: 'insertSnippet', kind: 'if' },
+  'shart dalo': { type: 'insertSnippet', kind: 'if' },
+  'if else dalo': { type: 'insertSnippet', kind: 'ifElse' },
+  'if else statement dalo': { type: 'insertSnippet', kind: 'ifElse' },
+  'for loop dalo': { type: 'insertSnippet', kind: 'forLoop' },
+  'ek for loop dalo': { type: 'insertSnippet', kind: 'forLoop' },
+  'loop dalo': { type: 'insertSnippet', kind: 'forLoop' },
+  'try dalo': { type: 'insertSnippet', kind: 'tryCatch' },
+  'try catch dalo': { type: 'insertSnippet', kind: 'tryCatch' },
+  'try except dalo': { type: 'insertSnippet', kind: 'tryCatch' },
+  'try block dalo': { type: 'insertSnippet', kind: 'tryCatch' },
+  'react component dalo': { type: 'insertSnippet', kind: 'reactComponent' },
   // Session recap / undo / redo / repeat
   'maine kya kiya': { type: 'sessionRecap' },
   'maine kya kya kiya': { type: 'sessionRecap' },
@@ -2176,6 +2374,222 @@ function normalizedMacroPhrase(macro: MacroLike): string {
     macroPhraseCache.set(macro, cached);
   }
   return cached.normalized;
+}
+
+/**
+ * Parameterized Hindi notes, split out of parseVoiceCommand: that
+ * function is near TypeScript's control-flow size limit, so new
+ * command families land in helpers like this one and the big
+ * function only calls them. Returns undefined when the transcript
+ * is not a Hindi notes command.
+ */
+function parseHindiNotesCommand(
+  text: string,
+  raw: string,
+): Intent | undefined {
+  // Parameterized Hindi notes: "नोट जोड़ो <thought>" / "note jodo
+  // <thought>" journals the rest verbatim (the thought itself may be
+  // in either language); "नोट तीन पढ़ो" / "note teen padho" reads by
+  // number and "नोट token पढ़ो" by keyword, same for हटाओ / hatao.
+  // Exact table entries above ("नोट पढ़ो", "is line ka note hatao")
+  // still win, and a negated delete ("note mat hatao" = do NOT
+  // delete) is refused outright instead of deleting by keyword.
+  const hindiAddNoteMatch =
+    text.match(/^(?:इस लाइन पर|इस फ़ाइल में|इस फाइल में)?\s*नोट (?:जोड़ो|लिखो) (.+)$/) ||
+    text.match(/^(?:is line par|is file mein)?\s*note (?:jodo|likho) (.+)$/);
+  if (hindiAddNoteMatch) {
+    const body = hindiAddNoteMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (isUsableNoteText(body)) {
+      return { type: 'addNote', text: body };
+    }
+    return { type: 'addNote' };
+  }
+  const hindiReadNoteMatch =
+    text.match(/^नोट (.+?) पढ़ो$/) || text.match(/^note (.+?) padho$/);
+  if (hindiReadNoteMatch) {
+    const arg = hindiReadNoteMatch[1].trim();
+    const number = parseNumber(arg);
+    if (number !== undefined && number >= 1) {
+      return { type: 'readNote', number };
+    }
+    if (arg && !isPlaceholderArg(arg)) {
+      return { type: 'readNote', keyword: arg };
+    }
+    return { type: 'unknown', raw };
+  }
+  const hindiDeleteNoteMatch =
+    text.match(/^नोट (.+?) हटाओ$/) || text.match(/^note (.+?) hatao$/);
+  if (hindiDeleteNoteMatch) {
+    const arg = hindiDeleteNoteMatch[1].trim();
+    if (['मत', 'नहीं', 'mat', 'nahin', 'nahi'].includes(arg)) {
+      return { type: 'unknown', raw };
+    }
+    const number = parseNumber(arg);
+    if (number !== undefined && number >= 1) {
+      return { type: 'deleteNote', number };
+    }
+    if (arg && !isPlaceholderArg(arg)) {
+      return { type: 'deleteNote', keyword: arg };
+    }
+    return { type: 'unknown', raw };
+  }
+  return undefined;
+}
+
+/**
+ * English voice-notes / journal commands, split out of
+ * parseVoiceCommand for the same size reason as the Hindi helper
+ * above. Called at the bookmarks/clipboard point in the big
+ * function, before "open file", so ordering against the other
+ * families is unchanged. Returns undefined when the transcript is
+ * not a notes command.
+ */
+function parseEnglishNotesCommand(
+  text: string,
+  raw: string,
+): Intent | undefined {
+  // --- Voice notes / journal ---------------------------------------------
+  // Spoken thoughts journaled with the cursor's file and line ("add
+  // note check the token expiry", later "notes for this file" /
+  // "read note 3"). List/read/delete are checked before add so a
+  // thought that merely starts with those words is never journaled
+  // by mistake, and the whole block sits before "open file" so
+  // "read note about login" is never a file or symbol. A bare "add
+  // a note" reaches the handler with no text, which teaches the
+  // form instead of journaling the scaffolding.
+  if (
+    text === 'list notes' ||
+    text === 'list my notes' ||
+    text === 'show notes' ||
+    text === 'show my notes' ||
+    text === 'my notes' ||
+    text === 'read notes' ||
+    text === 'read my notes' ||
+    text === 'what notes do i have' ||
+    text === 'list journal' ||
+    text === 'read journal' ||
+    text === 'read my journal' ||
+    text === 'my journal' ||
+    text === 'journal entries'
+  ) {
+    return { type: 'listNotes' };
+  }
+  if (
+    text === 'notes for this file' ||
+    text === 'notes in this file' ||
+    text === 'list notes for this file' ||
+    text === 'read notes for this file' ||
+    text === 'show notes for this file'
+  ) {
+    return { type: 'listNotes', scope: 'file' };
+  }
+  if (
+    text === 'notes on this line' ||
+    text === 'notes for this line' ||
+    text === 'list notes on this line' ||
+    text === 'read notes on this line' ||
+    text === 'show notes on this line'
+  ) {
+    return { type: 'listNotes', scope: 'line' };
+  }
+  if (
+    text === 'read note' ||
+    text === 'read latest note' ||
+    text === 'read the latest note' ||
+    text === 'read last note' ||
+    text === 'read the last note'
+  ) {
+    return { type: 'readNote', latest: true };
+  }
+  if (
+    text === 'read note on this line' ||
+    text === 'read the note on this line' ||
+    text === 'read this note'
+  ) {
+    return { type: 'readNote', thisLine: true };
+  }
+  const readNoteAboutMatch = text.match(
+    /^read (?:the )?note (?:about|mentioning|containing) (.+)$/,
+  );
+  if (readNoteAboutMatch) {
+    const keyword = readNoteAboutMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (keyword && !isPlaceholderArg(keyword)) {
+      return { type: 'readNote', keyword };
+    }
+    return { type: 'unknown', raw };
+  }
+  const readNoteMatch = text.match(/^read (?:the )?note (.+)$/);
+  if (readNoteMatch) {
+    const number = parseNumber(readNoteMatch[1].trim());
+    if (number !== undefined && number >= 1) {
+      return { type: 'readNote', number };
+    }
+    return { type: 'unknown', raw };
+  }
+  if (
+    text === 'delete latest note' ||
+    text === 'delete the latest note' ||
+    text === 'delete last note' ||
+    text === 'remove latest note' ||
+    text === 'remove last note'
+  ) {
+    return { type: 'deleteNote', latest: true };
+  }
+  if (
+    text === 'delete note on this line' ||
+    text === 'delete the note on this line' ||
+    text === 'remove note on this line' ||
+    text === 'delete this note'
+  ) {
+    return { type: 'deleteNote', thisLine: true };
+  }
+  const deleteNoteAboutMatch = text.match(
+    /^(?:delete|remove) (?:the )?note (?:about|mentioning|containing) (.+)$/,
+  );
+  if (deleteNoteAboutMatch) {
+    const keyword = deleteNoteAboutMatch[1]
+      .replace(/^["']|["']$/g, '')
+      .trim();
+    if (keyword && !isPlaceholderArg(keyword)) {
+      return { type: 'deleteNote', keyword };
+    }
+    return { type: 'unknown', raw };
+  }
+  const deleteNoteMatch = text.match(
+    /^(?:delete|remove) (?:the )?note (.+)$/,
+  );
+  if (deleteNoteMatch) {
+    const number = parseNumber(deleteNoteMatch[1].trim());
+    if (number !== undefined && number >= 1) {
+      return { type: 'deleteNote', number };
+    }
+    return { type: 'unknown', raw };
+  }
+  if (
+    text === 'add a note' ||
+    text === 'add note' ||
+    text === 'take a note' ||
+    text === 'make a note' ||
+    text === 'new note' ||
+    text === 'add journal entry' ||
+    text === 'add a journal entry'
+  ) {
+    return { type: 'addNote' };
+  }
+  const addNoteMatch =
+    text.match(
+      /^(?:add|take|make|write|create) (?:a )?(?:note|journal entry)(?: for this (?:line|file)| on this line)?[:\s]+(?:saying\s+)?(.+)$/,
+    ) ||
+    text.match(/^note that (.+)$/) ||
+    text.match(/^note:\s*(.+)$/);
+  if (addNoteMatch) {
+    const body = addNoteMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (isUsableNoteText(body)) {
+      return { type: 'addNote', text: body };
+    }
+    return { type: 'addNote' };
+  }
+  return undefined;
 }
 
 export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Intent {
@@ -2919,6 +3333,41 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'cancelInstallPackage' };
     }
   }
+  if (pending === 'runTask') {
+    // An unknown task name was answered with the closest known
+    // entry (or "build" with no build task was answered with the
+    // npm fallback) and read back — bare yes/no, Hindi included,
+    // answers it. Nothing has run yet.
+    if (
+      isYes ||
+      text === 'yes run it' ||
+      text === 'yes run the task' ||
+      text === 'run it' ||
+      text === 'go ahead' ||
+      text === 'confirm' ||
+      text === 'confirm task' ||
+      text === 'confirm run task' ||
+      text === 'हाँ टास्क चलाओ' ||
+      text === 'haan task chalao'
+    ) {
+      return { type: 'confirmRunTask' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel task run' ||
+      text === "don't run it" ||
+      text === 'do not run it' ||
+      text === 'टास्क मत चलाओ' ||
+      text === 'task mat chalao' ||
+      text === 'रद्द करो' ||
+      text === 'radd karo'
+    ) {
+      return { type: 'cancelRunTask' };
+    }
+  }
   if (pending === 'deleteLine') {
     // A line was read back ("Delete line 5: …? Say yes to delete
     // it, or no to keep it") — bare yes/no, Hindi included, answers
@@ -3354,6 +3803,10 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   if (hinglishHit) {
     return hinglishHit;
   }
+  const hindiSnippetIntent = parseHindiSnippetPhrase(text, raw);
+  if (hindiSnippetIntent) {
+    return hindiSnippetIntent;
+  }
   // Parameterized Hindi tabs: switch by name/number ("टैब 2 पर जाओ",
   // "auth टैब पर जाओ", "tab do par jao") and close by name/number
   // ("टैब auth बंद करो", "auth tab band karo"). These run before
@@ -3426,6 +3879,10 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     if (isUsableBookmarkName(name)) {
       return { type: 'deleteBookmark', name };
     }
+  }
+  const hindiNoteIntent = parseHindiNotesCommand(text, raw);
+  if (hindiNoteIntent) {
+    return hindiNoteIntent;
   }
   // Parameterized Hindi file explorer: list in a folder, create,
   // rename, delete by name (Devanagari and Roman). These run before
@@ -3540,6 +3997,10 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'killTerminal', name: target };
     }
     return { type: 'unknown', raw };
+  }
+  const hindiTaskIntent = parseHindiTaskPhrase(text, raw);
+  if (hindiTaskIntent) {
+    return hindiTaskIntent;
   }
   // Parameterized Hindi test runner: tests in a named file
   // ("auth फ़ाइल में टेस्ट चलाओ", "file auth mein test chalao") and one
@@ -5202,6 +5663,15 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     return { type: 'describeLastBuild' };
   }
 
+  // --- Snippets ("insert a for loop", "insert an if statement", …) -----
+  // Must run before code generation and the dictate branch; the exact
+  // patterns live in snippetPhrase.ts (parseVoiceCommand is at
+  // TypeScript's control-flow size limit — see taskPhrase.ts).
+  const snippetIntent = parseSnippetPhrase(text);
+  if (snippetIntent) {
+    return snippetIntent;
+  }
+
   // --- Code generation ("make a function …", "log …", …) ------------------
   // Must run BEFORE the generic dictate branch below, or "dictate …"
   // is not the only risk: a bare code phrase has no dictate prefix, but
@@ -5211,36 +5681,6 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   // handler falls back to dictating the request verbatim.
   if (isCodeGenRequest(text)) {
     return { type: 'generateCode', request: text };
-  }
-
-  // --- Snippets ("insert a for loop", "insert a react component …") ---
-  // Must run before the dictate branch: "insert …" would otherwise be
-  // dictated verbatim. A bare "insert a for loop" is a template; a loop
-  // over a collection ("insert a for loop over users") is not a snippet
-  // and falls through to dictation.
-  const snippetMatch = text.match(
-    /^(?:insert|add)\s+(?:a\s+)?(for\s+loop|react\s+component|function|class)(?:\s+called\s+(.+))?$/,
-  );
-  if (snippetMatch) {
-    const kindText = snippetMatch[1];
-    const name = snippetMatch[2]?.replace(/^["']|["']$/g, '').trim();
-    const kind =
-      kindText === 'for loop'
-        ? 'forLoop'
-        : kindText === 'react component'
-          ? 'reactComponent'
-          : kindText === 'function'
-            ? 'function'
-            : 'class';
-    // "insert a for loop called x" makes no sense; only functions,
-    // classes and components take a name.
-    if (kind === 'forLoop' && name) {
-      // Fall through to dictation rather than guessing.
-    } else {
-      return name
-        ? { type: 'insertSnippet', kind, name }
-        : { type: 'insertSnippet', kind };
-    }
   }
 
   // --- Dictation ("dictate …" / "type …" / "insert …") ------------------
@@ -5893,6 +6333,11 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     return { type: 'pasteClipboard' };
   }
 
+  const noteIntent = parseEnglishNotesCommand(text, raw);
+  if (noteIntent) {
+    return noteIntent;
+  }
+
   // --- Open a file ------------------------------------------------------
   const openMatch = text.match(/^open\s+(?:file\s+)?(.+)$/);
   if (openMatch) {
@@ -6356,10 +6801,16 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   ) {
     return { type: 'runTests' };
   }
+  const taskIntent = parseTaskPhrase(text, raw);
+  if (taskIntent) {
+    return taskIntent;
+  }
   if (
     text === 'build' ||
     text === 'build project' ||
-    text === 'build the project'
+    text === 'build the project' ||
+    text === 'run build' ||
+    text === 'run the build'
   ) {
     return { type: 'build' };
   }

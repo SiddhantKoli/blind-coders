@@ -91,6 +91,9 @@ const symbolHandlers = lazyNamespace<typeof import('./symbolHandlers')>(() =>
 const bookmarkHandlers = lazyNamespace<typeof import('./bookmarkHandlers')>(() =>
   require('./bookmarkHandlers'),
 );
+const noteHandlers = lazyNamespace<typeof import('./noteHandlers')>(() =>
+  require('./noteHandlers'),
+);
 const fileExplorerHandlers = lazyNamespace<typeof import('./fileExplorerHandlers')>(() =>
   require('./fileExplorerHandlers'),
 );
@@ -123,6 +126,9 @@ const aiSelectionHandlers = lazyNamespace<typeof import('./aiSelectionHandlers')
 );
 const tutorialHandlers = lazyNamespace<typeof import('./tutorialHandlers')>(() =>
   require('./tutorialHandlers'),
+);
+const taskVoiceHandlers = lazyNamespace<typeof import('./taskVoiceHandlers')>(() =>
+  require('./taskVoiceHandlers'),
 );
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
@@ -461,6 +467,7 @@ async function dispatchVoiceCommand(transcript: string): Promise<void> {
     onPlaySonify: (pcm) => audioPlayer?.play(pcm),
     offlineStatus: async () => offlineStatusLine(),
     bookmarkStore,
+    noteStore: bookmarkStore,
     tutorialStore,
     testHistoryStore: bookmarkStore,
   });
@@ -1739,13 +1746,19 @@ export function activate(context: vscode.ExtensionContext): void {
       await edit.selectAllOccurrences(text, speak);
     }
   });
+  register('listSnippets', () =>
+    void cmd.executeIntent({ type: 'listSnippets' }, speak),
+  );
   register('insertSnippet', async () => {
     const picked = await vscode.window.showQuickPick(
       [
-        { label: 'For loop', snippetKind: 'forLoop' as const },
-        { label: 'React component', snippetKind: 'reactComponent' as const },
         { label: 'Function', snippetKind: 'function' as const },
         { label: 'Class', snippetKind: 'class' as const },
+        { label: 'If statement', snippetKind: 'if' as const },
+        { label: 'If else statement', snippetKind: 'ifElse' as const },
+        { label: 'For loop', snippetKind: 'forLoop' as const },
+        { label: 'Try catch / try except', snippetKind: 'tryCatch' as const },
+        { label: 'React component', snippetKind: 'reactComponent' as const },
       ],
       { placeHolder: 'Which snippet?' },
     );
@@ -1753,7 +1766,11 @@ export function activate(context: vscode.ExtensionContext): void {
       return;
     }
     let name: string | undefined;
-    if (picked.snippetKind !== 'forLoop') {
+    if (
+      picked.snippetKind === 'function' ||
+      picked.snippetKind === 'class' ||
+      picked.snippetKind === 'reactComponent'
+    ) {
       name = await vscode.window.showInputBox({
         prompt: `Name for the ${picked.label.toLowerCase()} (leave empty for a placeholder)`,
         placeHolder: picked.snippetKind === 'reactComponent' ? 'UserCard' : 'my function',
@@ -1859,6 +1876,43 @@ export function activate(context: vscode.ExtensionContext): void {
   register('checkOutdatedPackages', () =>
     void packageVoiceHandlers.checkOutdatedPackages(speak),
   );
+  register('listTasks', () => void taskVoiceHandlers.listTasks(speak));
+  register('runNamedTask', async (...args: unknown[]) => {
+    const given = typeof args[0] === 'string' ? args[0] : undefined;
+    const input =
+      given?.trim() ||
+      (await vscode.window.showInputBox({
+        prompt:
+          'Task or script to run (an unknown name is read back with the closest match before anything runs)',
+        placeHolder: 'lint, or script dev',
+      }));
+    if (!input?.trim()) {
+      return;
+    }
+    // Reuse the voice parser so typed and spoken names share the
+    // task/script phrasing; a bare name means a task.
+    const text = input.trim();
+    const intent = parseVoiceCommand(
+      /^(?:task|script)\s+/i.test(text) ? `run ${text}` : `run task ${text}`,
+    );
+    if (intent.type === 'runNamedTask') {
+      await taskVoiceHandlers.runNamedTask(intent.name, intent.kind, speak);
+    } else {
+      await speak(
+        'I could not understand that task name. Try a plain name like lint, or "script dev".',
+      );
+    }
+  });
+  register('confirmRunTask', () =>
+    void taskVoiceHandlers.confirmRunTask(speak),
+  );
+  register('cancelRunTask', () =>
+    void taskVoiceHandlers.cancelRunTask(speak),
+  );
+  register('stopTask', async (...args: unknown[]) => {
+    const name = typeof args[0] === 'string' ? args[0] : undefined;
+    await taskVoiceHandlers.stopTask(name?.trim() || undefined, speak);
+  });
   register('addCommentAbove', async (...args: unknown[]) => {
     const text =
       typeof args[0] === 'string' && args[0].trim()
@@ -2022,7 +2076,7 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('tddConfirmFix', () => void tdd.confirmTddFix(speak));
   register('tddCancelFix', () => void tdd.cancelTddFix(speak));
-  register('build', () => void cmd.runTask('build', speak));
+  register('build', () => void taskVoiceHandlers.runBuildTask(speak));
   register('run', () => void cmd.runTask('run', speak));
   register('teachCommand', () => void startTeachSession());
   register('listCommands', () => void cmd.listMacros(speak, {}));
@@ -2112,6 +2166,59 @@ export function activate(context: vscode.ExtensionContext): void {
   register('pasteClipboard', () => void bookmarkHandlers.pasteClipboard(speak));
   register('confirmPaste', () => void bookmarkHandlers.confirmPaste(speak));
   register('cancelPaste', () => void bookmarkHandlers.cancelPaste(speak));
+  register('addNote', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Note for this file and line (journaled in this workspace)',
+      placeHolder: 'check the token expiry',
+    });
+    if (text === undefined) {
+      return;
+    }
+    await noteHandlers.addNote(text.trim() || undefined, speak, context.workspaceState);
+  });
+  register('listNotes', () =>
+    void noteHandlers.listNotes(undefined, speak, context.workspaceState),
+  );
+  register('readNote', async () => {
+    const arg = await vscode.window.showInputBox({
+      prompt: 'Note to read: its number, or a word it mentions (leave empty for the latest)',
+      placeHolder: '3',
+    });
+    if (arg === undefined) {
+      return;
+    }
+    const trimmed = arg.trim();
+    const number = /^\d+$/.test(trimmed) ? Number(trimmed) : undefined;
+    await noteHandlers.readNote(
+      number !== undefined
+        ? { number }
+        : trimmed
+          ? { keyword: trimmed }
+          : { latest: true },
+      speak,
+      context.workspaceState,
+    );
+  });
+  register('deleteNote', async () => {
+    const arg = await vscode.window.showInputBox({
+      prompt: 'Note to delete: its number, or a word it mentions (leave empty for the latest)',
+      placeHolder: '3',
+    });
+    if (arg === undefined) {
+      return;
+    }
+    const trimmed = arg.trim();
+    const number = /^\d+$/.test(trimmed) ? Number(trimmed) : undefined;
+    await noteHandlers.deleteNote(
+      number !== undefined
+        ? { number }
+        : trimmed
+          ? { keyword: trimmed }
+          : { latest: true },
+      speak,
+      context.workspaceState,
+    );
+  });
   register('listFiles', () =>
     void fileExplorerHandlers.listEntries(speak),
   );
@@ -2248,6 +2355,7 @@ export function deactivate(): void {
   ifLazyLoaded(terminalVoiceHandlers, (m) => m.clearPendingTerminalVoice());
   ifLazyLoaded(testRunnerHandlers, (m) => m.clearPendingTestCommand());
   ifLazyLoaded(packageVoiceHandlers, (m) => m.clearPendingPackageInstall());
+  ifLazyLoaded(taskVoiceHandlers, (m) => m.clearPendingRunTask());
   ifLazyLoaded(tabVoiceHandlers, (m) => m.clearPendingCloseTab());
   micHandle?.stop();
   sttSession?.stop();

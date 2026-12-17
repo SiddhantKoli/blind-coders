@@ -160,9 +160,24 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: 'notes',
+    label: 'notes',
+    aliases: ['notes', 'note', 'journal'],
+    examples: [
+      'add note check the token expiry',
+      'list notes',
+      'notes for this file',
+      'notes on this line',
+      'read note 3',
+      'read latest note',
+      'read note about login',
+      'delete note 3',
+    ],
+  },
+  {
     id: 'running',
     label: 'running and testing',
-    aliases: ['running', 'run', 'testing', 'tests', 'building'],
+    aliases: ['running', 'run', 'testing', 'tests', 'building', 'tasks', 'task'],
     examples: [
       'run tests',
       'run tests in this file',
@@ -171,6 +186,10 @@ export const HELP_TOPICS: HelpTopic[] = [
       'test summary history',
       'which tests failed',
       'build',
+      'list tasks',
+      'run task lint',
+      'run the dev script',
+      'stop task',
       'test this function',
       'generate tests for this function',
     ],
@@ -331,6 +350,20 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: 'snippets',
+    label: 'snippets',
+    aliases: ['snippet', 'templates', 'template', 'inserting code'],
+    examples: [
+      'list snippets',
+      'insert a function called login',
+      'insert a class',
+      'insert an if statement',
+      'insert an if else statement',
+      'insert a for loop',
+      'insert a try catch',
+    ],
+  },
+  {
     id: 'tutorial',
     label: 'guided tutorial',
     aliases: ['tutorial', 'lessons', 'lesson', 'learning', 'learn'],
@@ -376,7 +409,7 @@ export function formatHelp(rawTopic?: string): string {
   }
   return (
     `I can help with: ${topicList}. ` +
-    'Say help with reading, or help with git. ' +
+    'Say help with git. ' +
     'Try "read this line" or "what changed".'
   );
 }
