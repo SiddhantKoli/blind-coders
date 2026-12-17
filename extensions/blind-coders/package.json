@@ -1749,6 +1749,18 @@
         "command": "blindCoders.daggerModuleDependenciesAloud",
         "title": "Blind Coders: What Dependencies Does This Dagger Module Use Aloud"
       },
+      {
+        "command": "blindCoders.repairMisheardCommandAloud",
+        "title": "Blind Coders: Repair a Misheard Command Aloud"
+      },
+      {
+        "command": "blindCoders.listKnownMishearingsAloud",
+        "title": "Blind Coders: List Common Mishearings Aloud"
+      },
+      {
+        "command": "blindCoders.explainCommandRepairAloud",
+        "title": "Blind Coders: Explain How Command Repair Works Aloud"
+      },
         {
           "command": "blindCoders.explainNixFlakeAloud",
           "title": "Blind Coders: Explain This Nix Flake Aloud"
