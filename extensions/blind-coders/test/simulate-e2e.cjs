@@ -7466,6 +7466,98 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/theme.css'];
     }
   });
+  await check('number/unit converter: bases, bytes, time, timestamp (english + hindi)', async () => {
+    FAKE_FILES['/workspace/consts.js'] = [
+      'const mask = 0xFF;',
+      'const size = 1024;',
+      'const created = 1700000000;',
+      'const pi = 3.14;',
+      'const greeting = "hello";',
+    ];
+    try {
+      await dispatch('open file consts.js');
+      // Literal at the cursor, in another base.
+      const hexAt = FAKE_FILES['/workspace/consts.js'][0].indexOf('0xFF');
+      currentEditor.selection = new Selection(
+        new Position(0, hexAt + 2),
+        new Position(0, hexAt + 2),
+      );
+      await dispatch('what is this number in decimal');
+      assert.match(spoken.at(-1), /^0xFF in decimal is 255\.$/);
+      await dispatch('what is this number in binary');
+      assert.match(spoken.at(-1), /binary is 1 1 1 1 1 1 1 1\.$/);
+      // A small count is not a timestamp: refused, not guessed.
+      await dispatch('what is this timestamp');
+      assert.match(spoken.at(-1), /will not guess a date/);
+      // Spoken conversions need no cursor.
+      await dispatch('convert 255 to hex');
+      assert.match(spoken.at(-1), /^255 in hexadecimal is F F\.$/);
+      await dispatch('convert ff hex to decimal');
+      assert.match(spoken.at(-1), /^ff in decimal is 255\.$/);
+      await dispatch('convert 1024 bytes to kilobytes');
+      assert.match(spoken.at(-1), /^1,024 bytes is 1\.024 kilobytes\./);
+      assert.match(spoken.at(-1), /also 1 kibibyte/);
+      await dispatch('convert 90 minutes to hours');
+      assert.match(spoken.at(-1), /^90 minutes is 1\.5 hours\.$/);
+      // How many bytes: number at cursor, then selected text.
+      const sizeAt = FAKE_FILES['/workspace/consts.js'][1].indexOf('1024');
+      currentEditor.selection = new Selection(
+        new Position(1, sizeAt + 1),
+        new Position(1, sizeAt + 1),
+      );
+      await dispatch('how many bytes is this');
+      assert.match(
+        spoken.at(-1),
+        /^1,024 bytes, which is 1\.024 kilobytes, or 1 kibibyte\.$/,
+      );
+      const helloAt = FAKE_FILES['/workspace/consts.js'][4].indexOf('hello');
+      currentEditor.selection = new Selection(
+        new Position(4, helloAt),
+        new Position(4, helloAt + 5),
+      );
+      await dispatch('how many bytes is this');
+      assert.match(spoken.at(-1), /^The selected text is 5 bytes\.$/);
+      // Timestamp at the cursor speaks UTC (local zone varies).
+      const tsAt = FAKE_FILES['/workspace/consts.js'][2].indexOf('1700000000');
+      currentEditor.selection = new Selection(
+        new Position(2, tsAt + 2),
+        new Position(2, tsAt + 2),
+      );
+      await dispatch('what is this timestamp');
+      assert.match(
+        spoken.at(-1),
+        /as Unix seconds is Tuesday, 14 November 2023, 22:13:20 UTC\./,
+      );
+      // A fraction has no hex form; refused, not truncated.
+      const piAt = FAKE_FILES['/workspace/consts.js'][3].indexOf('3.14');
+      currentEditor.selection = new Selection(
+        new Position(3, piAt + 1),
+        new Position(3, piAt + 1),
+      );
+      await dispatch('what is this number in hex');
+      assert.match(spoken.at(-1), /is a fraction/);
+      // Hindi ask, Hindi answer.
+      await dispatch('255 ko hex mein badlo');
+      assert.match(spoken.at(-1), /255 हेक्स में F F है/);
+      currentEditor.selection = new Selection(
+        new Position(2, tsAt + 2),
+        new Position(2, tsAt + 2),
+      );
+      await dispatch('yeh timestamp kya hai');
+      assert.match(spoken.at(-1), /यूनिक्स सेकंड है/);
+      // Negation converts nothing; neighbours keep their intents.
+      await dispatch('do not convert 255 to hex');
+      assert.doesNotMatch(spoken.at(-1), /hexadecimal is F F/);
+      await dispatch('convert indentation to spaces');
+      assert.doesNotMatch(spoken.at(-1), /hexadecimal|kilobytes/);
+      await dispatch('cancel conversion');
+      await dispatch('help with convert');
+      assert.match(spoken.at(-1), /what is this number in hex/);
+      assert.match(spoken.at(-1), /convert 90 minutes to hours/);
+    } finally {
+      delete FAKE_FILES['/workspace/consts.js'];
+    }
+  });
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
