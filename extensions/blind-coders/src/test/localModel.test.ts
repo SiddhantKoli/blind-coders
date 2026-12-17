@@ -136,3 +136,37 @@ test('runPrompt returns undefined when nothing is downloaded', async () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('buildLocalModelArgs clamps maxTokens to a sane range', () => {
+  const n = (args: string[]): string => args[args.indexOf('-n') + 1];
+  assert.equal(n(buildLocalModelArgs('/m.gguf', 'hi', 64)), '64');
+  assert.equal(n(buildLocalModelArgs('/m.gguf', 'hi', -5)), '1');
+  assert.equal(n(buildLocalModelArgs('/m.gguf', 'hi', 100000)), '512');
+  assert.equal(n(buildLocalModelArgs('/m.gguf', 'hi', Number.NaN)), '64');
+  assert.equal(extractLocalModelCompletion('some answer', ''), 'some answer');
+});
+
+test('runPrompt success is the only thing that sets proven', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-local-'));
+  try {
+    const model = new LocalModel({ storageDir: dir, modelDirOverride: dir });
+    assert.equal(model.status().proven, false);
+    assert.equal(await model.runPrompt('   '), undefined);
+    // Fake runtime: a shell script echoing prompt + completion + stats.
+    if (process.platform !== 'win32') {
+      const fake = path.join(dir, llamaBinaryName(process.platform));
+      fs.writeFileSync(
+        fake,
+        '#!/bin/sh\necho "explain login"\necho "It logs the user in."\necho "[ Prompt: 1 t/s ]"\n',
+        { mode: 0o755 },
+      );
+      fs.writeFileSync(path.join(dir, MODEL_FILE), 'fake');
+      assert.equal(model.status().proven, false, 'files alone never prove it');
+      const out = await model.runPrompt('explain login');
+      assert.equal(out, 'It logs the user in.');
+      assert.equal(model.status().proven, true);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
