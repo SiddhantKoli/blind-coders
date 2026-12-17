@@ -202,6 +202,9 @@ const actionsHandlers = lazyNamespace<
 const coverageHandlers = lazyNamespace<
   typeof import('./coverageHandlers')
 >(() => require('./coverageHandlers'));
+const licenseHandlers = lazyNamespace<
+  typeof import('./licenseHandlers')
+>(() => require('./licenseHandlers'));
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2579,6 +2582,12 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('filesWithNoCoverageAloud', () =>
     void coverageHandlers.readCoverageNoFiles(speak),
+  );
+  register('licenseSummaryAloud', () =>
+    void licenseHandlers.readLicenseSummary(speak),
+  );
+  register('dependencyLicensesAloud', () =>
+    void licenseHandlers.readDependencyLicenses(speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));

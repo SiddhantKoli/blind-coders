@@ -187,6 +187,9 @@ const actionsHandlers = lazyNamespace<
 const coverageHandlers = lazyNamespace<
   typeof import('./coverageHandlers')
 >(() => require('./coverageHandlers'));
+const licenseHandlers = lazyNamespace<
+  typeof import('./licenseHandlers')
+>(() => require('./licenseHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2901,6 +2904,18 @@ async function executeIntentInner(
       return;
     case 'coverageNoFiles':
       await coverageHandlers.readCoverageNoFiles(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'licenseSummary':
+      await licenseHandlers.readLicenseSummary(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'dependencyLicenses':
+      await licenseHandlers.readDependencyLicenses(
         speak,
         intent.language ?? 'en',
       );

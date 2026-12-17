@@ -1564,6 +1564,14 @@
       {
         "command": "blindCoders.filesWithNoCoverageAloud",
         "title": "Blind Coders: Files With No Coverage Aloud"
+      },
+      {
+        "command": "blindCoders.licenseSummaryAloud",
+        "title": "Blind Coders: What License Is This Project Aloud"
+      },
+      {
+        "command": "blindCoders.dependencyLicensesAloud",
+        "title": "Blind Coders: Dependency Licenses Aloud"
       }
     ],
     "configuration": {
