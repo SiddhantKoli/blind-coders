@@ -517,20 +517,44 @@
         "title": "Blind Coders: Find All in Workspace"
       },
       {
+        "command": "blindCoders.findInFile",
+        "title": "Blind Coders: Find in This File"
+      },
+      {
+        "command": "blindCoders.nextMatch",
+        "title": "Blind Coders: Go to Next Match"
+      },
+      {
+        "command": "blindCoders.previousMatch",
+        "title": "Blind Coders: Go to Previous Match"
+      },
+      {
+        "command": "blindCoders.firstMatch",
+        "title": "Blind Coders: Go to First Match"
+      },
+      {
+        "command": "blindCoders.lastMatch",
+        "title": "Blind Coders: Go to Last Match"
+      },
+      {
+        "command": "blindCoders.countMatches",
+        "title": "Blind Coders: Count Matches"
+      },
+      {
         "command": "blindCoders.replaceInFile",
-        "title": "Blind Coders: Replace in This File"
+        "title": "Blind Coders: Replace in This File (preview, asks first)"
       },
       {
         "command": "blindCoders.replaceInWorkspace",
-        "title": "Blind Coders: Replace in Workspace (asks first)"
+        "title": "Blind Coders: Replace in Workspace (preview, asks first)"
       },
       {
         "command": "blindCoders.confirmReplace",
-        "title": "Blind Coders: Confirm Pending Workspace Replace"
+        "title": "Blind Coders: Confirm Pending Replace"
       },
       {
         "command": "blindCoders.cancelReplace",
-        "title": "Blind Coders: Cancel Pending Workspace Replace"
+        "title": "Blind Coders: Cancel Pending Replace"
       },
       {
         "command": "blindCoders.selectNextLines",
