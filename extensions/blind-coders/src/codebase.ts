@@ -99,7 +99,22 @@ export const MAX_FILE_CHARS = 100_000;
 
 /** Is this path worth indexing? Skips binaries and generated output. */
 export function isIndexablePath(path: string): boolean {
-  const lower = path.toLowerCase();
+  const lower = path.replace(/\\/g, '/').toLowerCase();
+  const base = lower.split('/').pop() ?? lower;
+  // Secret-bearing files are never indexed: excerpts can be sent to
+  // Muse, and a summary could be spoken aloud.
+  if (
+    base.startsWith('.env') ||
+    base.includes('credential') ||
+    base.includes('secret') ||
+    base.startsWith('service-account') ||
+    base.startsWith('id_rsa') ||
+    base.startsWith('id_ed25519') ||
+    base === '.npmrc' ||
+    base === '.netrc'
+  ) {
+    return false;
+  }
   if (
     lower.includes('/node_modules/') || lower.startsWith('node_modules/') ||
     lower.includes('/.git/') || lower.startsWith('.git/') ||
@@ -333,8 +348,8 @@ export function searchIndex(
   question: string,
   limit = RETRIEVAL_LIMIT,
 ): RankedHit[] {
-  const tokens = tokenize(question);
-  if (tokens.length === 0) {
+  const tokens = [...new Set(tokenize(question))];
+  if (tokens.length === 0 || limit <= 0) {
     return [];
   }
   return index
