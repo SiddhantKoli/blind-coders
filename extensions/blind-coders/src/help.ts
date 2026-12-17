@@ -383,6 +383,9 @@ export const HELP_TOPICS: HelpTopic[] = [
       'install',
       'outdated',
       'npm',
+      'cron',
+      'crontab',
+      'schedule',
     ],
     examples: [
       'list dependencies',
@@ -391,6 +394,8 @@ export const HELP_TOPICS: HelpTopic[] = [
       'install package lodash',
       'install lodash as a dev dependency',
       'check for outdated packages',
+      'explain this cron',
+      'when does this cron run next',
     ],
   },
   {
