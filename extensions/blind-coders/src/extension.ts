@@ -262,6 +262,9 @@ const gitlabCiHandlers = lazyNamespace<
 const ansibleHandlers = lazyNamespace<
   typeof import('./ansibleHandlers')
 >(() => require('./ansibleHandlers'));
+const jenkinsHandlers = lazyNamespace<typeof import('./jenkinsHandlers')>(
+  () => require('./jenkinsHandlers'),
+);
 const azureHandlers = lazyNamespace<typeof import('./azureHandlers')>(() =>
   require('./azureHandlers'),
 );
@@ -2655,6 +2658,23 @@ export function activate(context: vscode.ExtensionContext): void {
   register('listAnsibleRoles', () =>
     void ansibleHandlers.listAnsibleRoles(speak),
   );
+  register('explainJenkinsfile', () =>
+    void jenkinsHandlers.explainJenkinsfile(speak),
+  );
+  register('listJenkinsStages', () =>
+    void jenkinsHandlers.listJenkinsStages(speak),
+  );
+  register('explainJenkinsStage', async () => {
+    const stage = await vscode.window.showInputBox({
+      prompt: 'Jenkins stage to explain aloud (Jenkins is not run)',
+      placeHolder: 'Build',
+    });
+    if (stage?.trim()) {
+      await jenkinsHandlers.explainJenkinsStage(speak, stage.trim());
+    } else {
+      await speak('Type a stage name, like Build.');
+    }
+  });
   register('explainAzurePipeline', () =>
     void azureHandlers.explainAzurePipeline(speak),
   );
