@@ -1566,6 +1566,18 @@
         "title": "Blind Coders: Files With No Coverage Aloud"
       },
       {
+        "command": "blindCoders.explainTestResultsAloud",
+        "title": "Blind Coders: Explain These Test Results Aloud"
+      },
+      {
+        "command": "blindCoders.failedTestsInResultsFileAloud",
+        "title": "Blind Coders: What Tests Failed in the Results File Aloud"
+      },
+      {
+        "command": "blindCoders.slowestTestsInResultsFileAloud",
+        "title": "Blind Coders: Slowest Tests in the Results File Aloud"
+      },
+      {
         "command": "blindCoders.stashCountAloud",
         "title": "Blind Coders: How Many Stashes Aloud (Read-Only)"
       },

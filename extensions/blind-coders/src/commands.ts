@@ -187,6 +187,9 @@ const actionsHandlers = lazyNamespace<
 const coverageHandlers = lazyNamespace<
   typeof import('./coverageHandlers')
 >(() => require('./coverageHandlers'));
+const testResultsFileHandlers = lazyNamespace<
+  typeof import('./testResultsFileHandlers')
+>(() => require('./testResultsFileHandlers'));
 const stashHandlers = lazyNamespace<typeof import('./stashHandlers')>(() =>
   require('./stashHandlers'),
 );
@@ -3330,6 +3333,24 @@ async function executeIntentInner(
       return;
     case 'coverageNoFiles':
       await coverageHandlers.readCoverageNoFiles(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'testResultsFileSummary':
+      await testResultsFileHandlers.explainTestResultsFile(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'testResultsFileFailures':
+      await testResultsFileHandlers.failedTestsInResultsFile(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'testResultsFileSlowest':
+      await testResultsFileHandlers.slowestTestsInResultsFile(
         speak,
         intent.language ?? 'en',
       );
