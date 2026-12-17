@@ -1750,6 +1750,18 @@
         "title": "Blind Coders: What a CMake Target Links Aloud"
       },
       {
+        "command": "blindCoders.explainGitlabCi",
+        "title": "Blind Coders: Explain This GitLab CI Aloud"
+      },
+      {
+        "command": "blindCoders.listGitlabJobs",
+        "title": "Blind Coders: List GitLab Jobs Aloud"
+      },
+      {
+        "command": "blindCoders.explainGitlabJob",
+        "title": "Blind Coders: Explain a GitLab Job Aloud"
+      },
+      {
         "command": "blindCoders.readLatestChangelogAloud",
         "title": "Blind Coders: Read the Changelog Aloud (Latest Release)"
       },
