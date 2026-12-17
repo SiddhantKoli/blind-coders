@@ -6652,6 +6652,94 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('json/yaml keys: list, jump, value, breadcrumb, stepping, hindi, refusals', async () => {
+    FAKE_FILES['/workspace/package.json'] = [
+      '{',
+      '  "name": "demo",',
+      '  "version": "1.0.0",',
+      '  "scripts": {',
+      '    "build": "tsc",',
+      '    "test": "node --test"',
+      '  },',
+      '  "apiKey": "sk-secretvalue123456"',
+      '}',
+    ];
+    FAKE_FILES['/workspace/ci.yaml'] = [
+      'name: CI',
+      'jobs:',
+      '  build:',
+      '    steps:',
+      '      - name: Checkout',
+      '      - name: Test',
+    ];
+    FAKE_FILES['/workspace/bad.json'] = ['{"a": }'];
+    try {
+      await dispatch('open file package.json');
+      currentEditor.selection = new Selection(new Position(1, 4), new Position(1, 4));
+      await dispatch('what keys are here');
+      assert.match(spoken.at(-1), /^Here there are 4 keys: name \(string\), version \(string\), scripts \(object with 2 keys\), apiKey \(string\)\.$/);
+      await dispatch('go to key scripts');
+      assert.match(spoken.at(-1), /^Key scripts, line 4\. It is an object with 2 keys\. Path: scripts\.$/);
+      assert.equal(currentEditor.selection.active.line, 3);
+      await dispatch('list keys in this object');
+      assert.match(spoken.at(-1), /^scripts has 2 keys: build \(string\), test \(string\)\.$/);
+      await dispatch('what is the value of version');
+      assert.match(spoken.at(-1), /^The value of version is "1\.0\.0"\.$/);
+      // Secret values are hidden, never spoken.
+      await dispatch('what is the value of api key');
+      assert.match(spoken.at(-1), /value of apiKey is hidden/);
+      assert.doesNotMatch(spoken.at(-1), /sk-secret/);
+      // Breadcrumb and same-level stepping inside scripts.
+      currentEditor.selection = new Selection(new Position(4, 6), new Position(4, 6));
+      await dispatch('where am i in this json');
+      assert.match(spoken.at(-1), /^You are at scripts > build, line 5\./);
+      await dispatch('next key');
+      assert.match(spoken.at(-1), /^Next key test, line 6\./);
+      assert.equal(currentEditor.selection.active.line, 5);
+      await dispatch('next key');
+      assert.match(spoken.at(-1), /test is the last key at this level/);
+      await dispatch('previous key');
+      assert.match(spoken.at(-1), /^Previous key build, line 5\./);
+      // Hindi ask, Hindi answer.
+      await dispatch('यहाँ कौन सी keys हैं');
+      assert.match(spoken.at(-1), /^scripts में 2 keys हैं: build/);
+      await dispatch('version की value क्या है');
+      assert.match(spoken.at(-1), /^version की value "1\.0\.0" है।$/);
+      // A negated ask jumps nowhere.
+      const beforeLine = currentEditor.selection.active.line;
+      await dispatch('do not go to key name');
+      assert.equal(currentEditor.selection.active.line, beforeLine);
+      // YAML nested maps and lists of maps.
+      await dispatch('open file ci.yaml');
+      currentEditor.selection = new Selection(new Position(4, 10), new Position(4, 10));
+      await dispatch('where am i in this yaml');
+      assert.match(spoken.at(-1), /jobs > build > steps > \[0\] > name, line 5/);
+      await dispatch('go to key jobs');
+      assert.match(spoken.at(-1), /^Key jobs, line 2\./);
+      // Malformed JSON is refused with its line.
+      await dispatch('open file bad.json');
+      await dispatch('what keys are here');
+      assert.match(spoken.at(-1), /does not parse/);
+      // Code files are refused honestly; neighbours keep working.
+      await dispatch('open file auth');
+      await dispatch('what keys are here');
+      assert.match(spoken.at(-1), /auth\.js is not JSON or YAML/);
+      await dispatch('where am i');
+      assert.doesNotMatch(spoken.at(-1), /not JSON or YAML/);
+      // In a code file the value ask is still the debugger's.
+      await dispatch('what is the value of count');
+      assert.match(spoken.at(-1), /Not debugging/);
+      await dispatch('count ki value kya hai');
+      assert.match(spoken.at(-1), /Not debugging/);
+      await dispatch('help with json');
+      assert.match(spoken.at(-1), /what keys are here/);
+    } finally {
+      FAKE_FILES['/workspace/package.json'] = ['{ "name": "demo" }'];
+      delete FAKE_FILES['/workspace/ci.yaml'];
+      delete FAKE_FILES['/workspace/bad.json'];
+    }
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {

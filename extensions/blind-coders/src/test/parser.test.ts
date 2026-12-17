@@ -350,13 +350,18 @@ test('debug intents', () => {
   assert.deepEqual(parseVoiceCommand('continue debugging'), {
     type: 'debugContinue',
   });
+  // "Value of X" is a key ask in JSON/YAML and a debug evaluate in
+  // code; the parser emits one intent and commands.ts routes by the
+  // open file, so the debug behaviour is unchanged in code files.
   assert.deepEqual(parseVoiceCommand('what is the value of count'), {
-    type: 'debugValue',
+    type: 'dataKeyValue',
     name: 'count',
+    language: 'en',
   });
   assert.deepEqual(parseVoiceCommand("what's the value of total"), {
-    type: 'debugValue',
+    type: 'dataKeyValue',
     name: 'total',
+    language: 'en',
   });
   assert.deepEqual(parseVoiceCommand('evaluate user name'), {
     type: 'debugValue',
@@ -988,14 +993,17 @@ test('hinglish parameterized commands route like their english equivalents', () 
     type: 'gitCheckout',
     branch: 'feature-x',
   });
-  // Debug value, find, select lines.
+  // Debug/key value (routed by open file in commands.ts), find,
+  // select lines.
   assert.deepEqual(parseVoiceCommand('count ki value kya hai'), {
-    type: 'debugValue',
+    type: 'dataKeyValue',
     name: 'count',
+    language: 'hi',
   });
   assert.deepEqual(parseVoiceCommand('count की वैल्यू क्या है'), {
-    type: 'debugValue',
+    type: 'dataKeyValue',
     name: 'count',
+    language: 'hi',
   });
   assert.deepEqual(parseVoiceCommand('auth dhoondho'), {
     type: 'findAll',
