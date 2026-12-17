@@ -8,7 +8,7 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 185 commands in the Command
+Welcome / Getting Started**. There are 194 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
@@ -293,6 +293,36 @@ wire in your real server request where the code says so.
    with no symbol provider falls back to a small declaration scan, so
    navigation still works offline.
 
+- **Refactor by voice** — "rename this to sign in" (or "rename login
+   to signin", which refuses if the cursor is not on `login`) asks the
+   language server first and reads the preview back: "Rename login to
+   signIn: 4 places in 2 files: src/auth.js lines 1, 3; src/index.ts
+   line 2. Nothing is renamed yet." Only "confirm rename" or a bare
+   "yes" renames everywhere; "no" / "cancel rename" leaves it, the
+   preview expires after two minutes, and confirming re-checks the
+   server's answer — if the code changed since the preview, nothing
+   is renamed. "Format document" / "format this file" and "format
+   selection" run the file type's real formatter and speak the change
+   count, or say plainly that it is already formatted / has no
+   formatter. "Organize imports" (also "sort imports", "remove unused
+   imports") runs the language server's source action and reports
+   what changed, or that the imports are already organized. "List
+   quick fixes" numbers the fixes for the selection or the problem
+   under the cursor (refactors are never offered as fixes); "apply
+   quick fix 2", "apply the first quick fix", a bare "two" after the
+   list, or title words ("apply quick fix add missing import") choose
+   one and read it back — choosing is not applying — and only
+   "confirm quick fix" or "yes" applies it, with the same expiry and
+   changed-since-preview refusal as rename. Ambiguous title words are
+   refused with the matching numbers, never guessed. Hindi too:
+   "इसका नाम signin रखो" / "iska naam signin rakho", "हाँ नाम बदलो",
+   "फाइल फॉर्मेट करो" / "file format karo", "चयन फॉर्मेट करो",
+   "इंपोर्ट ठीक करो" / "import theek karo", "क्विक फिक्स बताओ" /
+   "quick fix batao", "दूसरा क्विक फिक्स लगाओ" / "dusra quick fix
+   lagao", "हाँ फिक्स लगाओ". The same nine commands are in the
+   Command Palette (194 commands in total), and "help with
+   refactoring" lists the phrases.
+
 - **Sonified code map** — hear a file's structure before reading it.
    "What does this file look like" speaks the summary ("2 functions,
    deepest nesting 2 levels, 50 lines"). "Play the structure of this
@@ -409,7 +439,8 @@ messages lose their original capitalisation.
    "सहेजो" / "save karo", "चलाओ", "रुको", "अगली गलती" / "agli
    galti", "टेस्ट चलाओ", "लिखो …" / "likho …" to dictate, "मैं कहाँ
    हूँ" / "main kahan hoon" (where am I), plus git,
-   debugging, diff review, test results, the file explorer
+   debugging, diff review, test results, refactoring (rename,
+   format, organize imports, quick fixes), the file explorer
    ("फ़ाइलें दिखाओ", "फ़ाइल हटाओ" — see below), and the display commands
    ("हाई कंट्रास्ट चालू करो", "टेक्स्ट बड़ा करो"). Devanagari digits
    and Hindi number words (बयालीस = 42) work for line numbers, and so

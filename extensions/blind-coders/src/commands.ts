@@ -47,6 +47,7 @@ import * as symbolHandlers from './symbolHandlers';
 import * as bookmarkHandlers from './bookmarkHandlers';
 import * as fileExplorerHandlers from './fileExplorerHandlers';
 import * as terminalVoiceHandlers from './terminalVoiceHandlers';
+import * as refactorHandlers from './refactorHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
 import {
@@ -1687,7 +1688,11 @@ const TEST_INTENTS = new Set(['tddTestFunction', 'tddRunAndFix']);
 const EDITING_INTENTS = new Set([
   'dictate',
   'generateCode',
-  'renameSymbol',
+  'confirmRename',
+  'formatDocument',
+  'formatSelection',
+  'organizeImports',
+  'confirmQuickFix',
   'extractFunction',
   'replace',
   'confirmReplace',
@@ -1926,7 +1931,38 @@ async function executeIntentInner(
       await generateCodeAtCursor(intent.request, speak);
       return;
     case 'renameSymbol':
-      await edit.renameSymbol(intent.newName, speak, intent.expectedOldName);
+      await refactorHandlers.renameSymbol(
+        intent.newName,
+        speak,
+        intent.expectedOldName,
+      );
+      return;
+    case 'confirmRename':
+      await refactorHandlers.confirmRename(speak);
+      return;
+    case 'cancelRename':
+      await refactorHandlers.cancelRename(speak);
+      return;
+    case 'formatDocument':
+      await refactorHandlers.formatDocument(speak);
+      return;
+    case 'formatSelection':
+      await refactorHandlers.formatSelection(speak);
+      return;
+    case 'organizeImports':
+      await refactorHandlers.organizeImports(speak);
+      return;
+    case 'listQuickFixes':
+      await refactorHandlers.listQuickFixes(speak);
+      return;
+    case 'applyQuickFix':
+      await refactorHandlers.applyQuickFix(intent.choice, speak);
+      return;
+    case 'confirmQuickFix':
+      await refactorHandlers.confirmQuickFix(speak);
+      return;
+    case 'cancelQuickFix':
+      await refactorHandlers.cancelQuickFix(speak);
       return;
     case 'extractFunction':
       await edit.extractFunction(speak, intent.name);
