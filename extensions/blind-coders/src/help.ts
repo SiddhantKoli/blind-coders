@@ -307,7 +307,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     // this topic's spoken help stays unchanged).
     // Test-gap aliases only, same reason: no new label, no
     // example, overview stays 492/500.
-    aliases: ['running', 'run', 'testing', 'tests', 'tasks', 'task', 'coverage', 'test gaps', 'untested files', 'orphan tests', 'files with no tests', 'test results file', 'results file', 'junit', 'slowest tests', 'makefile', 'make', 'targets', 'cmake', 'cmakelists', 'gradle', 'android build', 'bazel', 'starlark', 'sbt', 'scala build'],
+    // Test-names outline aliases only, same reason.
+    aliases: ['running', 'run', 'testing', 'tests', 'tasks', 'task', 'coverage', 'test gaps', 'untested files', 'orphan tests', 'files with no tests', 'test results file', 'results file', 'junit', 'slowest tests', 'test names', 'test outline', 'tests in this file', 'skipped tests', 'focused tests', 'makefile', 'make', 'targets', 'cmake', 'cmakelists', 'gradle', 'android build', 'bazel', 'starlark', 'sbt', 'scala build'],
     examples: [
       'run tests',
       'run tests in this file',

@@ -280,6 +280,9 @@ const testGapHandlers = lazyNamespace<
 const envUsageHandlers = lazyNamespace<
   typeof import('./envUsageHandlers')
 >(() => require('./envUsageHandlers'));
+const testNamesHandlers = lazyNamespace<
+  typeof import('./testNamesHandlers')
+>(() => require('./testNamesHandlers'));
 const lockHealthHandlers = lazyNamespace<
   typeof import('./lockHealthHandlers')
 >(() => require('./lockHealthHandlers'));
@@ -3267,6 +3270,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('coChangeFilesAloud', () =>
     void hotFilesHandlers.coChangeFilesAloud(speak),
+  );
+  register('whatTestsAreInThisFileAloud', () =>
+    void testNamesHandlers.whatTestsAreInThisFile(speak),
+  );
+  register('howManyTestsInThisFileAloud', () =>
+    void testNamesHandlers.howManyTestsInThisFile(speak),
+  );
+  register('skippedOrFocusedTestsAloud', () =>
+    void testNamesHandlers.skippedOrFocusedTestsHere(speak),
   );
   register('explainLockfileHealthAloud', () =>
     void lockHealthHandlers.explainLockfileHealth(speak),
