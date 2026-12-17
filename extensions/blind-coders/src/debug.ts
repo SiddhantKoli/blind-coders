@@ -12,6 +12,13 @@
 
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
+import {
+  fallbackLaunchConfigForFile,
+  formatBreakpointList,
+  formatDebugValue,
+  pickLaunchConfig,
+  type BreakpointInfo,
+} from './debugPure';
 
 /** The debug-step kinds the parser can produce. */
 export type DebugStep = 'over' | 'into' | 'out';
@@ -63,8 +70,13 @@ export async function setBreakpointAtCursor(speak: SpeakFn): Promise<void> {
     await speak('No file is open.');
     return;
   }
-  if (breakpointOnLine(loc.uri, loc.line)) {
-    await speak(`There is already a breakpoint on line ${loc.line}.`);
+  const existing = breakpointOnLine(loc.uri, loc.line);
+  if (existing) {
+    await speak(
+      existing.enabled
+        ? `There is already a breakpoint on line ${loc.line}.`
+        : `There is already a breakpoint on line ${loc.line}, but it is disabled.`,
+    );
     return;
   }
   const position = new vscode.Position(loc.line - 1, 0);
@@ -94,27 +106,22 @@ export async function removeBreakpointAtCursor(
 
 /** "list breakpoints" — speak the count and where they are. */
 export async function listBreakpoints(speak: SpeakFn): Promise<void> {
-  const breakpoints = vscode.debug.breakpoints;
-  if (breakpoints.length === 0) {
-    await speak('No breakpoints set.');
-    return;
+  await speak(formatBreakpointList(vscode.debug.breakpoints.map(toInfo)));
+}
+
+function toInfo(bp: vscode.Breakpoint): BreakpointInfo {
+  if (bp instanceof vscode.SourceBreakpoint) {
+    return {
+      file: bp.location.uri.fsPath.split(/[\/]/).pop(),
+      line: bp.location.range.start.line + 1,
+      enabled: bp.enabled,
+      condition: bp.condition,
+    };
   }
-  const described = breakpoints.slice(0, 10).map((bp) => {
-    if (bp instanceof vscode.SourceBreakpoint) {
-      const file = bp.location.uri.fsPath
-        .split(/[\\/]/)
-        .pop();
-      return `${file} line ${bp.location.range.start.line + 1}`;
-    }
-    return 'a function breakpoint';
-  });
-  const extra =
-    breakpoints.length > 10
-      ? `, and ${breakpoints.length - 10} more`
-      : '';
-  await speak(
-    `${breakpoints.length} breakpoint${breakpoints.length === 1 ? '' : 's'}: ${described.join(', ')}${extra}.`,
-  );
+  if (bp instanceof vscode.FunctionBreakpoint) {
+    return { functionName: bp.functionName, enabled: bp.enabled };
+  }
+  return { enabled: bp.enabled };
 }
 
 /**
@@ -167,25 +174,13 @@ export async function setConditionalBreakpointAtCursor(
 export async function listConditionalBreakpoints(
   speak: SpeakFn,
 ): Promise<void> {
-  const conditional = vscode.debug.breakpoints.filter(
-    (bp): bp is vscode.SourceBreakpoint =>
-      bp instanceof vscode.SourceBreakpoint && !!bp.condition,
-  );
-  if (conditional.length === 0) {
-    await speak('No conditional breakpoints set.');
-    return;
-  }
-  const described = conditional.slice(0, 10).map((bp) => {
-    const file = bp.location.uri.fsPath.split(/[\\/]/).pop();
-    return `${file} line ${bp.location.range.start.line + 1}, when ${bp.condition}`;
-  });
-  const extra =
-    conditional.length > 10
-      ? `, and ${conditional.length - 10} more`
-      : '';
-  await speak(
-    `${conditional.length} conditional breakpoint${conditional.length === 1 ? '' : 's'}: ${described.join('; ')}${extra}.`,
-  );
+  const conditional = vscode.debug.breakpoints
+    .filter(
+      (bp): bp is vscode.SourceBreakpoint =>
+        bp instanceof vscode.SourceBreakpoint && !!bp.condition,
+    )
+    .map(toInfo);
+  await speak(formatBreakpointList(conditional, true));
 }
 
 /**
@@ -236,26 +231,9 @@ export function buildFallbackLaunchConfig():
   if (!editor) {
     return undefined;
   }
-  const file = editor.document.fileName;
-  if (/\.py$/i.test(file)) {
-    return {
-      type: 'debugpy',
-      request: 'launch',
-      name: 'Blind Coders: Debug Python File',
-      program: '${file}',
-      console: 'integratedTerminal',
-    };
-  }
-  if (/\.(mjs|cjs|js|ts)$/i.test(file)) {
-    return {
-      type: 'node',
-      request: 'launch',
-      name: 'Blind Coders: Debug Current File',
-      program: '${file}',
-      console: 'integratedTerminal',
-    };
-  }
-  return undefined;
+  return fallbackLaunchConfigForFile(editor.document.fileName) as
+    | vscode.DebugConfiguration
+    | undefined;
 }
 
 /**
@@ -264,7 +242,12 @@ export function buildFallbackLaunchConfig():
   * clearly when no config can be built.
   */
 export async function startDebugging(speak: SpeakFn): Promise<void> {
-  const folder = vscode.workspace.workspaceFolders?.[0];
+  const activeUri = vscode.window.activeTextEditor?.document.uri;
+  const folder =
+    (activeUri &&
+      typeof vscode.workspace.getWorkspaceFolder === 'function' &&
+      vscode.workspace.getWorkspaceFolder(activeUri)) ||
+    vscode.workspace.workspaceFolders?.[0];
   if (!folder) {
     await speak('No folder is open, so there is nothing to debug.');
     return;
@@ -277,9 +260,9 @@ export async function startDebugging(speak: SpeakFn): Promise<void> {
   const configs = launch.get<vscode.DebugConfiguration[]>('configurations');
   let config: vscode.DebugConfiguration | undefined;
   let configSource: 'launch' | 'generated' | undefined;
-  if (configs && configs.length > 0) {
-    // Use the workspace's first launch configuration as-is.
-    config = configs[0];
+  const picked = pickLaunchConfig(configs);
+  if (picked) {
+    config = picked;
     configSource = 'launch';
   } else {
     config = buildFallbackLaunchConfig();
@@ -291,7 +274,12 @@ export async function startDebugging(speak: SpeakFn): Promise<void> {
       return;
     }
   }
-  const started = await vscode.debug.startDebugging(folder, config);
+  let started = false;
+  try {
+    started = await vscode.debug.startDebugging(folder, config);
+  } catch {
+    started = false;
+  }
   if (started) {
     await speak(
       configSource === 'generated'
@@ -316,7 +304,12 @@ export async function debugStep(step: DebugStep, speak: SpeakFn): Promise<void> 
     await speak('Not debugging. Say start debugging first.');
     return;
   }
-  await vscode.commands.executeCommand(STEP_COMMANDS[step]);
+  try {
+    await vscode.commands.executeCommand(STEP_COMMANDS[step]);
+  } catch {
+    await speak('That step did not run. The debug session may have ended.');
+    return;
+  }
   await speak(STEP_LABELS[step]);
 }
 
@@ -326,7 +319,12 @@ export async function debugContinue(speak: SpeakFn): Promise<void> {
     await speak('Not debugging. Say start debugging first.');
     return;
   }
-  await vscode.commands.executeCommand('workbench.action.debug.continue');
+  try {
+    await vscode.commands.executeCommand('workbench.action.debug.continue');
+  } catch {
+    await speak('Continue did not run. The debug session may have ended.');
+    return;
+  }
   await speak('Continuing.');
 }
 
@@ -350,12 +348,7 @@ export async function debugValue(name: string, speak: SpeakFn): Promise<void> {
       expression: variable,
       context: 'watch',
     });
-    const value =
-      result?.result ?? result?.value ?? result?.text ?? result;
-    const text =
-      typeof value === 'string' ? value : JSON.stringify(value ?? 'undefined');
-    const spoken = text.length > 200 ? `${text.slice(0, 200)}…` : text;
-    await speak(`${variable} is ${spoken}.`);
+    await speak(formatDebugValue(variable, result));
   } catch (err) {
     await speak(
       `I could not read ${variable}. It may not be in scope right now.`,
@@ -370,6 +363,11 @@ export async function stopDebugging(speak: SpeakFn): Promise<void> {
     await speak('Not debugging.');
     return;
   }
-  await vscode.debug.stopDebugging(session);
+  try {
+    await vscode.debug.stopDebugging(session);
+  } catch {
+    await speak('Debugging could not be stopped cleanly.');
+    return;
+  }
   await speak('Debugging stopped.');
 }
