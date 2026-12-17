@@ -472,6 +472,10 @@ export const HELP_TOPICS: HelpTopic[] = [
       'kubernetes',
       'k8s',
       'kubectl',
+      // Ansible reader aliases (same: no example, aliases only).
+      'ansible',
+      'playbook',
+      'roles',
     ],
     examples: [
       'list dependencies',
