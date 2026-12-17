@@ -8,7 +8,7 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 139 commands in the Command
+Welcome / Getting Started**. There are 144 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
@@ -81,6 +81,17 @@ cut off by a text-to-speech time limit.
    chunk, and the end of the file is announced before restarting.
 - **Spoken readback** — Gradium TTS reads code, diagnostics and status back
    to you, so you can code without looking at the screen.
+- **Session recap, undo and repeat** — say "what did I do" (or "session
+   recap") to hear this session spoken back: commands run, files edited
+   and saved, test runs started, and commits made, tracked in memory
+   only since the extension started. "Undo" / "redo" undo or redo the
+   last edit and say where it landed (or that there was nothing to
+   undo); "undo history" lists recent undo/redo actions; "repeat that"
+   re-speaks the last announcement. Hindi works too: "मैंने क्या किया" /
+   "maine kya kiya", "वापस लो" / "wapas lo", "फिर से बोलो" / "phir se
+   bolo". All five are also in the Command Palette (**Blind Coders:
+   Session Recap**, **Undo History**, **Undo Last Edit (Spoken)**,
+   **Redo Last Edit (Spoken)**, **Repeat Last Announcement**).
 - **AI code review and fix suggestions** — say "review this file with
    Muse" to hear the file's findings aloud (bugs, security, correctness;
    plain language, nothing changed). Say "suggest a fix" for the error at

@@ -1325,6 +1325,55 @@ test('diff-review intents', () => {
   assert.deepEqual(parseVoiceCommand('what changed'), { type: 'gitStatus' });
 });
 
+test('session recap, undo/redo, undo history and repeat intents', () => {
+  for (const phrase of [
+    'what did i do',
+    'what have i done so far',
+    'session recap',
+    'recap my session',
+  ]) {
+    assert.deepEqual(parseVoiceCommand(phrase), { type: 'sessionRecap' }, phrase);
+  }
+  for (const phrase of ['undo', 'undo that', 'undo my last edit', 'take that back']) {
+    assert.deepEqual(parseVoiceCommand(phrase), { type: 'undoEdit' }, phrase);
+  }
+  for (const phrase of ['redo', 'redo that', 'bring that back']) {
+    assert.deepEqual(parseVoiceCommand(phrase), { type: 'redoEdit' }, phrase);
+  }
+  assert.deepEqual(parseVoiceCommand('undo history'), { type: 'undoHistory' });
+  assert.deepEqual(parseVoiceCommand('what can i undo'), { type: 'undoHistory' });
+  for (const phrase of [
+    'repeat that',
+    'say that again',
+    'what did you say',
+    'repeat last announcement',
+  ]) {
+    assert.deepEqual(
+      parseVoiceCommand(phrase),
+      { type: 'repeatAnnouncement' },
+      phrase,
+    );
+  }
+  // Diff-review undo is untouched by editor undo.
+  assert.deepEqual(parseVoiceCommand('undo this change'), {
+    type: 'undoDiffHunk',
+  });
+  // Hindi + Hinglish equivalents (table test covers every entry too).
+  assert.deepEqual(parseVoiceCommand('मैंने क्या किया'), { type: 'sessionRecap' });
+  assert.deepEqual(parseVoiceCommand('maine kya kiya'), { type: 'sessionRecap' });
+  assert.deepEqual(parseVoiceCommand('वापस लो'), { type: 'undoEdit' });
+  assert.deepEqual(parseVoiceCommand('wapas lo'), { type: 'undoEdit' });
+  assert.deepEqual(parseVoiceCommand('रीडू करो'), { type: 'redoEdit' });
+  assert.deepEqual(parseVoiceCommand('redo karo'), { type: 'redoEdit' });
+  assert.deepEqual(parseVoiceCommand('फिर से बोलो'), {
+    type: 'repeatAnnouncement',
+  });
+  assert.deepEqual(parseVoiceCommand('phir se bolo'), {
+    type: 'repeatAnnouncement',
+  });
+  assert.deepEqual(parseVoiceCommand('अनडू हिस्ट्री'), { type: 'undoHistory' });
+});
+
 test('muse review and fix intents', () => {
   clearAllPendingConfirms();
   assert.deepEqual(parseVoiceCommand('review this file with Muse'), {

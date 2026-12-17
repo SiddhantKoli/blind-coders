@@ -56,6 +56,12 @@ import {
 } from './contextPure';
 import type { BreadcrumbSymbol } from './contextPure';
 import { formatHelp } from './help';
+import {
+  commandLabel,
+  formatSessionRecap,
+  formatUndoHistory,
+  sessionTracker,
+} from './sessionRecap';
 import { formatWelcome } from './onboarding';
 import {
   readChunkFooter,
@@ -907,6 +913,9 @@ function shellTask(name: string, command: string): vscode.Task {
 
 /** Run / test / build the workspace, announcing what started. */
 export async function runTask(kind: TaskKind, speak: SpeakFn): Promise<void> {
+  if (kind === 'test') {
+    sessionTracker.recordTestRun();
+  }
   const label = kind === 'run' ? 'run' : kind === 'test' ? 'test' : 'build';
   const existing = await findTask(kind);
   if (existing) {
@@ -1591,7 +1600,147 @@ export async function offlineStatus(
   );
 }
 
+/** Base name of a file path, for spoken messages. */
+function baseName(filePath: string): string {
+  return filePath.split(/[\\/]/).pop() ?? filePath;
+}
+
+/** "What did I do" — speak the in-memory session recap. */
+export async function sessionRecap(speak: SpeakFn): Promise<void> {
+  await speak(formatSessionRecap(sessionTracker.snapshot()));
+}
+
+/** "Undo history" — speak recent undo/redo actions this session. */
+export async function undoHistory(speak: SpeakFn): Promise<void> {
+  await speak(formatUndoHistory(sessionTracker.snapshot()));
+}
+
+/** "Repeat that" — re-speak the last announcement, verbatim. */
+export async function repeatLastAnnouncement(speak: SpeakFn): Promise<void> {
+  const last = sessionTracker.lastAnnouncement();
+  await speak(
+    last ??
+      'Nothing to repeat yet. I have not announced anything this session.',
+  );
+}
+
+/**
+ * Editor undo/redo by voice, spoken with where it landed. VS Code's
+ * undo is silent and a no-op when there is nothing to undo, so the
+ * document version is compared before/after: unchanged means nothing
+ * happened, and the user is told so instead of hearing a false "undid".
+ */
+async function undoRedoEdit(
+  kind: 'undo' | 'redo',
+  speak: SpeakFn,
+): Promise<void> {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor) {
+    await speak(
+      `No file is open, so there is nothing to ${kind}. Open a file first.`,
+    );
+    return;
+  }
+  const name = baseName(editor.document.fileName);
+  const before = editor.document.version;
+  // Voice focus may be in the terminal/sidebar, where undo is a no-op;
+  // bring the editor forward first so undo acts on the file.
+  await vscode.commands.executeCommand(
+    'workbench.action.focusActiveEditorGroup',
+  );
+  await vscode.commands.executeCommand(kind);
+  const after = editor.document.version;
+  if (typeof before === 'number' && typeof after === 'number' && before === after) {
+    await speak(`Nothing to ${kind} in ${name}.`);
+    return;
+  }
+  const lineCount = editor.document.lineCount;
+  const line = Math.min(
+    editor.selection.active.line,
+    Math.max(0, (typeof lineCount === 'number' ? lineCount : 1) - 1),
+  );
+  let text = '';
+  try {
+    text = editor.document.lineAt(line).text.trim().slice(0, 80);
+  } catch {
+    text = '';
+  }
+  const detail = text ? `line ${line + 1}: ${text}` : `line ${line + 1}`;
+  sessionTracker.recordUndoRedo(kind, name, detail);
+  await speak(
+    `${kind === 'undo' ? 'Undid' : 'Redid'} the last change in ${name}, ${detail}.`,
+  );
+}
+
+export async function undoEdit(speak: SpeakFn): Promise<void> {
+  await undoRedoEdit('undo', speak);
+}
+
+export async function redoEdit(speak: SpeakFn): Promise<void> {
+  await undoRedoEdit('redo', speak);
+}
+
+/** Meta queries about the session itself are not counted as commands. */
+const UNTRACKED_INTENTS = new Set([
+  'unknown',
+  'sessionRecap',
+  'undoHistory',
+  'repeatAnnouncement',
+]);
+
+/** Intents that start a test run (for the recap's test count). */
+const TEST_INTENTS = new Set(['tddTestFunction', 'tddRunAndFix']);
+
+/** Intents that edit the active file (for the recap's edited list). */
+const EDITING_INTENTS = new Set([
+  'dictate',
+  'generateCode',
+  'renameSymbol',
+  'extractFunction',
+  'replace',
+  'confirmReplace',
+  'insertSnippet',
+  'confirmFix',
+  'tddConfirmFix',
+  'undoEdit',
+  'redoEdit',
+]);
+
+/**
+ * Single dispatch point, with session tracking around it: every voice
+ * command, test run, edit and announcement is recorded in memory so
+ * "what did I do", "undo history" and "repeat that" can answer. The
+ * announcement wrapper records what handlers speak (except a repeat,
+ * which must not overwrite the thing being repeated).
+ */
 export async function executeIntent(
+  intent: Intent,
+  speak: SpeakFn,
+  hooks: IntentHooks = {},
+): Promise<void> {
+  if (!UNTRACKED_INTENTS.has(intent.type)) {
+    sessionTracker.recordCommand(commandLabel(intent));
+  }
+  if (TEST_INTENTS.has(intent.type)) {
+    sessionTracker.recordTestRun();
+  }
+  const recordingSpeak: SpeakFn = async (text) => {
+    if (intent.type !== 'repeatAnnouncement') {
+      sessionTracker.recordAnnouncement(text);
+    }
+    await speak(text);
+  };
+  await executeIntentInner(intent, recordingSpeak, hooks);
+  const editor = vscode.window.activeTextEditor;
+  if (editor && EDITING_INTENTS.has(intent.type)) {
+    sessionTracker.recordFileEdited(baseName(editor.document.fileName));
+  }
+  if (editor && intent.type === 'save') {
+    sessionTracker.recordFileSaved(baseName(editor.document.fileName));
+  }
+}
+
+async function executeIntentInner(
   intent: Intent,
   speak: SpeakFn,
   hooks: IntentHooks = {},
@@ -2110,6 +2259,21 @@ export async function executeIntent(
       return;
     case 'cancelPaste':
       await bookmarkHandlers.cancelPaste(speak);
+      return;
+    case 'sessionRecap':
+      await sessionRecap(speak);
+      return;
+    case 'undoHistory':
+      await undoHistory(speak);
+      return;
+    case 'undoEdit':
+      await undoEdit(speak);
+      return;
+    case 'redoEdit':
+      await redoEdit(speak);
+      return;
+    case 'repeatAnnouncement':
+      await repeatLastAnnouncement(speak);
       return;
     case 'help':
       await speak(formatHelp(intent.topic));
