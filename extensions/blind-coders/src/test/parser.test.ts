@@ -2090,3 +2090,228 @@ test('bare yes/no answer a pending paste proposal, in english and hindi', () => 
     clearAllPendingConfirms();
   }
 });
+
+test('file explorer: list, folders and recent files', () => {
+  assert.deepEqual(parseVoiceCommand('list files'), { type: 'listFiles' });
+  assert.deepEqual(parseVoiceCommand('what files are in this project'), {
+    type: 'listFiles',
+  });
+  assert.deepEqual(parseVoiceCommand('list files here'), {
+    type: 'listFiles',
+    here: true,
+  });
+  assert.deepEqual(parseVoiceCommand("what's in this folder"), {
+    type: 'listFiles',
+    here: true,
+  });
+  assert.deepEqual(parseVoiceCommand('list files in src'), {
+    type: 'listFiles',
+    folder: 'src',
+  });
+  assert.deepEqual(parseVoiceCommand('list files in the src folder'), {
+    type: 'listFiles',
+    folder: 'src',
+  });
+  assert.deepEqual(parseVoiceCommand('list folders'), { type: 'listFolders' });
+  assert.deepEqual(parseVoiceCommand('list folders in src'), {
+    type: 'listFolders',
+    folder: 'src',
+  });
+  assert.deepEqual(parseVoiceCommand('recent files'), { type: 'recentFiles' });
+  assert.deepEqual(parseVoiceCommand('list recent files'), {
+    type: 'recentFiles',
+  });
+  assert.deepEqual(parseVoiceCommand('what files did i open recently'), {
+    type: 'recentFiles',
+  });
+  assert.deepEqual(parseVoiceCommand('open most recent file'), {
+    type: 'openRecentFile',
+  });
+  // Neighbours keep their meanings.
+  assert.deepEqual(parseVoiceCommand('list functions'), { type: 'fileOutline' });
+  assert.deepEqual(parseVoiceCommand("what's in this file"), {
+    type: 'fileOutline',
+  });
+  assert.deepEqual(parseVoiceCommand('open file recent'), {
+    type: 'openFile',
+    name: 'recent',
+  });
+});
+
+test('file explorer: create, rename and delete by voice', () => {
+  assert.deepEqual(parseVoiceCommand('create file notes.md'), {
+    type: 'createFile',
+    name: 'notes.md',
+  });
+  assert.deepEqual(parseVoiceCommand('create a new file called my notes dot md'), {
+    type: 'createFile',
+    name: 'my-notes.md',
+  });
+  assert.deepEqual(
+    parseVoiceCommand('make a file named src slash helper dot ts'),
+    { type: 'createFile', name: 'src/helper.ts' },
+  );
+  assert.deepEqual(parseVoiceCommand('create file'), {
+    type: 'createFile',
+    name: '',
+  });
+  assert.deepEqual(parseVoiceCommand('rename file auth to login'), {
+    type: 'renameFile',
+    name: 'auth',
+    newName: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('rename this file to login'), {
+    type: 'renameFile',
+    newName: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('rename auth file to login dot ts'), {
+    type: 'renameFile',
+    name: 'auth',
+    newName: 'login.ts',
+  });
+  // Symbol rename is untouched.
+  assert.deepEqual(parseVoiceCommand('rename this to signin'), {
+    type: 'renameSymbol',
+    newName: 'signin',
+  });
+  assert.deepEqual(parseVoiceCommand('delete file auth'), {
+    type: 'deleteFile',
+    name: 'auth',
+  });
+  assert.deepEqual(parseVoiceCommand('delete this file'), { type: 'deleteFile' });
+  assert.deepEqual(parseVoiceCommand('remove the file old notes'), {
+    type: 'deleteFile',
+    name: 'old notes',
+  });
+  assert.deepEqual(parseVoiceCommand('delete folder src'), {
+    type: 'deleteFile',
+    name: 'src',
+    folder: true,
+  });
+  // Negations and neighbours never become a delete.
+  assert.notEqual(parseVoiceCommand("don't delete file auth").type, 'deleteFile');
+  assert.deepEqual(parseVoiceCommand('delete bookmark login'), {
+    type: 'deleteBookmark',
+    name: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('create a login page'), {
+    type: 'buildApp',
+    template: 'login',
+  });
+});
+
+test('file explorer: confirm and cancel phrases', () => {
+  assert.deepEqual(parseVoiceCommand('confirm delete'), {
+    type: 'confirmFileOperation',
+  });
+  assert.deepEqual(parseVoiceCommand('yes delete it'), {
+    type: 'confirmFileOperation',
+  });
+  assert.deepEqual(parseVoiceCommand('cancel delete'), {
+    type: 'cancelFileOperation',
+  });
+  clearAllPendingConfirms();
+  setPendingConfirm('fileOperation');
+  try {
+    assert.deepEqual(parseVoiceCommand('yes'), {
+      type: 'confirmFileOperation',
+    });
+    assert.deepEqual(parseVoiceCommand('हाँ'), {
+      type: 'confirmFileOperation',
+    });
+    assert.deepEqual(parseVoiceCommand('haan hatao'), {
+      type: 'confirmFileOperation',
+    });
+    assert.deepEqual(parseVoiceCommand('no'), {
+      type: 'cancelFileOperation',
+    });
+    assert.deepEqual(parseVoiceCommand('नहीं'), {
+      type: 'cancelFileOperation',
+    });
+    assert.deepEqual(parseVoiceCommand('mat hatao'), {
+      type: 'cancelFileOperation',
+    });
+    // Unrelated commands still parse while a proposal is pending.
+    assert.deepEqual(parseVoiceCommand('read this line'), { type: 'readLine' });
+  } finally {
+    clearAllPendingConfirms();
+  }
+});
+
+test('file explorer works in hindi and hinglish', () => {
+  assert.deepEqual(parseVoiceCommand('फ़ाइलें दिखाओ'), { type: 'listFiles' });
+  assert.deepEqual(parseVoiceCommand('files dikhao'), { type: 'listFiles' });
+  assert.deepEqual(parseVoiceCommand('फ़ोल्डर दिखाओ'), { type: 'listFolders' });
+  assert.deepEqual(parseVoiceCommand('folders dikhao'), { type: 'listFolders' });
+  assert.deepEqual(parseVoiceCommand('हाल की फ़ाइलें दिखाओ'), {
+    type: 'recentFiles',
+  });
+  assert.deepEqual(parseVoiceCommand('haal ki files dikhao'), {
+    type: 'recentFiles',
+  });
+  assert.deepEqual(parseVoiceCommand('पिछली फ़ाइल खोलो'), {
+    type: 'openRecentFile',
+  });
+  assert.deepEqual(parseVoiceCommand('pichhli file kholo'), {
+    type: 'openRecentFile',
+  });
+  assert.deepEqual(parseVoiceCommand('src फ़ोल्डर में फ़ाइलें दिखाओ'), {
+    type: 'listFiles',
+    folder: 'src',
+  });
+  assert.deepEqual(parseVoiceCommand('src folder mein files dikhao'), {
+    type: 'listFiles',
+    folder: 'src',
+  });
+  assert.deepEqual(parseVoiceCommand('फ़ाइल बनाओ notes.md'), {
+    type: 'createFile',
+    name: 'notes.md',
+  });
+  assert.deepEqual(parseVoiceCommand('notes naam ki file banao'), {
+    type: 'createFile',
+    name: 'notes',
+  });
+  assert.deepEqual(parseVoiceCommand('file banao helper dot ts'), {
+    type: 'createFile',
+    name: 'helper.ts',
+  });
+  assert.deepEqual(parseVoiceCommand('फ़ाइल auth का नाम login रखो'), {
+    type: 'renameFile',
+    name: 'auth',
+    newName: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('file auth ka naam login rakho'), {
+    type: 'renameFile',
+    name: 'auth',
+    newName: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('इस फ़ाइल का नाम login रखो'), {
+    type: 'renameFile',
+    newName: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('is file ka naam login rakho'), {
+    type: 'renameFile',
+    newName: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('फ़ाइल auth हटाओ'), {
+    type: 'deleteFile',
+    name: 'auth',
+  });
+  assert.deepEqual(parseVoiceCommand('auth file hatao'), {
+    type: 'deleteFile',
+    name: 'auth',
+  });
+  assert.deepEqual(parseVoiceCommand('यह फ़ाइल हटाओ'), { type: 'deleteFile' });
+  assert.deepEqual(parseVoiceCommand('yeh file hatao'), { type: 'deleteFile' });
+  // "do not delete auth" must never parse as a delete.
+  assert.notEqual(
+    parseVoiceCommand('file auth mat hatao').type,
+    'deleteFile',
+  );
+  assert.notEqual(parseVoiceCommand('auth file mat hatao').type, 'deleteFile');
+  // Open-by-name in Hindi is not hijacked.
+  assert.deepEqual(parseVoiceCommand('auth फ़ाइल खोलो'), {
+    type: 'openFile',
+    name: 'auth',
+  });
+});
