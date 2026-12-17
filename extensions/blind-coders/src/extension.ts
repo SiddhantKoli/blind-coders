@@ -235,6 +235,9 @@ const manifestHandlers = lazyNamespace<
 const makefileHandlers = lazyNamespace<
   typeof import('./makefileHandlers')
 >(() => require('./makefileHandlers'));
+const editorconfigHandlers = lazyNamespace<
+  typeof import('./editorconfigHandlers')
+>(() => require('./editorconfigHandlers'));
 const pyprojectHandlers = lazyNamespace<
   typeof import('./pyprojectHandlers')
 >(() => require('./pyprojectHandlers'));
@@ -2738,6 +2741,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('explainCodeownersAloud', () =>
     void codeownersHandlers.explainCodeowners(speak),
+  );
+  register('explainEditorconfigAloud', () =>
+    void editorconfigHandlers.explainEditorconfig(speak),
+  );
+  register('editorconfigRulesForFileAloud', () =>
+    void editorconfigHandlers.editorconfigRulesForFile(speak),
+  );
+  register('editorconfigIndentAloud', () =>
+    void editorconfigHandlers.editorconfigIndent(speak),
   );
   register('checkLinksInThisFileAloud', () =>
     void mdLinksHandlers.checkLinksInThisFile(speak),

@@ -40,6 +40,7 @@ import { parseChangelogPhrase } from './changelogPhrase';
 import { parseSemverPhrase } from './semverPhrase';
 import { parseManifestPhrase } from './manifestPhrase';
 import { parseMakefilePhrase } from './makefilePhrase';
+import { parseEditorconfigPhrase } from './editorconfigPhrase';
 import { parsePyprojectPhrase } from './pyprojectPhrase';
 import { parseTsconfigPhrase } from './tsconfigPhrase';
 import { parseTokenPhrase } from './tokenPhrase';
@@ -323,6 +324,9 @@ export type Intent =
   | { type: 'codeownersWhoOwns'; language?: 'hi' | 'en' }
   | { type: 'codeownersListOwners'; language?: 'hi' | 'en' }
   | { type: 'codeownersExplain'; language?: 'hi' | 'en' }
+  | { type: 'explainEditorconfig'; language?: 'hi' | 'en' }
+  | { type: 'editorconfigRulesForFile'; language?: 'hi' | 'en' }
+  | { type: 'editorconfigIndent'; language?: 'hi' | 'en' }
   | { type: 'mdCheckLinks'; language?: 'hi' | 'en' }
   | { type: 'mdNextBrokenLink'; language?: 'hi' | 'en' }
   | { type: 'changelogLatest'; language?: 'hi' | 'en' }
@@ -3094,6 +3098,20 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   // the Hindi tables, task phrases and the AI explain phrases; every phrase names the makefile or a target, so
   // neighbours ("run the build task", "list tasks", "explain
   // this file", "what does this function do") keep their intents.
+  // EditorConfig reader (explain this editorconfig / what
+  // formatting rules apply to this file / what indent does this
+  // project use) — static parsing, nothing is applied, phrases in
+  // editorconfigPhrase.ts. Before the ask-codebase catch-all
+  // below, the Hindi tables, the file-format phrases and the AI
+  // explain phrases; every phrase names the editorconfig, the
+  // formatting rules or the project indent, so neighbours
+  // ("format this document", "read my settings", "explain this
+  // file", "what indent does this file use", "what is the tab
+  // size") keep their intents.
+  const editorconfigIntent = parseEditorconfigPhrase(text, raw);
+  if (editorconfigIntent) {
+    return editorconfigIntent;
+  }
   const makefileIntent = parseMakefilePhrase(text, raw);
   if (makefileIntent) {
     return makefileIntent;

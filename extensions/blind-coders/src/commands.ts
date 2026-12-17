@@ -220,6 +220,9 @@ const manifestHandlers = lazyNamespace<
 const makefileHandlers = lazyNamespace<
   typeof import('./makefileHandlers')
 >(() => require('./makefileHandlers'));
+const editorconfigHandlers = lazyNamespace<
+  typeof import('./editorconfigHandlers')
+>(() => require('./editorconfigHandlers'));
 const pyprojectHandlers = lazyNamespace<
   typeof import('./pyprojectHandlers')
 >(() => require('./pyprojectHandlers'));
@@ -3087,6 +3090,24 @@ async function executeIntentInner(
       return;
     case 'codeownersExplain':
       await codeownersHandlers.explainCodeowners(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'explainEditorconfig':
+      await editorconfigHandlers.explainEditorconfig(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'editorconfigRulesForFile':
+      await editorconfigHandlers.editorconfigRulesForFile(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'editorconfigIndent':
+      await editorconfigHandlers.editorconfigIndent(
         speak,
         intent.language ?? 'en',
       );
