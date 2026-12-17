@@ -11227,7 +11227,6 @@ let stopSpeakingCancelled = 0;
     } finally {
       delete FAKE_FILES['/workspace/src/listen-auth.ts'];
     }
-    }
   });
   await check('workflow planner: capability-aware plan, list, missing check, hindi, negation, neighbours', async () => {
     // The fake workspace has a README but no .git and a
