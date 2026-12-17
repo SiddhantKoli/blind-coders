@@ -7100,6 +7100,88 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('colour reader: name, contrast, list (english + hindi)', async () => {
+    FAKE_FILES['/workspace/theme.css'] = [
+      '.btn { color: #1e90ff; background: #ffffff; }',
+      '.err { color: rgb(255, 0, 0); }',
+      '.warn { color: red; border-color: rgba(0, 0, 0, 0.5); }',
+      '.plain { margin: 0; }',
+    ];
+    try {
+      await dispatch('open file theme.css');
+      // Colour at the cursor, both spellings.
+      const hexAt = FAKE_FILES['/workspace/theme.css'][0].indexOf('#1e90ff');
+      currentEditor.selection = new Selection(
+        new Position(0, hexAt + 2),
+        new Position(0, hexAt + 2),
+      );
+      await dispatch('what colour is this');
+      assert.match(spoken.at(-1), /^Dodger blue\. Hex 1E90FF, medium\. Red 30, green 144, blue 255\.$/);
+      await dispatch('what color is this');
+      assert.match(spoken.at(-1), /^Dodger blue\./);
+      // Contrast against white, with WCAG verdicts.
+      await dispatch('contrast of this colour with white');
+      assert.match(spoken.at(-1), /^Contrast between dodger blue and white is 3\.\d+ to 1\./);
+      assert.match(spoken.at(-1), /AA normal text fail, AA large text pass/);
+      // Contrast between two spoken colours; black/white is 21.
+      await dispatch('contrast between black and white');
+      assert.match(spoken.at(-1), /is 21 to 1\. AA normal text pass/);
+      assert.match(spoken.at(-1), /AAA large text pass\.$/);
+      // Unknown colour word is refused by name.
+      await dispatch('contrast between button and white');
+      assert.match(spoken.at(-1), /I don't know the colour "button"/);
+      // Selection wins over cursor position.
+      const redAt = FAKE_FILES['/workspace/theme.css'][2].indexOf('red');
+      currentEditor.selection = new Selection(
+        new Position(2, redAt),
+        new Position(2, redAt + 3),
+      );
+      await dispatch('what colour is this');
+      assert.match(spoken.at(-1), /^Red\. Hex FF0000, medium\./);
+      // Alpha is spoken.
+      const rgbaAt = FAKE_FILES['/workspace/theme.css'][2].indexOf('rgba');
+      currentEditor.selection = new Selection(
+        new Position(2, rgbaAt + 2),
+        new Position(2, rgbaAt + 2),
+      );
+      await dispatch('what colour is this');
+      assert.match(spoken.at(-1), /Alpha 50 percent, 50 percent transparent\./);
+      // Whole file: duplicates grouped across formats.
+      await dispatch('list colours in this file');
+      assert.match(spoken.at(-1), /^5 colours in theme\.css, 4 distinct\./);
+      assert.match(spoken.at(-1), /red, hex FF0000, 2 times, first on line 2/);
+      // Hindi ask, Hindi answer; Hinglish contrast between.
+      currentEditor.selection = new Selection(
+        new Position(0, hexAt + 2),
+        new Position(0, hexAt + 2),
+      );
+      await dispatch('yeh kaunsa rang hai');
+      assert.match(spoken.at(-1), /dodger blue/);
+      assert.match(spoken.at(-1), /मध्यम/);
+      await dispatch('laal aur safed ka contrast');
+      assert.match(spoken.at(-1), /लाल और सफेद का कंट्रास्ट 4 अनुपात 1 है/);
+      await dispatch('is file ke rang batao');
+      assert.match(spoken.at(-1), /कुल 5 रंग हैं, 4 अलग-अलग/);
+      // A line with no colour says so; negation describes nothing.
+      currentEditor.selection = new Selection(
+        new Position(3, 2),
+        new Position(3, 2),
+      );
+      await dispatch('what colour is this');
+      assert.match(spoken.at(-1), /^No colour found on this line\./);
+      await dispatch('do not describe this colour');
+      assert.doesNotMatch(spoken.at(-1), /Dodger|Hex/);
+      // Help teaches the phrases; high contrast stays the theme.
+      await dispatch('help with colour');
+      assert.match(spoken.at(-1), /what colour is this/);
+      assert.match(spoken.at(-1), /list colours in this file/);
+      await dispatch('turn on high contrast');
+      assert.doesNotMatch(spoken.at(-1), /Contrast between/);
+    } finally {
+      delete FAKE_FILES['/workspace/theme.css'];
+    }
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {
