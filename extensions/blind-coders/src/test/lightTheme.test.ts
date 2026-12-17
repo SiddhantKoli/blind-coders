@@ -10,6 +10,8 @@ import { join } from 'node:path';
 import { parseVoiceCommand } from '../parser';
 import { voiceSidebarHtml } from '../sidebarHtml';
 import {
+  BIG_CURSOR_STYLE,
+  BIG_CURSOR_WIDTH,
   LARGE_TEXT_FONT_SIZE,
   LARGE_TEXT_LINE_HEIGHT,
 } from '../displayPure';
@@ -161,4 +163,46 @@ test('sidebar has large-text sizing and strong status styling', () => {
     html,
     /\.status\[data-status="listening"\][^}]*background: var\(--vscode-button-background\)/,
   );
+});
+
+test('big cursor: purple editor block, cyan terminal, AAA on white', () => {
+  assert.equal(theme.colors['editorCursor.foreground'], '#7B00C9');
+  assert.equal(theme.colors['editorCursor.background'], '#FFFFFF');
+  assert.equal(theme.colors['terminalCursor.foreground'], '#006B7A');
+  assert.equal(theme.colors['terminalCursor.background'], '#FFFFFF');
+  assert.ok(contrast('#7B00C9', '#FFFFFF') >= 7, 'purple cursor AAA');
+  assert.ok(contrast('#006B7A', '#FFFFFF') >= 4.5, 'cyan cursor AA+');
+  assert.equal(BIG_CURSOR_STYLE, 'block');
+  assert.equal(BIG_CURSOR_WIDTH, 4);
+});
+
+test('sidebar buttons: each a different dominant colour, AAA text', () => {
+  const html = voiceSidebarHtml();
+  const buttons: [string, string, string][] = [
+    ['btn-listen', '#0000CC', '#FFFFFF'],
+    ['btn-translate', '#006400', '#FFFFFF'],
+    ['btn-clone', '#6A0DAD', '#FFFFFF'],
+    ['btn-where', '#FFD700', '#000000'],
+  ];
+  const seen = new Set<string>();
+  for (const [id, bg, fg] of buttons) {
+    assert.match(
+      html,
+      new RegExp(`#${id} \\{ background: ${bg}; color: ${fg}; \\}`),
+      id,
+    );
+    assert.ok(contrast(fg, bg) >= 7, `${id} AAA`);
+    seen.add(bg);
+  }
+  assert.equal(seen.size, buttons.length, 'all colours different');
+  // Pressed listen/translate = red stop, also AAA.
+  assert.match(html, /aria-pressed="true"\][^{]*\{ background: #B00020; color: #FFFFFF; \}/);
+  assert.ok(contrast('#FFFFFF', '#B00020') >= 7, 'pressed red AAA');
+});
+
+test('sidebar mouse pointer is a big purple arrow with fallback', () => {
+  const html = voiceSidebarHtml();
+  assert.match(html, /cursor: url\("data:image\/svg\+xml,[^"]*%237B00C9[^"]*"\) 8 4, auto/);
+  assert.match(html, /cursor: url\("data:image\/svg\+xml,[^"]*"\) 8 4, pointer/);
+  assert.match(html, /img-src data:/);
 });
