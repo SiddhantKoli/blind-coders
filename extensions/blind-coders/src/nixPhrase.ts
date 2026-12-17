@@ -103,7 +103,7 @@ const INPUTS_HI = new Set([
 ]);
 
 const KEYWORD =
-  /flake|nix|shell ke packages|shell packages|shell mein kaun se packages|shell के packages|shell में कौन से packages/;
+  /flake|nix|shell ke packages|shell packages|shell provide|packages are in (?:this|the) shell|packages in this shell|shell mein kaun se packages|shell के packages|shell में कौन से packages/;
 
 export function parseNixPhrase(
   text: string,

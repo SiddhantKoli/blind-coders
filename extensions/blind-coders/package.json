@@ -1677,6 +1677,18 @@
         "command": "blindCoders.listHelmTemplatesAloud",
         "title": "Blind Coders: What Templates Does This Chart Have Aloud"
       },
+        {
+          "command": "blindCoders.explainNixFlakeAloud",
+          "title": "Blind Coders: Explain This Nix Flake Aloud"
+        },
+        {
+          "command": "blindCoders.nixShellPackagesAloud",
+          "title": "Blind Coders: What Packages Does This Nix Shell Provide Aloud"
+        },
+        {
+          "command": "blindCoders.listFlakeInputsAloud",
+          "title": "Blind Coders: List Flake Inputs Aloud"
+        },
       {
         "command": "blindCoders.checkLinksInThisFileAloud",
         "title": "Blind Coders: Check Links in This File Aloud"

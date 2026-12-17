@@ -1131,7 +1131,9 @@ function collectFollows(
   into: { path: string; target: string }[],
 ): void {
   for (const [name, entry] of tree) {
-    const here = prefix ? `${prefix}.${name}` : name;
+    // inputs.<name>.inputs.<sub>.follows speaks as <name>.<sub>.
+    const here =
+      name === 'inputs' ? prefix : prefix ? `${prefix}.${name}` : name;
     if (name === 'follows') {
       const target = stringValue(entry.node);
       if (target) {
@@ -1277,7 +1279,7 @@ function extractOutputs(
           systems.add(system);
         }
         byKind.set(key, existing);
-      } else {
+      } else if (!isSecretNixAttrName(key)) {
         other.add(key);
       }
     }
