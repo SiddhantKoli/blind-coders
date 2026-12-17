@@ -1979,7 +1979,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
           : kindWord === 'सिंबल' || kindWord === 'symbol'
             ? undefined
             : ('function' as const);
-      return { type: 'goToSymbol', name, kind };
+      return kind ? { type: 'goToSymbol', name, kind } : { type: 'goToSymbol', name };
     }
   }
   // Parameterized Hindi, object-first: "login function par jao" /
@@ -2871,7 +2871,8 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
         : kindWord === 'symbol'
           ? undefined
           : ('function' as const);
-    return { type: 'goToSymbol', name: symbolMatch[2].trim(), kind };
+    const name = symbolMatch[2].trim();
+    return kind ? { type: 'goToSymbol', name, kind } : { type: 'goToSymbol', name };
   }
 
   // --- Reading -----------------------------------------------------------

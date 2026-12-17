@@ -230,7 +230,7 @@ export async function goToNamedSymbol(
       }
       await speak(
         `No ${group} named ${name} found in ${fileName}. ` +
-          `Say list ${group}s to hear the ${group}s in this file.`,
+          `Say list ${group === 'class' ? 'classes' : 'functions'} to hear them.`,
       );
       return;
     }
@@ -285,7 +285,7 @@ export async function stepSymbol(
   const symbols = await collectNavSymbols(editor);
   const functions = symbolsInGroup(symbols, group);
   if (functions.length === 0) {
-    await speak(`No ${group}s found in ${fileName}.`);
+    await speak(`No ${group === 'class' ? 'classes' : 'functions'} found in ${fileName}.`);
     return;
   }
   const cursorLine = editor.selection.active.line + 1;
