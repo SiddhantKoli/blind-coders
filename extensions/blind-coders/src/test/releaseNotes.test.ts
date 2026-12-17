@@ -404,3 +404,14 @@ test('README: every stated command total matches package.json', () => {
   }
   assert.match(readme, /Release-notes drafter by voice/);
 });
+
+test('audit39: draft-notes-for-next-release phrase is not dead behind the keyword gate', () => {
+  assert.equal(
+    parseVoiceCommand('draft notes for the next release').type,
+    'releaseNotesDraft',
+  );
+  assert.notEqual(
+    parseVoiceCommand('do not draft notes for the next release').type,
+    'releaseNotesDraft',
+  );
+});
