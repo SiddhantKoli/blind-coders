@@ -44,6 +44,7 @@ import * as braille from './braille';
 import * as sonify from './sonifyHandlers';
 import { parseVoiceCommand } from './parser';
 import { formatHelp } from './help';
+import { splitSpokenText } from './spoken';
 import { TeachSession } from './macros';
 import { TerminalReader } from './terminalReader';
 import { CueTracker, taskEndCue } from './cues';
@@ -141,22 +142,39 @@ function updateStatus(speaking = false): void {
   * fallback after it fails.
   */
 async function speak(text: string): Promise<void> {
-  try {
-    await voice!.speak(text, (chunk) => audioPlayer?.play(chunk));
-    return;
-  } catch (err) {
-    log(`speak via Gradium failed: ${err instanceof Error ? err.message : String(err)}`);
-  }
-  if (offlineFallbackEnabled() && offline) {
-    const voiceName = resolveTtsVoice(readVoiceSettings().sourceLanguage);
-    if ((await offline.speak(text, voiceName)) === 'ok') {
-      return;
+  // One utterance per chunk: both TTS paths cap a single utterance at
+  // 30 s, so a long readback spoken whole is killed mid-sentence and
+  // then re-spoken from the start by the fallback (see spoken.ts).
+  const unspoken: string[] = [];
+  let gradiumFailed = false;
+  for (const chunk of splitSpokenText(text)) {
+    if (!gradiumFailed) {
+      try {
+        await voice!.speak(chunk, (audio) => audioPlayer?.play(audio));
+        continue;
+      } catch (err) {
+        // Do not retry Gradium for every later chunk of this same
+        // message: a dead network would add a stall per chunk.
+        gradiumFailed = true;
+        log(`speak via Gradium failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
     }
+    if (offlineFallbackEnabled() && offline) {
+      const voiceName = resolveTtsVoice(readVoiceSettings().sourceLanguage);
+      if ((await offline.speak(chunk, voiceName)) === 'ok') {
+        continue;
+      }
+    }
+    unspoken.push(chunk);
   }
-  // Keyless mode (or every voice path down): the confirmation is still
-  // shown, so the simulate path and all command handlers stay testable
-  // without a key.
-  void vscode.window.showInformationMessage(`Blind Coders: ${text}`);
+  if (unspoken.length > 0) {
+    // Keyless mode (or every voice path down): the confirmation is
+    // still shown once, so the simulate path and all command handlers
+    // stay testable without a key.
+    void vscode.window.showInformationMessage(
+      `Blind Coders: ${unspoken.join('\n')}`,
+    );
+  }
 }
 
 /** `blindCoders.offlineFallback` (default true) gates the on-device path. */
