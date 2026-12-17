@@ -94,6 +94,21 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: 'folding',
+    label: 'folding',
+    aliases: ['folding', 'fold', 'unfold', 'collapse', 'expand', 'folded'],
+    examples: [
+      'fold this function',
+      'unfold this function',
+      'fold this block',
+      'fold function login',
+      'fold all',
+      'unfold all',
+      'toggle fold',
+      'what is folded',
+    ],
+  },
+  {
     id: 'dictation',
     label: 'dictation',
     aliases: ['dictation', 'dictate', 'code speak', 'spelling', 'camel case'],
@@ -432,7 +447,8 @@ export function formatHelp(rawTopic?: string): string {
     const examples = topic.examples.map((example) => `"${example}"`).join(', ');
     return `Help with ${topic.label}. Try saying: ${examples}. Say help for the other topics.`;
   }
-  // Dictation + summary topics pushed this past the one-utterance
-  // cap (help.test.ts: under 500 chars), so the tail stays terse.
-  return `I can help with: ${topicList}. Say help with git, or try "read this line".`;
+  // Dictation, summary and folding topics pushed this past the
+  // one-utterance cap (help.test.ts: under 500 chars), so the tail
+  // stays terse.
+  return `I can help with: ${topicList}. Say help with git.`;
 }
