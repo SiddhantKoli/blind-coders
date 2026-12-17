@@ -467,6 +467,11 @@ export const HELP_TOPICS: HelpTopic[] = [
       'tool versions',
       'volta',
       'engines',
+      // Kubernetes reader aliases (same: no example, aliases
+      // only; 'manifest'/'manifests' above already route here).
+      'kubernetes',
+      'k8s',
+      'kubectl',
     ],
     examples: [
       'list dependencies',

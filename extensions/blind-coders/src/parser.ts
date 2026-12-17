@@ -39,6 +39,7 @@ import { parseIssueTemplatePhrase } from './issueTemplatePhrase';
 import { parseMdLinksPhrase } from './mdLinksPhrase';
 import { parseChangelogPhrase } from './changelogPhrase';
 import { parseTerraformPhrase } from './terraformPhrase';
+import { parseK8sPhrase } from './k8sPhrase';
 import { parseSemverPhrase } from './semverPhrase';
 import { parseManifestPhrase } from './manifestPhrase';
 import { parseRuntimePhrase } from './runtimePhrase';
@@ -344,6 +345,9 @@ export type Intent =
   | { type: 'terraformExplain'; language?: 'hi' | 'en' }
   | { type: 'terraformListResources'; language?: 'hi' | 'en' }
   | { type: 'terraformVariables'; language?: 'hi' | 'en' }
+  | { type: 'k8sExplain'; language?: 'hi' | 'en' }
+  | { type: 'k8sContainers'; language?: 'hi' | 'en' }
+  | { type: 'k8sListResources'; language?: 'hi' | 'en' }
   | { type: 'identifyToken'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
@@ -2837,6 +2841,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const terraformIntent = parseTerraformPhrase(text, raw);
   if (terraformIntent) {
     return terraformIntent;
+  }
+  // Kubernetes manifest reader (explain this kubernetes manifest /
+  // what containers does this run / list kubernetes resources) —
+  // exact phrases in k8sPhrase.ts, scanner in k8sPure.ts. Before
+  // the ask-codebase catch-all and the AI explain phrases, so
+  // "what is in this manifest" is the static reader while
+  // "explain this dockerfile", "explain this terraform",
+  // "explain this file" and "what keys are here" (JSON/YAML
+  // navigation) keep their intents. Read-only: kubectl is never
+  // run and no cluster is contacted.
+  const k8sIntent = parseK8sPhrase(text, raw);
+  if (k8sIntent) {
+    return k8sIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------
