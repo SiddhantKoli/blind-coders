@@ -214,13 +214,18 @@ function sketchExpectedValueFix(
         continue;
       }
       const current = match[2].trim();
-      // Only the generated sketch's TODO placeholder may be replaced:
-      // a real assertion that disagrees with the code is evidence of
-      // a bug, and rewriting it to match would hide that bug.
-      if (current !== '0' || !hasTodoAbove(testFileLines, block.startLine, i)) {
+      // Only the generated sketch's placeholder may be replaced (its
+      // exact TODO wording is the marker, and it survives the first
+      // fill-in, so a second round can still adjust): a real
+      // assertion that disagrees with the code is evidence of a bug,
+      // and rewriting it to match would hide that bug.
+      if (!hasSketchTodoAbove(testFileLines, block.startLine, i)) {
         continue;
       }
-      if (expected !== undefined && expected !== '0') {
+      if (expected !== undefined && current !== expected) {
+        continue;
+      }
+      if (expected === undefined && current !== '0') {
         continue;
       }
       return {
@@ -235,10 +240,13 @@ function sketchExpectedValueFix(
       continue;
     }
     const current = match[2].trim();
-    if (current !== '0' || !hasTodoAbove(testFileLines, block.startLine, i)) {
+    if (!hasSketchTodoAbove(testFileLines, block.startLine, i)) {
       continue;
     }
-    if (expected !== undefined && expected !== '0') {
+    if (expected !== undefined && current !== expected) {
+      continue;
+    }
+    if (expected === undefined && current !== '0') {
       continue;
     }
     return {
@@ -251,10 +259,14 @@ function sketchExpectedValueFix(
   return undefined;
 }
 
-/** True when a TODO comment sits in the block above the assertion. */
-function hasTodoAbove(lines: string[], blockStart: number, lineIndex: number): boolean {
+/** True when the generated sketch's TODO sits above the assertion. */
+function hasSketchTodoAbove(
+  lines: string[],
+  blockStart: number,
+  lineIndex: number,
+): boolean {
   for (let i = blockStart; i < lineIndex; i++) {
-    if (/TODO/i.test(lines[i])) {
+    if (/TODO:\s*replace 0 with/i.test(lines[i])) {
       return true;
     }
   }
