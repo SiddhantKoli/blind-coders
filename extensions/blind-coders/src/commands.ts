@@ -3736,7 +3736,8 @@ async function executeIntentInner(
       await hotFilesHandlers.hotFoldersAloud(speak, intent.language ?? 'en');
       return;
     case 'coChangeFiles':
-      await hotFilesHandlers.coChangeFilesAloud(
+      await hotFilesHandlers.coChangeFilesAloud(speak, intent.language ?? 'en');
+      return;
     case 'testNamesOutline':
       await testNamesHandlers.whatTestsAreInThisFile(
         speak,
