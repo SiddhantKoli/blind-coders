@@ -199,6 +199,9 @@ const gitignoreHandlers = lazyNamespace<
 const mdLinksHandlers = lazyNamespace<
   typeof import('./mdLinksHandlers')
 >(() => require('./mdLinksHandlers'));
+const changelogHandlers = lazyNamespace<
+  typeof import('./changelogHandlers')
+>(() => require('./changelogHandlers'));
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -3059,6 +3062,25 @@ async function executeIntentInner(
       return;
     case 'mdNextBrokenLink':
       await mdLinksHandlers.nextBrokenLink(speak, intent.language ?? 'en');
+      return;
+    case 'changelogLatest':
+      await changelogHandlers.readLatestChangelog(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'changelogVersion':
+      await changelogHandlers.readChangelogVersion(
+        speak,
+        intent.version,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'changelogVersions':
+      await changelogHandlers.listChangelogVersions(
+        speak,
+        intent.language ?? 'en',
+      );
       return;
     case 'documentStats':
       await docReadHandlers.documentStats(speak, intent.language ?? 'en');
