@@ -87,10 +87,13 @@ export function parseCodeowners(text: string): CodeownersFile {
     // approval count [Name][2] and default owners after it.
     const header =
       /^(\^)?\[([^\]]+)\](?:\[\d+\])?\s*(.*)$/.exec(trimmed);
-    if (header) {
-      const rest = header[3].trim();
-      const owners = rest ? rest.split(/\s+/) : [];
-      const bad = owners.filter((owner) => !isOwnerToken(owner));
+    const headerRest = header?.[3].trim() ?? '';
+    const headerOwners = headerRest ? headerRest.split(/\s+/) : [];
+    // A pattern like [abc].js @owner is not a section: only treat
+    // [Name] as a header when what follows is empty or owners.
+    if (header && headerOwners.every((owner) => isOwnerToken(owner))) {
+      const owners = headerOwners;
+      const bad: string[] = [];
       section = {
         name: header[2].trim(),
         optional: header[1] === '^',
