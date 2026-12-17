@@ -45,6 +45,11 @@ import * as sonify from './sonifyHandlers';
 import { parseVoiceCommand } from './parser';
 import { formatHelp } from './help';
 import {
+  WELCOME_SEEN_KEY,
+  formatWelcome,
+  shouldSpeakWelcome,
+} from './onboarding';
+import {
   listeningPrompt,
   resolveVerbosity,
   splitSpokenText,
@@ -1273,6 +1278,14 @@ export function activate(context: vscode.ExtensionContext): void {
   register('teachCommand', () => void startTeachSession());
   register('listCommands', () => void cmd.listMacros(speak, {}));
   register('help', () => void speak(formatHelp()));
+  register('welcome', () =>
+    void speak(
+      formatWelcome({
+        hasGradiumKey: voice!.hasKey(),
+        offlineTtsAvailable,
+      }),
+    ),
+  );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
   register('forgetCommand', async () => {
@@ -1298,6 +1311,19 @@ export function activate(context: vscode.ExtensionContext): void {
         : 'No Gradium API key configured — voice features will ask for one.',
     );
     updateStatus();
+  }
+  // First run only: a new user cannot discover the push-to-talk key,
+  // "help", or which keys are optional from a silent editor. Mark
+  // seen before speaking so a crash cannot loop the welcome, and
+  // never speak it again — "getting started" replays it on demand.
+  if (shouldSpeakWelcome(context.globalState.get(WELCOME_SEEN_KEY))) {
+    void context.globalState.update(WELCOME_SEEN_KEY, true);
+    void speak(
+      formatWelcome({
+        hasGradiumKey: voice.hasKey(),
+        offlineTtsAvailable,
+      }),
+    );
   }
 }
 
