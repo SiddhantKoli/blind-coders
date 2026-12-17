@@ -16,10 +16,12 @@
 
 import * as vscode from 'vscode';
 import { spawnSync } from 'child_process';
-import { record } from 'node-record-lpcm16';
+// node-record-lpcm16 loads on first mic capture, not at activation.
+type RecordFn = typeof import('node-record-lpcm16').record;
 import { earconPcm } from './earcons';
 import type { EarconKind } from './earcons';
-import { sonifyPcm } from './sonify';
+import { lazyNamespace } from './lazyModule';
+const sonify = lazyNamespace<typeof import('./sonify')>(() => require('./sonify'));
 import type { SonifyNote } from './sonify';
 
 export interface MicHandle {
@@ -179,8 +181,11 @@ export function startMicCapture(
   }
   const chunker = createPcmChunker(onChunk);
   let stopped = false;
-  let recording: ReturnType<typeof record> | undefined;
+  let recording: ReturnType<RecordFn> | undefined;
   try {
+    const { record } = require('node-record-lpcm16') as {
+      record: RecordFn;
+    };
     recording = record({
       sampleRate: INPUT_SAMPLE_RATE,
       channels: 1,
@@ -354,6 +359,6 @@ export class AudioPlayer {
     * from the note sequence; no key, network or sound file is involved.
     */
   playSonify(notes: SonifyNote[]): void {
-    this.play(sonifyPcm(notes));
+    this.play(sonify.sonifyPcm(notes));
   }
 }
