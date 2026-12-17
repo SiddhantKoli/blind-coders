@@ -7100,6 +7100,101 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+
+  await check('compare files by voice: clipboard, open file, difference steps (english + hindi)', async () => {
+    FAKE_FILES['/workspace/src/cmp-main.js'] = [
+      'const a = 1;', 'const b = 2;', 'const c = 3;', 'const d = 4;', 'const e = 5;',
+    ];
+    FAKE_FILES['/workspace/src/cmp-other.js'] = [
+      'const a = 1;', 'const b = 20;', 'const c = 3;', 'const d = 4;', 'const e = 50;',
+    ];
+    FAKE_FILES['/workspace/src/auth.ts'] = ['export const auth = true;'];
+    FAKE_FILES['/workspace/.env'] = ['SECRET_TOKEN=do-not-speak'];
+    try {
+      resetTabGroups([
+        { path: '/workspace/src/cmp-main.js' },
+        { path: '/workspace/src/cmp-other.js' },
+        { path: '/workspace/src/auth.js' },
+        { path: '/workspace/src/auth.ts' },
+        { path: '/workspace/.env' },
+      ], 1);
+      // Ambiguous and missing names are named back.
+      await dispatch('compare with auth');
+      assert.match(spoken.at(-1), /auth matches more than one open file: src\/auth\.js, src\/auth\.ts/);
+      await dispatch('compare with missing');
+      assert.match(spoken.at(-1), /No open file matches missing\. Open files:/);
+      assert.match(spoken.at(-1), /cmp-other\.js/);
+      // A secret open file is refused by name, content never spoken.
+      await dispatch('compare with .env');
+      assert.match(spoken.at(-1), /\.env looks like a secret file/);
+      assert.doesNotMatch(spoken.at(-1), /do-not-speak/);
+      // Compare with the other open file by stem.
+      currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+      await dispatch('compare with cmp-other');
+      assert.match(spoken.at(-1), /cmp-main\.js and cmp-other\.js differ in 2 lines, in 2 places/);
+      assert.match(spoken.at(-1), /First difference at line 2: in cmp-main\.js: const b = 2;; in cmp-other\.js: const b = 20;/);
+      // Walk the differences; cursor lands on each hunk, then wraps.
+      await dispatch('next difference');
+      assert.match(spoken.at(-1), /^Difference 1 of 2, line 2\./);
+      assert.equal(currentEditor.selection.active.line, 1);
+      await dispatch('next difference');
+      assert.match(spoken.at(-1), /^Difference 2 of 2, line 5\./);
+      assert.equal(currentEditor.selection.active.line, 4);
+      await dispatch('next difference');
+      assert.match(spoken.at(-1), /^Difference 1 of 2, line 2\..*Wrapped back to the start\./);
+      await dispatch('previous difference');
+      assert.match(spoken.at(-1), /^Difference 2 of 2, line 5\..*Wrapped to the last difference\./);
+      // Clipboard: identical first.
+      clipboardText = FAKE_FILES['/workspace/src/cmp-main.js'].join('\n') + '\n';
+      await dispatch('compare this file with clipboard');
+      assert.match(spoken.at(-1), /cmp-main\.js and the clipboard are identical, 5 lines\./);
+      // Then differing, with a credential shape redacted, never spoken.
+      clipboardText = [
+        'const a = 1;', 'const key = "ghp_1234567890abcdefghij";',
+        'const c = 3;', 'const d = 4;', 'const e = 5;',
+      ].join('\n');
+      await dispatch('compare this file with clipboard');
+      assert.match(spoken.at(-1), /differ in 1 line, in 1 place/);
+      assert.doesNotMatch(spoken.at(-1), /ghp_/);
+      assert.match(spoken.at(-1), /\[redacted\]/);
+      currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+      await dispatch('next difference');
+      assert.match(spoken.at(-1), /In the clipboard: const key = "\[redacted\]";/);
+      assert.doesNotMatch(spoken.at(-1), /ghp_/);
+      // Empty clipboard compares nothing.
+      clipboardText = '';
+      await dispatch('compare with clipboard');
+      assert.match(spoken.at(-1), /clipboard is empty/);
+      // Hindi ask, Hindi answer; Hindi step too.
+      clipboardText = FAKE_FILES['/workspace/src/cmp-other.js'].join('\n');
+      await dispatch('clipboard se compare karo');
+      assert.match(spoken.at(-1), /लाइनें अलग हैं/);
+      currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+      await dispatch('agla farak');
+      assert.match(spoken.at(-1), /अंतर 2 में से 1, लाइन 2/);
+      // Negation compares nothing; git diff neighbours keep meanings.
+      await dispatch('do not compare with cmp-other');
+      assert.doesNotMatch(spoken.at(-1), /differ in/);
+      await dispatch('next change');
+      assert.match(spoken.at(-1), /No diff review in progress\. Say review changes first\./);
+      await dispatch('help with compare');
+      assert.match(spoken.at(-1), /compare this file with clipboard/);
+      assert.match(spoken.at(-1), /next difference/);
+      // A secret current file is refused before the clipboard is read.
+      resetTabGroups([{ path: '/workspace/.env' }], 1);
+      clipboardText = 'anything';
+      await dispatch('compare this file with clipboard');
+      assert.match(spoken.at(-1), /\.env looks like a secret file/);
+      assert.doesNotMatch(spoken.at(-1), /do-not-speak/);
+    } finally {
+      clipboardText = '';
+      delete FAKE_FILES['/workspace/src/cmp-main.js'];
+      delete FAKE_FILES['/workspace/src/cmp-other.js'];
+      delete FAKE_FILES['/workspace/src/auth.ts'];
+      delete FAKE_FILES['/workspace/.env'];
+    }
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {

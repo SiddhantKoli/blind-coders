@@ -1,7 +1,7 @@
 /**
  * Spoken help — pure TypeScript, no VS Code dependency.
  *
- * There are 333 palette commands and over a hundred voice phrases; a
+ * There are 352 palette commands and over a hundred voice phrases; a
  * blind user cannot scan a menu to discover them, so "help" must work
  * by voice and must not dump everything at once. The overview names
  * the topics only (one short utterance); "help with git" then speaks
@@ -215,7 +215,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'files',
     label: 'files and folders',
-    aliases: ['files', 'file', 'folders', 'folder', 'file explorer', 'recent files'],
+    aliases: ['files', 'file', 'folders', 'folder', 'file explorer', 'recent files', 'compare', 'comparing', 'diff', 'difference', 'differences'],
     examples: [
       'list files',
       'list files in src',
@@ -225,6 +225,9 @@ export const HELP_TOPICS: HelpTopic[] = [
       'create file notes.md',
       'rename this file to login',
       'delete this file',
+      'compare this file with clipboard',
+      'compare with auth',
+      'next difference',
     ],
   },
   {
