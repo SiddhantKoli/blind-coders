@@ -50,6 +50,7 @@ import { parseTiltPhrase } from './tiltPhrase';
 import { parseDaggerPhrase } from './daggerPhrase';
 import { parseIntentRepairPhrase } from './intentRepairPhrase';
 import { parseListenBudgetPhrase } from './listenBudgetPhrase';
+import { parseWorkflowPlanPhrase } from './workflowPlanPhrase';
 import { parseNixPhrase } from './nixPhrase';
 import { parseVagrantPhrase } from './vagrantPhrase';
 import { parseDenoPhrase } from './denoPhrase';
@@ -459,6 +460,13 @@ export type Intent =
   | {
       type: 'listenBudgetTime';
       scope: 'file' | 'selection' | 'auto';
+      language?: 'hi' | 'en';
+    }
+  | { type: 'workflowPlan'; goal: string; language?: 'hi' | 'en' }
+  | { type: 'workflowList'; language?: 'hi' | 'en' }
+  | {
+      type: 'workflowCapabilities';
+      goal?: string;
       language?: 'hi' | 'en';
     }
   | { type: 'nixExplain'; language?: 'hi' | 'en' }
@@ -3153,6 +3161,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const tiltIntent = parseTiltPhrase(text, raw);
   if (tiltIntent) {
     return tiltIntent;
+  }
+  // Capability-aware workflow planner (plan how to fix this
+  // error / list workflows / what am i missing for this
+  // workflow) — plan-shaped phrases in workflowPlanPhrase.ts,
+  // catalogue in workflowPlanPure.ts. Before the ask-codebase
+  // catch-all, so a plan request is never a codebase
+  // question, while the app builder ("build me a login
+  // page") and the pair programmer ("ask the codebase where
+  // is login") keep their intents. The planner only plans:
+  // it never executes a step.
+  const workflowPlanIntent = parseWorkflowPlanPhrase(text, raw);
+  if (workflowPlanIntent) {
+    return workflowPlanIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------
