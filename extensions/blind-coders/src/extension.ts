@@ -268,6 +268,9 @@ const workflowPlanHandlers = lazyNamespace<
 const complexityHandlers = lazyNamespace<
   typeof import('./complexityHandlers')
 >(() => require('./complexityHandlers'));
+const lockHealthHandlers = lazyNamespace<
+  typeof import('./lockHealthHandlers')
+>(() => require('./lockHealthHandlers'));
 const errorMemoryHandlers = lazyNamespace<
   typeof import('./errorMemoryHandlers')
 >(() => require('./errorMemoryHandlers'));
@@ -3188,6 +3191,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('listComplexFunctionsAloud', () =>
     void complexityHandlers.listComplexFunctions(speak),
+  );
+  register('explainLockfileHealthAloud', () =>
+    void lockHealthHandlers.explainLockfileHealth(speak),
+  );
+  register('duplicateLockPackagesAloud', () =>
+    void lockHealthHandlers.duplicateLockPackages(speak),
+  );
+  register('installScriptPackagesAloud', () =>
+    void lockHealthHandlers.installScriptPackages(speak),
   );
   register('seenThisErrorBeforeAloud', () =>
     void errorMemoryHandlers.checkSeenBefore(speak, undefined),
