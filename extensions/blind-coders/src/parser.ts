@@ -44,6 +44,7 @@ import { parseSemverPhrase } from './semverPhrase';
 import { parseManifestPhrase } from './manifestPhrase';
 import { parseRuntimePhrase } from './runtimePhrase';
 import { parseMakefilePhrase } from './makefilePhrase';
+import { parseCMakePhrase } from './cmakePhrase';
 import { parseEditorconfigPhrase } from './editorconfigPhrase';
 import { parsePyprojectPhrase } from './pyprojectPhrase';
 import { parseTsconfigPhrase } from './tsconfigPhrase';
@@ -282,6 +283,9 @@ export type Intent =
   | { type: 'explainMakefile'; language?: 'hi' | 'en' }
   | { type: 'listMakefileTargets'; language?: 'hi' | 'en' }
   | { type: 'explainMakefileTarget'; target?: string; language?: 'hi' | 'en' }
+  | { type: 'explainCMake'; language?: 'hi' | 'en' }
+  | { type: 'listCMakeTargets'; language?: 'hi' | 'en' }
+  | { type: 'cmakeTargetLinks'; target?: string; language?: 'hi' | 'en' }
   | { type: 'explainPyproject'; language?: 'hi' | 'en' }
   | { type: 'pythonVersionNeeded'; language?: 'hi' | 'en' }
   | { type: 'listPythonDependencies'; language?: 'hi' | 'en' }
@@ -3163,6 +3167,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   // ("format this document", "read my settings", "explain this
   // file", "what indent does this file use", "what is the tab
   // size") keep their intents.
+  // CMake reader (explain this cmake / what targets does this
+  // cmake have / what does the app target link) — static
+  // parsing, cmake is never run, phrases in cmakePhrase.ts.
+  // Before the makefile phrases and the ask-codebase catch-all
+  // below; every phrase names cmake or a target plus linking,
+  // so neighbours ("what targets does this makefile have",
+  // "what does the build target do", "list tasks", "explain
+  // this file") keep their intents.
+  const cmakeIntent = parseCMakePhrase(text, raw);
+  if (cmakeIntent) {
+    return cmakeIntent;
+  }
   const editorconfigIntent = parseEditorconfigPhrase(text, raw);
   if (editorconfigIntent) {
     return editorconfigIntent;
