@@ -271,6 +271,9 @@ const complexityHandlers = lazyNamespace<
 const apiSurfaceHandlers = lazyNamespace<
   typeof import('./apiSurfaceHandlers')
 >(() => require('./apiSurfaceHandlers'));
+const testGapHandlers = lazyNamespace<
+  typeof import('./testGapHandlers')
+>(() => require('./testGapHandlers'));
 const lockHealthHandlers = lazyNamespace<
   typeof import('./lockHealthHandlers')
 >(() => require('./lockHealthHandlers'));
@@ -3212,6 +3215,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('whatIsDefaultExportAloud', () =>
     void apiSurfaceHandlers.whatIsDefaultExport(speak),
+  );
+  register('whichFilesHaveNoTestsAloud', () =>
+    void testGapHandlers.whichFilesHaveNoTests(speak),
+  );
+  register('howMuchProjectHasTestsAloud', () =>
+    void testGapHandlers.howMuchProjectHasTests(speak),
+  );
+  register('orphanTestsAloud', () =>
+    void testGapHandlers.areThereOrphanTests(speak),
   );
   register('explainLockfileHealthAloud', () =>
     void lockHealthHandlers.explainLockfileHealth(speak),
