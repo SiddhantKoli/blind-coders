@@ -238,6 +238,9 @@ const helmHandlers = lazyNamespace<typeof import('./helmHandlers')>(() =>
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
+const vagrantHandlers = lazyNamespace<
+  typeof import('./vagrantHandlers')
+>(() => require('./vagrantHandlers'));
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -2970,6 +2973,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('listFlakeInputsAloud', () =>
     void nixHandlers.listFlakeInputs(speak),
+  );
+  register('explainVagrantfileAloud', () =>
+    void vagrantHandlers.explainVagrantfile(speak),
+  );
+  register('vagrantPortsAloud', () =>
+    void vagrantHandlers.vagrantPorts(speak),
+  );
+  register('vagrantProvisionersAloud', () =>
+    void vagrantHandlers.vagrantProvisioners(speak),
   );
   register('checkLinksInThisFileAloud', () =>
     void mdLinksHandlers.checkLinksInThisFile(speak),

@@ -10309,6 +10309,83 @@ let stopSpeakingCancelled = 0;
   });
 
 
+  await check('vagrant reader: walk-up discovery, explain, ports, provisioners, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/Vagrantfile'] = [
+      'Vagrant.configure("2") do |config|',
+      '  config.vm.box = "ubuntu/jammy64"',
+      '  config.vm.hostname = "dev.local"',
+      '  config.vm.network "forwarded_port", guest: 80, host: 8080',
+      '  config.vm.network "private_network", ip: "192.168.56.10"',
+      '  config.vm.synced_folder "../data", "/vagrant_data"',
+      '  config.vm.provider "virtualbox" do |vb|',
+      '    vb.memory = "2048"',
+      '    vb.cpus = 2',
+      '  end',
+      '  config.vm.provision "shell", inline: <<-SHELL',
+      '    apt-get update',
+      '    apt-get install -y nginx',
+      '  SHELL',
+      '  config.vm.provision "ansible", playbook: "site.yml",',
+      '    extra_vars: { api_token: "sekrit-token" }',
+      'end',
+    ];
+    try {
+      // Walk-up discovery: scratch.js is in src/, the
+      // Vagrantfile is at the workspace root.
+      await dispatch('open file scratch.js');
+      await dispatch('explain this vagrantfile');
+      assert.match(spoken.at(-1), /^Vagrantfile is a Vagrantfile \(API version 2\)\./);
+      assert.match(spoken.at(-1), /Box ubuntu\/jammy64\. Hostname dev\.local\./);
+      assert.match(spoken.at(-1), /Provider: virtualbox \(memory 2048 MB, 2 CPUs\)\./);
+      assert.match(spoken.at(-1), /forwarded port guest 80 to host 8080, private network at 192\.168\.56\.10/);
+      assert.match(spoken.at(-1), /\.\.\/data to \/vagrant_data in the guest/);
+      assert.match(spoken.at(-1), /1 shell, inline script with 2 commands, first program apt-get, 2 ansible, playbook site\.yml, secret values hidden \(api_token\)/);
+      assert.match(spoken.at(-1), /I did not run vagrant or download a box; this is read-only\./);
+      assert.doesNotMatch(spoken.at(-1), /apt-get install|sekrit-token/);
+      await dispatch('what ports does this vagrant box forward');
+      assert.match(spoken.at(-1), /^Vagrantfile forwards 1 port: forwarded port guest 80 to host 8080\./);
+      await dispatch('what provisioners does this vagrantfile run');
+      assert.match(spoken.at(-1), /^Vagrantfile runs 2 provisioners, in this order: 1 shell/);
+      assert.doesNotMatch(spoken.at(-1), /sekrit-token/);
+      // The active Vagrantfile itself wins.
+      await dispatch('open file Vagrantfile');
+      assert.equal(currentEditor.document.fileName, '/workspace/Vagrantfile');
+      await dispatch('explain this vagrantfile');
+      assert.match(spoken.at(-1), /^Vagrantfile is a Vagrantfile/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('open file scratch.js');
+      await dispatch('vagrantfile samjhao');
+      assert.match(spoken.at(-1), /एक vagrant फाइल है/);
+      assert.match(spoken.at(-1), /मैंने vagrant नहीं चलाया/);
+      await dispatch('यह vagrantfile समझाओ');
+      assert.match(spoken.at(-1), /एक vagrant फाइल है/);
+      await dispatch('vagrant ke ports batao');
+      assert.match(spoken.at(-1), /ports forward करता है/);
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this vagrantfile');
+      assert.doesNotMatch(spoken.at(-1), /^Vagrantfile is a Vagrantfile/);
+      await dispatch('vagrantfile mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /एक vagrant फाइल है/);
+      await dispatch('what ports does this expose');
+      assert.doesNotMatch(spoken.at(-1), /forwards 1 port/);
+      await dispatch('explain this playbook');
+      assert.doesNotMatch(spoken.at(-1), /^Vagrantfile is a Vagrantfile/);
+      await dispatch('explain this terraform');
+      assert.doesNotMatch(spoken.at(-1), /^Vagrantfile is a Vagrantfile/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /^Vagrantfile is a Vagrantfile/);
+      await dispatch('help with vagrant');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+    } finally {
+      delete FAKE_FILES['/workspace/Vagrantfile'];
+    }
+    // No Vagrantfile anywhere up to the root: honest no.
+    await dispatch('open file scratch.js');
+    await dispatch('explain this vagrantfile');
+    assert.match(spoken.at(-1), /no Vagrantfile beside it or up to the project folder/);
+  });
+
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {
