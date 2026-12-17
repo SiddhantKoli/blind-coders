@@ -145,6 +145,9 @@ const jsonNavHandlers = lazyNamespace<
 const importVoiceHandlers = lazyNamespace<
   typeof import('./importVoiceHandlers')
 >(() => require('./importVoiceHandlers'));
+const csvTableHandlers = lazyNamespace<
+  typeof import('./csvTableHandlers')
+>(() => require('./csvTableHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2649,6 +2652,38 @@ async function executeIntentInner(
       return;
     case 'documentStats':
       await docReadHandlers.documentStats(speak, intent.language ?? 'en');
+      return;
+    case 'csvStats':
+      await csvTableHandlers.csvStats(speak, intent.language ?? 'en');
+      return;
+    case 'readCsvRow':
+      await csvTableHandlers.readCsvRow(
+        intent.direction,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'goToCsvRow':
+      await csvTableHandlers.goToCsvRow(
+        intent.row,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'readCsvColumn':
+      await csvTableHandlers.readCsvColumn(
+        intent.name,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'findCsvRow':
+      await csvTableHandlers.findCsvRow(
+        intent.column,
+        intent.value,
+        speak,
+        intent.language ?? 'en',
+      );
       return;
     case 'explainError':
       await understand.explainError(speak);

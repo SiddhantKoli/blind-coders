@@ -6910,6 +6910,91 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('csv/tsv table: rows, columns, find, hindi, refusals', async () => {
+    FAKE_FILES['/workspace/people.csv'] = [
+      'name,age,city',
+      'Asha,30,Mumbai',
+      '"Rao, Dev",25,Pune',
+      'Meera,,Mumbai',
+      'Kiran,40',
+    ];
+    try {
+      await dispatch('open file people.csv');
+      assert.equal(currentEditor.document.fileName, '/workspace/people.csv');
+      await dispatch('how many rows and columns');
+      assert.match(spoken.at(-1), /^This table has 4 data rows plus a header row, 3 columns, comma-separated\. Columns: name, age, city\. 1 row is ragged/);
+      // Row stepping moves the cursor to the row start; quoted
+      // commas stay inside their cell; empty cells are spoken.
+      currentEditor.selection = new Selection(new Position(1, 5), new Position(1, 5));
+      await dispatch('read this row');
+      assert.match(spoken.at(-1), /^Row 1 of 4, line 2: name: Asha; age: 30; city: Mumbai\.$/);
+      assert.equal(currentEditor.selection.active.line, 1);
+      assert.equal(currentEditor.selection.active.character, 0);
+      await dispatch('next row');
+      assert.match(spoken.at(-1), /^Row 2 of 4, line 3: name: Rao, Dev; age: 25; city: Pune\.$/);
+      await dispatch('next row');
+      assert.match(spoken.at(-1), /age: empty; city: Mumbai/);
+      await dispatch('previous row');
+      assert.match(spoken.at(-1), /^Row 2 of 4/);
+      await dispatch('go to row 4');
+      assert.match(spoken.at(-1), /^Row 4 of 4, line 5: name: Kiran; age: 40; city: empty\. This row is ragged: 2 cells for 3 columns\.$/);
+      assert.equal(currentEditor.selection.active.line, 4);
+      // Past the end: said plainly, cursor stays.
+      await dispatch('next row');
+      assert.match(spoken.at(-1), /^That was the last row, 4 of 4\./);
+      assert.equal(currentEditor.selection.active.line, 4);
+      await dispatch('go to row 9');
+      assert.match(spoken.at(-1), /^There is no row 9; this table has 4 data rows\.$/);
+      assert.equal(currentEditor.selection.active.line, 4);
+      // Column values capped with count; no stats with an empty cell.
+      await dispatch('read column age');
+      assert.match(spoken.at(-1), /^Column age, 4 values: 30, 25, empty, 40\. 1 is empty\.$/);
+      await dispatch('what is in column name');
+      assert.match(spoken.at(-1), /^Column name, 4 values: Asha, Rao, Dev, Meera, Kiran\.$/);
+      await dispatch('read column salary');
+      assert.match(spoken.at(-1), /no column named "salary"\. Columns are: name, age, city/);
+      // Exact-match find lands on the first match and reads it.
+      await dispatch('find row where city is Mumbai');
+      assert.match(spoken.at(-1), /^2 rows where city is mumbai: rows 1, 3\. Row 1 of 4, line 2:/);
+      assert.equal(currentEditor.selection.active.line, 1);
+      await dispatch('find row where city is Delhi');
+      assert.match(spoken.at(-1), /^No row where city is delhi\.$/);
+      assert.equal(currentEditor.selection.active.line, 1);
+      // Hindi asks get Hindi answers.
+      await dispatch('agli row padho');
+      assert.match(spoken.at(-1), /^Row 2 \/ 4, लाइन 3: name: Rao, Dev/);
+      await dispatch('kitni rows hain');
+      assert.match(spoken.at(-1), /4 data rows और 3 columns/);
+      await dispatch('age column padho');
+      assert.match(spoken.at(-1), /^Column age, 4 values:/);
+      // Negation never moves; neighbours keep their intents.
+      const beforeNegation = currentEditor.selection.active.line;
+      await dispatch('do not read the next row');
+      assert.doesNotMatch(spoken.at(-1), /^Row \d+ of/);
+      assert.equal(currentEditor.selection.active.line, beforeNegation);
+      await dispatch('help with csv');
+      assert.match(spoken.at(-1), /read this row/);
+      assert.match(spoken.at(-1), /how many rows and columns/);
+      // A TSV file sniffs its tabs.
+      FAKE_FILES['/workspace/scores.tsv'] = ['name\tscore', 'Asha\t30', 'Dev\t25'];
+      await dispatch('open file scores.tsv');
+      await dispatch('how many rows and columns');
+      assert.match(spoken.at(-1), /2 data rows plus a header row, 2 columns, tab-separated/);
+      await dispatch('read column score');
+      assert.match(spoken.at(-1), /Smallest 25, largest 30, average 27\.5/);
+      // A code file is refused by name; bare neighbours still work.
+      FAKE_FILES['/workspace/src/auth.js'] = [...AUTH_LINES];
+      await dispatch('open file auth');
+      await dispatch('read this row');
+      assert.match(spoken.at(-1), /^auth\.js is not a CSV or TSV file\./);
+      await dispatch('read this line');
+      assert.doesNotMatch(spoken.at(-1), /not a CSV/);
+    } finally {
+      delete FAKE_FILES['/workspace/people.csv'];
+      delete FAKE_FILES['/workspace/scores.tsv'];
+    }
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {
