@@ -50,14 +50,30 @@ export function taskEndCue(
 export class CueTracker {
   private readonly errorCounts = new Map<string, number>();
 
+  /** Bound the map: a long session must not remember every file ever. */
+  private static readonly MAX_TRACKED_FILES = 500;
+
   /**
     * Feed the current error count for one file. Returns 'errorFound'
     * when the count rose since the last feed, otherwise undefined.
     */
   diagnosticsCue(uri: string, errorCount: number): EarconKind | undefined {
+    if (!Number.isFinite(errorCount)) {
+      return undefined;
+    }
+    const count = Math.max(0, Math.floor(errorCount));
     const previous = this.errorCounts.get(uri) ?? 0;
-    this.errorCounts.set(uri, errorCount);
-    return errorCount > previous ? 'errorFound' : undefined;
+    // Refresh recency, then evict the oldest entries past the cap.
+    this.errorCounts.delete(uri);
+    this.errorCounts.set(uri, count);
+    while (this.errorCounts.size > CueTracker.MAX_TRACKED_FILES) {
+      const oldest = this.errorCounts.keys().next().value;
+      if (oldest === undefined) {
+        break;
+      }
+      this.errorCounts.delete(oldest);
+    }
+    return count > previous ? 'errorFound' : undefined;
   }
 
   /** Forget a file (e.g. it was closed). Test/debug hook. */

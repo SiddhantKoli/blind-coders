@@ -19,7 +19,17 @@
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
 import { explainErrorMessage, formatExplanation } from './errorExplanations';
-import { MUSE_KEY_NEEDED, requestMuseExplanation, requestMuseFollowUp } from './museExplain';
+import {
+  nearestError,
+  pickCurrentError,
+  severityFromVscode,
+  severityLabel,
+} from './errorNavPure';
+import type { ErrorItem } from './errorNavPure';
+import { requestMuseExplanation, requestMuseFollowUp } from './museExplain';
+import { MUSE_API_KEY_SECRET, aiUnavailableMessage, resolveAiSettings } from './aiProvider';
+
+export { MUSE_API_KEY_SECRET };
 import {
   extractErrorSymbol,
   extractLeadingComment,
@@ -38,7 +48,6 @@ import {
 } from './understandPure';
 import type { OutlineEntry, UsageLocation } from './understandPure';
 
-export const MUSE_API_KEY_SECRET = 'blindCoders.museApiKey';
 
 // ---------------------------------------------------------------------------
 // VS Code wiring
@@ -504,8 +513,11 @@ async function searchWorkspaceSymbol(
 }
 
 /**
-  * "What does this error mean?" — plain-language explanation of the
-  * diagnostic at the cursor (or the first one in the file).
+  * "What does this error mean?" — deterministic, offline, plain-language
+  * explanation of the diagnostic at the cursor. When the cursor is not
+  * on a diagnostic, the nearest one is explained and labelled as such
+  * (never silently passed off as "this error"). The AI version is a
+  * separate opt-in phrase: "explain this error with AI".
   */
 export async function explainError(speak: SpeakFn): Promise<void> {
   const editor = vscode.window.activeTextEditor;
@@ -513,12 +525,18 @@ export async function explainError(speak: SpeakFn): Promise<void> {
     await speak('No file is open.');
     return;
   }
-  const diagnostic = currentDiagnostic(editor);
-  if (!diagnostic) {
+  const resolved = currentDiagnostic(editor);
+  if (!resolved) {
     await speak(NO_DIAGNOSTIC);
     return;
   }
+  const { diagnostic, atCursor } = resolved;
   const line = diagnostic.range.start.line + 1;
+  const where = atCursor
+    ? `Line ${line}. `
+    : `No problem at the cursor. The nearest one is ` +
+      `${severityLabel(severityFromVscode(diagnostic.severity)).toLowerCase()}, ` +
+      `line ${line}. `;
   const explanation = explainErrorMessage(diagnostic.message);
   // Retrieval: where the named symbol lives, and — when the knowledge
   // base has no entry — what the workspace docs say about the error.
@@ -549,26 +567,57 @@ export async function explainError(speak: SpeakFn): Promise<void> {
   const extra = grounded.length > 0 ? ` ${grounded.join(' ')}` : '';
   if (!explanation) {
     await speak(
-      `I don't have a plain-language explanation for this error yet. ` +
-        `The error says, line ${line}: ${diagnostic.message}${extra}`,
+      `${where}I don't have a plain-language explanation for this error yet. ` +
+        `The error says: ${diagnostic.message}${extra} ` +
+        `Say explain this error with AI to ask the AI provider instead.`,
     );
     return;
   }
-  await speak(`Line ${line}. ${formatExplanation(explanation, diagnostic.message)}${extra}`);
+  await speak(`${where}${formatExplanation(explanation, diagnostic.message)}${extra}`);
 }
 
 const NO_DIAGNOSTIC = 'No problems in this file, so there is no error to explain.';
 
-function currentDiagnostic(editor: vscode.TextEditor): vscode.Diagnostic | undefined {
-  const diagnostics = [...vscode.languages.getDiagnostics(editor.document.uri)].sort(
-    (a, b) =>
-      a.range.start.line - b.range.start.line ||
-      a.range.start.character - b.range.start.character,
-  );
-  const line = editor.selection.active.line;
-  return diagnostics.find(
-    (d) => d.range.start.line <= line && line <= d.range.end.line,
-  ) ?? diagnostics[0];
+interface ResolvedDiagnostic {
+  diagnostic: vscode.Diagnostic;
+  /** False when the cursor was not on a diagnostic and this is the nearest. */
+  atCursor: boolean;
+}
+
+/**
+ * The diagnostic "explain this error" refers to: the one containing
+ * the cursor (or on its line), else the nearest one, flagged so the
+ * spoken answer can say so honestly.
+ */
+function currentDiagnostic(
+  editor: vscode.TextEditor,
+): ResolvedDiagnostic | undefined {
+  const diagnostics = vscode.languages.getDiagnostics(editor.document.uri);
+  if (diagnostics.length === 0) {
+    return undefined;
+  }
+  const items: ErrorItem[] = diagnostics.map((d) => ({
+    line: d.range.start.line,
+    character: d.range.start.character,
+    endLine: d.range.end.line,
+    endCharacter: d.range.end.character,
+    severity: severityFromVscode(d.severity),
+    message: d.message,
+    source: d.source,
+  }));
+  const cursor = {
+    line: editor.selection.active.line,
+    character: editor.selection.active.character,
+  };
+  const atCursor = pickCurrentError(items, cursor);
+  const picked = atCursor ?? nearestError(items, cursor);
+  if (!picked) {
+    return undefined;
+  }
+  return {
+    diagnostic: diagnostics[items.indexOf(picked)],
+    atCursor: atCursor !== undefined,
+  };
 }
 
 export async function explainWithMuse(
@@ -576,16 +625,17 @@ export async function explainWithMuse(
   speak: SpeakFn,
   secrets?: vscode.SecretStorage,
 ): Promise<void> {
-  let apiKey: string | undefined;
-  try {
-    apiKey = (await secrets?.get(MUSE_API_KEY_SECRET))?.trim();
-  } catch {
-    await speak('Could not read the Muse API key from secure storage.');
-    return;
-  }
-  if (!apiKey) {
+  const resolution = await resolveAiSettings(
+    secrets,
+    vscode.workspace.getConfiguration('blindCoders'),
+  );
+  if ('problem' in resolution) {
+    if (resolution.problem === 'unreadable') {
+      await speak(aiUnavailableMessage('unreadable'));
+      return;
+    }
     const fallback = kind === 'error' ? explainError : explainFunction;
-    await fallback((text) => speak(`${MUSE_KEY_NEEDED} ${text}`));
+    await fallback((text) => speak(`${aiUnavailableMessage(resolution.problem)} ${text}`));
     return;
   }
 
@@ -598,10 +648,17 @@ export async function explainWithMuse(
   let code: string;
   let diagnosticMessage: string | undefined;
   if (kind === 'error') {
-    const diagnostic = currentDiagnostic(editor);
-    if (!diagnostic) {
+    const resolved = currentDiagnostic(editor);
+    if (!resolved) {
       await speak(NO_DIAGNOSTIC);
       return;
+    }
+    const { diagnostic, atCursor } = resolved;
+    if (!atCursor) {
+      await speak(
+        `No problem at the cursor, so I will ask about the nearest one, ` +
+          `line ${diagnostic.range.start.line + 1}: ${diagnostic.message}`,
+      );
     }
     const startLine = Math.max(0, diagnostic.range.start.line - 5);
     const endLine = Math.min(document.lineCount - 1, diagnostic.range.start.line + 5);
@@ -622,12 +679,10 @@ export async function explainWithMuse(
     code = document.getText(symbol.range);
   }
 
-  const config = vscode.workspace.getConfiguration('blindCoders');
-  await speak(await requestMuseExplanation({
-    apiKey,
-    model: config.get<string>('museModel'),
-    baseUrl: config.get<string>('museBaseUrl'),
-  }, { code, diagnostic: diagnosticMessage }));
+  await speak(await requestMuseExplanation(
+    resolution.settings,
+    { code, diagnostic: diagnosticMessage },
+  ));
 }
 
 /**
@@ -651,21 +706,13 @@ export async function askMuseFollowUp(
     );
     return;
   }
-  let apiKey: string | undefined;
-  try {
-    apiKey = (await secrets?.get(MUSE_API_KEY_SECRET))?.trim();
-  } catch {
-    await speak('Could not read the Muse API key from secure storage.');
+  const resolution = await resolveAiSettings(
+    secrets,
+    vscode.workspace.getConfiguration('blindCoders'),
+  );
+  if ('problem' in resolution) {
+    await speak(aiUnavailableMessage(resolution.problem));
     return;
   }
-  if (!apiKey) {
-    await speak(MUSE_KEY_NEEDED);
-    return;
-  }
-  const config = vscode.workspace.getConfiguration('blindCoders');
-  await speak(await requestMuseFollowUp({
-    apiKey,
-    model: config.get<string>('museModel'),
-    baseUrl: config.get<string>('museBaseUrl'),
-  }, question));
+  await speak(await requestMuseFollowUp(resolution.settings, question));
 }

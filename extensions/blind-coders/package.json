@@ -17,6 +17,10 @@
         "title": "Blind Coders: Stop Listening"
       },
       {
+        "command": "blindCoders.stopSpeaking",
+        "title": "Blind Coders: Stop Speaking"
+      },
+      {
         "command": "blindCoders.toggleVoice",
         "title": "Blind Coders: Toggle Voice (push-to-talk)"
       },
@@ -25,12 +29,88 @@
         "title": "Blind Coders: Read Selection Aloud"
       },
       {
+        "command": "blindCoders.whereAmI",
+        "title": "Blind Coders: Where Am I (Breadcrumb)"
+      },
+      {
+        "command": "blindCoders.spellWord",
+        "title": "Blind Coders: Spell Current Word"
+      },
+      {
+        "command": "blindCoders.toggleDictationSpellMode",
+        "title": "Blind Coders: Toggle Dictation Spell Mode"
+      },
+      {
+        "command": "blindCoders.dictateCodeSpeak",
+        "title": "Blind Coders: Dictate with Code Speak"
+      },
+      {
+        "command": "blindCoders.readCharacters",
+        "title": "Blind Coders: Read Character by Character"
+      },
+      {
+        "command": "blindCoders.whatIsSelected",
+        "title": "Blind Coders: What Is Selected"
+      },
+      {
         "command": "blindCoders.readErrors",
         "title": "Blind Coders: Read Problems Aloud"
       },
       {
+        "command": "blindCoders.listErrorsInFile",
+        "title": "Blind Coders: List Errors in This File"
+      },
+      {
+        "command": "blindCoders.listErrorsInWorkspace",
+        "title": "Blind Coders: List Errors in Workspace"
+      },
+      {
+        "command": "blindCoders.nextError",
+        "title": "Blind Coders: Go to Next Error"
+      },
+      {
+        "command": "blindCoders.prevError",
+        "title": "Blind Coders: Go to Previous Error"
+      },
+      {
+        "command": "blindCoders.firstError",
+        "title": "Blind Coders: Go to First Error"
+      },
+      {
+        "command": "blindCoders.lastError",
+        "title": "Blind Coders: Go to Last Error"
+      },
+      {
         "command": "blindCoders.fileOutline",
         "title": "Blind Coders: What's in This File (Outline)"
+      },
+      {
+        "command": "blindCoders.listFunctions",
+        "title": "Blind Coders: List Functions in This File"
+      },
+      {
+        "command": "blindCoders.listClasses",
+        "title": "Blind Coders: List Classes in This File"
+      },
+      {
+        "command": "blindCoders.goToFunction",
+        "title": "Blind Coders: Go to Function by Name"
+      },
+      {
+        "command": "blindCoders.nextFunction",
+        "title": "Blind Coders: Next Function"
+      },
+      {
+        "command": "blindCoders.previousFunction",
+        "title": "Blind Coders: Previous Function"
+      },
+      {
+        "command": "blindCoders.nextClass",
+        "title": "Blind Coders: Next Class"
+      },
+      {
+        "command": "blindCoders.previousClass",
+        "title": "Blind Coders: Previous Class"
       },
       {
         "command": "blindCoders.explainFunction",
@@ -101,6 +181,30 @@
         "title": "Blind Coders: Cancel Proposed Fix"
       },
       {
+        "command": "blindCoders.explainSelection",
+        "title": "Blind Coders: Explain the Selection with AI"
+      },
+      {
+        "command": "blindCoders.simplifySelection",
+        "title": "Blind Coders: Simplify the Selection with AI (preview, asks first)"
+      },
+      {
+        "command": "blindCoders.addErrorHandling",
+        "title": "Blind Coders: Add Error Handling with AI (preview, asks first)"
+      },
+      {
+        "command": "blindCoders.generateTestsPreview",
+        "title": "Blind Coders: Preview Generated Tests for This Function (asks before writing)"
+      },
+      {
+        "command": "blindCoders.confirmAiPreview",
+        "title": "Blind Coders: Confirm Pending AI Preview"
+      },
+      {
+        "command": "blindCoders.cancelAiPreview",
+        "title": "Blind Coders: Cancel Pending AI Preview"
+      },
+      {
         "command": "blindCoders.askCodebase",
         "title": "Blind Coders: Ask the Codebase"
       },
@@ -117,8 +221,24 @@
         "title": "Blind Coders: Go There (Jump to the Last Answer)"
       },
       {
+        "command": "blindCoders.setGradiumApiKey",
+        "title": "Blind Coders: Set Gradium API Key"
+      },
+      {
+        "command": "blindCoders.clearGradiumApiKey",
+        "title": "Blind Coders: Clear Gradium API Key"
+      },
+      {
         "command": "blindCoders.setMuseApiKey",
         "title": "Blind Coders: Set Muse API Key"
+      },
+      {
+        "command": "blindCoders.setGeminiApiKey",
+        "title": "Blind Coders: Set Gemini API Key"
+      },
+      {
+        "command": "blindCoders.clearGeminiApiKey",
+        "title": "Blind Coders: Clear Gemini API Key"
       },
       {
         "command": "blindCoders.clearMuseApiKey",
@@ -133,8 +253,64 @@
         "title": "Blind Coders: Read All Terminal Output Aloud"
       },
       {
+        "command": "blindCoders.runTerminalCommand",
+        "title": "Blind Coders: Run a Command in the Terminal (Spoken Safety Check)"
+      },
+      {
+        "command": "blindCoders.confirmTerminalCommand",
+        "title": "Blind Coders: Confirm the Destructive Terminal Command"
+      },
+      {
+        "command": "blindCoders.cancelTerminalCommand",
+        "title": "Blind Coders: Cancel the Destructive Terminal Command"
+      },
+      {
+        "command": "blindCoders.listTerminals",
+        "title": "Blind Coders: List Open Terminals Aloud"
+      },
+      {
+        "command": "blindCoders.readLastTerminalOutput",
+        "title": "Blind Coders: Read the Last Terminal Output Aloud"
+      },
+      {
+        "command": "blindCoders.killTerminal",
+        "title": "Blind Coders: Kill a Terminal (Asks First)"
+      },
+      {
+        "command": "blindCoders.confirmKillTerminal",
+        "title": "Blind Coders: Confirm Killing the Terminal"
+      },
+      {
+        "command": "blindCoders.cancelKillTerminal",
+        "title": "Blind Coders: Cancel Killing the Terminal"
+      },
+      {
         "command": "blindCoders.readTestResults",
         "title": "Blind Coders: Read Test Results Aloud — Which Tests Failed and Why"
+      },
+      {
+        "command": "blindCoders.runTestsInFile",
+        "title": "Blind Coders: Run Tests in a File (Unknown Runner Asks First)"
+      },
+      {
+        "command": "blindCoders.runSingleTest",
+        "title": "Blind Coders: Run One Test by Name (Unknown Runner Asks First)"
+      },
+      {
+        "command": "blindCoders.rerunFailedTests",
+        "title": "Blind Coders: Rerun the Failed Tests"
+      },
+      {
+        "command": "blindCoders.testSummaryHistory",
+        "title": "Blind Coders: Test Summary History Aloud"
+      },
+      {
+        "command": "blindCoders.confirmTestCommand",
+        "title": "Blind Coders: Confirm the Proposed Test Command"
+      },
+      {
+        "command": "blindCoders.cancelTestCommand",
+        "title": "Blind Coders: Cancel the Proposed Test Command"
       },
       {
         "command": "blindCoders.readPage",
@@ -221,6 +397,62 @@
         "title": "Blind Coders: What Is the Value of a Variable"
       },
       {
+        "command": "blindCoders.setBreakpointAtLine",
+        "title": "Blind Coders: Set Breakpoint on a Line"
+      },
+      {
+        "command": "blindCoders.removeBreakpointAtLine",
+        "title": "Blind Coders: Remove Breakpoint on a Line"
+      },
+      {
+        "command": "blindCoders.toggleBreakpoint",
+        "title": "Blind Coders: Toggle Breakpoint on This Line"
+      },
+      {
+        "command": "blindCoders.enableBreakpoint",
+        "title": "Blind Coders: Enable Breakpoint on This Line"
+      },
+      {
+        "command": "blindCoders.disableBreakpoint",
+        "title": "Blind Coders: Disable Breakpoint on This Line"
+      },
+      {
+        "command": "blindCoders.removeAllBreakpoints",
+        "title": "Blind Coders: Remove All Breakpoints (Say Twice to Confirm)"
+      },
+      {
+        "command": "blindCoders.pauseDebugging",
+        "title": "Blind Coders: Pause Debugging"
+      },
+      {
+        "command": "blindCoders.restartDebugging",
+        "title": "Blind Coders: Restart Debugging"
+      },
+      {
+        "command": "blindCoders.readCallStack",
+        "title": "Blind Coders: Read the Call Stack"
+      },
+      {
+        "command": "blindCoders.readVariables",
+        "title": "Blind Coders: Read Local Variables"
+      },
+      {
+        "command": "blindCoders.addWatch",
+        "title": "Blind Coders: Add a Watch Expression"
+      },
+      {
+        "command": "blindCoders.readWatchList",
+        "title": "Blind Coders: Read My Watch List"
+      },
+      {
+        "command": "blindCoders.removeWatch",
+        "title": "Blind Coders: Remove a Watch Expression"
+      },
+      {
+        "command": "blindCoders.clearWatchList",
+        "title": "Blind Coders: Clear My Watch List"
+      },
+      {
         "command": "blindCoders.gitStatus",
         "title": "Blind Coders: Git Status — What Changed"
       },
@@ -239,6 +471,26 @@
       {
         "command": "blindCoders.gitCheckout",
         "title": "Blind Coders: Git Switch Branch"
+      },
+      {
+        "command": "blindCoders.gitStatusDetailed",
+        "title": "Blind Coders: Git Status in Detail"
+      },
+      {
+        "command": "blindCoders.gitDiffSummary",
+        "title": "Blind Coders: Git Diff Summary per File"
+      },
+      {
+        "command": "blindCoders.gitLastCommits",
+        "title": "Blind Coders: Git Last Commits"
+      },
+      {
+        "command": "blindCoders.gitListBranches",
+        "title": "Blind Coders: Git List Branches"
+      },
+      {
+        "command": "blindCoders.gitStashList",
+        "title": "Blind Coders: Git List Stashes (Read-Only)"
       },
       {
         "command": "blindCoders.reviewDiff",
@@ -297,6 +549,118 @@
         "title": "Blind Coders: Turn Off Screen Reader Mode"
       },
       {
+        "command": "blindCoders.verbosityBrief",
+        "title": "Blind Coders: Verbosity Brief (Shorter Confirmations)"
+      },
+      {
+        "command": "blindCoders.verbosityNormal",
+        "title": "Blind Coders: Verbosity Normal"
+      },
+      {
+        "command": "blindCoders.speechRateFaster",
+        "title": "Blind Coders: Speak Faster (On-Device Voice)"
+      },
+      {
+        "command": "blindCoders.speechRateSlower",
+        "title": "Blind Coders: Speak Slower (On-Device Voice)"
+      },
+      {
+        "command": "blindCoders.setSpeechRate",
+        "title": "Blind Coders: Set Speech Rate (Words per Minute)"
+      },
+      {
+        "command": "blindCoders.themeDark",
+        "title": "Blind Coders: Dark Theme"
+      },
+      {
+        "command": "blindCoders.themeLight",
+        "title": "Blind Coders: Light Theme"
+      },
+      {
+        "command": "blindCoders.setFontSize",
+        "title": "Blind Coders: Set Font Size"
+      },
+      {
+        "command": "blindCoders.languageHindi",
+        "title": "Blind Coders: Language Hindi"
+      },
+      {
+        "command": "blindCoders.languageEnglish",
+        "title": "Blind Coders: Language English"
+      },
+      {
+        "command": "blindCoders.readSettings",
+        "title": "Blind Coders: Read My Settings Aloud"
+      },
+      {
+        "command": "blindCoders.addCommentAbove",
+        "title": "Blind Coders: Add a Comment Above This Line"
+      },
+      {
+        "command": "blindCoders.addTodo",
+        "title": "Blind Coders: Add a TODO Above This Line"
+      },
+      {
+        "command": "blindCoders.listTodos",
+        "title": "Blind Coders: List TODOs in This File Aloud"
+      },
+      {
+        "command": "blindCoders.listTodosInWorkspace",
+        "title": "Blind Coders: List TODOs in the Workspace Aloud"
+      },
+      {
+        "command": "blindCoders.addDocstring",
+        "title": "Blind Coders: Add a Docstring Skeleton for This Function"
+      },
+      {
+        "command": "blindCoders.selectThisLine",
+        "title": "Blind Coders: Select This Line"
+      },
+      {
+        "command": "blindCoders.selectThisFunction",
+        "title": "Blind Coders: Select This Function"
+      },
+      {
+        "command": "blindCoders.selectThisBlock",
+        "title": "Blind Coders: Select This Block"
+      },
+      {
+        "command": "blindCoders.deleteLine",
+        "title": "Blind Coders: Delete This Line (Reads It Back, Asks First)"
+      },
+      {
+        "command": "blindCoders.confirmDeleteLine",
+        "title": "Blind Coders: Confirm Pending Line Delete"
+      },
+      {
+        "command": "blindCoders.cancelDeleteLine",
+        "title": "Blind Coders: Cancel Pending Line Delete"
+      },
+      {
+        "command": "blindCoders.duplicateLine",
+        "title": "Blind Coders: Duplicate This Line"
+      },
+      {
+        "command": "blindCoders.moveLineUp",
+        "title": "Blind Coders: Move This Line Up"
+      },
+      {
+        "command": "blindCoders.moveLineDown",
+        "title": "Blind Coders: Move This Line Down"
+      },
+      {
+        "command": "blindCoders.toggleComment",
+        "title": "Blind Coders: Toggle Comment on This Line"
+      },
+      {
+        "command": "blindCoders.indentLines",
+        "title": "Blind Coders: Indent This Line"
+      },
+      {
+        "command": "blindCoders.outdentLines",
+        "title": "Blind Coders: Outdent This Line"
+      },
+      {
         "command": "blindCoders.readForBraille",
         "title": "Blind Coders: Read for Braille (clean text copy)"
       },
@@ -323,6 +687,34 @@
       {
         "command": "blindCoders.listCommands",
         "title": "Blind Coders: What Are My Commands?"
+      },
+      {
+        "command": "blindCoders.help",
+        "title": "Blind Coders: Help — What Can I Say?"
+      },
+      {
+        "command": "blindCoders.welcome",
+        "title": "Blind Coders: Welcome / Getting Started"
+      },
+      {
+        "command": "blindCoders.sessionRecap",
+        "title": "Blind Coders: Session Recap — What Did I Do?"
+      },
+      {
+        "command": "blindCoders.undoHistory",
+        "title": "Blind Coders: Undo History"
+      },
+      {
+        "command": "blindCoders.undo",
+        "title": "Blind Coders: Undo Last Edit (Spoken)"
+      },
+      {
+        "command": "blindCoders.redo",
+        "title": "Blind Coders: Redo Last Edit (Spoken)"
+      },
+      {
+        "command": "blindCoders.repeatLastAnnouncement",
+        "title": "Blind Coders: Repeat Last Announcement"
       },
       {
         "command": "blindCoders.exportSettings",
@@ -397,24 +789,100 @@
         "title": "Blind Coders: Extract Selection into a Function"
       },
       {
+        "command": "blindCoders.confirmRename",
+        "title": "Blind Coders: Confirm Pending Rename"
+      },
+      {
+        "command": "blindCoders.cancelRename",
+        "title": "Blind Coders: Cancel Pending Rename"
+      },
+      {
+        "command": "blindCoders.formatDocument",
+        "title": "Blind Coders: Format Document (spoken result)"
+      },
+      {
+        "command": "blindCoders.formatSelection",
+        "title": "Blind Coders: Format Selection (spoken result)"
+      },
+      {
+        "command": "blindCoders.organizeImports",
+        "title": "Blind Coders: Organize Imports (spoken result)"
+      },
+      {
+        "command": "blindCoders.listQuickFixes",
+        "title": "Blind Coders: List Quick Fixes Aloud"
+      },
+      {
+        "command": "blindCoders.applyQuickFix",
+        "title": "Blind Coders: Apply a Quick Fix by Number (preview, asks first)"
+      },
+      {
+        "command": "blindCoders.confirmQuickFix",
+        "title": "Blind Coders: Confirm Pending Quick Fix"
+      },
+      {
+        "command": "blindCoders.cancelQuickFix",
+        "title": "Blind Coders: Cancel Pending Quick Fix"
+      },
+      {
         "command": "blindCoders.findAll",
         "title": "Blind Coders: Find All in Workspace"
       },
       {
+        "command": "blindCoders.findInFile",
+        "title": "Blind Coders: Find in This File"
+      },
+      {
+        "command": "blindCoders.nextMatch",
+        "title": "Blind Coders: Go to Next Match"
+      },
+      {
+        "command": "blindCoders.previousMatch",
+        "title": "Blind Coders: Go to Previous Match"
+      },
+      {
+        "command": "blindCoders.firstMatch",
+        "title": "Blind Coders: Go to First Match"
+      },
+      {
+        "command": "blindCoders.lastMatch",
+        "title": "Blind Coders: Go to Last Match"
+      },
+      {
+        "command": "blindCoders.countMatches",
+        "title": "Blind Coders: Count Matches"
+      },
+      {
+        "command": "blindCoders.searchWorkspace",
+        "title": "Blind Coders: Search the Project Aloud"
+      },
+      {
+        "command": "blindCoders.goToSearchResult",
+        "title": "Blind Coders: Go to Search Result by Number"
+      },
+      {
+        "command": "blindCoders.nextSearchResult",
+        "title": "Blind Coders: Go to Next Search Result"
+      },
+      {
+        "command": "blindCoders.previousSearchResult",
+        "title": "Blind Coders: Go to Previous Search Result"
+      },
+      {
         "command": "blindCoders.replaceInFile",
-        "title": "Blind Coders: Replace in This File"
+        "title": "Blind Coders: Replace in This File (preview, asks first)"
       },
       {
         "command": "blindCoders.replaceInWorkspace",
-        "title": "Blind Coders: Replace in Workspace (asks first)"
+        "title": "Blind Coders: Replace in Workspace (preview, asks first)"
       },
       {
         "command": "blindCoders.confirmReplace",
-        "title": "Blind Coders: Confirm Pending Workspace Replace"
+        "title": "Blind Coders: Confirm Pending Replace"
       },
       {
         "command": "blindCoders.cancelReplace",
-        "title": "Blind Coders: Cancel Pending Workspace Replace"
+        "title": "Blind Coders: Cancel Pending Replace"
       },
       {
         "command": "blindCoders.selectNextLines",
@@ -431,6 +899,10 @@
       {
         "command": "blindCoders.insertSnippet",
         "title": "Blind Coders: Insert Snippet"
+      },
+      {
+        "command": "blindCoders.listSnippets",
+        "title": "Blind Coders: List Snippets"
       },
       {
         "command": "blindCoders.createPullRequest",
@@ -478,18 +950,1345 @@
       },
       {
         "command": "blindCoders.describeLastBuild",
-        "title": "Blind Coders: What Did You Just Build"      }
+        "title": "Blind Coders: What Did You Just Build"
+      },
+      {
+        "command": "blindCoders.addBookmark",
+        "title": "Blind Coders: Bookmark This Line"
+      },
+      {
+        "command": "blindCoders.goToBookmark",
+        "title": "Blind Coders: Go to Bookmark"
+      },
+      {
+        "command": "blindCoders.listBookmarks",
+        "title": "Blind Coders: List Bookmarks"
+      },
+      {
+        "command": "blindCoders.deleteBookmark",
+        "title": "Blind Coders: Delete Bookmark"
+      },
+      {
+        "command": "blindCoders.copyLine",
+        "title": "Blind Coders: Copy This Line"
+      },
+      {
+        "command": "blindCoders.copySelection",
+        "title": "Blind Coders: Copy Selection"
+      },
+      {
+        "command": "blindCoders.readClipboard",
+        "title": "Blind Coders: Read Clipboard Aloud"
+      },
+      {
+        "command": "blindCoders.pasteClipboard",
+        "title": "Blind Coders: Paste Clipboard (Reads It Back First)"
+      },
+      {
+        "command": "blindCoders.confirmPaste",
+        "title": "Blind Coders: Confirm Paste"
+      },
+      {
+        "command": "blindCoders.cancelPaste",
+        "title": "Blind Coders: Cancel Paste"
+      },
+      {
+        "command": "blindCoders.addNote",
+        "title": "Blind Coders: Add Note for This Line"
+      },
+      {
+        "command": "blindCoders.listNotes",
+        "title": "Blind Coders: List Notes"
+      },
+      {
+        "command": "blindCoders.readNote",
+        "title": "Blind Coders: Read Note Aloud"
+      },
+      {
+        "command": "blindCoders.deleteNote",
+        "title": "Blind Coders: Delete Note"
+      },
+      {
+        "command": "blindCoders.listFiles",
+        "title": "Blind Coders: List Files in This Project"
+      },
+      {
+        "command": "blindCoders.listFolders",
+        "title": "Blind Coders: List Folders in This Project"
+      },
+      {
+        "command": "blindCoders.recentFiles",
+        "title": "Blind Coders: Recent Files"
+      },
+      {
+        "command": "blindCoders.openRecentFile",
+        "title": "Blind Coders: Open Most Recent File"
+      },
+      {
+        "command": "blindCoders.createFile",
+        "title": "Blind Coders: Create File (Asks Before Creating)"
+      },
+      {
+        "command": "blindCoders.renameFile",
+        "title": "Blind Coders: Rename This File (Asks Before Renaming)"
+      },
+      {
+        "command": "blindCoders.deleteFile",
+        "title": "Blind Coders: Delete File to Trash (Asks Before Deleting)"
+      },
+      {
+        "command": "blindCoders.confirmFileOperation",
+        "title": "Blind Coders: Confirm File Create, Rename or Delete"
+      },
+      {
+        "command": "blindCoders.cancelFileOperation",
+        "title": "Blind Coders: Cancel File Create, Rename or Delete"
+      },
+      {
+        "command": "blindCoders.listDependencies",
+        "title": "Blind Coders: List Dependencies Aloud"
+      },
+      {
+        "command": "blindCoders.listDevDependencies",
+        "title": "Blind Coders: List Dev Dependencies Aloud"
+      },
+      {
+        "command": "blindCoders.listPackageScripts",
+        "title": "Blind Coders: List Package Scripts Aloud"
+      },
+      {
+        "command": "blindCoders.installPackage",
+        "title": "Blind Coders: Install Package (Reads the Command Back First)"
+      },
+      {
+        "command": "blindCoders.confirmInstallPackage",
+        "title": "Blind Coders: Confirm Package Install"
+      },
+      {
+        "command": "blindCoders.cancelInstallPackage",
+        "title": "Blind Coders: Cancel Package Install"
+      },
+      {
+        "command": "blindCoders.checkOutdatedPackages",
+        "title": "Blind Coders: Check for Outdated Packages Aloud"
+      },
+      {
+        "command": "blindCoders.listTasks",
+        "title": "Blind Coders: List Tasks and Scripts Aloud"
+      },
+      {
+        "command": "blindCoders.runNamedTask",
+        "title": "Blind Coders: Run Task or Script by Name"
+      },
+      {
+        "command": "blindCoders.confirmRunTask",
+        "title": "Blind Coders: Confirm Proposed Task Run"
+      },
+      {
+        "command": "blindCoders.cancelRunTask",
+        "title": "Blind Coders: Cancel Proposed Task Run"
+      },
+      {
+        "command": "blindCoders.stopTask",
+        "title": "Blind Coders: Stop Running Task"
+      },
+      {
+        "command": "blindCoders.listOpenTabs",
+        "title": "Blind Coders: List Open Tabs Aloud"
+      },
+      {
+        "command": "blindCoders.switchTab",
+        "title": "Blind Coders: Switch to Tab by Name or Number"
+      },
+      {
+        "command": "blindCoders.nextTab",
+        "title": "Blind Coders: Next Tab"
+      },
+      {
+        "command": "blindCoders.previousTab",
+        "title": "Blind Coders: Previous Tab"
+      },
+      {
+        "command": "blindCoders.closeTab",
+        "title": "Blind Coders: Close Tab (Asks Before Discarding Unsaved Changes)"
+      },
+      {
+        "command": "blindCoders.confirmCloseTab",
+        "title": "Blind Coders: Confirm Close Tab Without Saving"
+      },
+      {
+        "command": "blindCoders.cancelCloseTab",
+        "title": "Blind Coders: Cancel Close Tab"
+      },
+      {
+        "command": "blindCoders.splitEditorRight",
+        "title": "Blind Coders: Split Editor Right"
+      },
+      {
+        "command": "blindCoders.splitEditorDown",
+        "title": "Blind Coders: Split Editor Down"
+      },
+      {
+        "command": "blindCoders.focusOtherEditorGroup",
+        "title": "Blind Coders: Focus the Other Editor Group"
+      },
+      {
+        "command": "blindCoders.startTutorial",
+        "title": "Blind Coders: Start Guided Tutorial"
+      },
+      {
+        "command": "blindCoders.nextTutorialLesson",
+        "title": "Blind Coders: Next Tutorial Lesson"
+      },
+      {
+        "command": "blindCoders.previousTutorialLesson",
+        "title": "Blind Coders: Previous Tutorial Lesson"
+      },
+      {
+        "command": "blindCoders.repeatTutorialLesson",
+        "title": "Blind Coders: Repeat Tutorial Lesson"
+      },
+      {
+        "command": "blindCoders.tutorialPractice",
+        "title": "Blind Coders: Tutorial Practice Prompt"
+      },
+      {
+        "command": "blindCoders.tutorialProgress",
+        "title": "Blind Coders: Tutorial Progress"
+      },
+      {
+        "command": "blindCoders.restartTutorial",
+        "title": "Blind Coders: Restart Guided Tutorial"
+      },
+      {
+        "command": "blindCoders.workspaceSummary",
+        "title": "Blind Coders: Project Summary Aloud (Languages, Lines, TODOs, Errors, Branch, Tests, Dependencies)"
+      },
+      {
+        "command": "blindCoders.foldThisFunction",
+        "title": "Blind Coders: Fold This Function (Spoken)"
+      },
+      {
+        "command": "blindCoders.unfoldThisFunction",
+        "title": "Blind Coders: Unfold This Function (Spoken)"
+      },
+      {
+        "command": "blindCoders.foldThisBlock",
+        "title": "Blind Coders: Fold This Block (Spoken)"
+      },
+      {
+        "command": "blindCoders.unfoldThisBlock",
+        "title": "Blind Coders: Unfold This Block (Spoken)"
+      },
+      {
+        "command": "blindCoders.foldAll",
+        "title": "Blind Coders: Fold All Regions (Spoken)"
+      },
+      {
+        "command": "blindCoders.unfoldAll",
+        "title": "Blind Coders: Unfold All Regions (Spoken)"
+      },
+      {
+        "command": "blindCoders.toggleFold",
+        "title": "Blind Coders: Toggle Fold Here (Spoken)"
+      },
+      {
+        "command": "blindCoders.listFoldedRegions",
+        "title": "Blind Coders: List Folded Regions Aloud"
+      }
+,
+      {
+        "command": "blindCoders.addCursorAbove",
+        "title": "Blind Coders: Add Cursor Above (Speaks the New Line and Count)"
+      },
+      {
+        "command": "blindCoders.addCursorBelow",
+        "title": "Blind Coders: Add Cursor Below (Speaks the New Line and Count)"
+      },
+      {
+        "command": "blindCoders.selectAllOccurrencesAtCursor",
+        "title": "Blind Coders: Select All Occurrences of Word at Cursor"
+      },
+      {
+        "command": "blindCoders.cursorCount",
+        "title": "Blind Coders: How Many Cursors (Count and Lines Aloud)"
+      },
+      {
+        "command": "blindCoders.collapseCursors",
+        "title": "Blind Coders: Collapse Cursors to One"
+      },
+      {
+        "command": "blindCoders.readHover",
+        "title": "Blind Coders: Read Hover Aloud (Type and Docs at Cursor)"
+      },
+      {
+        "command": "blindCoders.goToDefinition",
+        "title": "Blind Coders: Go to Definition Aloud (F12 by Voice)"
+      },
+      {
+        "command": "blindCoders.peekDefinition",
+        "title": "Blind Coders: Peek Definition Aloud (Read It Without Moving)"
+      },
+      {
+        "command": "blindCoders.findReferences",
+        "title": "Blind Coders: Find References Aloud (Every Use, With Its Line)"
+      },
+      {
+        "command": "blindCoders.goToMatchingBracket",
+        "title": "Blind Coders: Go to Matching Bracket Aloud"
+      },
+      {
+        "command": "blindCoders.selectInsideBrackets",
+        "title": "Blind Coders: Select Inside Brackets Aloud"
+      },
+      {
+        "command": "blindCoders.selectInsideParentheses",
+        "title": "Blind Coders: Select Inside Parentheses Aloud"
+      },
+      {
+        "command": "blindCoders.selectInsideBraces",
+        "title": "Blind Coders: Select Inside Braces Aloud"
+      },
+      {
+        "command": "blindCoders.selectInsideQuotes",
+        "title": "Blind Coders: Select Inside Quotes Aloud"
+      },
+      {
+        "command": "blindCoders.selectIncludingBrackets",
+        "title": "Blind Coders: Select Including Brackets Aloud"
+      },
+      {
+        "command": "blindCoders.expandSelection",
+        "title": "Blind Coders: Expand Selection Aloud (Word, Pair, Line, Block, Function)"
+      },
+      {
+        "command": "blindCoders.shrinkSelection",
+        "title": "Blind Coders: Shrink Selection Aloud"
+      },
+      {
+        "command": "blindCoders.readParagraph",
+        "title": "Blind Coders: Read This Paragraph Aloud"
+      },
+      {
+        "command": "blindCoders.nextParagraph",
+        "title": "Blind Coders: Next Paragraph Aloud"
+      },
+      {
+        "command": "blindCoders.previousParagraph",
+        "title": "Blind Coders: Previous Paragraph Aloud"
+      },
+      {
+        "command": "blindCoders.readSentence",
+        "title": "Blind Coders: Read This Sentence Aloud"
+      },
+      {
+        "command": "blindCoders.nextSentence",
+        "title": "Blind Coders: Next Sentence Aloud"
+      },
+      {
+        "command": "blindCoders.previousSentence",
+        "title": "Blind Coders: Previous Sentence Aloud"
+      },
+      {
+        "command": "blindCoders.documentStats",
+        "title": "Blind Coders: How Many Paragraphs and Headings in This Document"
+      },
+      {
+        "command": "blindCoders.blameThisLine",
+        "title": "Blind Coders: Who Wrote This Line (Git Blame Aloud)"
+      },
+      {
+        "command": "blindCoders.blameLineWhenChanged",
+        "title": "Blind Coders: When Was This Line Last Changed (Git Blame Aloud)"
+      },
+      {
+        "command": "blindCoders.blameThisFunction",
+        "title": "Blind Coders: Who Wrote This Function (Git Blame Summary Aloud)"
+      },
+      {
+        "command": "blindCoders.listDataKeys",
+        "title": "Blind Coders: List Keys Here Aloud (JSON/YAML)"
+      },
+      {
+        "command": "blindCoders.goToDataKey",
+        "title": "Blind Coders: Go to Key Aloud (JSON/YAML)"
+      },
+      {
+        "command": "blindCoders.dataKeyValue",
+        "title": "Blind Coders: Read Key Value Aloud (JSON/YAML)"
+      },
+      {
+        "command": "blindCoders.dataWhereAmI",
+        "title": "Blind Coders: Where Am I in This JSON/YAML (Key Path Aloud)"
+      },
+      {
+        "command": "blindCoders.nextDataKey",
+        "title": "Blind Coders: Next Key Aloud (JSON/YAML)"
+      },
+      {
+        "command": "blindCoders.previousDataKey",
+        "title": "Blind Coders: Previous Key Aloud (JSON/YAML)"
+      },
+      {
+        "command": "blindCoders.listImports",
+        "title": "Blind Coders: List Imports Aloud (Built-in, External Packages, Local Files)"
+      },
+      {
+        "command": "blindCoders.goToImport",
+        "title": "Blind Coders: Go to Import Aloud (First Import; Say Go to Import React)"
+      },
+      {
+        "command": "blindCoders.checkUnusedImports",
+        "title": "Blind Coders: Check Unused Imports Aloud (Diagnostics First, Then Name Scan)"
+      },
+      {
+        "command": "blindCoders.tableStats",
+        "title": "Blind Coders: How Many Rows and Columns in This Table Aloud (CSV/TSV)"
+      },
+      {
+        "command": "blindCoders.readTableRow",
+        "title": "Blind Coders: Read This Row Aloud (CSV/TSV)"
+      },
+      {
+        "command": "blindCoders.nextTableRow",
+        "title": "Blind Coders: Next Row Aloud (CSV/TSV)"
+      },
+      {
+        "command": "blindCoders.previousTableRow",
+        "title": "Blind Coders: Previous Row Aloud (CSV/TSV)"
+      },
+      {
+        "command": "blindCoders.goToTableRow",
+        "title": "Blind Coders: Go to Row Aloud (CSV/TSV)"
+      },
+      {
+        "command": "blindCoders.readTableColumn",
+        "title": "Blind Coders: Read Column Aloud (CSV/TSV)"
+      },
+      {
+        "command": "blindCoders.findTableRow",
+        "title": "Blind Coders: Find Row by Column Value Aloud (CSV/TSV)"
+      },
+      {
+        "command": "blindCoders.fileIndentationInfo",
+        "title": "Blind Coders: What Indentation Does This File Use Aloud (Tabs or Spaces)"
+      },
+      {
+        "command": "blindCoders.fileLineEndingsInfo",
+        "title": "Blind Coders: What Line Endings Does This File Use Aloud (LF or CRLF)"
+      },
+      {
+        "command": "blindCoders.fileInfo",
+        "title": "Blind Coders: File Info Aloud (Language, Lines, Size, Encoding, Format)"
+      },
+      {
+        "command": "blindCoders.convertIndentationToSpaces",
+        "title": "Blind Coders: Convert Indentation to Spaces (Preview, Then Confirm by Voice)"
+      },
+      {
+        "command": "blindCoders.convertIndentationToTabs",
+        "title": "Blind Coders: Convert Indentation to Tabs (Preview, Then Confirm by Voice)"
+      },
+      {
+        "command": "blindCoders.convertLineEndingsToLf",
+        "title": "Blind Coders: Convert Line Endings to LF (Preview, Then Confirm by Voice)"
+      },
+      {
+        "command": "blindCoders.convertLineEndingsToCrlf",
+        "title": "Blind Coders: Convert Line Endings to CRLF (Preview, Then Confirm by Voice)"
+      },
+      {
+        "command": "blindCoders.trimTrailingWhitespace",
+        "title": "Blind Coders: Trim Trailing Whitespace (Preview, Then Confirm by Voice)"
+      },
+      {
+        "command": "blindCoders.compareWithClipboard",
+        "title": "Blind Coders: Compare This File With Clipboard Aloud"
+      },
+      {
+        "command": "blindCoders.compareWithOpenFile",
+        "title": "Blind Coders: Compare With Open File Aloud (Name It)"
+      },
+      {
+        "command": "blindCoders.nextDifference",
+        "title": "Blind Coders: Next Difference Aloud (Compare)"
+      },
+      {
+        "command": "blindCoders.previousDifference",
+        "title": "Blind Coders: Previous Difference Aloud (Compare)"
+      },
+      {
+        "command": "blindCoders.explainRegex",
+        "title": "Blind Coders: Explain This Regex Aloud"
+      },
+      {
+        "command": "blindCoders.testRegex",
+        "title": "Blind Coders: Test This Regex Against a Sample Aloud"
+      },
+      {
+        "command": "blindCoders.whatColourIsThis",
+        "title": "Blind Coders: What Colour Is This Aloud (at Cursor)"
+      },
+      {
+        "command": "blindCoders.colourContrastWithWhite",
+        "title": "Blind Coders: Contrast of This Colour With White Aloud (WCAG)"
+      },
+      {
+        "command": "blindCoders.colourContrastWithBlack",
+        "title": "Blind Coders: Contrast of This Colour With Black Aloud (WCAG)"
+      },
+      {
+        "command": "blindCoders.colourContrastBetween",
+        "title": "Blind Coders: Contrast Between Two Colours Aloud (WCAG)"
+      },
+      {
+        "command": "blindCoders.listColoursInFile",
+        "title": "Blind Coders: List Colours in This File Aloud"
+      },
+      {
+        "command": "blindCoders.explainCron",
+        "title": "Blind Coders: Explain This Cron Aloud"
+      },
+      {
+        "command": "blindCoders.cronNextRuns",
+        "title": "Blind Coders: When Does This Cron Run Next Aloud"
+      },
+      {
+        "command": "blindCoders.explainSql",
+        "title": "Blind Coders: Explain This SQL Query Aloud"
+      },
+      {
+        "command": "blindCoders.sqlTables",
+        "title": "Blind Coders: What Tables Does This Query Use Aloud"
+      },
+      {
+        "command": "blindCoders.sqlDestructive",
+        "title": "Blind Coders: Is This Query Destructive Aloud"
+      },
+      {
+        "command": "blindCoders.listEnvKeys",
+        "title": "Blind Coders: List Env Keys Aloud (Names Only)"
+      },
+      {
+        "command": "blindCoders.checkEnvKey",
+        "title": "Blind Coders: Check Env Key Is Set Aloud (Never the Value)"
+      },
+      {
+        "command": "blindCoders.compareEnvExample",
+        "title": "Blind Coders: Compare Env With Env Example Aloud"
+      },
+      {
+        "command": "blindCoders.listEnvFiles",
+        "title": "Blind Coders: List Env Files in This Project Aloud"
+      },
+      {
+        "command": "blindCoders.numberInHex",
+        "title": "Blind Coders: This Number in Hexadecimal Aloud (at Cursor)"
+      },
+      {
+        "command": "blindCoders.numberInBinary",
+        "title": "Blind Coders: This Number in Binary Aloud (at Cursor)"
+      },
+      {
+        "command": "blindCoders.numberInDecimal",
+        "title": "Blind Coders: This Number in Decimal Aloud (at Cursor)"
+      },
+      {
+        "command": "blindCoders.convertValueAloud",
+        "title": "Blind Coders: Convert a Number or Unit Aloud"
+      },
+      {
+        "command": "blindCoders.howManyBytesIsThis",
+        "title": "Blind Coders: How Many Bytes Is This Aloud"
+      },
+      {
+        "command": "blindCoders.whatIsThisTimestamp",
+        "title": "Blind Coders: What Is This Timestamp Aloud (at Cursor)"
+      },
+      {
+        "command": "blindCoders.checkAccessibility",
+        "title": "Blind Coders: Check Accessibility of This File Aloud"
+      },
+      {
+        "command": "blindCoders.nextAccessibilityIssue",
+        "title": "Blind Coders: Next Accessibility Issue Aloud"
+      },
+      {
+        "command": "blindCoders.listHeadingsAndLandmarks",
+        "title": "Blind Coders: List Headings and Landmarks Aloud"
+      },
+      {
+        "command": "blindCoders.shortcutForActionAloud",
+        "title": "Blind Coders: Shortcut for an Action Aloud"
+      },
+      {
+        "command": "blindCoders.listShortcutsAloud",
+        "title": "Blind Coders: List Shortcuts Aloud"
+      },
+      {
+        "command": "blindCoders.checkKeybindingConflictsAloud",
+        "title": "Blind Coders: Check My Keybindings for Conflicts Aloud"
+      },
+      {
+        "command": "blindCoders.whichShortcutsConflictAloud",
+        "title": "Blind Coders: Which Shortcuts Conflict Aloud"
+      },
+      {
+        "command": "blindCoders.whatIsBoundToKeyAloud",
+        "title": "Blind Coders: What Is Bound to a Key Aloud"
+      },
+      {
+        "command": "blindCoders.explainDockerfile",
+        "title": "Blind Coders: Explain This Dockerfile Aloud"
+      },
+      {
+        "command": "blindCoders.dockerBaseImage",
+        "title": "Blind Coders: What Base Image Does This Dockerfile Use Aloud"
+      },
+      {
+        "command": "blindCoders.dockerPorts",
+        "title": "Blind Coders: What Ports Does This Dockerfile Expose Aloud"
+      },
+      {
+        "command": "blindCoders.checkDockerfile",
+        "title": "Blind Coders: Check This Dockerfile Aloud"
+      },
+      {
+        "command": "blindCoders.explainWorkflow",
+        "title": "Blind Coders: Explain This Workflow Aloud"
+      },
+      {
+        "command": "blindCoders.workflowJobs",
+        "title": "Blind Coders: What Jobs Are in This Workflow Aloud"
+      },
+      {
+        "command": "blindCoders.workflowTriggers",
+        "title": "Blind Coders: When Does This Workflow Run Aloud"
+      },
+      {
+        "command": "blindCoders.readCoverageAloud",
+        "title": "Blind Coders: Read Test Coverage Aloud"
+      },
+      {
+        "command": "blindCoders.coverageOfThisFileAloud",
+        "title": "Blind Coders: Coverage of This File Aloud"
+      },
+      {
+        "command": "blindCoders.filesWithNoCoverageAloud",
+        "title": "Blind Coders: Files With No Coverage Aloud"
+      },
+      {
+        "command": "blindCoders.whichFilesHaveNoTestsAloud",
+        "title": "Blind Coders: Which Files Have No Tests Aloud"
+      },
+      {
+        "command": "blindCoders.howMuchProjectHasTestsAloud",
+        "title": "Blind Coders: How Much of This Project Has Tests Aloud"
+      },
+      {
+        "command": "blindCoders.orphanTestsAloud",
+        "title": "Blind Coders: Are There Orphan Tests Aloud"
+      },
+      {
+        "command": "blindCoders.explainTestResultsAloud",
+        "title": "Blind Coders: Explain These Test Results Aloud"
+      },
+      {
+        "command": "blindCoders.failedTestsInResultsFileAloud",
+        "title": "Blind Coders: What Tests Failed in the Results File Aloud"
+      },
+      {
+        "command": "blindCoders.slowestTestsInResultsFileAloud",
+        "title": "Blind Coders: Slowest Tests in the Results File Aloud"
+      },
+      {
+        "command": "blindCoders.stashCountAloud",
+        "title": "Blind Coders: How Many Stashes Aloud (Read-Only)"
+      },
+      {
+        "command": "blindCoders.showStashAloud",
+        "title": "Blind Coders: Show a Stash Aloud (Read-Only)"
+      },
+      {
+        "command": "blindCoders.licenseSummaryAloud",
+        "title": "Blind Coders: What License Is This Project Aloud"
+      },
+      {
+        "command": "blindCoders.dependencyLicensesAloud",
+        "title": "Blind Coders: Dependency Licenses Aloud"
+      },
+      {
+        "command": "blindCoders.isThisFileIgnoredAloud",
+        "title": "Blind Coders: Is This File Ignored Aloud"
+      },
+      {
+        "command": "blindCoders.whatGitignoreCoversAloud",
+        "title": "Blind Coders: What Gitignore Covers Aloud"
+      },
+      {
+        "command": "blindCoders.checkTrackedSecretsAloud",
+        "title": "Blind Coders: Check Tracked Secrets Aloud"
+      },
+      {
+        "command": "blindCoders.howDoesGitTreatThisFileAloud",
+        "title": "Blind Coders: How Does Git Treat This File Aloud"
+      },
+      {
+        "command": "blindCoders.explainGitattributesAloud",
+        "title": "Blind Coders: Explain the Gitattributes File Aloud"
+      },
+      {
+        "command": "blindCoders.whichFilesUseGitLfsAloud",
+        "title": "Blind Coders: Which Files Use Git Lfs Aloud"
+      },
+      {
+        "command": "blindCoders.whoOwnsThisFileAloud",
+        "title": "Blind Coders: Who Owns This File Aloud"
+      },
+      {
+        "command": "blindCoders.listCodeOwnersAloud",
+        "title": "Blind Coders: List Code Owners Aloud"
+      },
+      {
+        "command": "blindCoders.explainCodeownersAloud",
+        "title": "Blind Coders: Explain the Codeowners File Aloud"
+      },
+      {
+        "command": "blindCoders.explainEditorconfigAloud",
+        "title": "Blind Coders: Explain This Editorconfig Aloud"
+      },
+      {
+        "command": "blindCoders.editorconfigRulesForFileAloud",
+        "title": "Blind Coders: What Formatting Rules Apply to This File Aloud"
+      },
+      {
+        "command": "blindCoders.editorconfigIndentAloud",
+        "title": "Blind Coders: What Indent Does This Project Use Aloud"
+      },
+      {
+        "command": "blindCoders.listIssueTemplatesAloud",
+        "title": "Blind Coders: List Issue Templates Aloud"
+      },
+      {
+        "command": "blindCoders.issueTemplateAskAloud",
+        "title": "Blind Coders: What an Issue Template Asks Aloud"
+      },
+      {
+        "command": "blindCoders.pullRequestTemplateAskAloud",
+        "title": "Blind Coders: What the Pull Request Template Asks Aloud"
+      },
+      {
+        "command": "blindCoders.explainTerraformAloud",
+        "title": "Blind Coders: Explain This Terraform Aloud"
+      },
+      {
+        "command": "blindCoders.listTerraformResourcesAloud",
+        "title": "Blind Coders: List Terraform Resources Aloud"
+      },
+      {
+        "command": "blindCoders.terraformVariablesAloud",
+        "title": "Blind Coders: What Variables Does This Terraform Need Aloud"
+      },
+      {
+        "command": "blindCoders.explainPulumiProjectAloud",
+        "title": "Blind Coders: Explain This Pulumi Project Aloud"
+      },
+      {
+        "command": "blindCoders.listPulumiStacksAloud",
+        "title": "Blind Coders: List Pulumi Stacks Aloud"
+      },
+      {
+        "command": "blindCoders.pulumiConfigAloud",
+        "title": "Blind Coders: What Config Does This Pulumi Project Need Aloud"
+      },
+      {
+        "command": "blindCoders.explainPackerTemplateAloud",
+        "title": "Blind Coders: Explain This Packer Template Aloud"
+      },
+      {
+        "command": "blindCoders.listPackerProvisionersAloud",
+        "title": "Blind Coders: List Packer Provisioners Aloud"
+      },
+      {
+        "command": "blindCoders.packerVariablesAloud",
+        "title": "Blind Coders: What Variables Does This Packer Template Need Aloud"
+      },
+      {
+        "command": "blindCoders.explainKubernetesManifestAloud",
+        "title": "Blind Coders: Explain This Kubernetes Manifest Aloud"
+      },
+      {
+        "command": "blindCoders.kubernetesContainersAloud",
+        "title": "Blind Coders: What Containers Does This Run Aloud"
+      },
+      {
+        "command": "blindCoders.listKubernetesResourcesAloud",
+        "title": "Blind Coders: List Kubernetes Resources Aloud"
+      },
+      {
+        "command": "blindCoders.explainHelmChartAloud",
+        "title": "Blind Coders: Explain This Helm Chart Aloud"
+      },
+      {
+        "command": "blindCoders.helmChartValuesAloud",
+        "title": "Blind Coders: What Values Does This Chart Take Aloud"
+      },
+      {
+        "command": "blindCoders.listHelmTemplatesAloud",
+        "title": "Blind Coders: What Templates Does This Chart Have Aloud"
+      },
+      {
+        "command": "blindCoders.explainKustomizationAloud",
+        "title": "Blind Coders: Explain This Kustomization Aloud"
+      },
+      {
+        "command": "blindCoders.kustomizationImagesAloud",
+        "title": "Blind Coders: What Images Does This Kustomization Override Aloud"
+      },
+      {
+        "command": "blindCoders.kustomizationPatchesAloud",
+        "title": "Blind Coders: What Patches Does This Kustomization Apply Aloud"
+      },
+      {
+        "command": "blindCoders.explainSkaffoldConfigAloud",
+        "title": "Blind Coders: Explain This Skaffold Config Aloud"
+      },
+      {
+        "command": "blindCoders.skaffoldArtifactsAloud",
+        "title": "Blind Coders: What Artifacts Does Skaffold Build Aloud"
+      },
+      {
+        "command": "blindCoders.skaffoldProfilesAloud",
+        "title": "Blind Coders: What Profiles Does This Skaffold Config Have Aloud"
+      },
+      {
+        "command": "blindCoders.explainTiltfileAloud",
+        "title": "Blind Coders: Explain This Tiltfile Aloud"
+      },
+      {
+        "command": "blindCoders.tiltImagesAloud",
+        "title": "Blind Coders: What Images Does Tilt Build Aloud"
+      },
+      {
+        "command": "blindCoders.tiltLocalResourcesAloud",
+        "title": "Blind Coders: What Local Resources Does This Tiltfile Define Aloud"
+      },
+      {
+        "command": "blindCoders.explainDaggerModuleAloud",
+        "title": "Blind Coders: Explain This Dagger Module Aloud"
+      },
+      {
+        "command": "blindCoders.listDaggerFunctionsAloud",
+        "title": "Blind Coders: List Dagger Functions Aloud"
+      },
+      {
+        "command": "blindCoders.daggerModuleDependenciesAloud",
+        "title": "Blind Coders: What Dependencies Does This Dagger Module Use Aloud"
+      },
+      {
+        "command": "blindCoders.repairMisheardCommandAloud",
+        "title": "Blind Coders: Repair a Misheard Command Aloud"
+      },
+      {
+        "command": "blindCoders.listKnownMishearingsAloud",
+        "title": "Blind Coders: List Common Mishearings Aloud"
+      },
+      {
+        "command": "blindCoders.explainCommandRepairAloud",
+        "title": "Blind Coders: Explain How Command Repair Works Aloud"
+      },
+      {
+        "command": "blindCoders.summariseFileIn30SecondsAloud",
+        "title": "Blind Coders: Summarise This File in 30 Seconds Aloud"
+      },
+      {
+        "command": "blindCoders.continueSummaryAloud",
+        "title": "Blind Coders: Continue the Summary Aloud"
+      },
+      {
+        "command": "blindCoders.listeningTimeAloud",
+        "title": "Blind Coders: How Long Will This Take to Hear Aloud"
+      },
+      {
+        "command": "blindCoders.planWorkflowAloud",
+        "title": "Blind Coders: Plan a Workflow Aloud"
+      },
+      {
+        "command": "blindCoders.listWorkflowsAloud",
+        "title": "Blind Coders: List Workflows I Can Plan Aloud"
+      },
+      {
+        "command": "blindCoders.workflowCapabilitiesAloud",
+        "title": "Blind Coders: What Am I Missing for This Workflow Aloud"
+      },
+      {
+        "command": "blindCoders.explainFileComplexityAloud",
+        "title": "Blind Coders: Explain Complexity of This File Aloud"
+      },
+      {
+        "command": "blindCoders.mostComplexFunctionAloud",
+        "title": "Blind Coders: What Is the Most Complex Function Here Aloud"
+      },
+      {
+        "command": "blindCoders.listComplexFunctionsAloud",
+        "title": "Blind Coders: List Complex Functions Aloud"
+      },
+      {
+        "command": "blindCoders.explainPublicApiAloud",
+        "title": "Blind Coders: What Does This Module Export Aloud"
+      },
+      {
+        "command": "blindCoders.listExportedFunctionsAloud",
+        "title": "Blind Coders: List Exported Functions Aloud"
+      },
+      {
+        "command": "blindCoders.whatIsDefaultExportAloud",
+        "title": "Blind Coders: What Is the Default Export Aloud"
+      },
+      {
+        "command": "blindCoders.envVarsUsedAloud",
+        "title": "Blind Coders: What Environment Variables Does This Code Use Aloud"
+      },
+      {
+        "command": "blindCoders.envVarsMissingFromExampleAloud",
+        "title": "Blind Coders: Which Env Vars Are Missing From the Example File Aloud"
+      },
+      {
+        "command": "blindCoders.documentedEnvVarsUnusedAloud",
+        "title": "Blind Coders: Which Documented Env Vars Are Unused Aloud"
+      },
+      {
+        "command": "blindCoders.hotFilesAloud",
+        "title": "Blind Coders: Which Files Change the Most Aloud"
+      },
+      {
+        "command": "blindCoders.hotFoldersAloud",
+        "title": "Blind Coders: Which Folders Change the Most Aloud"
+      },
+      {
+        "command": "blindCoders.coChangeFilesAloud",
+        "title": "Blind Coders: What Files Change Together Aloud"
+      },
+      {
+        "command": "blindCoders.whatTestsAreInThisFileAloud",
+        "title": "Blind Coders: What Tests Are in This File Aloud"
+      },
+      {
+        "command": "blindCoders.howManyTestsInThisFileAloud",
+        "title": "Blind Coders: How Many Tests Are in This File Aloud"
+      },
+      {
+        "command": "blindCoders.skippedOrFocusedTestsAloud",
+        "title": "Blind Coders: Any Skipped or Focused Tests Here Aloud"
+      },
+      {
+        "command": "blindCoders.whatsNewAloud",
+        "title": "Blind Coders: What's New Aloud"
+      },
+      {
+        "command": "blindCoders.whatsNewForAreaAloud",
+        "title": "Blind Coders: What Can You Do That Is New for an Area Aloud"
+      },
+      {
+        "command": "blindCoders.surpriseCommandAloud",
+        "title": "Blind Coders: Surprise Me With a Command Aloud"
+      },
+      {
+        "command": "blindCoders.explainLockfileHealthAloud",
+        "title": "Blind Coders: Explain This Lockfile Aloud"
+      },
+      {
+        "command": "blindCoders.duplicateLockPackagesAloud",
+        "title": "Blind Coders: What Duplicate Packages Are There Aloud"
+      },
+      {
+        "command": "blindCoders.installScriptPackagesAloud",
+        "title": "Blind Coders: Which Packages Run Install Scripts Aloud"
+      },
+      {
+        "command": "blindCoders.seenThisErrorBeforeAloud",
+        "title": "Blind Coders: Have I Seen This Error Before Aloud"
+      },
+      {
+        "command": "blindCoders.recurringErrorsAloud",
+        "title": "Blind Coders: What Errors Keep Coming Back Aloud"
+      },
+      {
+        "command": "blindCoders.forgetRememberedErrorsAloud",
+        "title": "Blind Coders: Forget Remembered Errors Aloud"
+      },
+      {
+        "command": "blindCoders.reviewDiffRisksAloud",
+        "title": "Blind Coders: Review My Changes for Risks Aloud"
+      },
+      {
+        "command": "blindCoders.diffRiskFlagsAloud",
+        "title": "Blind Coders: What Risky Things Are in My Changes Aloud"
+      },
+      {
+        "command": "blindCoders.biggestChangedFilesAloud",
+        "title": "Blind Coders: Which Files Changed the Most Aloud"
+      },
+      {
+        "command": "blindCoders.whereWasIAloud",
+        "title": "Blind Coders: Where Was I Aloud"
+      },
+      {
+        "command": "blindCoders.openRightNowAloud",
+        "title": "Blind Coders: What Is Open Right Now Aloud"
+      },
+      {
+        "command": "blindCoders.needsAttentionAloud",
+        "title": "Blind Coders: What Needs Attention Aloud"
+      },
+      {
+        "command": "blindCoders.draftReleaseNotesAloud",
+        "title": "Blind Coders: Draft Release Notes Aloud"
+      },
+      {
+        "command": "blindCoders.newFeaturesSinceReleaseAloud",
+        "title": "Blind Coders: What New Features Since the Last Release Aloud"
+      },
+      {
+        "command": "blindCoders.breakingChangesSinceReleaseAloud",
+        "title": "Blind Coders: Any Breaking Changes Since the Last Release Aloud"
+      },
+        {
+          "command": "blindCoders.explainNixFlakeAloud",
+          "title": "Blind Coders: Explain This Nix Flake Aloud"
+        },
+        {
+          "command": "blindCoders.nixShellPackagesAloud",
+          "title": "Blind Coders: What Packages Does This Nix Shell Provide Aloud"
+        },
+        {
+          "command": "blindCoders.listFlakeInputsAloud",
+          "title": "Blind Coders: List Flake Inputs Aloud"
+        },
+        {
+          "command": "blindCoders.explainVagrantfileAloud",
+          "title": "Blind Coders: Explain This Vagrantfile Aloud"
+        },
+        {
+          "command": "blindCoders.vagrantPortsAloud",
+          "title": "Blind Coders: What Ports Does This Vagrant Box Forward Aloud"
+        },
+        {
+          "command": "blindCoders.vagrantProvisionersAloud",
+          "title": "Blind Coders: What Provisioners Does This Vagrantfile Run Aloud"
+        },
+        {
+          "command": "blindCoders.explainDenoConfigAloud",
+          "title": "Blind Coders: Explain This Deno Config Aloud"
+        },
+        {
+          "command": "blindCoders.listDenoTasksAloud",
+          "title": "Blind Coders: List Deno Tasks Aloud"
+        },
+        {
+          "command": "blindCoders.denoImportsAloud",
+          "title": "Blind Coders: What Imports Does This Deno Project Map Aloud"
+        },
+      {
+        "command": "blindCoders.checkLinksInThisFileAloud",
+        "title": "Blind Coders: Check Links in This File Aloud"
+      },
+      {
+        "command": "blindCoders.nextBrokenLinkAloud",
+        "title": "Blind Coders: Next Broken Link Aloud"
+      },
+      {
+        "command": "blindCoders.explainVersionRange",
+        "title": "Blind Coders: Explain This Version Range Aloud"
+      },
+      {
+        "command": "blindCoders.checkVersionRange",
+        "title": "Blind Coders: Check a Version Against This Range Aloud"
+      },
+      {
+        "command": "blindCoders.latestAllowedVersion",
+        "title": "Blind Coders: Latest Allowed Version Aloud"
+      },
+      {
+        "command": "blindCoders.explainTsconfig",
+        "title": "Blind Coders: Explain This Tsconfig Aloud"
+      },
+      {
+        "command": "blindCoders.tsconfigStrict",
+        "title": "Blind Coders: Is Strict Mode On Aloud (Tsconfig)"
+      },
+      {
+        "command": "blindCoders.tsconfigTarget",
+        "title": "Blind Coders: What Target Does This Compile To Aloud (Tsconfig)"
+      },
+      {
+        "command": "blindCoders.whatIsThisTokenAloud",
+        "title": "Blind Coders: What Is This Token Aloud (Never Spoken in Full)"
+      },
+      {
+        "command": "blindCoders.explainGoModule",
+        "title": "Blind Coders: Explain This Go Module Aloud"
+      },
+      {
+        "command": "blindCoders.goVersionNeeded",
+        "title": "Blind Coders: What Go Version Does This Need Aloud"
+      },
+      {
+        "command": "blindCoders.listGoDependencies",
+        "title": "Blind Coders: List Go Dependencies Aloud"
+      },
+      {
+        "command": "blindCoders.explainCargoFile",
+        "title": "Blind Coders: Explain This Cargo File Aloud"
+      },
+      {
+        "command": "blindCoders.cargoVersionNeeded",
+        "title": "Blind Coders: What Rust Version Does This Need Aloud"
+      },
+      {
+        "command": "blindCoders.listRustDependencies",
+        "title": "Blind Coders: List Rust Dependencies Aloud"
+      },
+      {
+        "command": "blindCoders.explainPyproject",
+        "title": "Blind Coders: Explain This Pyproject Aloud"
+      },
+      {
+        "command": "blindCoders.pythonVersionNeeded",
+        "title": "Blind Coders: What Python Version Does This Need Aloud"
+      },
+      {
+        "command": "blindCoders.listPythonDependencies",
+        "title": "Blind Coders: List Python Dependencies Aloud"
+      },
+      {
+        "command": "blindCoders.explainMakefile",
+        "title": "Blind Coders: Explain This Makefile Aloud"
+      },
+      {
+        "command": "blindCoders.listMakefileTargets",
+        "title": "Blind Coders: List Makefile Targets Aloud"
+      },
+      {
+        "command": "blindCoders.explainMakefileTarget",
+        "title": "Blind Coders: Explain a Makefile Target Aloud"
+      },
+      {
+        "command": "blindCoders.explainBazel",
+        "title": "Blind Coders: Explain This Bazel Build Aloud"
+      },
+      {
+        "command": "blindCoders.listBazelTargets",
+        "title": "Blind Coders: List Bazel Targets Aloud"
+      },
+      {
+        "command": "blindCoders.bazelTargetDeps",
+        "title": "Blind Coders: What a Bazel Target Depends On Aloud"
+      },
+      {
+        "command": "blindCoders.explainCMake",
+        "title": "Blind Coders: Explain This CMake Aloud"
+      },
+      {
+        "command": "blindCoders.listCMakeTargets",
+        "title": "Blind Coders: List CMake Targets Aloud"
+      },
+      {
+        "command": "blindCoders.cmakeTargetLinks",
+        "title": "Blind Coders: What a CMake Target Links Aloud"
+      },
+      {
+        "command": "blindCoders.explainConanfile",
+        "title": "Blind Coders: Explain This Conanfile Aloud"
+      },
+      {
+        "command": "blindCoders.listConanDependencies",
+        "title": "Blind Coders: List Conan Dependencies Aloud"
+      },
+      {
+        "command": "blindCoders.explainVcpkgManifest",
+        "title": "Blind Coders: Explain This vcpkg Manifest Aloud"
+      },
+      {
+        "command": "blindCoders.explainMavenPom",
+        "title": "Blind Coders: Explain This Maven Pom Aloud"
+      },
+      {
+        "command": "blindCoders.listMavenDependencies",
+        "title": "Blind Coders: List Maven Dependencies Aloud"
+      },
+      {
+        "command": "blindCoders.listMavenPlugins",
+        "title": "Blind Coders: What Maven Plugins This Build Uses Aloud"
+      },
+      {
+        "command": "blindCoders.explainAirflowDag",
+        "title": "Blind Coders: Explain This Airflow DAG Aloud"
+      },
+      {
+        "command": "blindCoders.listAirflowDagTasks",
+        "title": "Blind Coders: List Airflow DAG Tasks Aloud"
+      },
+      {
+        "command": "blindCoders.airflowTaskDependencies",
+        "title": "Blind Coders: What an Airflow Task Depends On Aloud"
+      },
+      {
+        "command": "blindCoders.explainGitlabCi",
+        "title": "Blind Coders: Explain This GitLab CI Aloud"
+      },
+      {
+        "command": "blindCoders.listGitlabJobs",
+        "title": "Blind Coders: List GitLab Jobs Aloud"
+      },
+      {
+        "command": "blindCoders.explainGitlabJob",
+        "title": "Blind Coders: Explain a GitLab Job Aloud"
+      },
+      {
+        "command": "blindCoders.explainPrecommitConfig",
+        "title": "Blind Coders: Explain This Pre-Commit Config Aloud"
+      },
+      {
+        "command": "blindCoders.listPrecommitHooks",
+        "title": "Blind Coders: List Pre-Commit Hooks Aloud"
+      },
+      {
+        "command": "blindCoders.precommitHooksOnCommit",
+        "title": "Blind Coders: What Hooks Run on Commit Aloud"
+      },
+      {
+        "command": "blindCoders.explainCircleCi",
+        "title": "Blind Coders: Explain This CircleCI Config Aloud"
+      },
+      {
+        "command": "blindCoders.listCircleCiJobs",
+        "title": "Blind Coders: List CircleCI Jobs Aloud"
+      },
+      {
+        "command": "blindCoders.explainCircleCiJob",
+        "title": "Blind Coders: Explain a CircleCI Job Aloud"
+      },
+      {
+        "command": "blindCoders.explainAnsiblePlaybook",
+        "title": "Blind Coders: Explain This Ansible Playbook Aloud"
+      },
+      {
+        "command": "blindCoders.listAnsibleTasks",
+        "title": "Blind Coders: List Ansible Tasks Aloud"
+      },
+      {
+        "command": "blindCoders.listAnsibleRoles",
+        "title": "Blind Coders: List Ansible Roles Aloud"
+      },
+      {
+        "command": "blindCoders.explainDbtProject",
+        "title": "Blind Coders: Explain This Dbt Project Aloud"
+      },
+      {
+        "command": "blindCoders.listDbtModels",
+        "title": "Blind Coders: List Dbt Models Aloud"
+      },
+      {
+        "command": "blindCoders.listDbtPackages",
+        "title": "Blind Coders: What Packages Does This Dbt Project Use Aloud"
+      },
+      {
+        "command": "blindCoders.explainAzurePipeline",
+        "title": "Blind Coders: Explain This Azure Pipeline Aloud"
+      },
+      {
+        "command": "blindCoders.listAzureJobs",
+        "title": "Blind Coders: List Azure Jobs Aloud"
+      },
+      {
+        "command": "blindCoders.explainAzureJob",
+        "title": "Blind Coders: Explain an Azure Job Aloud"
+      },
+      {
+        "command": "blindCoders.explainJenkinsfile",
+        "title": "Blind Coders: Explain This Jenkinsfile Aloud"
+      },
+      {
+        "command": "blindCoders.listJenkinsStages",
+        "title": "Blind Coders: List Jenkins Stages Aloud"
+      },
+      {
+        "command": "blindCoders.explainJenkinsStage",
+        "title": "Blind Coders: Explain a Jenkins Stage Aloud"
+      },
+      {
+        "command": "blindCoders.explainGradle",
+        "title": "Blind Coders: Explain This Gradle Build Aloud"
+      },
+      {
+        "command": "blindCoders.listGradleDependencies",
+        "title": "Blind Coders: List Gradle Dependencies Aloud"
+      },
+      {
+        "command": "blindCoders.listGradleTasks",
+        "title": "Blind Coders: What Gradle Tasks Are Defined Aloud"
+      },
+      {
+        "command": "blindCoders.explainSbt",
+        "title": "Blind Coders: Explain This sbt Build Aloud"
+      },
+      {
+        "command": "blindCoders.listSbtDependencies",
+        "title": "Blind Coders: List sbt Dependencies Aloud"
+      },
+      {
+        "command": "blindCoders.sbtScalaVersion",
+        "title": "Blind Coders: What Scala Version Does This Use Aloud"
+      },
+      {
+        "command": "blindCoders.readLatestChangelogAloud",
+        "title": "Blind Coders: Read the Changelog Aloud (Latest Release)"
+      },
+      {
+        "command": "blindCoders.readChangelogVersionAloud",
+        "title": "Blind Coders: What Changed in a Changelog Version Aloud"
+      },
+      {
+        "command": "blindCoders.listChangelogVersionsAloud",
+        "title": "Blind Coders: List Changelog Versions Aloud"
+      },
+      {
+        "command": "blindCoders.nodeVersionNeeded",
+        "title": "Blind Coders: What Node Version Does This Project Need Aloud"
+      },
+      {
+        "command": "blindCoders.runtimeVersionsNeeded",
+        "title": "Blind Coders: What Runtime Versions Does This Project Need Aloud"
+      },
+      {
+        "command": "blindCoders.pinnedPythonVersion",
+        "title": "Blind Coders: What Python Version Is Pinned Aloud"
+      }
     ],
     "configuration": {
       "properties": {
         "blindCoders.apiKey": {
           "default": "",
-          "description": "Gradium API key. Leave empty to use the GRADIUM_API_KEY environment variable instead. Never commit a key to the repo.",
+          "deprecationMessage": "Deprecated: run \"Blind Coders: Set Gradium API Key\" instead. The key now lives in VS Code SecretStorage; a value left here is migrated there once on startup and then removed from settings.",
+          "description": "Deprecated plain-text Gradium API key setting. Use the \"Blind Coders: Set Gradium API Key\" command (SecretStorage) or the GRADIUM_API_KEY environment variable. A value here is migrated to SecretStorage once on startup and then cleared. User settings only: a workspace cannot set this.",
+          "scope": "application",
           "type": "string"
         },
         "blindCoders.previewUrl": {
           "default": "",
           "description": "Default page for \"read this page\" (your local preview address, e.g. http://localhost:3000). A URL spoken with the command wins over this setting.",
+          "type": "string"
+        },
+        "blindCoders.aiProvider": {
+          "default": "auto",
+          "description": "Which AI brain answers explanations, review, fixes and builds: 'auto' uses Gemini when a Gemini key is set, else Muse; 'gemini' or 'muse' pins one provider; 'off' disables AI answers (offline explanations still work).",
+          "enum": ["auto", "gemini", "muse", "off"],
+          "type": "string"
+        },
+        "blindCoders.geminiModel": {
+          "default": "gemini-flash-lite-latest",
+          "description": "Gemini model used for spoken AI explanations. A free key from aistudio.google.com covers the Flash models; Flash-Lite is the default for its faster answers and higher free-tier limits — set this to gemini-flash-latest for the deeper Flash model. If the chosen model is busy or does not answer, Blind Coders retries once on the other Flash model and never waits more than 18 seconds in total.",
           "type": "string"
         },
         "blindCoders.museModel": {
@@ -525,7 +2324,9 @@
         },
         "blindCoders.silenceTimeoutMs": {
           "default": 2500,
-          "description": "Silence (server VAD) in milliseconds before auto-stop fires, when autoStopOnSilence is on. Minimum 500.",
+          "description": "Silence (server VAD) in milliseconds before auto-stop fires, when autoStopOnSilence is on. Between 500 and 30000.",
+          "maximum": 30000,
+          "minimum": 500,
           "type": "number"
         },
         "blindCoders.voiceId": {
@@ -549,8 +2350,22 @@
           "description": "Play short tones (earcons) for a passed build, a failed test run, new errors, an accepted command and listening start. The tones are generated locally; turning this off silences all of them.",
           "type": "boolean"
         },
+        "blindCoders.verbosity": {
+          "default": "normal",
+          "description": "How chatty routine spoken confirmations are. 'brief' shortens the listening prompt, the unknown-command reply and the read-file footer for experienced users; 'normal' keeps the examples and hints. Help and error explanations are unaffected.",
+          "enum": ["brief", "normal"],
+          "type": "string"
+        },
+        "blindCoders.speechRate": {
+          "default": 150,
+          "description": "On-device voice speed in words per minute (80-400), set by voice with 'speak faster', 'speak slower' or 'set speech rate to 200'. Applies to the offline OS voice (espeak-ng, SAPI, say); the Gradium voice has no rate setting.",
+          "maximum": 400,
+          "minimum": 80,
+          "type": "number"
+        },
         "blindCoders.macros": {
           "default": [],
+          "scope": "application",
           "description": "Your custom voice commands. Each macro is a spoken phrase plus a sequence of up to 10 steps; each step runs one existing command (a blindCoders.* command or a safe built-in such as workbench.action.files.save), optionally with fixed arguments. Teach one by saying \"teach me a command\" or \"when I say ship it, do commit with message tidy up then push\". A phrase that already means a built-in command cannot be taught.",
           "items": {
             "additionalProperties": false,
@@ -589,6 +2404,11 @@
           "description": "When Gradium is unavailable (no API key or no network), fall back to on-device speech: the OS text-to-speech for readback and a downloaded whisper.cpp model for commands. Turn off to keep the old visible-messages-only behaviour.",
           "type": "boolean"
         },
+        "blindCoders.largeText": {
+          "default": false,
+          "description": "Large text for low-vision users: editor text 22 with wider line spacing and a bigger Voice sidebar (20px text, taller buttons). Say \"large text on\" or \"large text off\" by voice.",
+          "type": "boolean"
+        },
         "blindCoders.localModelEnabled": {
           "default": false,
           "description": "Allow the local small language model (llama.cpp + Qwen2.5-Coder 0.5B, about 490 MB downloaded once). Off by default: a prompt has run through it on Linux, but it has not run on Windows yet, so it is not proven on the platform this extension targets.",
@@ -614,12 +2434,28 @@
         }
       ]
     },
+    "themes": [
+      {
+        "label": "Blind Coders Light",
+        "uiTheme": "vs",
+        "path": "./themes/blind-coders-light-color-theme.json"
+      }
+    ],
     "keybindings": [
       {
         "command": "blindCoders.toggleVoice",
         "key": "ctrl+alt+space",
-        "mac": "cmd+alt+space",
-        "when": "editorTextFocus"
+        "mac": "cmd+alt+space"
+      },
+      {
+        "command": "blindCoders.welcome",
+        "key": "1 2",
+        "when": "focusedView == 'blindCoders.voiceView'"
+      },
+      {
+        "command": "blindCoders.welcome",
+        "key": "2 1",
+        "when": "focusedView == 'blindCoders.voiceView'"
       }
     ]
   },
@@ -638,6 +2474,7 @@
     "typescript": "^5.4.0"
   },
   "displayName": "Blind Coders — Voice Coding",
+  "icon": "media/icon.png",
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -651,13 +2488,15 @@
   },
   "scripts": {
     "compile": "tsc -p ./",
+    "vscode:prepublish": "npm run compile",
     "package": "vsce package",
     "test": "npm run test:unit && npm run test:e2e",
     "watch": "tsc -watch -p ./",
     "test:vscode": "node ./out/test/runTest.js",
-                "test:unit": "node --test out/test/parser.test.js out/test/terminal.test.js out/test/codegen.test.js out/test/appTemplates.test.js out/test/voiceSample.test.js out/test/errorExplanations.test.js out/test/understand.test.js out/test/editUtils.test.js out/test/testResults.test.js out/test/diffReview.test.js out/test/earcons.test.js out/test/cues.test.js out/test/macros.test.js out/test/offlineVoice.test.js out/test/museExplain.test.js out/test/museReview.test.js out/test/brailleCells.test.js out/test/brailleDisplay.test.js out/test/testgen.test.js out/test/settingsSync.test.js out/test/codebase.test.js out/test/githubApi.test.js out/test/sonify.test.js out/test/tddLoop.test.js out/test/pendingConfirm.test.js out/test/previewReader.test.js out/test/retrieval.test.js out/test/offlineMatrix.test.js out/test/localModel.test.js",
+                "test:unit": "node --test out/test/aiProvider.test.js out/test/gradiumKey.test.js out/test/parser.test.js out/test/terminal.test.js out/test/codegen.test.js out/test/appTemplates.test.js out/test/voiceSample.test.js out/test/errorExplanations.test.js out/test/understand.test.js out/test/editUtils.test.js out/test/testResults.test.js out/test/diffReview.test.js out/test/earcons.test.js out/test/cues.test.js out/test/macros.test.js out/test/offlineVoice.test.js out/test/museExplain.test.js out/test/museReview.test.js out/test/brailleCells.test.js out/test/brailleDisplay.test.js out/test/testgen.test.js out/test/settingsSync.test.js out/test/codebase.test.js out/test/githubApi.test.js out/test/sonify.test.js out/test/tddLoop.test.js out/test/pendingConfirm.test.js out/test/previewReader.test.js out/test/retrieval.test.js out/test/offlineMatrix.test.js out/test/localModel.test.js out/test/debugPure.test.js out/test/displayPure.test.js out/test/redact.test.js out/test/commandRegistration.test.js out/test/help.test.js out/test/spoken.test.js out/test/onboarding.test.js out/test/indexCache.test.js out/test/lazyModule.test.js out/test/speechQueue.test.js out/test/fuzz.test.js out/test/contextPure.test.js out/test/bookmarks.test.js out/test/clipboardPure.test.js out/test/sessionRecap.test.js out/test/errorNavPure.test.js out/test/symbolNav.test.js out/test/fileExplorer.test.js out/test/searchPure.test.js out/test/gitDetailPure.test.js out/test/terminalVoice.test.js out/test/refactorPure.test.js out/test/testRunnerPure.test.js out/test/settingsVoice.test.js out/test/packageVoice.test.js out/test/docsVoice.test.js out/test/selectEdit.test.js out/test/tabVoice.test.js out/test/aiSelection.test.js out/test/sidebarA11y.test.js out/test/tutorial.test.js out/test/snippets.test.js out/test/taskVoice.test.js out/test/notes.test.js out/test/dictate.test.js out/test/workspaceSummary.test.js out/test/multiCursor.test.js out/test/foldPure.test.js out/test/foldVoice.test.js out/test/hover.test.js out/test/structural.test.js out/test/blame.test.js out/test/workspaceSearch.test.js out/test/workspaceSearchVoice.test.js out/test/jsonNav.test.js out/test/docRead.test.js out/test/importVoice.test.js out/test/csvTable.test.js out/test/fileFormat.test.js out/test/compare.test.js out/test/regex.test.js out/test/colour.test.js out/test/cron.test.js out/test/env.test.js out/test/convert.test.js out/test/sql.test.js out/test/a11y.test.js out/test/keys.test.js out/test/docker.test.js out/test/actions.test.js out/test/coverage.test.js out/test/stash.test.js out/test/license.test.js out/test/gitignore.test.js out/test/mdLinks.test.js out/test/semver.test.js out/test/token.test.js out/test/manifest.test.js out/test/pyproject.test.js out/test/tsconfig.test.js out/test/makefile.test.js out/test/changelog.test.js out/test/codeowners.test.js out/test/editorconfig.test.js out/test/issueTemplate.test.js out/test/terraform.test.js out/test/runtime.test.js out/test/k8s.test.js out/test/cmake.test.js out/test/gitattributes.test.js out/test/gitlabCi.test.js out/test/gradle.test.js out/test/ansible.test.js out/test/helm.test.js out/test/azure.test.js out/test/jenkins.test.js out/test/bazel.test.js out/test/nix.test.js out/test/precommit.test.js out/test/vagrant.test.js out/test/circleCi.test.js out/test/deno.test.js out/test/dbt.test.js out/test/conan.test.js out/test/maven.test.js out/test/sbt.test.js out/test/airflow.test.js out/test/pulumi.test.js out/test/packer.test.js out/test/kustomize.test.js out/test/skaffold.test.js out/test/tilt.test.js out/test/dagger.test.js out/test/intentRepair.test.js out/test/listenBudget.test.js out/test/workflowPlan.test.js out/test/complexity.test.js out/test/testResultsFile.test.js out/test/errorMemory.test.js out/test/diffRisk.test.js out/test/lockHealth.test.js out/test/audit36.test.js out/test/whereWasI.test.js out/test/releaseNotes.test.js out/test/apiSurface.test.js out/test/testGap.test.js out/test/keyConflicts.test.js out/test/envUsage.test.js out/test/hotFiles.test.js out/test/testNames.test.js out/test/audit39.test.js out/test/whatsNew.test.js out/test/audit40.test.js out/test/lightTheme.test.js",
     "test:e2e": "node test/simulate-e2e.cjs",
+    "bench": "node test/bench.cjs",
     "verify": "npx tsc --noEmit && npm run compile && npm run test:unit && npm run test:e2e"
   },
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

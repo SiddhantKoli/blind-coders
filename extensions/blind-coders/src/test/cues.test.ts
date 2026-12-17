@@ -46,3 +46,16 @@ test('CueTracker tracks files independently', () => {
   tracker.forget('file:///a.js');
   assert.equal(tracker.diagnosticsCue('file:///a.js', 1), 'errorFound');
 });
+
+test('CueTracker ignores invalid counts and bounds its memory', () => {
+  const tracker = new CueTracker();
+  assert.equal(tracker.diagnosticsCue('file:///a.js', Number.NaN), undefined);
+  assert.equal(tracker.diagnosticsCue('file:///a.js', -3), undefined);
+  assert.equal(tracker.diagnosticsCue('file:///a.js', 1), 'errorFound');
+  // Feeding far more files than the cap must not throw or grow forever:
+  // the first file is evicted, so its errors read as new again.
+  for (let i = 0; i < 600; i++) {
+    tracker.diagnosticsCue(`file:///f${i}.js`, 0);
+  }
+  assert.equal(tracker.diagnosticsCue('file:///a.js', 1), 'errorFound');
+});

@@ -18,7 +18,7 @@ import {
   analyzeFile,
   formatStructureSummary,
   sonifyFile,
-  sonifyPcm,
+  sonifyPcmChunks,
   SonifySession,
 } from './sonify';
 
@@ -44,12 +44,12 @@ function editorTabSize(editor: vscode.TextEditor): number {
 
 /** The active sonified map, if the user has played one. */
 let activeMap:
-  | { fileName: string; session: SonifySession }
+  | { fileName: string; uri: string; session: SonifySession }
   | undefined;
 
-/** Forget the active map (used when a new file's structure is played). */
-export function resetSonifyMap(): void {
-  activeMap = undefined;
+/** True when a sonified map is active for exactly this document. */
+export function hasActiveMapFor(uri: string): boolean {
+  return activeMap !== undefined && activeMap.uri === uri;
 }
 
 /**
@@ -93,19 +93,25 @@ export async function sonifyFileStructure(
   await speak(formatStructureSummary(fileName, structure));
   activeMap = {
     fileName,
+    uri: editor.document.uri.toString(),
     session: new SonifySession(notes, structure.functions),
   };
   if (playTones) {
-    playTones(sonifyPcm(notes));
+    // Bounded chunks: a huge file must not become one enormous buffer.
+    for (const chunk of sonifyPcmChunks(notes)) {
+      playTones(chunk);
+    }
   }
+  // Playback is queued, not finished: say "playing", never "done",
+  // while the tones are still sounding.
   if (structure.functions.length === 0) {
     await speak(
-      `Sonified walkthrough done: ${notes.length} tones, no functions to step through.`,
+      `Playing sonified walkthrough: ${notes.length} tones, no functions to step through.`,
     );
     return;
   }
   await speak(
-    `Sonified walkthrough done: ${notes.length} tones, deepest nesting ` +
+    `Playing sonified walkthrough: ${notes.length} tones, deepest nesting ` +
       `${structure.deepestNesting === 1 ? '1 level' : `${structure.deepestNesting} levels`}. ` +
       `Say next function to move through the map.`,
   );
@@ -122,9 +128,8 @@ async function moveToFunction(
   const range = editor.document.lineAt(lineIndex).range;
   editor.selection = new vscode.Selection(range.start, range.start);
   editor.revealRange(range);
-  await speak(
-    `Function ${position} of ${total}: ${fn.name}, line ${fn.line}.`,
-  );
+  const kind = fn.kindLabel.charAt(0).toUpperCase() + fn.kindLabel.slice(1);
+  await speak(`${kind} ${position} of ${total}: ${fn.name}, line ${fn.line}.`);
 }
 
 /** "Next function" — step forward in the active sonified map. */
@@ -137,6 +142,12 @@ export async function nextSonifiedFunction(speak: SpeakFn): Promise<void> {
   if (!activeMap) {
     await speak(
       'No sonified map yet. Say play the structure of this file first.',
+    );
+    return;
+  }
+  if (activeMap.uri !== editor.document.uri.toString()) {
+    await speak(
+      `The sonified map is for ${activeMap.fileName}, not this file. Say play the structure of this file first.`,
     );
     return;
   }
@@ -169,6 +180,12 @@ export async function prevSonifiedFunction(speak: SpeakFn): Promise<void> {
   if (!activeMap) {
     await speak(
       'No sonified map yet. Say play the structure of this file first.',
+    );
+    return;
+  }
+  if (activeMap.uri !== editor.document.uri.toString()) {
+    await speak(
+      `The sonified map is for ${activeMap.fileName}, not this file. Say play the structure of this file first.`,
     );
     return;
   }

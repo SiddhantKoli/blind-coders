@@ -7,9 +7,10 @@
  * 42") and a follow-up — "go there" or "yes" — actually jumps to it.
  *
  * Two answer paths, same shape:
- * - With a Muse API key (SecretStorage only, never logged), the
- *   deterministic retrieval picks the relevant files and Muse answers
- *   the question from those excerpts in plain spoken language.
+ * - With an AI key (Gemini or Muse, SecretStorage only, never
+ *   logged), the deterministic retrieval picks the relevant files and
+ *   the provider answers the question from those excerpts in plain
+ *   spoken language.
  * - Without a key, the deterministic retrieval answer is spoken
  *   instead. It never fails silently: no key, no match, and no
  *   workspace each get a spoken explanation of what to do next.
@@ -22,7 +23,8 @@
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
 import { requestMuseExplanation } from './museExplain';
-import { MUSE_API_KEY_SECRET } from './understand';
+import { aiUnavailableMessage, resolveAiSettings } from './aiProvider';
+import type { AiProblem } from './aiProvider';
 import { clearPendingConfirm, setPendingConfirm } from './pendingConfirm';
 import {
   buildWorkspaceIndex,
@@ -31,10 +33,12 @@ import {
   formatFileDescription,
   formatRetrievalAnswer,
   isIndexablePath,
+  MAX_FILE_CHARS,
   searchIndex,
   summarizeWorkspace,
 } from './codebase';
 import type { CodebaseFile, CodebaseEntry, RankedHit } from './codebase';
+import { AsyncCache, mapWithConcurrency } from './indexCache';
 
 /** How many files the index reads per question (keeps indexing quick). */
 const INDEX_FILE_LIMIT = 500;
@@ -53,12 +57,6 @@ interface PendingTarget {
 
 let pendingTarget: PendingTarget | undefined;
 
-/** Clear the pending "go there" target (used by tests and dismiss). */
-export function clearPendingTarget(): void {
-  pendingTarget = undefined;
-  clearPendingConfirm('pairTarget');
-}
-
 function baseName(fsPath: string): string {
   return fsPath.split(/[\\/]/).pop() ?? fsPath;
 }
@@ -75,50 +73,99 @@ function relativePath(uri: vscode.Uri): string {
   return baseName(uri.fsPath);
 }
 
-/**
- * Read one document's text through the editor API (line by line, so
- * it works for any openable document, including untitled ones).
- */
-async function readDocumentText(uri: vscode.Uri): Promise<string> {
-  const doc = await vscode.workspace.openTextDocument(uri);
-  const lines: string[] = [];
-  for (let i = 0; i < doc.lineCount; i++) {
-    lines.push(doc.lineAt(i).text);
-  }
-  return lines.join('\n');
+interface WorkspaceIndex {
+  entries: CodebaseEntry[];
+  files: CodebaseFile[];
 }
 
 /**
- * Build the workspace index: every indexable file under the first
- * workspace folder, excluding node_modules, .git, out, dist and build.
- * Returns the entries plus the file contents, so excerpts for Muse
- * can be cut from the same read.
+ * The built index, cached per workspace root. Rebuilding read up to
+ * 500 files on every question; now only the first question pays, and
+ * any document change, save, create, delete or rename invalidates
+ * the cache so answers never come from stale text.
  */
-async function buildIndex(): Promise<{ entries: CodebaseEntry[]; files: CodebaseFile[] }> {
-  const folders = vscode.workspace.workspaceFolders;
-  if (!folders || folders.length === 0) {
-    return { entries: [], files: [] };
+const indexCache = new AsyncCache<WorkspaceIndex>();
+let invalidationListeners: vscode.Disposable[] | undefined;
+
+function ensureIndexInvalidation(): void {
+  if (invalidationListeners) {
+    return;
   }
+  const invalidate = (): void => indexCache.invalidate();
+  invalidationListeners = [
+    vscode.workspace.onDidChangeTextDocument(invalidate),
+    vscode.workspace.onDidSaveTextDocument(invalidate),
+    vscode.workspace.onDidCreateFiles(invalidate),
+    vscode.workspace.onDidDeleteFiles(invalidate),
+    vscode.workspace.onDidRenameFiles(invalidate),
+    vscode.workspace.onDidChangeWorkspaceFolders(invalidate),
+  ];
+}
+
+/** Drop the cached index and its listeners (extension deactivation). */
+export function disposeIndexCache(): void {
+  indexCache.invalidate();
+  for (const listener of invalidationListeners ?? []) {
+    listener.dispose();
+  }
+  invalidationListeners = undefined;
+}
+
+/**
+ * Read one file's text for indexing. An open document with unsaved
+ * changes wins over disk; everything else is read straight from the
+ * filesystem, capped before decoding — openTextDocument per file
+ * created an editor model for every file in the workspace.
+ */
+async function readIndexableFile(uri: vscode.Uri): Promise<string> {
+  const open = vscode.workspace.textDocuments.find(
+    (doc) => doc.uri.toString() === uri.toString(),
+  );
+  if (open?.isDirty) {
+    return open.getText().slice(0, MAX_FILE_CHARS);
+  }
+  const bytes = await vscode.workspace.fs.readFile(uri);
+  return new TextDecoder('utf-8').decode(bytes.subarray(0, MAX_FILE_CHARS));
+}
+
+/** Read and index the workspace (the cache miss path). */
+async function loadIndex(): Promise<WorkspaceIndex> {
   const uris = await vscode.workspace.findFiles(
     '**/*',
     '**/{node_modules,.git,out,dist,build}/**',
     INDEX_FILE_LIMIT,
   );
-  const files: CodebaseFile[] = [];
-  for (const uri of uris) {
-    const path = relativePath(uri);
-    if (!isIndexablePath(path)) {
-      continue;
-    }
+  const candidates = uris
+    .map((uri) => ({ uri, path: relativePath(uri) }))
+    .filter(({ path }) => isIndexablePath(path));
+  const read = await mapWithConcurrency(candidates, 16, async ({ uri, path }) => {
     try {
-      const content = await readDocumentText(uri);
-      files.push({ path, content });
+      return { path, content: await readIndexableFile(uri) };
     } catch {
       // An unreadable file (binary, locked) is skipped, not fatal.
-      continue;
+      return undefined;
     }
-  }
+  });
+  const files = read.filter(
+    (file): file is CodebaseFile => file !== undefined,
+  );
   return { entries: buildWorkspaceIndex(files), files };
+}
+
+/**
+ * The workspace index: every indexable file under the first workspace
+ * folder, excluding node_modules, .git, out, dist and build. Cached
+ * until something changes; returns entries plus file contents, so
+ * excerpts for the AI provider can be cut from the same read.
+ */
+async function buildIndex(): Promise<WorkspaceIndex> {
+  const folders = vscode.workspace.workspaceFolders;
+  if (!folders || folders.length === 0) {
+    return { entries: [], files: [] };
+  }
+  ensureIndexInvalidation();
+  const root = folders[0].uri.fsPath;
+  return indexCache.get(root, loadIndex);
 }
 
 /** Cut the lines around a hit out of its file, for Muse context. */
@@ -134,16 +181,22 @@ function hitExcerpt(files: CodebaseFile[], hit: RankedHit): string {
   return `${hit.entry.path}, line ${hit.entry.line}:\n${excerpt}`;
 }
 
-async function readMuseKey(
-  secrets: vscode.SecretStorage | undefined,
+/**
+ * Why the deterministic local answer was used, for the spoken suffix.
+ * An unreadable keyring is also spoken on its own first, as before.
+ */
+async function localAnswerSuffix(
+  problem: AiProblem,
   speak: SpeakFn,
-): Promise<string | undefined> {
-  try {
-    return (await secrets?.get(MUSE_API_KEY_SECRET))?.trim() || undefined;
-  } catch {
-    await speak('Could not read the Muse API key from secure storage.');
-    return undefined;
+): Promise<string> {
+  if (problem === 'unreadable') {
+    await speak(aiUnavailableMessage('unreadable'));
+    return 'because the AI API key could not be read from secure storage.';
   }
+  if (problem === 'off') {
+    return 'because AI explanations are turned off in settings.';
+  }
+  return 'because no AI key is set.';
 }
 
 /** Offer the top hit as the "go there" target, if there is one. */
@@ -180,7 +233,14 @@ export async function askCodebase(
     await speak('Open a folder first, then ask the codebase.');
     return;
   }
-  const { entries, files } = await buildIndex();
+  let entries: CodebaseEntry[];
+  let files: CodebaseFile[];
+  try {
+    ({ entries, files } = await buildIndex());
+  } catch {
+    await speak('I could not read this workspace to search it. Try again in a moment.');
+    return;
+  }
   if (entries.length === 0) {
     await speak('This workspace has no files I can search yet.');
     return;
@@ -191,11 +251,15 @@ export async function askCodebase(
     return;
   }
   offerTarget(hits[0], vscode.workspace.workspaceFolders);
-  const apiKey = await readMuseKey(secrets, speak);
-  if (!apiKey) {
+  const resolution = await resolveAiSettings(
+    secrets,
+    vscode.workspace.getConfiguration('blindCoders'),
+  );
+  if ('problem' in resolution) {
+    const why = await localAnswerSuffix(resolution.problem, speak);
     await speak(
       `${formatRetrievalAnswer(trimmed, hits)} ` +
-        `This answer is from the code on your machine — no AI was used, because no Muse API key is set.`,
+        `This answer is from the code on your machine — no AI was used, ${why}`,
     );
     return;
   }
@@ -204,12 +268,18 @@ export async function askCodebase(
     .filter(Boolean)
     .join('\n\n')
     .slice(0, CONTEXT_CHAR_LIMIT);
-  const config = vscode.workspace.getConfiguration('blindCoders');
-  const answer = await requestMuseExplanation({
-    apiKey,
-    model: config.get<string>('museModel'),
-    baseUrl: config.get<string>('museBaseUrl'),
-  }, { code: context, question: trimmed });
+  let answer: string;
+  try {
+    answer = await requestMuseExplanation(
+      resolution.settings,
+      { code: context, question: trimmed },
+    );
+  } catch {
+    await speak(
+      `${formatRetrievalAnswer(trimmed, hits)} The AI could not answer just now, so that is from the code on your machine.`,
+    );
+    return;
+  }
   await speak(`${answer} Found in ${describeHit(hits[0])} — want me to go there?`);
 }
 
@@ -219,8 +289,12 @@ export async function walkRepo(speak: SpeakFn): Promise<void> {
     await speak('Open a folder first, then ask for a tour of the repo.');
     return;
   }
-  const { entries } = await buildIndex();
-  await speak(summarizeWorkspace(entries));
+  try {
+    const { entries } = await buildIndex();
+    await speak(summarizeWorkspace(entries));
+  } catch {
+    await speak('I could not read this workspace for a tour. Try again in a moment.');
+  }
 }
 
 /**
@@ -237,7 +311,15 @@ export async function describeFile(
     return;
   }
   const path = relativePath(editor.document.uri);
-  const { entries } = await buildIndex();
+  // Describe this file from this file only: indexing the whole
+  // workspace to answer "what does this file do" read up to 500
+  // files for one file's summary.
+  const entries = buildWorkspaceIndex([
+    {
+      path,
+      content: editor.document.getText().slice(0, MAX_FILE_CHARS),
+    },
+  ]);
   const { fileEntry, symbols } = entriesForFile(entries, path);
   if (!fileEntry) {
     await speak(
@@ -246,29 +328,37 @@ export async function describeFile(
     );
     return;
   }
-  const apiKey = await readMuseKey(secrets, speak);
-  if (!apiKey) {
+  const resolution = await resolveAiSettings(
+    secrets,
+    vscode.workspace.getConfiguration('blindCoders'),
+  );
+  if ('problem' in resolution) {
+    const why = await localAnswerSuffix(resolution.problem, speak);
     await speak(
       `${formatFileDescription(fileEntry, symbols)} ` +
-        `This answer is from the code on your machine — no AI was used, because no Muse API key is set.`,
+        `This answer is from the code on your machine — no AI was used, ${why}`,
     );
     return;
   }
   const doc = editor.document;
   const lines: string[] = [];
-  for (let i = 0; i < doc.lineCount && lines.join('\n').length < CONTEXT_CHAR_LIMIT; i++) {
-    lines.push(doc.lineAt(i).text);
+  let chars = 0;
+  for (let i = 0; i < doc.lineCount && chars < CONTEXT_CHAR_LIMIT; i++) {
+    const text = doc.lineAt(i).text;
+    lines.push(text);
+    chars += text.length + 1;
   }
-  const config = vscode.workspace.getConfiguration('blindCoders');
-  const answer = await requestMuseExplanation({
-    apiKey,
-    model: config.get<string>('museModel'),
-    baseUrl: config.get<string>('museBaseUrl'),
-  }, {
-    code: lines.join('\n'),
-    question: `What does the file ${baseName(editor.document.fileName)} do?`,
-  });
-  await speak(answer);
+  try {
+    const answer = await requestMuseExplanation(resolution.settings, {
+      code: lines.join('\n'),
+      question: `What does the file ${baseName(editor.document.fileName)} do?`,
+    });
+    await speak(answer);
+  } catch {
+    await speak(
+      `${formatFileDescription(fileEntry, symbols)} The AI could not answer just now, so that is from the code on your machine.`,
+    );
+  }
 }
 
 /**
@@ -286,7 +376,13 @@ export async function goToPendingTarget(speak: SpeakFn): Promise<void> {
   const { uri, line, label } = pendingTarget;
   pendingTarget = undefined;
   clearPendingConfirm('pairTarget');
-  const doc = await vscode.workspace.openTextDocument(uri);
+  let doc: vscode.TextDocument;
+  try {
+    doc = await vscode.workspace.openTextDocument(uri);
+  } catch {
+    await speak('That file could not be opened — it may have moved.');
+    return;
+  }
   await vscode.window.showTextDocument(doc);
   const editor = vscode.window.activeTextEditor;
   if (!editor) {

@@ -51,7 +51,6 @@ import { downloadFile } from './offlineVoice';
 
 /** llama.cpp release whose prebuilt binaries we download. */
 export const LLAMA_RELEASE = 'b13146';
-export const LLAMA_VERSION = '1.1.1-dev (build 13146)';
 /** Qwen2.5-Coder-0.5B-Instruct, Q4_K_M — the smallest usable code model. */
 export const MODEL_REPO = 'Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF';
 export const MODEL_FILE = 'qwen2.5-coder-0.5b-instruct-q4_k_m.gguf';
@@ -145,10 +144,13 @@ export function buildLocalModelArgs(
   prompt: string,
   maxTokens = 64,
 ): string[] {
+  const tokens = Number.isFinite(maxTokens)
+    ? Math.min(512, Math.max(1, Math.round(maxTokens)))
+    : 64;
   return [
     '-m', modelPath,
     '-c', '512',
-    '-n', String(maxTokens),
+    '-n', String(tokens),
     '-p', prompt,
     '--no-display-prompt',
     '-t', '2',
@@ -172,7 +174,7 @@ export function extractLocalModelCompletion(
   const cleaned = stdout.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, ' ');
   const statsAt = cleaned.lastIndexOf('[ Prompt:');
   const body = statsAt >= 0 ? cleaned.slice(0, statsAt) : cleaned;
-  const promptAt = body.lastIndexOf(prompt);
+  const promptAt = prompt ? body.lastIndexOf(prompt) : -1;
   const after = promptAt >= 0 ? body.slice(promptAt + prompt.length) : body;
   const text = after
     .replace(/>\s*$/, '')
@@ -228,6 +230,8 @@ export interface LocalModelOptions {
 
 export class LocalModel {
   private readonly modelDir: string;
+  /** Set only by a successful runPrompt on this machine (see status). */
+  private provenRun = false;
 
   constructor(private readonly opts: LocalModelOptions) {
     this.modelDir = opts.modelDirOverride ?? path.join(opts.storageDir, 'local-model');
@@ -253,9 +257,9 @@ export class LocalModel {
     return {
       runtime: fs.existsSync(this.runtimePath),
       model: fs.existsSync(this.modelPath),
-      // Proven is never inferred from files existing: only a live
-      // run sets it, and this scaffold has no run yet.
-      proven: false,
+      // Proven is never inferred from files existing: only a
+      // successful runPrompt on this machine sets it.
+      proven: this.provenRun,
     };
   }
 
@@ -308,10 +312,17 @@ export class LocalModel {
     if (!status.runtime || !status.model) {
       return undefined;
     }
+    if (!prompt.trim()) {
+      return undefined;
+    }
     const args = buildLocalModelArgs(this.modelPath, prompt);
     try {
       const stdout = await this.runAndCapture(this.runtimePath, args, timeoutMs);
-      return extractLocalModelCompletion(stdout, prompt);
+      const completion = extractLocalModelCompletion(stdout, prompt);
+      if (completion) {
+        this.provenRun = true;
+      }
+      return completion;
     } catch (err) {
       this.log(`local model run failed: ${err instanceof Error ? err.message : String(err)}`);
       return undefined;
@@ -329,16 +340,29 @@ export class LocalModel {
       await this.runAndWait('tar', ['xzf', archivePath, '-C', this.modelDir], 120000);
     }
     // The upstream tarballs/zip wrap the binaries in a subfolder;
-    // hoist llama-cli up to modelDir and drop the rest.
+    // hoist llama-cli AND its shared libraries up to modelDir (the
+    // Windows exe will not start without its ggml/llama DLLs beside
+    // it) and drop the rest.
     const binary = llamaBinaryName(process.platform);
+    const needed = (name: string): boolean =>
+      name === binary ||
+      name.endsWith('.dll') ||
+      name.startsWith('libllama') ||
+      name.startsWith('libggml') ||
+      name.startsWith('libmtmd');
     for (const entry of fs.readdirSync(this.modelDir, { withFileTypes: true })) {
       if (!entry.isDirectory()) {
         continue;
       }
       const sub = path.join(this.modelDir, entry.name);
-      const candidate = path.join(sub, binary);
-      if (fs.existsSync(candidate) && !fs.existsSync(this.runtimePath)) {
-        fs.renameSync(candidate, this.runtimePath);
+      for (const file of fs.readdirSync(sub)) {
+        if (!needed(file)) {
+          continue;
+        }
+        const dst = path.join(this.modelDir, file);
+        if (!fs.existsSync(dst)) {
+          fs.renameSync(path.join(sub, file), dst);
+        }
       }
       fs.rmSync(sub, { recursive: true, force: true });
     }
@@ -346,7 +370,7 @@ export class LocalModel {
 
   private runAndWait(command: string, args: string[], timeoutMs: number): Promise<void> {
     return new Promise<void>((resolve, reject) => {
-      const child = spawn(command, args, { timeout: timeoutMs });
+      const child = spawn(command, args, { timeout: timeoutMs, windowsHide: true });
       let stderr = '';
       child.stderr?.on('data', (d: Buffer) => {
         stderr += d.toString();
@@ -367,7 +391,7 @@ export class LocalModel {
       // stdin ignored (closed): llama-cli stays in interactive mode
       // after answering unless its stdin hits EOF, so without this
       // the process never exits and the call only ends by timeout.
-      const child = spawn(command, args, { timeout: timeoutMs, stdio: ['ignore', 'pipe', 'pipe'] });
+      const child = spawn(command, args, { timeout: timeoutMs, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
       let stdout = '';
       let stderr = '';
       child.stdout?.on('data', (d: Buffer) => {

@@ -124,7 +124,7 @@ test('normalizeActionArgs handles shorthand, objects and rejects junk', () => {
 
 test('findMacroCollision refuses phrases that already mean something', () => {
   assert.equal(findMacroCollision('ship it'), undefined);
-  assert.equal(findMacroCollision('show my notes'), undefined);
+  assert.equal(findMacroCollision('show my doodles'), undefined);
   // "open my notes" already means openFile — it cannot be taught.
   assert.ok(findMacroCollision('open my notes'));
   const save = findMacroCollision('save');
@@ -322,4 +322,65 @@ test('TeachSession refuses a duplicate phrase and an empty done', async () => {
   await session.handle('done');
   assert.equal(saved.length, 2);
   assert.equal(saved[1].phrase, 'wrap up');
+});
+
+test('validateMacro refuses Object.prototype keys as commands', () => {
+  for (const command of ['constructor', 'toString', 'hasOwnProperty', '__proto__', 'valueOf']) {
+    assert.equal(validateMacroAction({ command }).ok, false, command);
+    assert.equal(
+      validateMacro({ phrase: 'ship it', actions: [{ command }] }).ok,
+      false,
+      command,
+    );
+    assert.equal(normalizeActionArgs(command, undefined), undefined, command);
+  }
+});
+
+test('validateMacro refuses an over-long phrase', () => {
+  assert.equal(
+    validateMacro({
+      phrase: 'x'.repeat(121),
+      actions: [{ command: 'blindCoders.gitPush' }],
+    }).ok,
+    false,
+  );
+});
+
+test('TeachSession caps steps before asking for an argument', async () => {
+  const spoken: string[] = [];
+  const session = new TeachSession({
+    speak: async (t) => { spoken.push(t); },
+    getMacros: () => [],
+    saveMacro: async () => undefined,
+  });
+  await session.start();
+  await session.handle('ship it');
+  for (let i = 0; i < MAX_MACRO_STEPS; i++) {
+    await session.handle('push');
+  }
+  await session.handle('commit');
+  assert.match(spoken[spoken.length - 1], /already 10 steps/);
+  // The pending-argument prompt never opened, so "done" still saves.
+  await session.handle('done');
+  assert.equal(session.active, false);
+});
+
+test('TeachSession rejects an over-long pending argument without losing steps', async () => {
+  const spoken: string[] = [];
+  let saved: Macro | undefined;
+  const session = new TeachSession({
+    speak: async (t) => { spoken.push(t); },
+    getMacros: () => [],
+    saveMacro: async (m) => { saved = m; },
+  });
+  await session.start();
+  await session.handle('ship it');
+  await session.handle('commit');
+  await session.handle('x'.repeat(501));
+  assert.match(spoken[spoken.length - 1], /too long/);
+  await session.handle('tidy up');
+  await session.handle('done');
+  assert.deepEqual(saved?.actions, [
+    { command: 'blindCoders.gitCommit', args: { message: 'tidy up' } },
+  ]);
 });

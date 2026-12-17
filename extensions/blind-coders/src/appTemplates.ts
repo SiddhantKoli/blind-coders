@@ -945,7 +945,12 @@ const SPOKEN_TEMPLATE_NAMES: Record<string, AppTemplateId> = {
 
 /** Resolve a spoken template name (verb already stripped) to a template. */
 export function resolveSpokenTemplateName(name: string): AppTemplateId | undefined {
-  return SPOKEN_TEMPLATE_NAMES[name.trim().toLowerCase()];
+  // Own-key only: "build me a constructor" must not resolve through
+  // Object.prototype to the Object constructor as a template id.
+  const key = name.trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(SPOKEN_TEMPLATE_NAMES, key)
+    ? SPOKEN_TEMPLATE_NAMES[key]
+    : undefined;
 }
 
 /**
@@ -974,6 +979,9 @@ export function describeTemplate(template: AppTemplate): string {
   * constructor, which throws on a syntax error without running it).
   */
 export function validateScaffoldFile(path: string, content: string): string | undefined {
+  if (content.length > 200_000) {
+    return `${path} is far too large for a starter page.`;
+  }
   if (!content.trim()) {
     return `${path} is empty.`;
   }

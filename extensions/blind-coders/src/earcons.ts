@@ -64,18 +64,31 @@ export function earconDurationMs(kind: EarconKind): number {
   * Each note is a sine at 50% amplitude with a 5 ms attack and 10 ms
   * release ramp, so tones start and stop cleanly instead of clicking.
   */
+const earconCache = new Map<EarconKind, Uint8Array>();
+
 export function earconPcm(kind: EarconKind): Uint8Array {
+  // Cues are a fixed set of patterns, synthesized with a sine per
+  // sample; the command-accepted blip plays on every understood
+  // command. Synthesize each kind once and hand out copies, so a
+  // caller mutating its buffer cannot corrupt the cached cue.
+  const cached = earconCache.get(kind);
+  if (cached) {
+    return cached.slice();
+  }
   const notes = EARCON_PATTERNS[kind];
-  const totalSamples = Math.round(
-    (earconDurationMs(kind) / 1000) * EARCON_SAMPLE_RATE,
+  // Size from the per-note sample counts actually written, so a
+  // fractional duration can never overflow the buffer by rounding.
+  const noteSamplesList = notes.map((note) =>
+    Math.max(0, Math.round((note.durationMs / 1000) * EARCON_SAMPLE_RATE)),
   );
+  const totalSamples = noteSamplesList.reduce((sum, n) => sum + n, 0);
   const pcm = new Uint8Array(totalSamples * 2);
   const view = new DataView(pcm.buffer);
   const attackSamples = Math.round(0.005 * EARCON_SAMPLE_RATE);
   const releaseSamples = Math.round(0.01 * EARCON_SAMPLE_RATE);
   let offset = 0;
-  for (const note of notes) {
-    const noteSamples = Math.round((note.durationMs / 1000) * EARCON_SAMPLE_RATE);
+  notes.forEach((note, noteIndex) => {
+    const noteSamples = noteSamplesList[noteIndex];
     for (let i = 0; i < noteSamples; i++) {
       const t = i / EARCON_SAMPLE_RATE;
       let envelope = 1;
@@ -91,6 +104,7 @@ export function earconPcm(kind: EarconKind): Uint8Array {
       view.setInt16(offset * 2, Math.round(value * 32767), true);
       offset++;
     }
-  }
-  return pcm;
+  });
+  earconCache.set(kind, pcm);
+  return pcm.slice();
 }

@@ -11,7 +11,8 @@
   *   waits for "yes, replace it" or "no, keep it" (see
   *   confirmAppBuild / cancelAppBuild, mirroring the replace confirm
   *   in edit.ts).
-  * - When a Muse API key is saved, Muse is asked to build the same
+  * - When an AI key is saved (Gemini or Muse), the provider is asked
+  *   to build the same
   *   file set first; its answer is validated by parseMuseScaffold and
   *   anything unusable falls back to the deterministic template, so a
   *   bad model answer can never write broken files. With no key, the
@@ -30,14 +31,16 @@ import {
   parseMuseScaffold,
 } from './appTemplates';
 import type { AppTemplate, AppTemplateId, ScaffoldFile } from './appTemplates';
-import { requestMuseAppBuild } from './museExplain';
-import { MUSE_API_KEY_SECRET } from './understand';
+import { aiProviderLabel, requestMuseAppBuild } from './museExplain';
+import { resolveAiSettings } from './aiProvider';
 
 /** A scaffold held back because its files already exist. */
 interface PendingAppBuild {
   template: AppTemplate;
   files: ScaffoldFile[];
   existing: string[];
+  /** Folder the overwrite was confirmed for — never another root. */
+  rootPath: string;
 }
 
 let pendingAppBuild: PendingAppBuild | undefined;
@@ -95,52 +98,88 @@ async function writeAndDescribe(
   speak: SpeakFn,
   intro: string,
 ): Promise<void> {
-  await writeScaffold(root, files);
+  try {
+    await writeScaffold(root, files);
+  } catch {
+    await speak(
+      'I could not write all the files — the folder may be read-only. Some files may already have been written; check the folder before trying again.',
+    );
+    return;
+  }
   lastBuiltTemplate = { ...template, files };
-  await openMainFile(root, template);
+  try {
+    await openMainFile(root, template);
+  } catch {
+    // The files are written; failing to open one is not a failed build.
+  }
   await speak(`${intro}${describeTemplate({ ...template, files })}`);
 }
 
+/** Which of the template's target files already exist under root. */
+async function existingTargets(
+  root: vscode.Uri,
+  files: ScaffoldFile[],
+): Promise<string[]> {
+  const existing: string[] = [];
+  for (const file of files) {
+    if (await fileExists(vscode.Uri.joinPath(root, file.path))) {
+      existing.push(file.path);
+    }
+  }
+  return existing;
+}
+
+/** Hold the build and ask before overwriting (shared by both checks). */
+async function holdForOverwrite(
+  template: AppTemplate,
+  files: ScaffoldFile[],
+  root: vscode.Uri,
+  existing: string[],
+  speak: SpeakFn,
+): Promise<void> {
+  pendingAppBuild = { template, files, existing, rootPath: root.fsPath };
+  const noun = existing.length === 1 ? 'already exists' : 'already exist';
+  const pronoun = existing.length === 1 ? 'it' : 'them';
+  await speak(
+    `${joinList(existing)} ${noun} in this folder. ` +
+      `Say yes, replace it to overwrite ${pronoun}, or no, keep it to leave ${pronoun} alone.`,
+  );
+}
+
 /**
-  * Ask Muse to build this template when a key is saved. Returns the
-  * validated Muse files, or the deterministic template files (with
-  * `enhanced: false`) when there is no key, Muse fails, or its answer
-  * does not validate — the caller always has something to write.
+  * Ask the AI provider to build this template when a key is saved.
+  * Returns the validated AI files, or the deterministic template files
+  * (with `enhanced: false`) when there is no key, the provider fails,
+  * or its answer does not validate — the caller always has something
+  * to write. `helpFrom` names the provider for the spoken intro.
   */
-async function maybeEnhanceWithMuse(
+async function maybeEnhanceWithAi(
   template: AppTemplate,
   speak: SpeakFn,
   secrets: vscode.SecretStorage | undefined,
-): Promise<{ files: ScaffoldFile[]; enhanced: boolean }> {
-  let apiKey: string | undefined;
-  try {
-    apiKey = (await secrets?.get(MUSE_API_KEY_SECRET))?.trim();
-  } catch {
-    await speak('Could not read the Muse API key from secure storage. Using the built-in template.');
-    return { files: template.files, enhanced: false };
-  }
-  if (!apiKey) {
-    return { files: template.files, enhanced: false };
-  }
-  const config = vscode.workspace.getConfiguration('blindCoders');
-  const answer = await requestMuseAppBuild(
-    {
-      apiKey,
-      model: config.get<string>('museModel'),
-      baseUrl: config.get<string>('museBaseUrl'),
-    },
-    template,
+): Promise<{ files: ScaffoldFile[]; enhanced: boolean; helpFrom?: string }> {
+  const resolution = await resolveAiSettings(
+    secrets,
+    vscode.workspace.getConfiguration('blindCoders'),
   );
+  if ('problem' in resolution) {
+    if (resolution.problem === 'unreadable') {
+      await speak('Could not read the AI API key from secure storage. Using the built-in template.');
+    }
+    return { files: template.files, enhanced: false };
+  }
+  const label = aiProviderLabel(resolution.settings);
+  const answer = await requestMuseAppBuild(resolution.settings, template);
   if (!answer) {
-    await speak('Muse could not build this right now, so I used the built-in template.');
+    await speak(`${label} could not build this right now, so I used the built-in template.`);
     return { files: template.files, enhanced: false };
   }
   const parsed = parseMuseScaffold(answer, template);
   if (!parsed) {
-    await speak('Muse sent back something I could not use, so I used the built-in template.');
+    await speak(`${label} sent back something I could not use, so I used the built-in template.`);
     return { files: template.files, enhanced: false };
   }
-  return { files: parsed, enhanced: true };
+  return { files: parsed, enhanced: true, helpFrom: label };
 }
 
 /**
@@ -154,34 +193,34 @@ export async function buildApp(
   secrets?: vscode.SecretStorage,
 ): Promise<void> {
   const template = APP_TEMPLATES[templateId];
+  if (!template) {
+    await speak('I do not know that template. Say build me a login page, a signup page, a form, a navbar, or a dashboard.');
+    return;
+  }
   const root = workspaceRoot();
   if (!root) {
     await speak('Open a folder first, so I have somewhere to put the files.');
     return;
   }
-  const existing: string[] = [];
-  for (const file of template.files) {
-    if (await fileExists(vscode.Uri.joinPath(root, file.path))) {
-      existing.push(file.path);
-    }
-  }
+  const existing = await existingTargets(root, template.files);
   if (existing.length > 0) {
-    pendingAppBuild = { template, files: template.files, existing };
-    const noun = existing.length === 1 ? 'already exists' : 'already exist';
-    const pronoun = existing.length === 1 ? 'it' : 'them';
-    await speak(
-      `${joinList(existing)} ${noun} in this folder. ` +
-        `Say yes, replace it to overwrite ${pronoun}, or no, keep it to leave ${pronoun} alone.`,
-    );
+    await holdForOverwrite(template, template.files, root, existing, speak);
     return;
   }
-  const { files, enhanced } = await maybeEnhanceWithMuse(template, speak, secrets);
+  const { files, enhanced, helpFrom } = await maybeEnhanceWithAi(template, speak, secrets);
+  // Overwrite protection, second check: the AI call above can take
+  // seconds — a file created meanwhile must not be clobbered silently.
+  const appeared = await existingTargets(root, files);
+  if (appeared.length > 0) {
+    await holdForOverwrite(template, files, root, appeared, speak);
+    return;
+  }
   await writeAndDescribe(
     template,
     files,
     root,
     speak,
-    enhanced ? 'Built with a little help from Muse. ' : '',
+    enhanced ? `Built with a little help from ${helpFrom}. ` : '',
   );
 }
 
@@ -192,12 +231,28 @@ export async function confirmAppBuild(speak: SpeakFn): Promise<void> {
     await speak('Nothing is waiting to be replaced.');
     return;
   }
-  pendingAppBuild = undefined;
   const root = workspaceRoot();
-  if (!root) {
-    await speak('Open a folder first, so I have somewhere to put the files.');
+  if (!root || root.fsPath !== pending.rootPath) {
+    pendingAppBuild = undefined;
+    await speak(
+      'The open folder changed since I asked, so I did not overwrite anything. Say the build command again in this folder.',
+    );
     return;
   }
+  // If more target files appeared since the prompt, the yes only
+  // covered the ones named — ask again about the full set.
+  const nowExisting = await existingTargets(root, pending.files);
+  if (nowExisting.some((f) => !pending.existing.includes(f))) {
+    await holdForOverwrite(
+      pending.template,
+      pending.files,
+      root,
+      nowExisting,
+      speak,
+    );
+    return;
+  }
+  pendingAppBuild = undefined;
   await writeAndDescribe(
     pending.template,
     pending.files,

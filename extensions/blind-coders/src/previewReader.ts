@@ -66,9 +66,20 @@ export async function fetchPageHtml(
   url: string,
   options: FetchPageOptions = {},
 ): Promise<string> {
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
-  const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
+  // A timeout of 0 disables Node's socket timeout entirely, so
+  // non-positive options fall back to the defaults.
+  const timeoutMs =
+    options.timeoutMs && options.timeoutMs > 0
+      ? options.timeoutMs
+      : DEFAULT_TIMEOUT_MS;
+  const maxBytes =
+    options.maxBytes && options.maxBytes > 0
+      ? options.maxBytes
+      : DEFAULT_MAX_BYTES;
+  const maxRedirects =
+    options.maxRedirects !== undefined && options.maxRedirects >= 0
+      ? Math.floor(options.maxRedirects)
+      : DEFAULT_MAX_REDIRECTS;
 
   let current: URL;
   try {
@@ -76,7 +87,7 @@ export async function fetchPageHtml(
   } catch {
     throw new PreviewFetchError(
       'invalidUrl',
-      `That doesn't look like a web address: ${url}`,
+      'That doesn\'t look like a web address.',
     );
   }
   if (current.protocol !== 'http:' && current.protocol !== 'https:') {
@@ -111,8 +122,16 @@ export async function fetchPageHtml(
   }
   throw new PreviewFetchError(
     'tooManyRedirects',
-    `The page at ${url} redirected too many times.`,
+    'The page redirected too many times.',
   );
+}
+
+/** URL with any embedded password stripped, safe to speak or log. */
+function safeUrl(url: URL): string {
+  const copy = new URL(url.toString());
+  copy.username = '';
+  copy.password = '';
+  return copy.toString();
 }
 
 interface FetchOnceResult {
@@ -135,6 +154,18 @@ function fetchOnce(
         if (status >= 300 && status < 400 && res.headers.location) {
           res.resume();
           resolve({ body: '', redirect: res.headers.location });
+          return;
+        }
+        if (status >= 300 && status < 400) {
+          // Redirect status with no Location: nowhere to go.
+          res.resume();
+          reject(
+            new PreviewFetchError(
+              'httpError',
+              `The page returned HTTP ${status} with no redirect address.`,
+              status,
+            ),
+          );
           return;
         }
         if (status >= 400) {
@@ -185,7 +216,15 @@ function fetchOnce(
         });
         res.on('end', () => {
           if (!tooLarge) {
-            resolve({ body: Buffer.concat(chunks).toString('utf8') });
+            const charset =
+              /charset=([^;\s]+)/i.exec(contentType)?.[1] ?? 'utf-8';
+            let body: string;
+            try {
+              body = new TextDecoder(charset).decode(Buffer.concat(chunks));
+            } catch {
+              body = Buffer.concat(chunks).toString('utf8');
+            }
+            resolve({ body });
           }
         });
         res.on('error', (err) => {
@@ -203,7 +242,7 @@ function fetchOnce(
       reject(
         new PreviewFetchError(
           'timeout',
-          `The page at ${url.toString()} took too long to load.`,
+          `The page at ${safeUrl(url)} took too long to load.`,
         ),
       );
     });
@@ -212,7 +251,7 @@ function fetchOnce(
         reject(
           new PreviewFetchError(
             'unreachable',
-            `I couldn't reach ${url.toString()}. Check the address and that the server is running.`,
+            `I couldn't reach ${safeUrl(url)}. Check the address and that the server is running.`,
           ),
         );
         return;
@@ -220,7 +259,7 @@ function fetchOnce(
       reject(
         new PreviewFetchError(
           'unreachable',
-          `I couldn't reach ${url.toString()}: ${err.message}`,
+          `I couldn't reach ${safeUrl(url)}: ${err.message}`,
         ),
       );
     });
@@ -285,20 +324,35 @@ const LANDMARK_ELEMENTS: Record<string, string> = {
 };
 
 function decodeEntities(text: string): string {
-  return text
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) =>
-      String.fromCodePoint(parseInt(hex, 16)),
-    )
-    .replace(/&#(\d+);/g, (_, dec: string) =>
-      String.fromCodePoint(parseInt(dec, 10)),
-    )
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&#39;/g, "'");
+  const named: Record<string, string> = {
+    nbsp: ' ',
+    amp: '&',
+    lt: '<',
+    gt: '>',
+    quot: '"',
+    apos: "'",
+  };
+  // Single pass: `&amp;lt;` decodes to the text `&lt;`, not `<`.
+  // Out-of-range numeric entities are left as-is instead of throwing.
+  return text.replace(
+    /&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);/g,
+    (whole, body: string) => {
+      if (body.startsWith('#')) {
+        const code =
+          body[1] === 'x' || body[1] === 'X'
+            ? parseInt(body.slice(2), 16)
+            : parseInt(body.slice(1), 10);
+        return code > 0 && code <= 0x10ffff
+          ? String.fromCodePoint(code)
+          : whole;
+      }
+      // Own-key only: &constructor; is not an entity.
+      const key = body.toLowerCase();
+      return Object.prototype.hasOwnProperty.call(named, key)
+        ? named[key]
+        : whole;
+    },
+  );
 }
 
 function cleanText(raw: string): string {
@@ -307,8 +361,13 @@ function cleanText(raw: string): string {
 
 /** Read one attribute value out of a tag's attribute string. */
 function getAttr(attrs: string, name: string): string | undefined {
+  // The (?:^|\s) boundary stops `data-href` matching a lookup for
+  // `href` (and `data-aria-label` matching `aria-label`).
   const match = attrs.match(
-    new RegExp(`${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>\\\`]+))`, 'i'),
+    new RegExp(
+      `(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>\\\`]+))`,
+      'i',
+    ),
   );
   if (!match) {
     return undefined;
@@ -381,7 +440,7 @@ export function parsePageAccessibility(html: string, url: string): PageSummary {
     for (let i = contexts.length - 1; i >= 0; i--) {
       if (contexts[i].kind === kind) {
         const ctx = contexts.splice(i, 1)[0];
-        const text = cleanText(ctx.ariaLabel ?? ctx.text);
+        const text = (ctx.ariaLabel ?? ctx.text).replace(/\s+/g, ' ').trim();
         if (kind === 'heading' && text) {
           summary.headings.push({ level: ctx.level ?? 1, text });
         } else if (kind === 'button' && text) {
@@ -408,10 +467,11 @@ export function parsePageAccessibility(html: string, url: string): PageSummary {
 
     if (SKIP_CONTENT.has(tag)) {
       // Script/style were stripped above; a stray open tag still skips
-      // until its close so no code leaks into spoken text.
-      if (!isClose) {
+      // until its close so no code leaks into spoken text. A
+      // self-closing `<script/>` has no content to skip.
+      if (!isClose && !attrs.trimEnd().endsWith('/')) {
         skipDepth += 1;
-      } else if (skipDepth > 0) {
+      } else if (isClose && skipDepth > 0) {
         skipDepth -= 1;
       }
       continue;
@@ -435,14 +495,21 @@ export function parsePageAccessibility(html: string, url: string): PageSummary {
 
     // Landmarks: native elements first, then explicit roles.
     const role = getAttr(attrs, 'role');
-    if (role && LANDMARK_ROLES[role.toLowerCase()]) {
-      const name = LANDMARK_ROLES[role.toLowerCase()];
+    // Own-key only: role="constructor" / a <constructor> tag must not
+    // resolve through Object.prototype to a spoken "function Object()…".
+    const roleName = role
+      ? Object.prototype.hasOwnProperty.call(LANDMARK_ROLES, role.toLowerCase())
+        ? LANDMARK_ROLES[role.toLowerCase()]
+        : undefined
+      : undefined;
+    if (roleName) {
+      const name = roleName;
       addLandmark(
         name === 'region'
           ? labelledRegion(attrs) ?? 'region'
           : name,
       );
-    } else if (LANDMARK_ELEMENTS[tag]) {
+    } else if (Object.prototype.hasOwnProperty.call(LANDMARK_ELEMENTS, tag)) {
       addLandmark(LANDMARK_ELEMENTS[tag]);
     }
 
@@ -490,8 +557,8 @@ export function parsePageAccessibility(html: string, url: string): PageSummary {
   feedText(stripped.slice(pos));
   // Unclosed tags at end of document still count.
   while (contexts.length > 0) {
-    const ctx = contexts.pop()!;
-    const text = cleanText(ctx.ariaLabel ?? ctx.text);
+    const ctx = contexts.shift()!;
+    const text = (ctx.ariaLabel ?? ctx.text).replace(/\s+/g, ' ').trim();
     if (ctx.kind === 'heading' && text) {
       summary.headings.push({ level: ctx.level ?? 1, text });
     } else if (ctx.kind === 'button' && text) {

@@ -51,6 +51,7 @@ import * as http from 'http';
 import * as path from 'path';
 import { createWriteStream } from 'fs';
 import { pipeline } from 'stream/promises';
+import { clampSpeechRate, sapiRate } from './settingsVoicePure';
 
 /** Whisper input is 16 kHz in the model, but whisper-cli resamples wavs. */
 export const OFFLINE_SAMPLE_RATE = 24000;
@@ -64,8 +65,6 @@ export const WHISPER_MODEL_URL =
 export const WHISPER_BASE_MODEL_FILE = 'ggml-base.bin';
 export const WHISPER_BASE_MODEL_URL =
   'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin';
-/** Approximate one-time download: ~10 MB binary + ~74 MB model. */
-export const WHISPER_DOWNLOAD_MB = 85;
 /** Same, including the optional base model (~142 MB): binary + tiny + base. */
 export const WHISPER_FULL_DOWNLOAD_MB = 227;
 /** Streaming windows: transcribe in 4 s windows with 1 s of overlap. */
@@ -146,20 +145,29 @@ export function decodeWav(bytes: Buffer): { samples: Int16Array; sampleRate: num
   while (offset + 8 <= bytes.length) {
     const id = bytes.toString('ascii', offset, offset + 4);
     const size = bytes.readUInt32LE(offset + 4);
-    if (id === 'fmt ') {
-      const audioFormat = bytes.readUInt16LE(offset + 8);
+    if (id === 'fmt ' && size >= 16 && offset + 8 + 16 <= bytes.length) {
+      let audioFormat = bytes.readUInt16LE(offset + 8);
+      // WAVE_FORMAT_EXTENSIBLE (SAPI sometimes writes it): the real
+      // format is the first two bytes of the SubFormat GUID at +24.
+      if (audioFormat === 0xfffe && size >= 40 && offset + 8 + 26 <= bytes.length) {
+        audioFormat = bytes.readUInt16LE(offset + 8 + 24);
+      }
       if (audioFormat !== 1) {
         throw new Error(`unsupported WAV format ${audioFormat} (only PCM)`);
       }
       channels = bytes.readUInt16LE(offset + 10);
       sampleRate = bytes.readUInt32LE(offset + 12);
       bitsPerSample = bytes.readUInt16LE(offset + 22);
-    } else if (id === 'data') {
+    } else if (id === 'data' && dataStart < 0) {
       dataStart = offset + 8;
       dataLength = Math.min(size, bytes.length - dataStart);
-      break;
+      if (sampleRate) {
+        break;
+      }
+      // data before fmt: keep scanning for fmt past the data chunk.
     }
-    offset += 8 + size;
+    // RIFF chunks are word-aligned: an odd-sized chunk has a pad byte.
+    offset += 8 + size + (size % 2);
   }
   if (dataStart < 0 || !sampleRate || !channels || !bitsPerSample) {
     throw new Error('WAV file is missing fmt/data chunks');
@@ -190,6 +198,9 @@ export function decodeWav(bytes: Buffer): { samples: Int16Array; sampleRate: num
   * this is O(n) with a tiny constant, not a DSP library.
   */
 export function resampleTo48k(samples: Int16Array, sampleRate: number): Int16Array {
+  if (!Number.isFinite(sampleRate) || sampleRate <= 0) {
+    throw new Error(`invalid WAV sample rate ${sampleRate}`);
+  }
   if (sampleRate === OUTPUT_SAMPLE_RATE) {
     return samples;
   }
@@ -210,6 +221,9 @@ export function resampleTo48k(samples: Int16Array, sampleRate: number): Int16Arr
 
 /** Split 48 kHz mono samples into byte chunks for the webview player. */
 export function pcmToChunks(samples: Int16Array, chunkSamples = 12000): Uint8Array[] {
+  if (!Number.isInteger(chunkSamples) || chunkSamples <= 0) {
+    throw new Error('chunkSamples must be a positive integer');
+  }
   const chunks: Uint8Array[] = [];
   for (let i = 0; i < samples.length; i += chunkSamples) {
     const slice = samples.subarray(i, i + chunkSamples);
@@ -229,14 +243,15 @@ export function parseWhisperOutput(stdout: string): string {
   for (const line of stdout.split('\n')) {
     const m = line.match(/^\[.*?-->\s*.*?\]\s*(.*)$/);
     const text = (m ? m[1] : line).trim();
-    if (!text || text === '[BLANK_AUDIO]') {
+    if (!text || /^\[[A-Z_ ]+\]$/.test(text)) {
+      // [BLANK_AUDIO], [MUSIC], [ Silence ]-style tags are not commands.
       continue;
     }
     parts.push(text);
   }
   return parts
     .join(' ')
-    .replace(/(\d)-(\d)/g, '$1$2')
+    .replace(/(\d)-(?=\d)/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -255,8 +270,10 @@ export function splitPcmWindows(
   overlapSeconds = STREAM_OVERLAP_SECONDS,
 ): { startByte: number; endByte: number }[] {
   const bytesPerSecond = sampleRate * 2;
-  const windowBytes = Math.round(windowSeconds * bytesPerSecond);
-  const stepBytes = Math.round((windowSeconds - overlapSeconds) * bytesPerSecond);
+  // Window edges must land on 16-bit sample boundaries (even bytes).
+  const even = (n: number): number => Math.round(n / 2) * 2;
+  const windowBytes = even(windowSeconds * bytesPerSecond);
+  const stepBytes = even((windowSeconds - overlapSeconds) * bytesPerSecond);
   if (pcm.length === 0 || windowBytes <= 0 || stepBytes <= 0) {
     return [];
   }
@@ -336,8 +353,19 @@ export function mergePartialTranscripts(partials: string[]): string {
   * ships `en` and `hi` (and more); anything unknown falls back to English
   * rather than failing. "auto" (server-detect) has no local meaning.
   */
+/**
+ * Normalize a configured language to its base ISO subtag for the
+ * offline tools: "hi-IN" -> "hi", "EN_us" -> "en". Anything that is
+ * not a plausible language code becomes "auto" (whisper detects),
+ * so a hand-edited setting cannot pass junk to whisper's -l flag.
+ */
+export function normalizeOfflineLanguage(language: string): string {
+  const base = (language || 'auto').trim().toLowerCase().split(/[-_]/)[0];
+  return /^[a-z]{2,3}$/.test(base) ? base : 'auto';
+}
+
 export function resolveTtsVoice(sourceLanguage: string): string {
-  const lang = (sourceLanguage || 'auto').trim().toLowerCase();
+  const lang = normalizeOfflineLanguage(sourceLanguage);
   if (lang === 'auto' || lang === '') {
     return 'en';
   }
@@ -367,18 +395,38 @@ export function buildTtsCommand(
   voice: string,
   text: string,
   wavPath: string,
+  speechRate?: number,
 ): { command: string; args: string[]; writesWav: boolean } | undefined {
+  // Words per minute (blindCoders.speechRate, clamped 80-400):
+  // espeak-ng -s and say -r take wpm directly; SAPI takes a relative
+  // -10..10 rate mapped from the same wpm (see settingsVoicePure).
+  const wpm = clampSpeechRate(speechRate);
+  // Only a plain language tag may reach espeak's -v / SAPI culture:
+  // anything else (a path, an option) falls back to English.
+  const safeVoice = /^[a-z]{2,3}$/.test(voice.trim().toLowerCase())
+    ? voice.trim().toLowerCase()
+    : 'en';
   if (platform === 'linux') {
     return {
       command: 'espeak-ng',
-      args: ['-v', voice, '-s', '150', '-w', wavPath, text],
+      // "--" stops option parsing: readback text starting with "-f"
+      // must be spoken, never treated as espeak's speak-a-file flag
+      // (verified: "-f/etc/passwd" otherwise reads that file aloud).
+      args: ['-v', safeVoice, '-s', String(wpm), '-w', wavPath, '--', text],
       writesWav: true,
     };
   }
   if (platform === 'win32') {
+    const culture = safeVoice === 'hi' ? 'hi-IN' : safeVoice;
     const script =
       `Add-Type -AssemblyName System.Speech; ` +
       `$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; ` +
+      // Best-effort voice for the language (Hindi readback needs a
+      // Hindi SAPI voice when one is installed); never fail speech.
+      `try { $s.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::NotSet, ` +
+      `[System.Speech.Synthesis.VoiceAge]::NotSet, 0, ` +
+      `[System.Globalization.CultureInfo]::new('${culture}')) } catch {}; ` +
+      `$s.Rate = ${sapiRate(wpm)}; ` +
       `$s.SetOutputToWaveFile('${wavPath.replace(/'/g, "''")}'); ` +
       `$s.Speak('${escapePowerShellString(text)}'); $s.Dispose()`;
     return {
@@ -388,41 +436,116 @@ export function buildTtsCommand(
     };
   }
   if (platform === 'darwin') {
-    return { command: 'say', args: [text], writesWav: false };
+    // A leading space keeps dash-leading text out of say's options.
+    return {
+      command: 'say',
+      args: ['-r', String(wpm), text.startsWith('-') ? ` ${text}` : text],
+      writesWav: false,
+    };
   }
   return undefined;
 }
 
-/** Probe for the platform TTS binary (fast, cached by the caller). */
-export function probeTts(platform: NodeJS.Platform): TtsAvailability {
+/** The probe command for a platform, or undefined when unsupported. */
+function ttsProbeCommand(
+  platform: NodeJS.Platform,
+): { command: string; args: string[]; timeoutMs: number } | undefined {
   const spec = buildTtsCommand(platform, 'en', 'test', 'test.wav');
   if (!spec) {
-    return { available: false, detail: `no offline TTS on ${platform}` };
+    return undefined;
   }
   if (platform === 'win32') {
     // SAPI ships with Windows; the probe just checks PowerShell can load it.
-    const probe = spawnSync(
-      'powershell',
-      ['-NoProfile', '-NonInteractive', '-Command', 'Add-Type -AssemblyName System.Speech'],
-      { timeout: 10000 },
-    );
-    return probe.error || probe.status !== 0
-      ? { available: false, detail: 'PowerShell could not load System.Speech (SAPI)' }
-      : { available: true, detail: 'Windows SAPI via PowerShell' };
+    return {
+      command: 'powershell',
+      args: ['-NoProfile', '-NonInteractive', '-Command', 'Add-Type -AssemblyName System.Speech'],
+      timeoutMs: 10000,
+    };
   }
   // darwin: `say -v '?'` lists voices and exits 0; --version is not a say flag.
-  const probe = spawnSync(spec.command, platform === 'darwin' ? ['-v', '?'] : ['--version'], { timeout: 5000 });
+  return {
+    command: spec.command,
+    args: platform === 'darwin' ? ['-v', '?'] : ['--version'],
+    timeoutMs: 5000,
+  };
+}
+
+function ttsProbeResult(
+  platform: NodeJS.Platform,
+  ok: boolean,
+): TtsAvailability {
+  if (platform === 'win32') {
+    return ok
+      ? { available: true, detail: 'Windows SAPI via PowerShell' }
+      : { available: false, detail: 'PowerShell could not load System.Speech (SAPI)' };
+  }
   if (platform === 'linux') {
-    return probe.error || probe.status !== 0
-      ? {
+    return ok
+      ? { available: true, detail: 'espeak-ng' }
+      : {
           available: false,
           detail: 'espeak-ng is not installed (sudo apt install espeak-ng)',
-        }
-      : { available: true, detail: 'espeak-ng' };
+        };
   }
-  return probe.error || probe.status !== 0
-    ? { available: false, detail: '`say` is not available' }
-    : { available: true, detail: 'macOS say' };
+  return ok
+    ? { available: true, detail: 'macOS say' }
+    : { available: false, detail: '`say` is not available' };
+}
+
+/** Probe for the platform TTS binary (fast, cached by the caller). */
+export function probeTts(platform: NodeJS.Platform): TtsAvailability {
+  const probe = ttsProbeCommand(platform);
+  if (!probe) {
+    return { available: false, detail: `no offline TTS on ${platform}` };
+  }
+  const result = spawnSync(probe.command, probe.args, {
+    timeout: probe.timeoutMs,
+    windowsHide: true,
+  });
+  return ttsProbeResult(platform, !result.error && result.status === 0);
+}
+
+/**
+ * The same probe without blocking the extension host. Activation
+ * used the synchronous version: on Windows that is a ~1 s PowerShell
+ * spawn (10 s timeout) during which no command could run.
+ */
+export function probeTtsAsync(
+  platform: NodeJS.Platform,
+): Promise<TtsAvailability> {
+  const probe = ttsProbeCommand(platform);
+  if (!probe) {
+    return Promise.resolve({
+      available: false,
+      detail: `no offline TTS on ${platform}`,
+    });
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (ok: boolean): void => {
+      if (!settled) {
+        settled = true;
+        resolve(ttsProbeResult(platform, ok));
+      }
+    };
+    try {
+      const child = spawn(probe.command, probe.args, { windowsHide: true });
+      const timer = setTimeout(() => {
+        child.kill();
+        done(false);
+      }, probe.timeoutMs);
+      child.on('error', () => {
+        clearTimeout(timer);
+        done(false);
+      });
+      child.on('close', (code) => {
+        clearTimeout(timer);
+        done(code === 0);
+      });
+    } catch {
+      done(false);
+    }
+  });
 }
 
 /**
@@ -449,43 +572,135 @@ export function whisperDownloadInfo(
   };
 }
 
-/** Download a URL to a file, following up to 5 redirects. */
+/**
+ * Download a URL to a file, following up to 5 redirects.
+ *
+ * Atomic: bytes land in "<dest>.part" and are renamed onto the
+ * destination only after the whole body arrives (and matches
+ * Content-Length when the server sent one). A failed or truncated
+ * download therefore never leaves a corrupt file at the destination
+ * that existsSync-based status checks would mistake for a finished
+ * model/binary forever. An https URL may not redirect down to http.
+ * A 60 s inactivity timeout stops a stalled connection hanging the
+ * setup flow forever (large models on slow links still progress).
+ */
 export async function downloadFile(
   url: string,
   destPath: string,
   onProgress?: (downloaded: number, total: number | undefined) => void,
   redirectsLeft = 5,
 ): Promise<void> {
-  const get = url.startsWith('https:') ? https.get : http.get;
-  await new Promise<void>((resolve, reject) => {
-    get(url, (res) => {
-      const location = res.headers.location;
-      if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && location && redirectsLeft > 0) {
-        res.resume();
-        downloadFile(new URL(location, url).toString(), destPath, onProgress, redirectsLeft - 1).then(resolve, reject);
-        return;
-      }
-      if (res.statusCode !== 200) {
-        res.resume();
-        reject(new Error(`download failed: ${url} -> HTTP ${res.statusCode}`));
-        return;
-      }
-      const total = res.headers['content-length']
-        ? parseInt(res.headers['content-length'], 10)
-        : undefined;
-      let downloaded = 0;
-      res.on('data', (chunk: Buffer) => {
-        downloaded += chunk.length;
-        onProgress?.(downloaded, total);
+  await downloadFileInner(url, destPath, onProgress, redirectsLeft);
+}
+
+async function downloadFileInner(
+  url: string,
+  destPath: string,
+  onProgress: ((downloaded: number, total: number | undefined) => void) | undefined,
+  redirectsLeft: number,
+): Promise<'downloaded' | 'redirected'> {
+  const parsed = new URL(url);
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error(`download failed: unsupported protocol ${parsed.protocol}`);
+  }
+  const get = parsed.protocol === 'https:' ? https.get : http.get;
+  const partPath = `${destPath}.part`;
+  try {
+    const outcome = await new Promise<'downloaded' | 'redirected'>((resolve, reject) => {
+      const req = get(url, (res) => {
+        const location = res.headers.location;
+        if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && location) {
+          res.resume();
+          if (redirectsLeft <= 0) {
+            reject(new Error(`download failed: too many redirects from ${url}`));
+            return;
+          }
+          const next = new URL(location, url);
+          if (parsed.protocol === 'https:' && next.protocol !== 'https:') {
+            reject(new Error('download failed: https redirect downgraded to http'));
+            return;
+          }
+          downloadFileInner(next.toString(), destPath, onProgress, redirectsLeft - 1).then(() => resolve('redirected'), reject);
+          return;
+        }
+        if (res.statusCode !== 200) {
+          res.resume();
+          reject(new Error(`download failed: ${url} -> HTTP ${res.statusCode}`));
+          return;
+        }
+        const total = res.headers['content-length']
+          ? parseInt(res.headers['content-length'], 10)
+          : undefined;
+        let downloaded = 0;
+        res.on('data', (chunk: Buffer) => {
+          downloaded += chunk.length;
+          onProgress?.(downloaded, total);
+        });
+        pipeline(res, createWriteStream(partPath))
+          .then(() => {
+            if (total !== undefined && downloaded !== total) {
+              reject(
+                new Error(
+                  `download failed: ${url} sent ${downloaded} of ${total} bytes`,
+                ),
+              );
+              return;
+            }
+            resolve('downloaded');
+          })
+          .catch(reject);
       });
-      pipeline(res, createWriteStream(destPath)).then(() => resolve()).catch(reject);
-    }).on('error', reject);
-  });
+      req.setTimeout(60000, () => {
+        req.destroy(new Error(`download failed: ${url} stalled for 60 seconds`));
+      });
+      req.on('error', reject);
+    });
+    if (outcome === 'downloaded') {
+      fs.renameSync(partPath, destPath);
+    }
+    return outcome;
+  } catch (err) {
+    try {
+      fs.unlinkSync(partPath);
+    } catch {
+      // No partial file (redirect path, or rename already happened).
+    }
+    throw err;
+  }
 }
 
 // ---------------------------------------------------------------------------
 // OfflineVoice — the fallback provider used by extension.ts.
 // ---------------------------------------------------------------------------
+
+/**
+ * Wait `ms` for scheduled PCM to finish sounding. Resolves true when
+ * the wait completed, false when `signal` aborted it (stop speaking /
+ * barge-in) — the caller then reports 'cancelled' immediately
+ * instead of holding the speech queue for the full utterance.
+ */
+function waitForPlayback(
+  ms: number,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  if (signal?.aborted) {
+    return Promise.resolve(false);
+  }
+  if (!(ms > 0)) {
+    return Promise.resolve(true);
+  }
+  return new Promise<boolean>((resolve) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve(true);
+    }, ms);
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
 export interface OfflineVoiceOptions {
   /** Extension global storage dir; whisper files live under <dir>/whisper. */
@@ -514,6 +729,19 @@ export class OfflineVoice {
 
   private log(message: string): void {
     this.opts.onLog?.(`[offline-voice] ${message}`);
+  }
+
+  /**
+   * Warm the TTS cache asynchronously (activation path). Resolves
+   * with the same value isTtsAvailable() then returns from cache.
+   */
+  async warmTtsAvailability(): Promise<TtsAvailability> {
+    if (!this.ttsCache) {
+      this.ttsCache = this.opts.ttsBinaryOverride
+        ? { available: true, detail: `test override: ${this.opts.ttsBinaryOverride}` }
+        : await probeTtsAsync(process.platform);
+    }
+    return this.ttsCache;
   }
 
   /** Cached TTS probe (spawning PowerShell on Windows is ~1 s). */
@@ -568,7 +796,7 @@ export class OfflineVoice {
     if (!status.binary) {
       return undefined;
     }
-    const lang = (language || 'auto').trim().toLowerCase();
+    const lang = normalizeOfflineLanguage(language);
     const preferBase = lang !== 'auto' && lang !== 'en';
     if (preferBase) {
       if (status.baseModel) {
@@ -590,15 +818,27 @@ export class OfflineVoice {
 
   /**
     * Speak `text` with the OS TTS. Returns 'ok' when audio was played (or,
-    * on macOS, spoken directly) and 'unavailable' on any failure — never
-    * throws, so callers can fall through to the visible message.
+    * on macOS, spoken directly), 'unavailable' on any failure, and
+    * 'cancelled' when `signal` aborted (stop speaking / barge-in, see
+    * speechQueue.ts) — the TTS process is killed and no audio is
+    * played. Never throws, so callers can fall through to the visible
+    * message on 'unavailable' while staying silent on 'cancelled'.
     */
-  async speak(text: string, voice: string): Promise<'ok' | 'unavailable'> {
+  async speak(
+    text: string,
+    voice: string,
+    signal?: AbortSignal,
+    speechRate?: number,
+  ): Promise<'ok' | 'unavailable' | 'cancelled'> {
+    if (signal?.aborted) {
+      return 'cancelled';
+    }
     const clean = text.replace(/\s+/g, ' ').trim();
     if (!clean) {
       return 'unavailable';
     }
-    const spec = buildTtsCommand(process.platform, voice, clean, this.tempWavPath());
+    const wavPath = this.tempWavPath();
+    const spec = buildTtsCommand(process.platform, voice, clean, wavPath, speechRate);
     if (!spec) {
       return 'unavailable';
     }
@@ -609,20 +849,41 @@ export class OfflineVoice {
     }
     const command = this.opts.ttsBinaryOverride ?? spec.command;
     try {
-      await this.runAndWait(command, spec.args, 30000);
+      await this.runAndWait(command, spec.args, 30000, signal);
     } catch (err) {
+      if (signal?.aborted) {
+        return 'cancelled';
+      }
       this.log(`offline TTS failed: ${err instanceof Error ? err.message : String(err)}`);
       return 'unavailable';
+    }
+    if (signal?.aborted) {
+      return 'cancelled';
     }
     if (!spec.writesWav) {
       return 'ok'; // macOS `say` already spoke it.
     }
     try {
-      const wav = fs.readFileSync(this.tempWavPath());
+      const wav = fs.readFileSync(wavPath);
       const { samples, sampleRate } = decodeWav(wav);
       const resampled = resampleTo48k(samples, sampleRate);
       for (const chunk of pcmToChunks(resampled)) {
+        if (signal?.aborted) {
+          return 'cancelled';
+        }
         this.opts.play(chunk);
+      }
+      // Synthesis is far faster than speech: the PCM above is only
+      // scheduled in the audio webview, not yet heard. Wait out its
+      // playback duration so the speech queue's idea of "speaking"
+      // matches the speakers — otherwise the next utterance (or an
+      // error trying to preempt this one) is scheduled behind audio
+      // the queue believes already finished. Aborting ends the wait
+      // at once; recalling the scheduled PCM is the caller's
+      // AudioPlayer.stop() (see speechQueue.ts onCancelCurrent).
+      const playbackMs = (resampled.length / 48000) * 1000;
+      if (!(await waitForPlayback(playbackMs, signal))) {
+        return 'cancelled';
       }
       return 'ok';
     } catch (err) {
@@ -630,7 +891,7 @@ export class OfflineVoice {
       return 'unavailable';
     } finally {
       try {
-        fs.unlinkSync(this.tempWavPath());
+        fs.unlinkSync(wavPath);
       } catch {
         // Temp file already gone — fine.
       }
@@ -724,7 +985,7 @@ export class OfflineVoice {
     if (!selected) {
       return undefined;
     }
-    const lang = (language || 'auto').trim().toLowerCase();
+    const lang = normalizeOfflineLanguage(language);
     const args = [
       '-m', selected.path,
       '-f', wavPath,
@@ -823,8 +1084,16 @@ export class OfflineVoice {
     return undefined;
   }
 
+  private tempCounter = 0;
+
   private tempWavPath(kind = 'tts'): string {
-    return path.join(this.whisperDir, `tmp-${kind}-${process.pid}.wav`);
+    // Unique per call: concurrent speak()/transcribe() (a terminal
+    // announcement over a command reply) must not share one file.
+    this.tempCounter += 1;
+    return path.join(
+      this.whisperDir,
+      `tmp-${kind}-${process.pid}-${this.tempCounter}.wav`,
+    );
   }
 
   private async extractArchive(archivePath: string, isZip: boolean): Promise<void> {
@@ -868,17 +1137,40 @@ export class OfflineVoice {
     }
   }
 
-  /** Spawn and wait for exit code 0 (rejects otherwise). */
-  private runAndWait(command: string, args: string[], timeoutMs: number): Promise<void> {
+  /**
+    * Spawn and wait for exit code 0 (rejects otherwise). When `signal`
+    * aborts the child is killed — this is how "stop speaking" silences
+    * macOS `say` mid-sentence instead of letting it finish.
+    */
+  private runAndWait(
+    command: string,
+    args: string[],
+    timeoutMs: number,
+    signal?: AbortSignal,
+  ): Promise<void> {
     return new Promise<void>((resolve, reject) => {
-      const child = spawn(command, args, { timeout: timeoutMs });
+      if (signal?.aborted) {
+        reject(signal.reason);
+        return;
+      }
+      const child = spawn(command, args, { timeout: timeoutMs, windowsHide: true });
       let stderr = '';
+      const onAbort = (): void => {
+        child.kill();
+      };
+      signal?.addEventListener('abort', onAbort, { once: true });
       child.stderr?.on('data', (d: Buffer) => {
         stderr += d.toString();
       });
-      child.on('error', reject);
+      child.on('error', (err) => {
+        signal?.removeEventListener('abort', onAbort);
+        reject(signal?.aborted ? signal.reason : err);
+      });
       child.on('close', (code) => {
-        if (code === 0) {
+        signal?.removeEventListener('abort', onAbort);
+        if (signal?.aborted) {
+          reject(signal.reason);
+        } else if (code === 0) {
           resolve();
         } else {
           reject(new Error(`${command} exited with ${code}: ${stderr.slice(0, 300)}`));
@@ -890,7 +1182,7 @@ export class OfflineVoice {
   /** Spawn and capture stdout (rejects on non-zero exit / timeout). */
   private runAndCapture(command: string, args: string[], timeoutMs: number): Promise<string> {
     return new Promise<string>((resolve, reject) => {
-      const child = spawn(command, args, { timeout: timeoutMs });
+      const child = spawn(command, args, { timeout: timeoutMs, windowsHide: true });
       let stdout = '';
       let stderr = '';
       child.stdout?.on('data', (d: Buffer) => {
