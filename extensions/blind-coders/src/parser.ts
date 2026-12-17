@@ -204,6 +204,10 @@ export type Intent =
   | { type: 'setFontSize'; size: number }
   | { type: 'setLanguage'; language: 'hi' | 'en' }
   | { type: 'readSettings' }
+  | { type: 'addCommentAbove'; text: string }
+  | { type: 'addTodo'; text?: string }
+  | { type: 'listTodos'; scope: 'file' | 'workspace' }
+  | { type: 'addDocstring' }
   | { type: 'readForBraille' }
   | { type: 'showBraille' }
   | { type: 'braillePanForward' }
@@ -597,6 +601,19 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'ब्रेल दिखाओ': { type: 'showBraille' },
   'ब्रेल आगे': { type: 'braillePanForward' },
   'ब्रेल पीछे': { type: 'braillePanBack' },
+  // Comments / TODOs / docstrings (parameterized forms are regexes)
+  'टूडू सूची': { type: 'listTodos', scope: 'file' },
+  'टूडू की सूची': { type: 'listTodos', scope: 'file' },
+  'मेरे टूडू पढ़ो': { type: 'listTodos', scope: 'file' },
+  'टूडू पढ़ो': { type: 'listTodos', scope: 'file' },
+  'इस फ़ाइल के टूडू पढ़ो': { type: 'listTodos', scope: 'file' },
+  'पूरे प्रोजेक्ट के टूडू पढ़ो': { type: 'listTodos', scope: 'workspace' },
+  'वर्कस्पेस के टूडू पढ़ो': { type: 'listTodos', scope: 'workspace' },
+  'टूडू जोड़ो': { type: 'addTodo' },
+  'डॉकस्ट्रिंग जोड़ो': { type: 'addDocstring' },
+  'इस फ़ंक्शन के लिए डॉकस्ट्रिंग जोड़ो': { type: 'addDocstring' },
+  'इस फंक्शन के लिए डॉकस्ट्रिंग जोड़ो': { type: 'addDocstring' },
+  'फ़ंक्शन का डॉकस्ट्रिंग बनाओ': { type: 'addDocstring' },
   // Bookmarks + clipboard
   'बुकमार्क लगाओ': { type: 'addBookmark' },
   'यहाँ बुकमार्क लगाओ': { type: 'addBookmark' },
@@ -830,6 +847,18 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'braille dikhao': { type: 'showBraille' },
   'braille aage': { type: 'braillePanForward' },
   'braille peechhe': { type: 'braillePanBack' },
+  // Comments / TODOs / docstrings (parameterized forms are regexes)
+  'todo soochi': { type: 'listTodos', scope: 'file' },
+  'todo ki soochi': { type: 'listTodos', scope: 'file' },
+  'mere todo padho': { type: 'listTodos', scope: 'file' },
+  'todo padho': { type: 'listTodos', scope: 'file' },
+  'is file ke todo padho': { type: 'listTodos', scope: 'file' },
+  'poore project ke todo padho': { type: 'listTodos', scope: 'workspace' },
+  'workspace ke todo padho': { type: 'listTodos', scope: 'workspace' },
+  'todo jodo': { type: 'addTodo' },
+  'docstring jodo': { type: 'addDocstring' },
+  'is function ke liye docstring jodo': { type: 'addDocstring' },
+  'function ka docstring banao': { type: 'addDocstring' },
   // Bookmarks + clipboard
   'bookmark lagao': { type: 'addBookmark' },
   'yahan bookmark lagao': { type: 'addBookmark' },
@@ -1185,6 +1214,18 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'braille dikhao': { type: 'showBraille' },
   'braille aage': { type: 'braillePanForward' },
   'braille peechhe': { type: 'braillePanBack' },
+  // Comments / TODOs / docstrings (parameterized forms are regexes)
+  'todo soochi': { type: 'listTodos', scope: 'file' },
+  'todo ki soochi': { type: 'listTodos', scope: 'file' },
+  'mere todo padho': { type: 'listTodos', scope: 'file' },
+  'todo padho': { type: 'listTodos', scope: 'file' },
+  'is file ke todo padho': { type: 'listTodos', scope: 'file' },
+  'poore project ke todo padho': { type: 'listTodos', scope: 'workspace' },
+  'workspace ke todo padho': { type: 'listTodos', scope: 'workspace' },
+  'todo jodo': { type: 'addTodo' },
+  'docstring jodo': { type: 'addDocstring' },
+  'is function ke liye docstring jodo': { type: 'addDocstring' },
+  'function ka docstring banao': { type: 'addDocstring' },
   // Bookmarks + clipboard
   'bookmark lagao': { type: 'addBookmark' },
   'yahan bookmark lagao': { type: 'addBookmark' },
@@ -3838,6 +3879,89 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'import my commands and settings'
   ) {
     return { type: 'importSettings' };
+  }
+
+  // --- Comments / TODOs / docstrings -------------------------------------
+  // "Add a comment above this line saying …" is a comment on its own
+  // line above the cursor; the older "add a comment saying …" (no
+  // "above") still goes to code generation and lands at the cursor.
+  // This block runs before code generation, whose comment pattern
+  // would otherwise claim the "above" form too. A captured text that
+  // is only the command's scaffolding ("add a comment above saying")
+  // or carries a Hindi negation falls through to unknown.
+  const commentAboveMatch =
+    text.match(
+      /^(?:add|insert|write|put)\s+(?:a\s+)?comment\s+above\s+(?:this\s+line\s+|the\s+line\s+|here\s+)?(?:saying\s+|that\s+says\s+)?(.+)$/,
+    ) ||
+    text.match(
+      /^comment\s+above\s+(?:this\s+line\s+)?(?:saying\s+)?(.+)$/,
+    ) ||
+    text.match(
+      /^(?:इस\s+लाइन\s+के\s+ऊपर|ऊपर)\s+(?:टिप्पणी|कमेंट)\s+जोड़ो\s+(.+)$/,
+    ) ||
+    text.match(/^(?:टिप्पणी|कमेंट)\s+जोड़ो\s+ऊपर\s+(.+)$/) ||
+    text.match(
+      /^(?:is\s+line\s+ke\s+upar|upar)\s+comment\s+jodo\s+(.+)$/,
+    ) ||
+    text.match(/^comment\s+jodo\s+upar\s+(.+)$/);
+  if (commentAboveMatch) {
+    const body = commentAboveMatch[1]
+      .replace(/^[\"']|[\"']$/g, '')
+      .trim();
+    if (
+      body &&
+      !['saying', 'this line', 'here', 'upar', 'ऊपर'].includes(body) &&
+      !isPlaceholderArg(body)
+    ) {
+      return { type: 'addCommentAbove', text: body };
+    }
+    return { type: 'unknown', raw };
+  }
+  // TODO list first, so "todo list" is never read as adding a TODO
+  // whose text is "list". No scope spoken means this file; the
+  // workspace must be asked for, because it reads many files.
+  const todoListMatch = text.match(
+    /^(?:list|read|show|what are)(?:\s+my)?\s+todos?(?:\s+(?:in\s+(?:the\s+)?workspace|in\s+(?:the\s+)?project|everywhere|in\s+this\s+file|in\s+the\s+file|here))?$|^todo\s+list(?:\s+(?:in\s+(?:the\s+)?workspace|in\s+this\s+file))?$|^todos$/,
+  );
+  if (todoListMatch) {
+    const workspace = /workspace|project|everywhere/.test(text);
+    return { type: 'listTodos', scope: workspace ? 'workspace' : 'file' };
+  }
+  if (
+    text === 'add a todo' ||
+    text === 'add todo' ||
+    text === 'create a todo' ||
+    text === 'new todo'
+  ) {
+    return { type: 'addTodo' };
+  }
+  const addTodoMatch =
+    text.match(
+      /^(?:add|create|write|put|new)\s+(?:a\s+)?todo\b[:\s]+(?:saying\s+)?(.+)$/,
+    ) ||
+    text.match(/^टूडू\s+जोड़ो\s+(.+)$/) ||
+    text.match(/^todo\s+jodo\s+(.+)$/);
+  if (addTodoMatch) {
+    const body = addTodoMatch[1].replace(/^[\"']|[\"']$/g, '').trim();
+    if (body && body !== 'list' && !isPlaceholderArg(body)) {
+      return { type: 'addTodo', text: body };
+    }
+    return { type: 'unknown', raw };
+  }
+  if (
+    text === 'add a docstring' ||
+    text === 'add docstring' ||
+    text === 'add a docstring for this function' ||
+    text === 'add docstring for this function' ||
+    text === 'add a docstring to this function' ||
+    text === 'write a docstring for this function' ||
+    text === 'generate a docstring' ||
+    text === 'generate docstring' ||
+    text === 'document this function' ||
+    text === 'add documentation for this function' ||
+    text === 'docstring this function'
+  ) {
+    return { type: 'addDocstring' };
   }
 
   // --- App builder ("build me a login page", "build a dashboard") -----
