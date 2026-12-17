@@ -30,6 +30,7 @@ import { parseKeysPhrase } from './keysPhrase';
 import { parseDockerPhrase } from './dockerPhrase';
 import { parseActionsPhrase } from './actionsPhrase';
 import { parseCoveragePhrase } from './coveragePhrase';
+import { parseTestResultsFilePhrase } from './testResultsFilePhrase';
 import { parseStashPhrase } from './stashPhrase';
 import type { StashMutation } from './stashPure';
 import { parseLicensePhrase } from './licensePhrase';
@@ -398,6 +399,9 @@ export type Intent =
   | { type: 'coverageSummary'; language?: 'hi' | 'en' }
   | { type: 'coverageThisFile'; language?: 'hi' | 'en' }
   | { type: 'coverageNoFiles'; language?: 'hi' | 'en' }
+  | { type: 'testResultsFileSummary'; language?: 'hi' | 'en' }
+  | { type: 'testResultsFileFailures'; language?: 'hi' | 'en' }
+  | { type: 'testResultsFileSlowest'; language?: 'hi' | 'en' }
   | { type: 'licenseSummary'; language?: 'hi' | 'en' }
   | { type: 'dependencyLicenses'; language?: 'hi' | 'en' }
   | { type: 'gitignoreCheck'; target?: string; language?: 'hi' | 'en' }
@@ -2879,6 +2883,20 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const coverageIntent = parseCoveragePhrase(text, raw);
   if (coverageIntent) {
     return coverageIntent;
+  }
+
+  // Test-results triage reader (explain these test results /
+  // how did the tests do / what tests failed in the results
+  // file / what were the slowest tests) — exact phrases in
+  // testResultsFilePhrase.ts, parsers in
+  // testResultsFilePure.ts, right after coverage and well
+  // before the ask-codebase catch-all. The bare terminal
+  // phrases ("which tests failed", "test results") and the
+  // test runner ("run tests", "test summary history") keep
+  // their intents; this only reads a results file on disk.
+  const testResultsFileIntent = parseTestResultsFilePhrase(text, raw);
+  if (testResultsFileIntent) {
+    return testResultsFileIntent;
   }
 
   // Git stash reader (list stashes / how many stashes / what is
