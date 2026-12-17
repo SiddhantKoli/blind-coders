@@ -53,6 +53,7 @@ import * as symbolHandlers from './symbolHandlers';
 import * as bookmarkHandlers from './bookmarkHandlers';
 import * as fileExplorerHandlers from './fileExplorerHandlers';
 import * as terminalVoiceHandlers from './terminalVoiceHandlers';
+import * as settingsVoiceHandlers from './settingsVoiceHandlers';
 import { parseVoiceCommand } from './parser';
 import { sessionTracker } from './sessionRecap';
 import { formatHelp } from './help';
@@ -259,7 +260,12 @@ async function speakUtterance(
     }
     if (offlineFallbackEnabled() && offline) {
       const voiceName = resolveTtsVoice(readVoiceSettings().sourceLanguage);
-      const result = await offline.speak(chunk, voiceName, signal);
+      const result = await offline.speak(
+        chunk,
+        voiceName,
+        signal,
+        settingsVoiceHandlers.currentSpeechRate(),
+      );
       if (result === 'cancelled' || signal.aborted) {
         return;
       }
@@ -1543,6 +1549,37 @@ export function activate(context: vscode.ExtensionContext): void {
   register('wordWrapOff', () => void display.setWordWrap(false, speak));
   register('screenReaderOn', () => void display.setScreenReaderMode(true, speak));
   register('screenReaderOff', () => void display.setScreenReaderMode(false, speak));
+  register('verbosityBrief', () => void settingsVoiceHandlers.setVerbosity('brief', speak));
+  register('verbosityNormal', () => void settingsVoiceHandlers.setVerbosity('normal', speak));
+  register('speechRateFaster', () => void settingsVoiceHandlers.adjustSpeechRate('faster', speak));
+  register('speechRateSlower', () => void settingsVoiceHandlers.adjustSpeechRate('slower', speak));
+  register('setSpeechRate', async (...args: unknown[]) => {
+    const n = typeof args[0] === 'number' ? args[0] : Number(
+      await vscode.window.showInputBox({
+        prompt: 'Speech rate in words per minute (80-400, on-device voice)',
+        placeHolder: '200',
+      }),
+    );
+    if (Number.isFinite(n) && n >= 1) {
+      await settingsVoiceHandlers.setSpeechRate(n, speak);
+    }
+  });
+  register('themeDark', () => void settingsVoiceHandlers.setTheme('dark', speak));
+  register('themeLight', () => void settingsVoiceHandlers.setTheme('light', speak));
+  register('setFontSize', async (...args: unknown[]) => {
+    const n = typeof args[0] === 'number' ? args[0] : Number(
+      await vscode.window.showInputBox({
+        prompt: 'Font size (6-72)',
+        placeHolder: '18',
+      }),
+    );
+    if (Number.isFinite(n) && n >= 1) {
+      await settingsVoiceHandlers.setFontSize(n, speak);
+    }
+  });
+  register('languageHindi', () => void settingsVoiceHandlers.setLanguage('hi', speak));
+  register('languageEnglish', () => void settingsVoiceHandlers.setLanguage('en', speak));
+  register('readSettings', () => void settingsVoiceHandlers.readSettings(speak));
   register('readForBraille', () => void braille.readForBraille(speak));
   register('showBraille', () => void braille.showBraille(speak));
   register('braillePanForward', () => void braille.panBraille('forward', speak));
