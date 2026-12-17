@@ -1496,8 +1496,10 @@ test('voice search works in hindi and hinglish', () => {
   assert.deepEqual(parseVoiceCommand('इस फ़ाइल में login ढूंढो'), {
     type: 'findAll', text: 'login', scope: 'file',
   });
+  // A project-scoped Hindi search is the workspace search, answered
+  // in Hindi (workspaceSearchVoice.test.ts covers the family).
   assert.deepEqual(parseVoiceCommand('पूरे प्रोजेक्ट में login ढूंढो'), {
-    type: 'findAll', text: 'login', scope: 'workspace',
+    type: 'searchWorkspace', text: 'login', language: 'hi',
   });
   assert.deepEqual(parseVoiceCommand('login को signin से बदलो'), {
     type: 'replace', from: 'login', to: 'signin', scope: 'file',
@@ -1514,7 +1516,7 @@ test('voice search works in hindi and hinglish', () => {
     type: 'findAll', text: 'login', scope: 'file',
   });
   assert.deepEqual(parseVoiceCommand('poore project mein login dhoondho'), {
-    type: 'findAll', text: 'login', scope: 'workspace',
+    type: 'searchWorkspace', text: 'login', language: 'hi',
   });
   assert.deepEqual(parseVoiceCommand('login ko signin se badlo'), {
     type: 'replace', from: 'login', to: 'signin', scope: 'file',
