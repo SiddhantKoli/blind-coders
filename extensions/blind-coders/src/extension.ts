@@ -244,6 +244,9 @@ const helmHandlers = lazyNamespace<typeof import('./helmHandlers')>(() =>
 const kustomizeHandlers = lazyNamespace<
   typeof import('./kustomizeHandlers')
 >(() => require('./kustomizeHandlers'));
+const daggerHandlers = lazyNamespace<
+  typeof import('./daggerHandlers')
+>(() => require('./daggerHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3091,6 +3094,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('kustomizationPatchesAloud', () =>
     void kustomizeHandlers.kustomizationPatches(speak),
+  );
+  register('explainDaggerModuleAloud', () =>
+    void daggerHandlers.explainDaggerModule(speak),
+  );
+  register('listDaggerFunctionsAloud', () =>
+    void daggerHandlers.listDaggerFunctions(speak),
+  );
+  register('daggerModuleDependenciesAloud', () =>
+    void daggerHandlers.daggerModuleDependencies(speak),
   );
   register('explainNixFlakeAloud', () =>
     void nixHandlers.explainNixFlake(speak),
