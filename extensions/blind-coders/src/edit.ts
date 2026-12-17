@@ -380,7 +380,10 @@ async function landOnMatch(match: LocatedMatch): Promise<void> {
   }
   const start = new vscode.Position(match.line, match.character);
   const end = new vscode.Position(match.line, match.character + match.length);
-  editor.selection = new vscode.Selection(start, end);
+  // Reversed selection: the match is selected, but the cursor
+  // (active end) sits at its start, so "next match" steps past it
+  // and "previous match" steps before it — never back onto itself.
+  editor.selection = new vscode.Selection(end, start);
   editor.revealRange(new vscode.Range(start, end));
 }
 
