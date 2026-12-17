@@ -105,6 +105,10 @@ const tabVoiceHandlers = lazyNamespace<typeof import('./tabVoiceHandlers')>(() =
 const aiSelectionHandlers = lazyNamespace<typeof import('./aiSelectionHandlers')>(() =>
   require('./aiSelectionHandlers'),
 );
+const tutorialHandlers = lazyNamespace<typeof import('./tutorialHandlers')>(() =>
+  require('./tutorialHandlers'),
+);
+import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
 import {
@@ -187,6 +191,8 @@ export interface IntentHooks {
   offlineStatus?: () => Promise<string>;
   /** Bookmark persistence (context.workspaceState, owned by extension.ts). */
   bookmarkStore?: BookmarkStore;
+  /** Tutorial progress (context.globalState, owned by extension.ts). */
+  tutorialStore?: TutorialStore;
   /** Test-history persistence (context.workspaceState, owned by extension.ts). */
   testHistoryStore?: import('./testRunnerHandlers').TestHistoryStore;
   /** Outdated-report runner override; tests supply a fake CLI result. */
@@ -1830,6 +1836,15 @@ export async function executeIntent(
     await speak(text);
   };
   await executeIntentInner(intent, recordingSpeak, hooks);
+  // Guided-tutorial practice: saying the current lesson's practice
+  // phrase (in any language — matched by intent) marks it done and
+  // says so, after the command's own readback. Never advances the
+  // lesson; "next lesson" stays the user's call.
+  await tutorialHandlers.noteTutorialPractice(
+    intent.type,
+    recordingSpeak,
+    hooks.tutorialStore,
+  );
   const editor = vscode.window.activeTextEditor;
   if (editor && EDITING_INTENTS.has(intent.type)) {
     sessionTracker.recordFileEdited(baseName(editor.document.fileName));
@@ -2750,6 +2765,30 @@ async function executeIntentInner(
       return;
     case 'welcome':
       await speak(formatWelcome());
+      return;
+    case 'startTutorial':
+      await tutorialHandlers.startTutorialLesson(speak, hooks.tutorialStore);
+      return;
+    case 'nextTutorialLesson':
+      await tutorialHandlers.nextTutorialLesson(speak, hooks.tutorialStore);
+      return;
+    case 'previousTutorialLesson':
+      await tutorialHandlers.previousTutorialLesson(
+        speak,
+        hooks.tutorialStore,
+      );
+      return;
+    case 'repeatTutorialLesson':
+      await tutorialHandlers.repeatTutorialLesson(speak, hooks.tutorialStore);
+      return;
+    case 'tutorialPractice':
+      await tutorialHandlers.tutorialPractice(speak, hooks.tutorialStore);
+      return;
+    case 'tutorialProgress':
+      await tutorialHandlers.tutorialProgress(speak, hooks.tutorialStore);
+      return;
+    case 'restartTutorial':
+      await tutorialHandlers.restartTutorialLesson(speak, hooks.tutorialStore);
       return;
     case 'unknown':
       await speak(

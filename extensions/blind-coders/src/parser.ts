@@ -286,6 +286,13 @@ export type Intent =
   | { type: 'repeatAnnouncement' }
   | { type: 'help'; topic?: string }
   | { type: 'welcome' }
+  | { type: 'startTutorial' }
+  | { type: 'nextTutorialLesson' }
+  | { type: 'previousTutorialLesson' }
+  | { type: 'repeatTutorialLesson' }
+  | { type: 'tutorialPractice' }
+  | { type: 'tutorialProgress' }
+  | { type: 'restartTutorial' }
   | { type: 'unknown'; raw: string };
 
 /**
@@ -869,6 +876,24 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'क्विक फिक्स पक्का करो': { type: 'confirmQuickFix' },
   'फिक्स मत लगाओ': { type: 'cancelQuickFix' },
   'क्विक फिक्स रद्द करो': { type: 'cancelQuickFix' },
+  // Guided tutorial: start/resume, step, practice, progress, restart.
+  'ट्यूटोरियल शुरू करो': { type: 'startTutorial' },
+  'ट्यूटोरियल चालू करो': { type: 'startTutorial' },
+  'ट्यूटोरियल जारी रखो': { type: 'startTutorial' },
+  'मार्गदर्शित ट्यूटोरियल': { type: 'startTutorial' },
+  ट्यूटोरियल: { type: 'startTutorial' },
+  'अगला पाठ': { type: 'nextTutorialLesson' },
+  'अगला लेसन': { type: 'nextTutorialLesson' },
+  'पिछला पाठ': { type: 'previousTutorialLesson' },
+  'पिछला लेसन': { type: 'previousTutorialLesson' },
+  'पाठ दोहराओ': { type: 'repeatTutorialLesson' },
+  'लेसन दोहराओ': { type: 'repeatTutorialLesson' },
+  'अभ्यास बताओ': { type: 'tutorialPractice' },
+  'प्रैक्टिस बताओ': { type: 'tutorialPractice' },
+  'ट्यूटोरियल की प्रगति': { type: 'tutorialProgress' },
+  'ट्यूटोरियल प्रगति': { type: 'tutorialProgress' },
+  'ट्यूटोरियल फिर से शुरू करो': { type: 'restartTutorial' },
+  'ट्यूटोरियल दोबारा शुरू करो': { type: 'restartTutorial' },
   // Session recap / undo / redo / repeat
   'मैंने क्या किया': { type: 'sessionRecap' },
   'मैंने क्या क्या किया': { type: 'sessionRecap' },
@@ -1197,6 +1222,19 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'quick fix pakka karo': { type: 'confirmQuickFix' },
   'fix mat lagao': { type: 'cancelQuickFix' },
   'quick fix radd karo': { type: 'cancelQuickFix' },
+  // Guided tutorial: start/resume, step, practice, progress, restart.
+  'tutorial shuru karo': { type: 'startTutorial' },
+  'tutorial chalu karo': { type: 'startTutorial' },
+  'tutorial jaari rakho': { type: 'startTutorial' },
+  'agla lesson': { type: 'nextTutorialLesson' },
+  'agla paath': { type: 'nextTutorialLesson' },
+  'pichla lesson': { type: 'previousTutorialLesson' },
+  'pichhla lesson': { type: 'previousTutorialLesson' },
+  'lesson dohrao': { type: 'repeatTutorialLesson' },
+  'practice batao': { type: 'tutorialPractice' },
+  'tutorial ki pragati': { type: 'tutorialProgress' },
+  'tutorial phir se shuru karo': { type: 'restartTutorial' },
+  'tutorial dobara shuru karo': { type: 'restartTutorial' },
   // Session recap / undo / redo / repeat
   'maine kya kiya': { type: 'sessionRecap' },
   'aaj maine kya kiya': { type: 'sessionRecap' },
@@ -1667,6 +1705,24 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'quick fix pakka karo': { type: 'confirmQuickFix' },
   'fix mat lagao': { type: 'cancelQuickFix' },
   'quick fix radd karo': { type: 'cancelQuickFix' },
+  // Guided tutorial: start/resume, step, practice, progress, restart.
+  'tutorial shuru karo': { type: 'startTutorial' },
+  'tutorial chalu karo': { type: 'startTutorial' },
+  'tutorial jaari rakho': { type: 'startTutorial' },
+  'guided tutorial shuru karo': { type: 'startTutorial' },
+  'agla lesson': { type: 'nextTutorialLesson' },
+  'agla paath': { type: 'nextTutorialLesson' },
+  'pichla lesson': { type: 'previousTutorialLesson' },
+  'pichhla lesson': { type: 'previousTutorialLesson' },
+  'pichla paath': { type: 'previousTutorialLesson' },
+  'lesson dohrao': { type: 'repeatTutorialLesson' },
+  'paath dohrao': { type: 'repeatTutorialLesson' },
+  'practice batao': { type: 'tutorialPractice' },
+  'abhyaas batao': { type: 'tutorialPractice' },
+  'tutorial ki pragati': { type: 'tutorialProgress' },
+  'tutorial pragati': { type: 'tutorialProgress' },
+  'tutorial phir se shuru karo': { type: 'restartTutorial' },
+  'tutorial dobara shuru karo': { type: 'restartTutorial' },
   // Session recap / undo / redo / repeat
   'maine kya kiya': { type: 'sessionRecap' },
   'maine kya kya kiya': { type: 'sessionRecap' },
@@ -2153,6 +2209,74 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const helpTopicMatch = /^help (?:with|on|for) (.+)$/.exec(text);
   if (helpTopicMatch) {
     return { type: 'help', topic: helpTopicMatch[1].trim() };
+  }
+
+  // --- Guided tutorial ---------------------------------------------------
+  // Exact phrases only, like help: "start tutorial" teaches, but a
+  // sentence merely containing the word must not hijack the lesson
+  // state. "Continue tutorial" resumes the persisted lesson.
+  if (
+    text === 'start tutorial' ||
+    text === 'start the tutorial' ||
+    text === 'begin tutorial' ||
+    text === 'begin the tutorial' ||
+    text === 'guided tutorial' ||
+    text === 'start guided tutorial' ||
+    text === 'take the tutorial' ||
+    text === 'resume tutorial' ||
+    text === 'continue tutorial' ||
+    text === 'tutorial'
+  ) {
+    return { type: 'startTutorial' };
+  }
+  if (
+    text === 'next lesson' ||
+    text === 'next tutorial lesson' ||
+    text === 'go to next lesson' ||
+    text === 'go to the next lesson'
+  ) {
+    return { type: 'nextTutorialLesson' };
+  }
+  if (
+    text === 'previous lesson' ||
+    text === 'prev lesson' ||
+    text === 'previous tutorial lesson' ||
+    text === 'go to previous lesson' ||
+    text === 'go back a lesson'
+  ) {
+    return { type: 'previousTutorialLesson' };
+  }
+  if (
+    text === 'repeat lesson' ||
+    text === 'repeat the lesson' ||
+    text === 'repeat this lesson' ||
+    text === 'current lesson' ||
+    text === 'what lesson am i on'
+  ) {
+    return { type: 'repeatTutorialLesson' };
+  }
+  if (
+    text === 'tutorial practice' ||
+    text === 'practice prompt' ||
+    text === 'what is the practice' ||
+    text === 'repeat practice'
+  ) {
+    return { type: 'tutorialPractice' };
+  }
+  if (
+    text === 'tutorial progress' ||
+    text === 'my tutorial progress' ||
+    text === 'how far am i in the tutorial'
+  ) {
+    return { type: 'tutorialProgress' };
+  }
+  if (
+    text === 'restart tutorial' ||
+    text === 'restart the tutorial' ||
+    text === 'start tutorial over' ||
+    text === 'redo tutorial'
+  ) {
+    return { type: 'restartTutorial' };
   }
 
   // --- Session recap / undo history / repeat ---------------------------

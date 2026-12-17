@@ -1314,6 +1314,7 @@ async function dispatch(phrase, extraHooks = {}) {
     onTeachCommand: async () => { await teachSession.start(); },
     onPlaySonify: (pcm) => { playedTones.push(pcm); },
     bookmarkStore,
+    tutorialStore,
     ...extraHooks,
     onCloneVoice: async () => {
       // No API key in this harness: the flow must explain and stop.
@@ -1330,6 +1331,17 @@ const bookmarkStore = {
   get: (key) => bookmarkState.get(key),
   update: async (key, value) => { bookmarkState.set(key, value); },
 };
+// Fake globalState for the tutorial checks: progress must persist
+// across dispatches exactly as globalState would keep it.
+const tutorialState = new Map();
+const tutorialStore = {
+  get: (key) => tutorialState.get(key),
+  update: async (key, value) => { tutorialState.set(key, value); },
+};
+function resetTutorial() {
+  tutorialState.clear();
+}
+
 function resetBookmarks() {
   bookmarkState.clear();
   clipboardText = '';
@@ -5788,6 +5800,110 @@ let stopSpeakingCancelled = 0;
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+
+
+  await check('guided tutorial: start, step, practice, progress, restart', async () => {
+    resetTutorial();
+    resetBookmarks();
+    await dispatch('next lesson');
+    assert.match(spoken.at(-1), /No tutorial is in progress/);
+    await dispatch('tutorial progress');
+    assert.match(spoken.at(-1), /5 short lessons: getting help, where am i, bookmarks, errors, git/);
+
+    await dispatch('start tutorial');
+    assert.match(spoken.at(-1), /Starting the guided tutorial/);
+    assert.match(spoken.at(-1), /Lesson 1 of 5: getting help/);
+    assert.match(spoken.at(-1), /Practice: say "help"/);
+
+    // Saying the practice phrase counts, after its own readback.
+    await dispatch('help');
+    assert.match(spoken.at(-2), /I can help with:/);
+    assert.match(spoken.at(-1), /Practice done for lesson 1, getting help/);
+
+    await dispatch('next lesson');
+    assert.match(spoken.at(-1), /Lesson 2 of 5: where am i/);
+    const saved = tutorialState.get('blindCoders.tutorial.v1');
+    assert.equal(saved.currentIndex, 1);
+    assert.deepEqual(saved.completed, ['help']);
+    assert.deepEqual(saved.practiced, ['help']);
+
+    // Resuming speaks the current lesson, not lesson 1.
+    await dispatch('start tutorial');
+    assert.match(spoken.at(-1), /Resuming the guided tutorial/);
+    assert.match(spoken.at(-1), /Lesson 2 of 5/);
+
+    await dispatch('open file auth');
+    await dispatch('where am i');
+    assert.match(spoken.at(-1), /Practice done for lesson 2, where am i/);
+
+    await dispatch('previous lesson');
+    assert.match(spoken.at(-1), /Lesson 1 of 5/);
+    await dispatch('previous lesson');
+    assert.match(spoken.at(-1), /first lesson already/);
+    await dispatch('repeat lesson');
+    assert.match(spoken.at(-1), /Lesson 1 of 5: getting help/);
+    await dispatch('tutorial practice');
+    assert.match(spoken.at(-1), /^Practice: say "help"\./);
+    await dispatch('tutorial progress');
+    assert.match(spoken.at(-1), /lesson 1 of 5, getting help/);
+    assert.match(spoken.at(-1), /1 of 5 lessons completed, 2 practice prompts done/);
+
+    await dispatch('restart tutorial');
+    assert.match(spoken.at(-1), /Restarting the guided tutorial/);
+    assert.match(spoken.at(-1), /Lesson 1 of 5/);
+    await dispatch('tutorial progress');
+    assert.match(spoken.at(-1), /0 of 5 lessons completed, 0 practice prompts done/);
+  });
+
+  await check('guided tutorial: bookmarks, errors, git lessons finish it', async () => {
+    resetTutorial();
+    resetBookmarks();
+    await dispatch('open file auth');
+    await dispatch('start tutorial');
+    await dispatch('next lesson');
+    await dispatch('next lesson');
+    assert.match(spoken.at(-1), /Lesson 3 of 5: bookmarks/);
+    await dispatch('bookmark this line named practice');
+    assert.match(spoken.at(-1), /Practice done for lesson 3, bookmarks/);
+    assert.equal(bookmarkState.get('blindCoders.bookmarks').length, 1);
+    await dispatch('delete bookmark practice');
+    assert.match(spoken.at(-1), /Deleted bookmark "practice"/);
+
+    await dispatch('next lesson');
+    assert.match(spoken.at(-1), /Lesson 4 of 5: errors/);
+    await dispatch('list errors');
+    assert.match(spoken.at(-1), /Practice done for lesson 4, errors/);
+
+    await dispatch('next lesson');
+    assert.match(spoken.at(-1), /Lesson 5 of 5: git/);
+    assert.match(spoken.at(-1), /next lesson" to finish/);
+    await dispatch('what changed');
+    assert.match(spoken.at(-1), /Practice done for lesson 5, git/);
+
+    await dispatch('next lesson');
+    assert.match(spoken.at(-1), /Tutorial finished/);
+    assert.match(spoken.at(-1), /did 3 of 5 practice prompts/);
+    await dispatch('start tutorial');
+    assert.match(spoken.at(-1), /finished all 5 tutorial lessons/);
+    resetTutorial();
+  });
+
+  await check('guided tutorial works in hindi and hinglish', async () => {
+    resetTutorial();
+    await dispatch('ट्यूटोरियल शुरू करो');
+    assert.match(spoken.at(-1), /Lesson 1 of 5: getting help/);
+    await dispatch('अगला पाठ');
+    assert.match(spoken.at(-1), /Lesson 2 of 5: where am i/);
+    await dispatch('pichla lesson');
+    assert.match(spoken.at(-1), /Lesson 1 of 5/);
+    await dispatch('practice batao');
+    assert.match(spoken.at(-1), /^Practice: say "help"\./);
+    await dispatch('tutorial ki pragati');
+    assert.match(spoken.at(-1), /lesson 1 of 5/);
+    await dispatch('ट्यूटोरियल फिर से शुरू करो');
+    assert.match(spoken.at(-1), /Restarting the guided tutorial/);
+    resetTutorial();
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);

@@ -330,6 +330,20 @@ export const HELP_TOPICS: HelpTopic[] = [
       'stop listening',
     ],
   },
+  {
+    id: 'tutorial',
+    label: 'guided tutorial',
+    aliases: ['tutorial', 'lessons', 'lesson', 'learning', 'learn'],
+    examples: [
+      'start tutorial',
+      'next lesson',
+      'previous lesson',
+      'repeat lesson',
+      'tutorial practice',
+      'tutorial progress',
+      'restart tutorial',
+    ],
+  },
 ];
 
 /** Resolve what the user said after "help with …" to a topic, if any. */
