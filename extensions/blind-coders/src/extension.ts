@@ -1739,13 +1739,19 @@ export function activate(context: vscode.ExtensionContext): void {
       await edit.selectAllOccurrences(text, speak);
     }
   });
+  register('listSnippets', () =>
+    void cmd.executeIntent({ type: 'listSnippets' }, speak),
+  );
   register('insertSnippet', async () => {
     const picked = await vscode.window.showQuickPick(
       [
-        { label: 'For loop', snippetKind: 'forLoop' as const },
-        { label: 'React component', snippetKind: 'reactComponent' as const },
         { label: 'Function', snippetKind: 'function' as const },
         { label: 'Class', snippetKind: 'class' as const },
+        { label: 'If statement', snippetKind: 'if' as const },
+        { label: 'If else statement', snippetKind: 'ifElse' as const },
+        { label: 'For loop', snippetKind: 'forLoop' as const },
+        { label: 'Try catch / try except', snippetKind: 'tryCatch' as const },
+        { label: 'React component', snippetKind: 'reactComponent' as const },
       ],
       { placeHolder: 'Which snippet?' },
     );
@@ -1753,7 +1759,11 @@ export function activate(context: vscode.ExtensionContext): void {
       return;
     }
     let name: string | undefined;
-    if (picked.snippetKind !== 'forLoop') {
+    if (
+      picked.snippetKind === 'function' ||
+      picked.snippetKind === 'class' ||
+      picked.snippetKind === 'reactComponent'
+    ) {
       name = await vscode.window.showInputBox({
         prompt: `Name for the ${picked.label.toLowerCase()} (leave empty for a placeholder)`,
         placeHolder: picked.snippetKind === 'reactComponent' ? 'UserCard' : 'my function',

@@ -725,7 +725,82 @@ export type SnippetKind =
   | 'forLoop'
   | 'reactComponent'
   | 'function'
-  | 'class';
+  | 'class'
+  | 'if'
+  | 'ifElse'
+  | 'tryCatch';
+
+/** One snippet a user can ask for, as spoken back by "list snippets". */
+export interface SnippetInfo {
+  kind: SnippetKind;
+  /** Spoken name, e.g. "if statement", "try catch" / "try except". */
+  label: string;
+  /** Example phrase that inserts it, e.g. "insert an if statement". */
+  phrase: string;
+}
+
+/**
+  * Every snippet available in a language, in spoken-list order.
+  * Function, class, if, if-else, for and try exist in both languages
+  * (Python spells try/catch as try/except); a React component is
+  * JavaScript/TypeScript only.
+  */
+export function listSnippets(language: CodeLanguage): SnippetInfo[] {
+  const snippets: SnippetInfo[] = [
+    { kind: 'function', label: 'function', phrase: 'insert a function' },
+    { kind: 'class', label: 'class', phrase: 'insert a class' },
+    { kind: 'if', label: 'if statement', phrase: 'insert an if statement' },
+    {
+      kind: 'ifElse',
+      label: 'if else statement',
+      phrase: 'insert an if else statement',
+    },
+    { kind: 'forLoop', label: 'for loop', phrase: 'insert a for loop' },
+    language === 'python'
+      ? { kind: 'tryCatch', label: 'try except', phrase: 'insert a try except' }
+      : { kind: 'tryCatch', label: 'try catch', phrase: 'insert a try catch' },
+  ];
+  if (language === 'javascript') {
+    snippets.push({
+      kind: 'reactComponent',
+      label: 'React component',
+      phrase: 'insert a React component',
+    });
+  }
+  return snippets;
+}
+
+/**
+  * The spoken answer to "list snippets" for the active file's language
+  * (or, with no file open, for both languages). Names every snippet,
+  * gives example phrases, and says which ones can take a name.
+  */
+export function spokenSnippetList(language?: CodeLanguage): string {
+  if (!language) {
+    const labels = listSnippets('javascript')
+      .map((s) => s.label)
+      .join(', ');
+    return (
+      `Snippets: ${labels}. ` +
+      'Say, for example, "insert a function", "insert an if statement" ' +
+      'or "insert a try catch". Function, class and React component can ' +
+      'take a name: "insert a class called user service". In Python, ' +
+      'try catch is try except, and there is no React component.'
+    );
+  }
+  const snippets = listSnippets(language);
+  const labels = snippets.map((s) => s.label).join(', ');
+  const langName = language === 'python' ? 'Python' : 'JavaScript';
+  const tryPhrase =
+    language === 'python' ? 'insert a try except' : 'insert a try catch';
+  return (
+    `${snippets.length} snippets for ${langName}: ${labels}. ` +
+    `Say, for example, "insert a function", "insert an if statement" ` +
+    `or "${tryPhrase}". Function and class` +
+    (language === 'javascript' ? ' and React component' : '') +
+    ' can take a name: "insert a class called user service".'
+  );
+}
 
 /**
   * Deterministic snippets for "insert a …" voice commands. The caller
@@ -753,6 +828,42 @@ export function generateSnippet(
     case 'class': {
       const request = name ? `class ${name}` : 'class my class';
       return generateClass(request, language, unit);
+    }
+    case 'if':
+    case 'ifElse': {
+      // Bare if: the condition is left empty and the cursor lands in
+      // it, so the next thing dictated becomes the condition. For a
+      // spoken condition ("add an if statement checking …") the
+      // codegen path above already fills it in.
+      const spoken =
+        kind === 'if'
+          ? 'Inserted an if statement. Cursor is in the condition'
+          : 'Inserted an if else statement. Cursor is in the condition';
+      if (language === 'python') {
+        const text =
+          kind === 'if'
+            ? `if :\n${unit}pass`
+            : `if :\n${unit}pass\nelse:\n${unit}pass`;
+        return { text, cursorOffset: 'if '.length, spoken };
+      }
+      const text =
+        kind === 'if'
+          ? `if () {\n${unit}\n}`
+          : `if () {\n${unit}\n} else {\n${unit}\n}`;
+      return { text, cursorOffset: 'if ('.length, spoken };
+    }
+    case 'tryCatch': {
+      if (language === 'python') {
+        const text = `try:\n${unit}pass\nexcept Exception as error:\n${unit}pass`;
+        return {
+          text,
+          cursorOffset: text.indexOf('pass') + 'pass'.length,
+          spoken: 'Inserted a try except',
+        };
+      }
+      const text = `try {\n${unit}\n} catch (error) {\n${unit}\n}`;
+      const cursorOffset = text.indexOf('\n') + 1 + unit.length;
+      return { text, cursorOffset, spoken: 'Inserted a try catch' };
     }
     case 'reactComponent': {
       if (language !== 'javascript') {

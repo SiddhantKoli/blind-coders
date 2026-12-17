@@ -14,6 +14,7 @@
 import * as vscode from 'vscode';
 import { lazyNamespace } from './lazyModule';
 import type { Intent } from './parser';
+import type { SnippetKind } from './codegen';
 import type { TerminalReaderLike } from './terminal';
 // Handler/heavy modules load lazily on first use (see
 // lazyModule.ts): dispatching "save" must not load GitHub, TDD,
@@ -1140,7 +1141,7 @@ export async function generateCodeAtCursor(
   * instead of getting the wrong code.
   */
 export async function insertSnippetAtCursor(
-  kind: 'forLoop' | 'reactComponent' | 'function' | 'class',
+  kind: SnippetKind,
   name: string | undefined,
   speak: SpeakFn,
 ): Promise<void> {
@@ -1183,6 +1184,26 @@ export async function insertSnippetAtCursor(
   const newCursor = positionAfterInsert(cursor, placed.text, placed.cursorOffset);
   editor.selection = new vscode.Selection(newCursor, newCursor);
   await speak(`${generated.spoken}. ${placed.text}`);
+}
+
+/**
+  * Speak the snippets available in the active file's language ("list
+  * snippets") — Python hears try except and no React component,
+  * JavaScript hears try catch and the component. With no file open,
+  * both languages are described.
+  */
+export async function listSnippets(speak: SpeakFn): Promise<void> {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor) {
+    await speak(codegen.spokenSnippetList());
+    return;
+  }
+  const doc = editor.document;
+  const language = codegen.detectLanguage(
+    doc.fileName,
+    (doc as { languageId?: string }).languageId,
+  );
+  await speak(codegen.spokenSnippetList(language));
 }
 
 /**
@@ -2183,6 +2204,9 @@ async function executeIntentInner(
       return;
     case 'insertSnippet':
       await insertSnippetAtCursor(intent.kind, intent.name, speak);
+      return;
+    case 'listSnippets':
+      await listSnippets(speak);
       return;
     case 'buildApp':
       await appBuilder.buildApp(intent.template, speak, hooks.museSecrets);
