@@ -354,3 +354,18 @@ test('README: every stated command total matches package.json', () => {
   }
   assert.match(readme, /Where was I by voice/);
 });
+
+test('audit39: needs-my-attention phrase is not dead behind the keyword gate', () => {
+  assert.equal(
+    parseVoiceCommand('what needs my attention').type,
+    'needsAttention',
+  );
+  assert.notEqual(
+    parseVoiceCommand('do not what needs my attention').type,
+    'needsAttention',
+  );
+  assert.notEqual(
+    parseVoiceCommand('never what needs my attention').type,
+    'needsAttention',
+  );
+});
