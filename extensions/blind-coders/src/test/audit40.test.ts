@@ -196,3 +196,20 @@ test('audit40: NUL/control paths and huge paths stay bounded in speech', () => {
     'folder speech bounded',
   );
 });
+
+test('audit40: absurd numstat counts clamp instead of speaking Infinity', () => {
+  const huge = '9'.repeat(400);
+  const report = analyseHotFiles(
+    `${MARKER}a\n${huge}\t${huge}\tsrc/a.ts\n`,
+  );
+  assert.ok(Number.isFinite(report.hotFiles[0].churn));
+  assert.ok(Number.isFinite(report.hotFiles[0].insertions));
+  for (const spoken of [
+    formatHotFiles(report),
+    formatHotFolders(report),
+    formatHotFiles(report, { truncated: true, cap: Number.POSITIVE_INFINITY }),
+  ]) {
+    assert.ok(!spoken.includes('Infinity'), spoken.slice(0, 200));
+    assert.ok(!spoken.includes('NaN'), spoken.slice(0, 200));
+  }
+});

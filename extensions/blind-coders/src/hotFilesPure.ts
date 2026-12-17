@@ -44,6 +44,8 @@ export const CO_CHANGE_MAX_FILES_PER_COMMIT = 30;
 export const SET_ASIDE_CAP = 3;
 /** Churn points per commit touching a file (see header). */
 export const CHURN_PER_COMMIT = 20;
+/** Per-row line-count ceiling; absurd counts clamp, never Infinity. */
+export const HOT_FILES_MAX_LINES_PER_ROW = 1_000_000_000;
 /** Characters of one path/folder that may be spoken. */
 export const HOT_FILES_SPOKEN_PATH_CAP = 120;
 
@@ -317,8 +319,14 @@ export function analyseHotFiles(log: string): HotFilesReport {
         binaryTouches += 1;
       }
     } else {
-      entry.insertions += Number(match[1]);
-      entry.deletions += Number(match[2]);
+      entry.insertions += Math.min(
+        Number(match[1]),
+        HOT_FILES_MAX_LINES_PER_ROW,
+      );
+      entry.deletions += Math.min(
+        Number(match[2]),
+        HOT_FILES_MAX_LINES_PER_ROW,
+      );
     }
     target.set(path, entry);
     if (target === eligible) {
@@ -412,7 +420,10 @@ function scopeNote(
   meta: HotFilesMeta,
   language: HotFilesLanguage,
 ): string {
-  const cap = meta.cap ?? report.commitsExamined;
+  const cap =
+    meta.cap !== undefined && Number.isFinite(meta.cap)
+      ? meta.cap
+      : report.commitsExamined;
   if (language === 'hi') {
     return meta.truncated
       ? `सबसे हाल के ${cap} commits देखे गए, उससे पुरानी history नहीं देखी गई`
