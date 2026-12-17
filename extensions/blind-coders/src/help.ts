@@ -485,6 +485,10 @@ export const HELP_TOPICS: HelpTopic[] = [
       'nix',
       'flake',
       'nixos',
+      // Vagrantfile reader aliases (same: no example, aliases
+      // only; this topic stays at 479 spoken chars).
+      'vagrant',
+      'vagrantfile',
     ],
     examples: [
       'list dependencies',
