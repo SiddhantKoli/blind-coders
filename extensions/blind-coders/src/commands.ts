@@ -256,6 +256,9 @@ const complexityHandlers = lazyNamespace<
 const apiSurfaceHandlers = lazyNamespace<
   typeof import('./apiSurfaceHandlers')
 >(() => require('./apiSurfaceHandlers'));
+const testGapHandlers = lazyNamespace<
+  typeof import('./testGapHandlers')
+>(() => require('./testGapHandlers'));
 const lockHealthHandlers = lazyNamespace<
   typeof import('./lockHealthHandlers')
 >(() => require('./lockHealthHandlers'));
@@ -3664,6 +3667,24 @@ async function executeIntentInner(
       return;
     case 'apiDefaultExport':
       await apiSurfaceHandlers.whatIsDefaultExport(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'testGapList':
+      await testGapHandlers.whichFilesHaveNoTests(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'testGapShare':
+      await testGapHandlers.howMuchProjectHasTests(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'testGapOrphans':
+      await testGapHandlers.areThereOrphanTests(
         speak,
         intent.language ?? 'en',
       );
