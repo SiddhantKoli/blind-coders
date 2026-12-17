@@ -262,6 +262,9 @@ const listenBudgetHandlers = lazyNamespace<
 const workflowPlanHandlers = lazyNamespace<
   typeof import('./workflowPlanHandlers')
 >(() => require('./workflowPlanHandlers'));
+const complexityHandlers = lazyNamespace<
+  typeof import('./complexityHandlers')
+>(() => require('./complexityHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3161,6 +3164,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('workflowCapabilitiesAloud', () =>
     void workflowPlanHandlers.workflowCapabilities(speak, undefined),
+  );
+  register('explainFileComplexityAloud', () =>
+    void complexityHandlers.explainFileComplexity(speak),
+  );
+  register('mostComplexFunctionAloud', () =>
+    void complexityHandlers.mostComplexFunction(speak),
+  );
+  register('listComplexFunctionsAloud', () =>
+    void complexityHandlers.listComplexFunctions(speak),
   );
   register('explainNixFlakeAloud', () =>
     void nixHandlers.explainNixFlake(speak),

@@ -247,6 +247,9 @@ const listenBudgetHandlers = lazyNamespace<
 const workflowPlanHandlers = lazyNamespace<
   typeof import('./workflowPlanHandlers')
 >(() => require('./workflowPlanHandlers'));
+const complexityHandlers = lazyNamespace<
+  typeof import('./complexityHandlers')
+>(() => require('./complexityHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3581,6 +3584,24 @@ async function executeIntentInner(
       return;
     case 'workflowList':
       await workflowPlanHandlers.listWorkflows(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'complexityFile':
+      await complexityHandlers.explainFileComplexity(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'complexityWorst':
+      await complexityHandlers.mostComplexFunction(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'complexityList':
+      await complexityHandlers.listComplexFunctions(
         speak,
         intent.language ?? 'en',
       );

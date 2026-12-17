@@ -53,6 +53,12 @@ export const HELP_TOPICS: HelpTopic[] = [
       'row',
       'columns',
       'column',
+      // Complexity reader aliases (aliases only, no new
+      // topic label and no example, so the overview stays
+      // 492/500 and this topic's spoken help is unchanged).
+      'complexity',
+      'complex functions',
+      'cyclomatic',
     ],
     examples: [
       'where am i',
