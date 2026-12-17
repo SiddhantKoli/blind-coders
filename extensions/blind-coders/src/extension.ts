@@ -211,6 +211,9 @@ const licenseHandlers = lazyNamespace<
 const gitignoreHandlers = lazyNamespace<
   typeof import('./gitignoreHandlers')
 >(() => require('./gitignoreHandlers'));
+const mdLinksHandlers = lazyNamespace<
+  typeof import('./mdLinksHandlers')
+>(() => require('./mdLinksHandlers'));
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2632,6 +2635,12 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('checkTrackedSecretsAloud', () =>
     void gitignoreHandlers.checkTrackedSecrets(speak),
+  );
+  register('checkLinksInThisFileAloud', () =>
+    void mdLinksHandlers.checkLinksInThisFile(speak),
+  );
+  register('nextBrokenLinkAloud', () =>
+    void mdLinksHandlers.nextBrokenLink(speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));

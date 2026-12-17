@@ -308,7 +308,7 @@ const LINK_SCAN = new RegExp(
     // HTML <a href="…"> / <img src='…'>
     String.raw`<(?<htmlTag>a|img)\b[^>]*?\b(?:href|src)\s*=\s*(?:"(?<htmlDouble>[^"]*)"|'(?<htmlSingle>[^']*)')`,
     // Linked image [![alt](img)](dest): both halves count.
-    String.raw`\[!(?<linkedAlt>(?:\.|[^\]\])*)\]\(\s*(?:<(?<linkedImgAngle>[^<>]*)>|(?<linkedImgDest>(?:\.|[^()\s\]|\([^()]*\))+)?)(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)\]\(\s*(?:<(?<linkedAngle>[^<>]*)>|(?<linkedDest>(?:\.|[^()\s\]|\([^()]*\))+)?)(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)`,
+    String.raw`\[!\[(?<linkedAlt>(?:\\.|[^\]\\])*)\]\(\s*(?:<(?<linkedImgAngle>[^<>]*)>|(?<linkedImgDest>(?:\\.|[^()\s\\]|\([^()]*\))+)?)(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)\]\(\s*(?:<(?<linkedAngle>[^<>]*)>|(?<linkedDest>(?:\\.|[^()\s\\]|\([^()]*\))+)?)(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)`,
     // Inline / reference / shortcut link or image.
     String.raw`(?<bang>!)?\[(?<label>(?:\\.|[^\]\\])*)\](?:\(\s*(?:<(?<angleDest>[^<>]*)>|(?<bareDest>(?:\\.|[^()\s\\]|\([^()]*\))+)?)(?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?\s*\)|\[(?<refLabel>(?:\\.|[^\]\\])*)\])?`,
     // <https://…> / <mailto:…> / <someone@example.com>
