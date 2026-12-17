@@ -2511,7 +2511,7 @@ test('git spoken detail intents (English, Hindi, Hinglish)', () => {
   assert.deepEqual(parseVoiceCommand('stay here'), {
     type: 'gitCancelCheckout',
   });
-  // The spoken prompt is "no, stay here"; normalisation drops the comma.
+  // The spoken prompt is "no, stay here"; the comma survives normalisation.
   assert.deepEqual(parseVoiceCommand('no, stay here'), {
     type: 'gitCancelCheckout',
   });
