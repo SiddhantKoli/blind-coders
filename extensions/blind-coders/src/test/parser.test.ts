@@ -1684,3 +1684,17 @@ test('parseNumber rejects duplicated/malformed number words', () => {
   assert.equal(parseNumber('shunya'), 0);
   assert.equal(parseNumber('zero'), 0);
 });
+
+test('zero is not a line, selection count or PR number', () => {
+  for (const cmd of [
+    'go to line zero', 'go to line 0', 'line shunya par jao',
+    'लाइन शून्य पर जाओ', 'select the next zero lines',
+    'select the next 0 lines', 'agli shunya lines chuno',
+    'review pull request number zero',
+  ]) {
+    assert.equal(parseVoiceCommand(cmd).type, 'unknown', cmd);
+  }
+  assert.deepEqual(parseVoiceCommand('go to line one'), {
+    type: 'goToLine', line: 1,
+  });
+});

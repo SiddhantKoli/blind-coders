@@ -1404,7 +1404,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       )
       .trim();
     const line = parseNumber(numberText);
-    if (line !== undefined) {
+    if (line !== undefined && line >= 1) {
       return { type: 'goToLine', line };
     }
   }
@@ -1449,7 +1449,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       .replace(/\s*(?:par\s+jao|par\s+jaaiye|par\s+jana|jao|jaaiye|par)$/, '')
       .trim();
     const line = parseNumber(numberText);
-    if (line !== undefined) {
+    if (line !== undefined && line >= 1) {
       return { type: 'goToLine', line };
     }
   }
@@ -1515,7 +1515,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   );
   if (hindiSelectMatch) {
     const count = parseNumber(hindiSelectMatch[2]);
-    if (count !== undefined) {
+    if (count !== undefined && count >= 1) {
       return {
         type: 'selectLines',
         direction:
@@ -1808,7 +1808,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   );
   if (selectLinesMatch) {
     const count = parseNumber(selectLinesMatch[2]);
-    if (count !== undefined) {
+    if (count !== undefined && count >= 1) {
       return {
         type: 'selectLines',
         direction: selectLinesMatch[1] === 'next' ? 'next' : 'previous',
@@ -2122,7 +2122,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   );
   if (lineMatch) {
     const line = parseNumber(lineMatch[1]);
-    if (line !== undefined) {
+    if (line !== undefined && line >= 1) {
       return { type: 'goToLine', line };
     }
   }
@@ -2499,7 +2499,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   );
   if (reviewPrMatch) {
     const number = parseNumber(reviewPrMatch[1].trim());
-    if (number !== undefined) {
+    if (number !== undefined && number >= 1) {
       return { type: 'reviewPullRequest', number };
     }
   }
