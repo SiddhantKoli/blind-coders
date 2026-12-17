@@ -204,6 +204,12 @@ const diffRiskStub = { enabled: false, diff: '', untracked: [] };
 // --branch` returns the fixture; disabled, it fails like git
 // outside a repository (the honest not-a-repo answer).
 const whereWasIStub = { enabled: false, status: '' };
+// Release-notes drafter stub: when enabled, rev-parse
+// succeeds, `git describe --tags` returns the fixture tag
+// (or fails when tag is null, the no-tag fallback), and
+// `git log` returns unit/record-separated fixture commits.
+// Disabled, rev-parse fails like git outside a repository.
+const releaseNotesStub = { enabled: false, tag: 'v0.2.0', log: '' };
 /** Files `git diff --name-only --diff-filter=U` reports; set by the GitHub checks. */
 const conflictedFiles = [];
 function fakeExecFile(file, args, options, callback) {
@@ -232,6 +238,25 @@ function fakeExecFile(file, args, options, callback) {
     const err = new Error('fatal: not a git repository');
     err.stderr = 'fatal: not a git repository (or any of the parent directories): .git\n';
     return process.nextTick(() => callback(err));
+  if (releaseNotesStub.enabled && args[0] === 'rev-parse') {
+    return process.nextTick(() =>
+      callback(null, { stdout: 'true\n', stderr: '' }),
+    );
+  }
+  if (releaseNotesStub.enabled && args[0] === 'describe') {
+    if (releaseNotesStub.tag === null) {
+      return process.nextTick(() =>
+        callback(new Error('fatal: No names found, cannot describe anything.')),
+      );
+    }
+    return process.nextTick(() =>
+      callback(null, { stdout: releaseNotesStub.tag + '\n', stderr: '' }),
+    );
+  }
+  if (releaseNotesStub.enabled && args[0] === 'log') {
+    return process.nextTick(() =>
+      callback(null, { stdout: releaseNotesStub.log, stderr: '' }),
+    );
   }
   if (diffRiskStub.enabled && args[0] === 'rev-parse') {
     return process.nextTick(() =>
@@ -12168,6 +12193,58 @@ let stopSpeakingCancelled = 0;
     assert.doesNotMatch(spoken.at(-1), /open right now/);
     await dispatch('help with where was i');
     assert.match(spoken.at(-1), /Help with voice and your own commands/);
+    }
+  });
+  await check('release notes draft: grouped, breaking, hindi, negation, neighbours, no-tag, no-repo', async () => {
+    const rec = (hash, parents, subject, body = '') =>
+      [hash, parents, 'Siddhant Koli', '2026-12-17', subject, body].join('\x1f');
+    // Stub off: rev-parse fails, honest not-a-repo answer.
+    releaseNotesStub.enabled = false;
+    await dispatch('draft release notes');
+    assert.match(spoken.at(-1), /not a git repository/);
+    releaseNotesStub.enabled = true;
+    releaseNotesStub.tag = 'v0.2.0';
+    releaseNotesStub.log = [
+      rec('aaa', 'p1', 'feat: voice notes'),
+      rec('bbb', 'p1', 'fix: crash on start'),
+      rec('ccc', 'p1', 'feat!: drop old api'),
+      rec('ddd', 'p1 p2', 'Merge branch feature'),
+      rec('eee', 'p1', 'chore: set api_key=e2esecretvalue123'),
+    ].join('\x1e');
+    await dispatch('draft release notes');
+    assert.match(spoken.at(-1), /^Release notes draft: 5 commits since tag v0\.2\.0/);
+    assert.match(spoken.at(-1), /Breaking changes first, 1: drop old api/);
+    assert.match(spoken.at(-1), /New features, 2:/);
+    assert.match(spoken.at(-1), /Fixes, 1: crash on start/);
+    assert.match(spoken.at(-1), /1 merge commit counted and skipped/);
+    assert.match(spoken.at(-1), /Draft only: I did not write the changelog, create a tag, or push anything\./);
+    assert.doesNotMatch(spoken.at(-1), /e2esecretvalue123/);
+    await dispatch('what new features since the last release');
+    assert.match(spoken.at(-1), /^New features, 2/);
+    await dispatch('any breaking changes since the last release');
+    assert.match(spoken.at(-1), /^Yes, 1 breaking change/);
+    // Hindi ask, Devanagari answer.
+    await dispatch('pichle release ke baad kya badla');
+    assert.match(spoken.at(-1), /Release notes का draft/);
+    assert.match(spoken.at(-1), /यह सिर्फ़ draft है/);
+    // No tag: whole-history fallback, stated; honest none.
+    releaseNotesStub.tag = null;
+    releaseNotesStub.log = rec('fff', 'p1', 'fix: crash');
+    await dispatch('any breaking changes since the last release');
+    assert.match(spoken.at(-1), /^No breaking changes \(no tag found/);
+    // No commits since the tag.
+    releaseNotesStub.tag = 'v0.2.0';
+    releaseNotesStub.log = '';
+    await dispatch('what changed since the last release');
+    assert.match(spoken.at(-1), /^No commits since tag v0\.2\.0/);
+    releaseNotesStub.enabled = false;
+    // Negation refused; neighbours keep their intents.
+    await dispatch('do not draft release notes');
+    assert.doesNotMatch(spoken.at(-1), /Release notes draft/);
+    await dispatch('read release notes');
+    assert.doesNotMatch(spoken.at(-1), /Release notes draft: .* commits since tag/);
+    await dispatch('help with draft release notes');
+    assert.match(spoken.at(-1), /Help with git and GitHub/);
   });
 
 
