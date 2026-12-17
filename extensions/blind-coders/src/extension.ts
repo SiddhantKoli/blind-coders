@@ -551,6 +551,11 @@ async function startOfflineListening(): Promise<void> {
 }
 
 function stopListening(message = 'Stopped listening.'): void {
+  // "Stop" means stop: cut off any readback in progress instead of
+  // queueing "Stopped listening" behind it. (The offline path below
+  // re-dispatches the transcribed command, whose reply then queues
+  // after the stopped message, in order.)
+  stopSpeaking();
   if (vadTimer) {
     clearTimeout(vadTimer);
     vadTimer = undefined;
@@ -647,6 +652,7 @@ async function startTranslation(targetLanguage?: string): Promise<void> {
 }
 
 function stopTranslation(): void {
+  stopSpeaking();
   micHandle?.stop();
   micHandle = undefined;
   s2sSession?.stop();
