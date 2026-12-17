@@ -509,6 +509,10 @@ export const HELP_TOPICS: HelpTopic[] = [
       // aliases only; this topic stays at 479 spoken chars).
       'airflow',
       'dag',
+      // Pulumi project reader aliases (same: no example,
+      // aliases only; this topic stays at 479 spoken chars).
+      'pulumi',
+      'stacks',
     ],
     examples: [
       'list dependencies',

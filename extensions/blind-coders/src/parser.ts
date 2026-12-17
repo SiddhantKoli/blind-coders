@@ -40,6 +40,7 @@ import { parseIssueTemplatePhrase } from './issueTemplatePhrase';
 import { parseMdLinksPhrase } from './mdLinksPhrase';
 import { parseChangelogPhrase } from './changelogPhrase';
 import { parseTerraformPhrase } from './terraformPhrase';
+import { parsePulumiPhrase } from './pulumiPhrase';
 import { parseK8sPhrase } from './k8sPhrase';
 import { parseHelmPhrase } from './helmPhrase';
 import { parseNixPhrase } from './nixPhrase';
@@ -414,6 +415,9 @@ export type Intent =
   | { type: 'terraformExplain'; language?: 'hi' | 'en' }
   | { type: 'terraformListResources'; language?: 'hi' | 'en' }
   | { type: 'terraformVariables'; language?: 'hi' | 'en' }
+  | { type: 'pulumiExplain'; language?: 'hi' | 'en' }
+  | { type: 'pulumiListStacks'; language?: 'hi' | 'en' }
+  | { type: 'pulumiConfig'; language?: 'hi' | 'en' }
   | { type: 'k8sExplain'; language?: 'hi' | 'en' }
   | { type: 'k8sContainers'; language?: 'hi' | 'en' }
   | { type: 'k8sListResources'; language?: 'hi' | 'en' }
@@ -2934,6 +2938,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const terraformIntent = parseTerraformPhrase(text, raw);
   if (terraformIntent) {
     return terraformIntent;
+  }
+  // Pulumi project reader (explain this pulumi project / list
+  // pulumi stacks / what config does this pulumi project
+  // need) — exact phrases in pulumiPhrase.ts, scanner in
+  // pulumiPure.ts. Before the ask-codebase catch-all and the
+  // AI explain phrases, so "what does this pulumi project do"
+  // is the static reader while "explain this terraform",
+  // "explain this file", "what keys are here" (JSON/YAML
+  // navigation) and "explain this pulumi project with ai"
+  // keep their intents. Read-only: pulumi is never run.
+  const pulumiIntent = parsePulumiPhrase(text, raw);
+  if (pulumiIntent) {
+    return pulumiIntent;
   }
   // Kubernetes manifest reader (explain this kubernetes manifest /
   // what containers does this run / list kubernetes resources) —
