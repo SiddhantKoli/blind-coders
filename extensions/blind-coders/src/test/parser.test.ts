@@ -1890,3 +1890,33 @@ test('hindi bookmark and clipboard phrases route like english', () => {
   assert.deepEqual(parseVoiceCommand('बुकमार्क हटाओ'), { type: 'deleteBookmark' });
   assert.deepEqual(parseVoiceCommand('auth फ़ाइल खोलो'), { type: 'openFile', name: 'auth' });
 });
+
+test('bare yes/no answer a pending paste proposal, in english and hindi', () => {
+  clearAllPendingConfirms();
+  // Nothing pending: yes keeps its long-standing meaning, and
+  // "paste it" proposes rather than confirming.
+  assert.deepEqual(parseVoiceCommand('yes'), { type: 'goThere' });
+  assert.deepEqual(parseVoiceCommand('paste it'), { type: 'pasteClipboard' });
+  setPendingConfirm('pasteClipboard');
+  try {
+    assert.deepEqual(parseVoiceCommand('yes'), { type: 'confirmPaste' });
+    assert.deepEqual(parseVoiceCommand('paste it'), { type: 'confirmPaste' });
+    assert.deepEqual(parseVoiceCommand('हाँ'), { type: 'confirmPaste' });
+    assert.deepEqual(parseVoiceCommand('haan paste karo'), { type: 'confirmPaste' });
+    assert.deepEqual(parseVoiceCommand('no'), { type: 'cancelPaste' });
+    assert.deepEqual(parseVoiceCommand('नहीं'), { type: 'cancelPaste' });
+    assert.deepEqual(parseVoiceCommand('paste mat karo'), { type: 'cancelPaste' });
+    // Unrelated commands still parse while a paste is pending.
+    assert.deepEqual(parseVoiceCommand('read this line'), { type: 'readLine' });
+  } finally {
+    clearAllPendingConfirms();
+  }
+  // A newer offer replaces the paste as what yes answers.
+  setPendingConfirm('pasteClipboard');
+  setPendingConfirm('tddFix');
+  try {
+    assert.deepEqual(parseVoiceCommand('yes'), { type: 'tddConfirmFix' });
+  } finally {
+    clearAllPendingConfirms();
+  }
+});
