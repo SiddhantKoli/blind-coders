@@ -257,6 +257,30 @@
         "title": "Blind Coders: Read Test Results Aloud — Which Tests Failed and Why"
       },
       {
+        "command": "blindCoders.runTestsInFile",
+        "title": "Blind Coders: Run Tests in a File (Unknown Runner Asks First)"
+      },
+      {
+        "command": "blindCoders.runSingleTest",
+        "title": "Blind Coders: Run One Test by Name (Unknown Runner Asks First)"
+      },
+      {
+        "command": "blindCoders.rerunFailedTests",
+        "title": "Blind Coders: Rerun the Failed Tests"
+      },
+      {
+        "command": "blindCoders.testSummaryHistory",
+        "title": "Blind Coders: Test Summary History Aloud"
+      },
+      {
+        "command": "blindCoders.confirmTestCommand",
+        "title": "Blind Coders: Confirm the Proposed Test Command"
+      },
+      {
+        "command": "blindCoders.cancelTestCommand",
+        "title": "Blind Coders: Cancel the Proposed Test Command"
+      },
+      {
         "command": "blindCoders.readPage",
         "title": "Blind Coders: Read This Page Aloud (Web Preview)"
       },

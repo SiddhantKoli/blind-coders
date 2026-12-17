@@ -53,6 +53,7 @@ import * as symbolHandlers from './symbolHandlers';
 import * as bookmarkHandlers from './bookmarkHandlers';
 import * as fileExplorerHandlers from './fileExplorerHandlers';
 import * as terminalVoiceHandlers from './terminalVoiceHandlers';
+import * as testRunnerHandlers from './testRunnerHandlers';
 import { parseVoiceCommand } from './parser';
 import { sessionTracker } from './sessionRecap';
 import { formatHelp } from './help';
@@ -370,6 +371,7 @@ async function dispatchVoiceCommand(transcript: string): Promise<void> {
     onPlaySonify: (pcm) => audioPlayer?.play(pcm),
     offlineStatus: async () => offlineStatusLine(),
     bookmarkStore,
+    testHistoryStore: bookmarkStore,
   });
   sidebar?.addCommand(transcript, lastSpoken || intent.type);
 }
@@ -1230,7 +1232,56 @@ export function activate(context: vscode.ExtensionContext): void {
   register('cancelKillTerminal', () =>
     void terminalVoiceHandlers.cancelKillTerminal(speak),
   );
-  register('readTestResults', () => void cmd.readTestResults(speak, terminalReader));
+  register('readTestResults', () =>
+    void cmd.readTestResults(speak, terminalReader, bookmarkStore),
+  );
+  register('runTestsInFile', async () => {
+    const file = await vscode.window.showInputBox({
+      prompt:
+        'Test file to run (partial name is fine; leave empty for the current file. An unrecognised runner asks for a spoken yes first)',
+      placeHolder: 'auth.test.js',
+    });
+    if (file !== undefined) {
+      await testRunnerHandlers.runTestsInFile(file.trim() || undefined, speak, {
+        store: bookmarkStore,
+        reader: terminalReader,
+      });
+    }
+  });
+  register('runSingleTest', async () => {
+    const name = await vscode.window.showInputBox({
+      prompt:
+        'Test name to run (an unrecognised runner asks for a spoken yes first)',
+      placeHolder: 'login rejects a bad password',
+    });
+    if (name?.trim()) {
+      await testRunnerHandlers.runSingleTest(name.trim(), undefined, speak, {
+        store: bookmarkStore,
+        reader: terminalReader,
+      });
+    }
+  });
+  register('rerunFailedTests', () =>
+    void testRunnerHandlers.rerunFailedTests(speak, {
+      store: bookmarkStore,
+      reader: terminalReader,
+    }),
+  );
+  register('testSummaryHistory', () =>
+    void testRunnerHandlers.testSummaryHistory(speak, {
+      store: bookmarkStore,
+      reader: terminalReader,
+    }),
+  );
+  register('confirmTestCommand', () =>
+    void testRunnerHandlers.confirmTestCommand(speak, {
+      store: bookmarkStore,
+      reader: terminalReader,
+    }),
+  );
+  register('cancelTestCommand', () =>
+    void testRunnerHandlers.cancelTestCommand(speak),
+  );
   register('readPage', async () => {
     const url = await vscode.window.showInputBox({
       prompt: 'Page to read aloud (leave empty to use blindCoders.previewUrl)',
@@ -1786,6 +1837,7 @@ export function deactivate(): void {
   terminalReader?.dispose();
   terminalReader = undefined;
   terminalVoiceHandlers.clearPendingTerminalVoice();
+  testRunnerHandlers.clearPendingTestCommand();
   micHandle?.stop();
   sttSession?.stop();
   s2sSession?.stop();

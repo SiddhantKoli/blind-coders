@@ -47,6 +47,7 @@ import * as symbolHandlers from './symbolHandlers';
 import * as bookmarkHandlers from './bookmarkHandlers';
 import * as fileExplorerHandlers from './fileExplorerHandlers';
 import * as terminalVoiceHandlers from './terminalVoiceHandlers';
+import * as testRunnerHandlers from './testRunnerHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
 import {
@@ -134,6 +135,8 @@ export interface IntentHooks {
   offlineStatus?: () => Promise<string>;
   /** Bookmark persistence (context.workspaceState, owned by extension.ts). */
   bookmarkStore?: BookmarkStore;
+  /** Test-history persistence (context.workspaceState, owned by extension.ts). */
+  testHistoryStore?: testRunnerHandlers.TestHistoryStore;
   /** Macro store overrides; when absent the blindCoders.macros setting is used. */
   getMacros?: () => Macro[];
   saveMacros?: (macros: Macro[]) => Promise<void>;
@@ -527,6 +530,7 @@ export async function readTerminalAll(
 export async function readTestResults(
   speak: SpeakFn,
   reader?: TerminalReaderLike,
+  store?: testRunnerHandlers.TestHistoryStore,
 ): Promise<void> {
   if (!reader) {
     await speak(
@@ -542,8 +546,13 @@ export async function readTestResults(
     );
     return;
   }
-  const summary = formatTestSummary(parseTestOutput(lines));
+  const parsed = parseTestOutput(lines);
+  const summary = formatTestSummary(parsed);
   reader.markAllRead();
+  // The summary the user just heard is also the newest history entry,
+  // so "test summary history" and "rerun the failed tests" agree
+  // with it even when the run was started by hand in the terminal.
+  await testRunnerHandlers.recordCapturedSummary(parsed, { store, reader });
   await speak(summary);
 }
 
@@ -1845,7 +1854,40 @@ async function executeIntentInner(
       await terminalVoiceHandlers.cancelKillTerminal(speak);
       return;
     case 'readTestResults':
-      await readTestResults(speak, hooks.terminalReader);
+      await readTestResults(speak, hooks.terminalReader, hooks.testHistoryStore);
+      return;
+    case 'runTestsInFile':
+      await testRunnerHandlers.runTestsInFile(intent.file, speak, {
+        store: hooks.testHistoryStore,
+        reader: hooks.terminalReader,
+      });
+      return;
+    case 'runSingleTest':
+      await testRunnerHandlers.runSingleTest(intent.name, intent.file, speak, {
+        store: hooks.testHistoryStore,
+        reader: hooks.terminalReader,
+      });
+      return;
+    case 'rerunFailedTests':
+      await testRunnerHandlers.rerunFailedTests(speak, {
+        store: hooks.testHistoryStore,
+        reader: hooks.terminalReader,
+      });
+      return;
+    case 'testSummaryHistory':
+      await testRunnerHandlers.testSummaryHistory(speak, {
+        store: hooks.testHistoryStore,
+        reader: hooks.terminalReader,
+      });
+      return;
+    case 'confirmTestCommand':
+      await testRunnerHandlers.confirmTestCommand(speak, {
+        store: hooks.testHistoryStore,
+        reader: hooks.terminalReader,
+      });
+      return;
+    case 'cancelTestCommand':
+      await testRunnerHandlers.cancelTestCommand(speak);
       return;
     case 'readPage':
       await readPage(intent.url, speak);
