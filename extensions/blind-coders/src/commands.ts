@@ -157,6 +157,9 @@ const compareHandlers = lazyNamespace<
 const regexHandlers = lazyNamespace<typeof import('./regexHandlers')>(() =>
   require('./regexHandlers'),
 );
+const colourHandlers = lazyNamespace<typeof import('./colourHandlers')>(
+  () => require('./colourHandlers'),
+);
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2692,9 +2695,22 @@ async function executeIntentInner(
         intent.language ?? 'en',
       );
       return;
+    case 'colourAtCursor':
+      await colourHandlers.describeColourAtCursor(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
     case 'stepDifference':
       await compareHandlers.stepDifference(
         intent.direction,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'colourContrast':
+      await colourHandlers.contrastWithWhiteOrBlack(
+        intent.against,
         speak,
         intent.language ?? 'en',
       );
@@ -2713,6 +2729,17 @@ async function executeIntentInner(
         intent.sample,
         intent.pattern,
       );
+      return;
+    case 'colourContrastBetween':
+      await colourHandlers.contrastBetween(
+        intent.first,
+        intent.second,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'listColoursInFile':
+      await colourHandlers.listColoursInFile(speak, intent.language ?? 'en');
       return;
     case 'documentStats':
       await docReadHandlers.documentStats(speak, intent.language ?? 'en');
