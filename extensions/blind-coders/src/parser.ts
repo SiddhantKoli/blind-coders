@@ -2261,6 +2261,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'what function am i in' ||
     text === 'which function am i in' ||
     text === 'what class am i in' ||
+    text === 'which class am i in' ||
     text === 'which file am i in' ||
     text === 'what file am i in' ||
     text === 'tell me where i am'

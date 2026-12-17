@@ -1635,6 +1635,58 @@ const translateTargets = [];
     assert.equal(spoken.at(-1), 'funct');
   });
 
+  await check('where am i speaks file, function, line, indent and problems', async () => {
+    await dispatch('open file auth');
+    // Line 2: "  const token = authenticate(user);" — inside login,
+    // one indent level (2 spaces, tab size 2), cursor on "token".
+    currentEditor.selection = new Selection(new Position(1, 8), new Position(1, 8));
+    await dispatch('where am i');
+    assert.match(
+      spoken.at(-1),
+      /^You are in src\/auth\.js, in function login\. Line 2 of \d+, column 9, indent level 1\./,
+    );
+    // Diagnostics stub: 2 errors + 1 warning in auth.js, none on line 2.
+    assert.match(spoken.at(-1), /2 errors and 1 warning in this file\.$/);
+    // Hindi asks the same question and gets the same answer.
+    await dispatch('main kahan hoon');
+    assert.match(spoken.at(-1), /in function login/);
+    // On the error line (diagnostic at 0-based line 4) it is called out.
+    currentEditor.selection = new Selection(new Position(4, 2), new Position(4, 2));
+    await dispatch('where am i');
+    assert.match(spoken.at(-1), /This line has 1 error\./);
+  });
+
+  await check('spell this word and read character by character check exact letters', async () => {
+    await dispatch('open file auth');
+    currentEditor.selection = new Selection(new Position(1, 8), new Position(1, 8));
+    await dispatch('spell this word');
+    assert.equal(spoken.at(-1), 'token: t, o, k, e, n — 5 characters.');
+    // Selection wins over the cursor word.
+    currentEditor.selection = new Selection(new Position(1, 16), new Position(1, 28));
+    await dispatch('spell this word');
+    assert.match(spoken.at(-1), /^authenticate: a, u, t, h/);
+    // Whole-line character read names punctuation and spaces.
+    currentEditor.selection = new Selection(new Position(2, 0), new Position(2, 0));
+    await dispatch('read character by character');
+    assert.match(
+      spoken.at(-1),
+      /^Line 3: space, space, i, f, space, open paren, exclamation mark, t, o, k, e, n, close paren, space, open brace/,
+    );
+  });
+
+  await check('what is selected states extent, or the cursor word when empty', async () => {
+    await dispatch('open file auth');
+    currentEditor.selection = new Selection(new Position(1, 8), new Position(1, 13));
+    await dispatch('what is selected');
+    assert.equal(spoken.at(-1), 'Selected 5 characters on line 2: token');
+    currentEditor.selection = new Selection(new Position(1, 8), new Position(1, 8));
+    await dispatch('kya chuna hai');
+    assert.equal(
+      spoken.at(-1),
+      'Nothing is selected. Cursor is on line 2. The word at the cursor is token.',
+    );
+  });
+
   await check('read file speaks the first 40-line chunk, then continues', async () => {
     await dispatch('open file auth');
     await dispatch('read file');
