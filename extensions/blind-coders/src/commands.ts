@@ -3101,9 +3101,11 @@ async function executeIntentInner(
       );
       return;
     case 'explainEditorconfig':
-      await editorconfigHandlers.explainEditorconfig(
+      await editorconfigHandlers.explainEditorconfig(speak, intent.language ?? 'en');
+      return;
     case 'issueTemplatesList':
-      await issueTemplateHandlers.listIssueTemplates(
+      await issueTemplateHandlers.listIssueTemplates(speak, intent.language ?? 'en');
+      return;
     case 'terraformExplain':
       await terraformHandlers.explainTerraform(
         speak,
@@ -3111,7 +3113,8 @@ async function executeIntentInner(
       );
       return;
     case 'editorconfigRulesForFile':
-      await editorconfigHandlers.editorconfigRulesForFile(
+      await editorconfigHandlers.editorconfigRulesForFile(speak, intent.language ?? 'en');
+      return;
     case 'terraformListResources':
       await terraformHandlers.listTerraformResources(
         speak,
@@ -3119,7 +3122,8 @@ async function executeIntentInner(
       );
       return;
     case 'editorconfigIndent':
-      await editorconfigHandlers.editorconfigIndent(
+      await editorconfigHandlers.editorconfigIndent(speak, intent.language ?? 'en');
+      return;
     case 'issueTemplateAsk':
       await issueTemplateHandlers.readIssueTemplateAsk(
         speak,
@@ -3128,7 +3132,8 @@ async function executeIntentInner(
       );
       return;
     case 'pullRequestTemplateAsk':
-      await issueTemplateHandlers.readPullRequestTemplateAsk(
+      await issueTemplateHandlers.readPullRequestTemplateAsk(speak, intent.language ?? 'en');
+      return;
     case 'terraformVariables':
       await terraformHandlers.readTerraformVariables(
         speak,
