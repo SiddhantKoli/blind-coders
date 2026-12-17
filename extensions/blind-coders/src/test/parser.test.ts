@@ -87,6 +87,11 @@ test('read intents', () => {
   assert.deepEqual(parseVoiceCommand('read selection'), { type: 'readSelection' });
   assert.deepEqual(parseVoiceCommand('read this'), { type: 'readSelection' });
   assert.deepEqual(parseVoiceCommand('read file'), { type: 'readFile' });
+  assert.deepEqual(parseVoiceCommand('read this file'), { type: 'readFile' });
+  assert.deepEqual(parseVoiceCommand('read current file'), { type: 'readFile' });
+  assert.deepEqual(parseVoiceCommand('read the current file'), {
+    type: 'readFile',
+  });
   assert.deepEqual(parseVoiceCommand('read whole file'), { type: 'readFile' });
   assert.deepEqual(parseVoiceCommand('read errors'), { type: 'readProblems' });
   assert.deepEqual(parseVoiceCommand("what's wrong"), { type: 'readProblems' });
