@@ -399,3 +399,30 @@ test('phrases: negations refused, neighbours not hijacked', () => {
     'readParagraph',
   );
 });
+
+test('segmentation stays fast on huge whitespace-free and dotted text', () => {
+  // Regression: the email-mask regex and the per-dot document slice
+  // made segmentation quadratic — 20 KB of one word took >1s and a
+  // 500 KB minified/base64 line effectively hung the read command.
+  for (const text of [
+    'a'.repeat(200_000),
+    'a. '.repeat(50_000),
+    'word '.repeat(50_000) + '. '.repeat(1000),
+    '<'.repeat(50_000),
+    ']('.repeat(50_000),
+  ]) {
+    const started = Date.now();
+    const seg = segmentDocument(text, 'text');
+    assert.ok(seg.blocks.length >= 1);
+    assert.ok(
+      Date.now() - started < 5000,
+      `segmenting ${text.length} chars stays fast`,
+    );
+  }
+  // Masking still works in ordinary prose.
+  const seg = segmentDocument(
+    'Mail me at siddhant.koli@example.co.in today. Then we ship it.',
+    'text',
+  );
+  assert.equal(seg.sentences.length, 2);
+});
