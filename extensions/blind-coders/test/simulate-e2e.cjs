@@ -531,6 +531,109 @@ const configDefaults = {
   'blindCoders.earconsEnabled': true,
 };
 
+// --- Fake tab groups (tabs/windows by voice) ---------------------------
+// Mirrors vscode.window.tabGroups closely enough for the handlers:
+// groups in order, one active group, one active tab per group, and
+// showTextDocument / split / focus-next / revert-and-close moving
+// that state the way the real workbench does.
+class TabInputText {
+  constructor(uri) { this.uri = uri; }
+}
+class TabInputTextDiff {
+  constructor(original, modified) { this.original = original; this.modified = modified; }
+}
+class TabInputCustom {
+  constructor(uri, viewType) { this.uri = uri; this.viewType = viewType; }
+}
+class TabInputWebview {
+  constructor(viewType) { this.viewType = viewType; }
+}
+class TabInputNotebook {
+  constructor(uri, notebookType) { this.uri = uri; this.notebookType = notebookType; }
+}
+class TabInputNotebookDiff {
+  constructor(original, modified, notebookType) {
+    this.original = original; this.modified = modified; this.notebookType = notebookType;
+  }
+}
+class TabInputTerminal {}
+
+let fakeTabGroups = [];
+
+function makeFakeTab(fsPath, group, dirty = false) {
+  return {
+    label: fsPath.split('/').pop(),
+    group,
+    input: new TabInputText(Uri.file(fsPath)),
+    isActive: false,
+    isDirty: dirty,
+    isPinned: false,
+    isPreview: false,
+  };
+}
+
+function activateFakeTab(group, tab) {
+  for (const g of fakeTabGroups) g.isActive = g === group;
+  for (const t of group.tabs) t.isActive = t === tab;
+  group.activeTab = tab;
+  if (tab) {
+    const fsPath = tab.input.uri.fsPath;
+    currentEditor = makeEditor(makeDoc(fsPath, [...(FAKE_FILES[fsPath] ?? [''])]));
+  }
+}
+
+/** Seed the tab state for a scenario: [{path, dirty, group}], 1-based. */
+function resetTabGroups(specs, activeNumber = 1) {
+  fakeTabGroups = [];
+  const flat = [];
+  for (const spec of specs) {
+    const groupIndex = (spec.group ?? 1) - 1;
+    while (fakeTabGroups.length <= groupIndex) {
+      const group = {
+        isActive: false,
+        viewColumn: fakeTabGroups.length + 1,
+        activeTab: undefined,
+        tabs: [],
+      };
+      fakeTabGroups.push(group);
+    }
+    const tab = makeFakeTab(spec.path, fakeTabGroups[groupIndex], spec.dirty);
+    fakeTabGroups[groupIndex].tabs.push(tab);
+    flat.push(tab);
+  }
+  for (const group of fakeTabGroups) {
+    group.activeTab = group.tabs[0];
+    if (group.tabs[0]) group.tabs[0].isActive = true;
+  }
+  const active = flat[activeNumber - 1];
+  if (active) activateFakeTab(active.group, active);
+  return flat;
+}
+
+function removeFakeTab(tab) {
+  const group = tab.group;
+  const at = group.tabs.indexOf(tab);
+  if (at < 0) return false;
+  group.tabs.splice(at, 1);
+  if (group.activeTab === tab) {
+    const next = group.tabs[Math.min(at, group.tabs.length - 1)];
+    group.activeTab = next;
+    for (const t of group.tabs) t.isActive = t === next;
+    if (group.isActive && next) activateFakeTab(group, next);
+  }
+  return true;
+}
+
+const fakeTabGroupsApi = {
+  get all() { return fakeTabGroups; },
+  get activeTabGroup() {
+    return fakeTabGroups.find((g) => g.isActive) ?? fakeTabGroups[0];
+  },
+  close(tab) {
+    return Promise.resolve(removeFakeTab(tab));
+  },
+};
+
 const vscodeStub = {
   Uri,
   FileType: { Unknown: 0, File: 1, Directory: 2, SymbolicLink: 64 },
@@ -551,6 +654,13 @@ const vscodeStub = {
   ShellExecution,
   StatusBarAlignment,
   ViewColumn,
+  TabInputText,
+  TabInputTextDiff,
+  TabInputCustom,
+  TabInputWebview,
+  TabInputNotebook,
+  TabInputNotebookDiff,
+  TabInputTerminal,
   window: {
     get activeTextEditor() {
       return currentEditor;
@@ -561,9 +671,35 @@ const vscodeStub = {
     get terminals() {
       return [...openTerminals];
     },
-    showTextDocument(doc) {
+    tabGroups: fakeTabGroupsApi,
+    showTextDocument(docOrUri, options) {
+      const doc = docOrUri && docOrUri._lines
+        ? docOrUri
+        : makeDoc(docOrUri.fsPath, [...(FAKE_FILES[docOrUri.fsPath] ?? [''])]);
       currentEditor = makeEditor(doc);
       calls.showTextDocument.push(doc);
+      // Keep the fake tab groups in sync, like the real workbench:
+      // showing a document selects (or opens) its tab in the group.
+      const wantedColumn = options && options.viewColumn > 0
+        ? options.viewColumn
+        : undefined;
+      let group = wantedColumn
+        ? fakeTabGroups.find((g) => g.viewColumn === wantedColumn)
+        : fakeTabGroups.find((g) => g.isActive) ?? fakeTabGroups[0];
+      if (!group) {
+        group = { isActive: true, viewColumn: 1, activeTab: undefined, tabs: [] };
+        fakeTabGroups.push(group);
+      }
+      let tab = group.tabs.find(
+        (t) => t.input.uri && t.input.uri.fsPath === doc.uri.fsPath,
+      );
+      if (!tab) {
+        tab = makeFakeTab(doc.uri.fsPath, group);
+        group.tabs.push(tab);
+      }
+      for (const g of fakeTabGroups) g.isActive = g === group;
+      for (const t of group.tabs) t.isActive = t === tab;
+      group.activeTab = tab;
       return Promise.resolve(currentEditor);
     },
     showInformationMessage: (m) => { calls.messages.push(['info', m]); return Promise.resolve(undefined); },
@@ -829,6 +965,39 @@ const vscodeStub = {
   commands: {
     executeCommand(command, ...args) {
       calls.executeCommand.push(command);
+      if (
+        command === 'workbench.action.splitEditorRight' ||
+        command === 'workbench.action.splitEditorDown'
+      ) {
+        const source = fakeTabGroupsApi.activeTabGroup;
+        const active = source && source.activeTab;
+        if (active) {
+          const group = {
+            isActive: false,
+            viewColumn: fakeTabGroups.length + 1,
+            activeTab: undefined,
+            tabs: [],
+          };
+          const copy = makeFakeTab(active.input.uri.fsPath, group, active.isDirty);
+          group.tabs.push(copy);
+          fakeTabGroups.push(group);
+          activateFakeTab(group, copy);
+        }
+        return Promise.resolve(undefined);
+      }
+      if (command === 'workbench.action.focusNextGroup') {
+        if (fakeTabGroups.length > 1) {
+          const at = fakeTabGroups.findIndex((g) => g.isActive);
+          const next = fakeTabGroups[(at + 1) % fakeTabGroups.length];
+          activateFakeTab(next, next.activeTab);
+        }
+        return Promise.resolve(undefined);
+      }
+      if (command === 'workbench.action.revertAndCloseActiveEditor') {
+        const group = fakeTabGroupsApi.activeTabGroup;
+        if (group && group.activeTab) removeFakeTab(group.activeTab);
+        return Promise.resolve(undefined);
+      }
       if (command === 'vscode.executeDocumentSymbolProvider') {
         // Ranges match AUTH_LINES: login lines 1-7, logout lines 9-11.
         // Only auth.js has symbols in this harness; other files have none.
@@ -5283,6 +5452,87 @@ let stopSpeakingCancelled = 0;
     currentEditor.document.lineCount = flatPy.length;
     await dispatch('mere todo padho');
     assert.match(spoken.at(-1), /TODOs? in script\.py/);
+  });
+
+  await check('tabs and windows by voice: list, switch, close, split (english + hindi)', async () => {
+    resetTabGroups([
+      { path: '/workspace/src/auth.js' },
+      { path: '/workspace/src/index.ts', dirty: true },
+      { path: '/workspace/README.md' },
+    ], 1);
+    await dispatch('list open tabs');
+    assert.match(spoken.at(-1), /3 tabs open\. Tab 1: auth\.js, active/);
+    assert.match(spoken.at(-1), /Tab 2: index\.ts, unsaved changes/);
+    assert.match(spoken.at(-1), /Tab 3: README\.md/);
+    // Switch by name and by number, landing read back each time.
+    await dispatch('switch to tab index');
+    assert.match(spoken.at(-1), /index\.ts, tab 2 of 3, unsaved changes\./);
+    assert.equal(currentEditor.document.fileName, '/workspace/src/index.ts');
+    await dispatch('switch to tab 3');
+    assert.match(spoken.at(-1), /README\.md, tab 3 of 3\./);
+    await dispatch('next tab');
+    assert.match(spoken.at(-1), /auth\.js, tab 1 of 3\./, 'next wraps');
+    await dispatch('previous tab');
+    assert.match(spoken.at(-1), /README\.md, tab 3 of 3\./, 'previous wraps');
+    await dispatch('switch to tab 9');
+    assert.match(spoken.at(-1), /There is no tab 9\. 3 tabs are open/);
+    await dispatch('switch to tab nope');
+    assert.match(spoken.at(-1), /No open tab matches "nope"/);
+    // Closing a clean tab is immediate.
+    await dispatch('close tab readme');
+    assert.match(spoken.at(-1), /Closed README\.md\. 2 tabs left/);
+    // Closing the unsaved tab asks first; no keeps it, yes discards.
+    await dispatch('close tab index');
+    assert.match(spoken.at(-1), /index\.ts has unsaved changes/);
+    assert.match(spoken.at(-1), /Say yes to close without saving, or no/);
+    await dispatch('no');
+    assert.match(spoken.at(-1), /Kept index\.ts open/);
+    await dispatch('list open tabs');
+    assert.match(spoken.at(-1), /2 tabs open/);
+    await dispatch('close tab 2');
+    assert.match(spoken.at(-1), /index\.ts has unsaved changes/);
+    await dispatch('yes');
+    assert.match(spoken.at(-1), /Closed index\.ts without saving\. 1 tab left, now on auth\.js\./);
+    assert.ok(
+      calls.executeCommand.includes('workbench.action.revertAndCloseActiveEditor'),
+      'discard went through revert-and-close, not the visual dialog',
+    );
+    // The old close-editor phrase gets the same unsaved guard.
+    resetTabGroups([
+      { path: '/workspace/src/auth.js', dirty: true },
+      { path: '/workspace/src/math.js' },
+    ], 1);
+    await dispatch('close editor');
+    assert.match(spoken.at(-1), /auth\.js has unsaved changes/);
+    await dispatch('cancel close tab');
+    assert.match(spoken.at(-1), /Kept auth\.js open/);
+    // Split, list across groups, focus the other group.
+    await dispatch('split editor');
+    assert.match(spoken.at(-1), /Split the editor to the right\. 2 editor groups now, auth\.js active in group 2/);
+    await dispatch('list open tabs');
+    assert.match(spoken.at(-1), /3 tabs open in 2 editor groups/);
+    assert.match(spoken.at(-1), /Tab 3: src\/auth\.js, group 2, active, unsaved changes/);
+    await dispatch('focus the other editor group');
+    assert.match(spoken.at(-1), /Group 1 of 2: auth\.js, tab 1 of 3, group 1/);
+    await dispatch('split editor down');
+    assert.match(spoken.at(-1), /Split the editor down\. 3 editor groups now/);
+    // Hindi drives the same handlers.
+    resetTabGroups([
+      { path: '/workspace/src/auth.js' },
+      { path: '/workspace/src/math.js' },
+    ], 1);
+    await dispatch('खुली फ़ाइलें दिखाओ');
+    assert.match(spoken.at(-1), /2 tabs open/);
+    await dispatch('टैब 2 पर जाओ');
+    assert.match(spoken.at(-1), /math\.js, tab 2 of 2\./);
+    await dispatch('agla tab');
+    assert.match(spoken.at(-1), /auth\.js, tab 1 of 2\./);
+    await dispatch('editor baanto');
+    assert.match(spoken.at(-1), /Split the editor to the right/);
+    await dispatch('dusre editor par jao');
+    assert.match(spoken.at(-1), /Group 1 of 2/);
+    await dispatch('math tab band karo');
+    assert.match(spoken.at(-1), /Closed math\.js/);
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);
