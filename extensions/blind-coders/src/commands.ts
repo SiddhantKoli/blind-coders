@@ -103,6 +103,9 @@ const docsVoiceHandlers = lazyNamespace<typeof import('./docsVoiceHandlers')>(()
 const selectEditHandlers = lazyNamespace<typeof import('./selectEditHandlers')>(() =>
   require('./selectEditHandlers'),
 );
+const multiCursorHandlers = lazyNamespace<
+  typeof import('./multiCursorHandlers')
+>(() => require('./multiCursorHandlers'));
 const tabVoiceHandlers = lazyNamespace<typeof import('./tabVoiceHandlers')>(() =>
   require('./tabVoiceHandlers'),
 );
@@ -2272,7 +2275,20 @@ async function executeIntentInner(
       await edit.selectLines(intent.direction, intent.count, speak);
       return;
     case 'selectOccurrences':
-      await edit.selectAllOccurrences(intent.text, speak);
+      if (intent.text) {
+        await edit.selectAllOccurrences(intent.text, speak);
+      } else {
+        await multiCursorHandlers.selectAllOccurrencesAtCursor(speak);
+      }
+      return;
+    case 'addCursor':
+      await multiCursorHandlers.addCursor(intent.direction, speak);
+      return;
+    case 'cursorCount':
+      await multiCursorHandlers.cursorCount(speak);
+      return;
+    case 'collapseCursors':
+      await multiCursorHandlers.collapseCursors(speak);
       return;
     case 'insertSnippet':
       await insertSnippetAtCursor(intent.kind, intent.name, speak);
