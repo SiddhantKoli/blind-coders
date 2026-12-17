@@ -108,6 +108,11 @@ export type Intent =
   | { type: 'renameSymbol'; newName: string; expectedOldName?: string }
   | { type: 'extractFunction'; name?: string }
   | { type: 'findAll'; text: string; scope: 'file' | 'workspace' }
+  | { type: 'nextMatch' }
+  | { type: 'prevMatch' }
+  | { type: 'firstMatch' }
+  | { type: 'lastMatch' }
+  | { type: 'countMatches'; text?: string; scope?: 'file' | 'workspace' }
   | { type: 'replace'; from: string; to: string; scope: 'file' | 'workspace' }
   | { type: 'confirmReplace' }
   | { type: 'cancelReplace' }
@@ -541,6 +546,24 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'हाँ बनाओ': { type: 'confirmFileOperation' },
   'मत हटाओ': { type: 'cancelFileOperation' },
   'फ़ाइल ऑपरेशन रद्द करो': { type: 'cancelFileOperation' },
+  // Voice search: walk / count matches, confirm or cancel a
+  // previewed replace. Parameterized find/count/replace are regexes
+  // in parseVoiceCommand, like open-by-name.
+  'अगला मैच': { type: 'nextMatch' },
+  'अगला मिलान': { type: 'nextMatch' },
+  'पिछला मैच': { type: 'prevMatch' },
+  'पिछला मिलान': { type: 'prevMatch' },
+  'पहला मैच': { type: 'firstMatch' },
+  'आखिरी मैच': { type: 'lastMatch' },
+  'अंतिम मैच': { type: 'lastMatch' },
+  'कितने मैच हैं': { type: 'countMatches' },
+  'मैच गिनो': { type: 'countMatches' },
+  'हाँ बदल दो': { type: 'confirmReplace' },
+  'बदल दो': { type: 'confirmReplace' },
+  'रिप्लेस पक्का करो': { type: 'confirmReplace' },
+  'मत बदलो': { type: 'cancelReplace' },
+  'बदलाव रद्द करो': { type: 'cancelReplace' },
+  'रिप्लेस रद्द करो': { type: 'cancelReplace' },
   // Session recap / undo / redo / repeat
   'मैंने क्या किया': { type: 'sessionRecap' },
   'मैंने क्या क्या किया': { type: 'sessionRecap' },
@@ -692,6 +715,21 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'haan hatao': { type: 'confirmFileOperation' },
   'haan banao': { type: 'confirmFileOperation' },
   'mat hatao': { type: 'cancelFileOperation' },
+  // Voice search (parameterized forms are regexes below)
+  'agla match': { type: 'nextMatch' },
+  'agla milan': { type: 'nextMatch' },
+  'pichla match': { type: 'prevMatch' },
+  'pichhla match': { type: 'prevMatch' },
+  'pehla match': { type: 'firstMatch' },
+  'aakhiri match': { type: 'lastMatch' },
+  'kitne match hain': { type: 'countMatches' },
+  'match gino': { type: 'countMatches' },
+  'haan badal do': { type: 'confirmReplace' },
+  'badal do': { type: 'confirmReplace' },
+  'replace pakka karo': { type: 'confirmReplace' },
+  'mat badlo': { type: 'cancelReplace' },
+  'badlav radd karo': { type: 'cancelReplace' },
+  'replace radd karo': { type: 'cancelReplace' },
   // Session recap / undo / redo / repeat
   'maine kya kiya': { type: 'sessionRecap' },
   'aaj maine kya kiya': { type: 'sessionRecap' },
@@ -951,6 +989,21 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'haan banao': { type: 'confirmFileOperation' },
   'mat hatao': { type: 'cancelFileOperation' },
   'file operation radd karo': { type: 'cancelFileOperation' },
+  // Voice search (parameterized forms are regexes below)
+  'agla match': { type: 'nextMatch' },
+  'agla milan': { type: 'nextMatch' },
+  'pichla match': { type: 'prevMatch' },
+  'pichhla match': { type: 'prevMatch' },
+  'pehla match': { type: 'firstMatch' },
+  'aakhiri match': { type: 'lastMatch' },
+  'kitne match hain': { type: 'countMatches' },
+  'match gino': { type: 'countMatches' },
+  'haan badal do': { type: 'confirmReplace' },
+  'badal do': { type: 'confirmReplace' },
+  'replace pakka karo': { type: 'confirmReplace' },
+  'mat badlo': { type: 'cancelReplace' },
+  'badlav radd karo': { type: 'cancelReplace' },
+  'replace radd karo': { type: 'cancelReplace' },
   // Session recap / undo / redo / repeat
   'maine kya kiya': { type: 'sessionRecap' },
   'maine kya kya kiya': { type: 'sessionRecap' },
@@ -1615,6 +1668,40 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       text === 'paste mat karo'
     ) {
       return { type: 'cancelPaste' };
+    }
+  }
+  if (pending === 'replace') {
+    // A previewed replace ("3 matches … say confirm replace, or
+    // yes") claims bare yes/no while it is pending — in Hindi too.
+    // "yes replace it" means this replace here, not the app
+    // builder's overwrite offer, which is only reached when no
+    // replace preview is waiting.
+    if (
+      isYes ||
+      text === 'yes replace' ||
+      text === 'yes replace it' ||
+      text === 'yes, replace it' ||
+      text === 'yes replace them' ||
+      text === 'confirm replace' ||
+      text === 'confirm the replace' ||
+      text === 'do the replace' ||
+      text === 'go ahead'
+    ) {
+      return { type: 'confirmReplace' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel replace' ||
+      text === 'cancel the replace' ||
+      text === "don't replace" ||
+      text === 'do not replace' ||
+      text === "don't replace it" ||
+      text === 'do not replace it'
+    ) {
+      return { type: 'cancelReplace' };
     }
   }
   if (pending === 'fileOperation') {
@@ -2285,12 +2372,76 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'debugValue', name };
     }
   }
+  // Parameterized Hindi voice search. Scope words may lead or trail
+  // the query ("इस फ़ाइल में login ढूंढो", "login is file mein
+  // dhoondho", "poore project mein login dhoondho"); a negation
+  // inside the captured query is refused, never searched/replaced.
+  const hindiScopeOf = (raw: string): 'file' | 'workspace' | undefined =>
+    /(?:इस\s+(?:फ़ाइल|फाइल)\s+में|is\s+file\s+mein)/.test(raw)
+      ? 'file'
+      : /(?:पूरे\s+प्रोजेक्ट\s+में|वर्कस्पेस\s+में|poore\s+project\s+mein|workspace\s+mein)/.test(
+            raw,
+          )
+        ? 'workspace'
+        : undefined;
+  const stripHindiScope = (raw: string): string =>
+    raw
+      .replace(
+        /(?:इस\s+(?:फ़ाइल|फाइल)\s+में|पूरे\s+प्रोजेक्ट\s+में|वर्कस्पेस\s+में|is\s+file\s+mein|poore\s+project\s+mein|workspace\s+mein)\s*/g,
+        '',
+      )
+      .trim();
+  const hindiCountMatch =
+    text.match(/^(.+?)\s+(?:कितनी\s+बार\s+(?:है|आता\s+है|मिलता\s+है)|kitni\s+baar\s+(?:hai|aata\s+hai|milta\s+hai))$/) ||
+    text.match(/^(?:कितने\s+मैच\s+हैं|kitne\s+match\s+hain)\s+(.+)$/);
+  if (hindiCountMatch) {
+    const scope = hindiScopeOf(hindiCountMatch[1]);
+    const query = stripHindiScope(hindiCountMatch[1])
+      .replace(/^["']|["']$/g, '')
+      .trim();
+    if (query && !isPlaceholderArg(query)) {
+      return scope
+        ? { type: 'countMatches', text: query, scope }
+        : { type: 'countMatches', text: query };
+    }
+    return { type: 'unknown', raw };
+  }
+  // "<from> को <to> से बदलो" / "<from> ko <to> se badlo" (replace,
+  // previewed first by the handler). "…se mat badlo" (do NOT
+  // replace) does not match the anchored verb and stays unknown.
+  const hindiReplaceMatch =
+    text.match(/^(.+?)\s+को\s+(.+?)\s+से\s+(?:बदलो|बदल\s+दो)$/) ||
+    text.match(/^(.+?)\s+ko\s+(.+?)\s+se\s+(?:badlo|badal\s+do)$/);
+  if (hindiReplaceMatch) {
+    const scope = hindiScopeOf(text) ?? 'file';
+    const from = stripHindiScope(hindiReplaceMatch[1])
+      .replace(/^["']|["']$/g, '')
+      .trim();
+    const to = hindiReplaceMatch[2].replace(/^["']|["']$/g, '').trim();
+    if (from && to && !isPlaceholderArg(from) && !isPlaceholderArg(to)) {
+      return { type: 'replace', from, to, scope };
+    }
+    return { type: 'unknown', raw };
+  }
+  const hindiScopedFindMatch = text.match(
+    /^(.+?)\s+(?:ढूंढो|खोजो|dhoondho|khojo)$/,
+  );
+  const hindiFindScope = hindiScopeOf(text);
+  if (hindiScopedFindMatch && hindiFindScope) {
+    const query = stripHindiScope(hindiScopedFindMatch[1])
+      .replace(/^["']|["']$/g, '')
+      .trim();
+    if (query && !isPlaceholderArg(query)) {
+      return { type: 'findAll', text: query, scope: hindiFindScope };
+    }
+    return { type: 'unknown', raw };
+  }
   // Parameterized Hindi: "auth ढूंढो" / "auth dhoondho" (find in the
   // workspace, like English "find all auth").
   const hindiFindMatch = text.match(/^(.+?)\s+(?:ढूंढो|खोजो|dhoondho|khojo)$/);
   if (hindiFindMatch) {
     const query = hindiFindMatch[1].trim();
-    if (query) {
+    if (query && !isPlaceholderArg(query)) {
       return { type: 'findAll', text: query, scope: 'workspace' };
     }
   }
@@ -2750,28 +2901,117 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   ) {
     return { type: 'cancelAppBuild' };
   }
-  const findMatch = text.match(
-    /^find\s+all\s+(.+?)(?:\s+in\s+(?:the\s+)?workspace|\s+in\s+(?:the\s+|this\s+)?file)?$/,
-  );
-  if (findMatch) {
-    const query = findMatch[1].trim();
-    if (query) {
+  // --- Voice search: walk matches, count them, find, replace ---------
+  // "next match" walks the remembered search (find / count set it);
+  // the handler re-scans, so edits between steps cannot strand it.
+  if (
+    text === 'next match' ||
+    text === 'go to next match' ||
+    text === 'go to the next match' ||
+    text === 'next occurrence' ||
+    text === 'find next' ||
+    text === 'find next match'
+  ) {
+    return { type: 'nextMatch' };
+  }
+  if (
+    text === 'previous match' ||
+    text === 'prev match' ||
+    text === 'go to previous match' ||
+    text === 'go to the previous match' ||
+    text === 'previous occurrence' ||
+    text === 'find previous' ||
+    text === 'find previous match'
+  ) {
+    return { type: 'prevMatch' };
+  }
+  if (text === 'first match' || text === 'go to first match') {
+    return { type: 'firstMatch' };
+  }
+  if (text === 'last match' || text === 'go to last match') {
+    return { type: 'lastMatch' };
+  }
+  // "how many matches" counts the remembered search; with a query
+  // ("how many matches for login in this file", "how many times
+  // does login appear") it counts that and remembers it, so
+  // "next match" walks what was just counted.
+  if (
+    text === 'how many matches' ||
+    text === 'count matches' ||
+    text === 'how many matches are there' ||
+    text === 'count the matches'
+  ) {
+    return { type: 'countMatches' };
+  }
+  const countMatch =
+    text.match(
+      /^(?:how many matches(?: for| of)?|count matches(?: for| of)?|how many times does)\s+(.+?)(?:\s+appear)?(?:\s+in\s+(?:the\s+)?workspace|\s+in\s+(?:the\s+|this\s+)?file|\s+everywhere)?$/,
+    );
+  if (countMatch) {
+    const query = countMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (query && !isPlaceholderArg(query)) {
       const scope = /\bin\s+(?:the\s+|this\s+)?file$/.test(text)
-        ? 'file'
-        : 'workspace';
+        ? ('file' as const)
+        : /\bworkspace$/.test(text) || /\beverywhere$/.test(text)
+          ? ('workspace' as const)
+          : undefined;
+      return scope
+        ? { type: 'countMatches', text: query, scope }
+        : { type: 'countMatches', text: query };
+    }
+  }
+  // "find all X" searches the workspace unless a file is named (the
+  // long-standing meaning); bare "find X" / "search for X" is the
+  // editor's Ctrl+F — this file unless the workspace is named.
+  const findAllMatch = text.match(
+    /^find\s+all\s+(.+?)(?:\s+in\s+(?:the\s+)?workspace|\s+in\s+(?:the\s+|this\s+)?file|\s+everywhere)?$/,
+  );
+  if (findAllMatch) {
+    const query = findAllMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (query === 'match' || query === 'matches') {
+      return { type: 'countMatches' };
+    }
+    if (query && !isPlaceholderArg(query)) {
+      const scope = /\bin\s+(?:the\s+|this\s+)?file$/.test(text)
+        ? ('file' as const)
+        : ('workspace' as const);
       return { type: 'findAll', text: query, scope };
     }
   }
+  const findMatch = text.match(
+    /^(?:find|search for|search)\s+(.+?)(?:\s+in\s+(?:the\s+)?workspace|\s+in\s+(?:the\s+|this\s+)?file|\s+everywhere)?$/,
+  );
+  if (findMatch) {
+    const query = findMatch[1].replace(/^["']|["']$/g, '').trim();
+    // "find all" alone is scaffolding, and "find function login" /
+    // "find symbol x" are symbol jumps handled below — neither is a
+    // text search for the words "all" or "function login".
+    if (
+      query &&
+      query !== 'all' &&
+      !/^(?:function|class|symbol|method)\s/.test(query) &&
+      !isPlaceholderArg(query)
+    ) {
+      const scope =
+        /\bworkspace$/.test(text) || /\beverywhere$/.test(text)
+          ? ('workspace' as const)
+          : ('file' as const);
+      return { type: 'findAll', text: query, scope };
+    }
+  }
+  // Replace always previews first (handler-side): this intent only
+  // starts the preview, in this file unless the workspace is named.
   const replaceMatch = text.match(
-    /^replace\s+(.+?)\s+with\s+(.+?)(?:\s+in\s+(?:the\s+)?workspace|\s+in\s+(?:the\s+|this\s+)?file)?$/,
+    /^replace\s+(?:all\s+|every\s+)?(.+?)\s+with\s+(.+?)(?:\s+in\s+(?:the\s+)?workspace|\s+in\s+(?:the\s+|this\s+)?file|\s+everywhere)?$/,
   );
   if (replaceMatch) {
-    const from = replaceMatch[1].trim();
+    const from = replaceMatch[1].replace(/^["']|["']$/g, '').trim();
     const to = replaceMatch[2].replace(/^["']|["']$/g, '').trim();
-    if (from && to) {
-      const scope = /\bin\s+(?:the\s+)?workspace$/.test(text)
-        ? 'workspace'
-        : 'file';
+    if (from && to && !isPlaceholderArg(from)) {
+      const scope =
+        /\bworkspace$/.test(text) || /\beverywhere$/.test(text)
+          ? ('workspace' as const)
+          : ('file' as const);
       return { type: 'replace', from, to, scope };
     }
   }

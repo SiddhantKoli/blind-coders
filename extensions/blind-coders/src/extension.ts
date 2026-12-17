@@ -1358,6 +1358,28 @@ export function activate(context: vscode.ExtensionContext): void {
       await edit.findAll(text, 'workspace', speak);
     }
   });
+  register('findInFile', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Text to find in this file',
+      placeHolder: 'login',
+    });
+    if (text?.trim()) {
+      await edit.findAll(text, 'file', speak);
+    }
+  });
+  register('nextMatch', () => void edit.nextMatch(speak));
+  register('previousMatch', () => void edit.prevMatch(speak));
+  register('firstMatch', () => void edit.firstMatch(speak));
+  register('lastMatch', () => void edit.lastMatch(speak));
+  register('countMatches', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Text to count matches for (leave empty for the last search)',
+      placeHolder: 'login',
+    });
+    if (text !== undefined) {
+      await edit.countMatches(text.trim() || undefined, undefined, speak);
+    }
+  });
   register('replaceInFile', async () => {
     const from = await vscode.window.showInputBox({
       prompt: 'Text to replace in this file',
