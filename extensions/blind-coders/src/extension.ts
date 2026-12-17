@@ -214,6 +214,9 @@ const gitignoreHandlers = lazyNamespace<
 const mdLinksHandlers = lazyNamespace<
   typeof import('./mdLinksHandlers')
 >(() => require('./mdLinksHandlers'));
+const changelogHandlers = lazyNamespace<
+  typeof import('./changelogHandlers')
+>(() => require('./changelogHandlers'));
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -2729,6 +2732,23 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('nextBrokenLinkAloud', () =>
     void mdLinksHandlers.nextBrokenLink(speak),
+  );
+  register('readLatestChangelogAloud', () =>
+    void changelogHandlers.readLatestChangelog(speak),
+  );
+  register('readChangelogVersionAloud', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Changelog version to read, or unreleased',
+      placeHolder: '1.2.0',
+    });
+    if (text?.trim()) {
+      await changelogHandlers.readChangelogVersion(speak, text.trim());
+    } else {
+      await speak('Type a version, like 1.2.0.');
+    }
+  });
+  register('listChangelogVersionsAloud', () =>
+    void changelogHandlers.listChangelogVersions(speak),
   );
   register('whatIsThisTokenAloud', () =>
     void tokenHandlers.identifyTokenAtCursor(speak),
