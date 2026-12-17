@@ -206,3 +206,101 @@ test('added/refusal readbacks name the line and the total', () => {
     /already there below/,
   );
 });
+
+import { parseVoiceCommand } from '../parser';
+
+test('parser: multi-cursor phrases in English', () => {
+  assert.deepEqual(parseVoiceCommand('add cursor above'), {
+    type: 'addCursor',
+    direction: 'above',
+  });
+  assert.deepEqual(parseVoiceCommand('add a cursor below'), {
+    type: 'addCursor',
+    direction: 'below',
+  });
+  assert.deepEqual(parseVoiceCommand('add another cursor below'), {
+    type: 'addCursor',
+    direction: 'below',
+  });
+  assert.deepEqual(parseVoiceCommand('insert cursor above'), {
+    type: 'addCursor',
+    direction: 'above',
+  });
+  // Bare occurrences = word/selection at cursor (no text)…
+  assert.deepEqual(parseVoiceCommand('select all occurrences'), {
+    type: 'selectOccurrences',
+  });
+  assert.deepEqual(parseVoiceCommand('select all occurrences of this word'), {
+    type: 'selectOccurrences',
+  });
+  assert.deepEqual(
+    parseVoiceCommand('select all occurrences of the word at the cursor'),
+    { type: 'selectOccurrences' },
+  );
+  // …while the named form keeps its text (voice-search phrase).
+  assert.deepEqual(parseVoiceCommand('select all occurrences of login'), {
+    type: 'selectOccurrences',
+    text: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('how many cursors'), {
+    type: 'cursorCount',
+  });
+  assert.deepEqual(parseVoiceCommand('how many cursors do i have'), {
+    type: 'cursorCount',
+  });
+  assert.deepEqual(parseVoiceCommand('cursor count'), { type: 'cursorCount' });
+  assert.deepEqual(parseVoiceCommand('collapse cursors'), {
+    type: 'collapseCursors',
+  });
+  assert.deepEqual(parseVoiceCommand('remove extra cursors'), {
+    type: 'collapseCursors',
+  });
+  assert.deepEqual(parseVoiceCommand('back to one cursor'), {
+    type: 'collapseCursors',
+  });
+});
+
+test('parser: multi-cursor phrases in Hindi and Hinglish', () => {
+  const cases: [string, string][] = [
+    ['ऊपर कर्सर जोड़ो', 'addCursor'],
+    ['नीचे कर्सर जोड़ो', 'addCursor'],
+    ['सभी ऑकरेंस चुनो', 'selectOccurrences'],
+    ['इस शब्द के सभी ऑकरेंस चुनो', 'selectOccurrences'],
+    ['कितने कर्सर हैं', 'cursorCount'],
+    ['कर्सर गिनो', 'cursorCount'],
+    ['कर्सर एक करो', 'collapseCursors'],
+    ['बाकी कर्सर हटाओ', 'collapseCursors'],
+    ['upar cursor jodo', 'addCursor'],
+    ['neeche cursor jodo', 'addCursor'],
+    ['saare occurrences chuno', 'selectOccurrences'],
+    ['is shabd ke saare occurrences chuno', 'selectOccurrences'],
+    ['kitne cursor hain', 'cursorCount'],
+    ['cursor gino', 'cursorCount'],
+    ['cursor ek karo', 'collapseCursors'],
+    ['baaki cursor hatao', 'collapseCursors'],
+  ];
+  for (const [phrase, type] of cases) {
+    assert.equal(parseVoiceCommand(phrase).type, type, phrase);
+  }
+  assert.deepEqual(parseVoiceCommand('ऊपर कर्सर जोड़ो'), {
+    type: 'addCursor',
+    direction: 'above',
+  });
+  assert.deepEqual(parseVoiceCommand('neeche ek aur cursor jodo'), {
+    type: 'addCursor',
+    direction: 'below',
+  });
+});
+
+test('parser: multi-cursor phrases do not hijack neighbours', () => {
+  // Negations and prose about cursors match nothing here.
+  assert.notEqual(parseVoiceCommand("don't add a cursor below").type, 'addCursor');
+  assert.notEqual(
+    parseVoiceCommand('do not collapse cursors').type,
+    'collapseCursors',
+  );
+  // Neighbouring commands keep their meanings.
+  assert.equal(parseVoiceCommand('select this line').type, 'selectThisLine');
+  assert.equal(parseVoiceCommand('how many matches').type, 'countMatches');
+  assert.equal(parseVoiceCommand('add a comment above this line saying hi').type, 'addCommentAbove');
+});
