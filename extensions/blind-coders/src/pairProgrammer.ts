@@ -57,12 +57,6 @@ interface PendingTarget {
 
 let pendingTarget: PendingTarget | undefined;
 
-/** Clear the pending "go there" target (used by tests and dismiss). */
-export function clearPendingTarget(): void {
-  pendingTarget = undefined;
-  clearPendingConfirm('pairTarget');
-}
-
 function baseName(fsPath: string): string {
   return fsPath.split(/[\\/]/).pop() ?? fsPath;
 }

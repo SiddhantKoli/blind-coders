@@ -773,11 +773,6 @@ export async function readPageMissingAlt(speak: SpeakFn): Promise<void> {
   await readLastPageSection('missingAlt', speak);
 }
 
-/** Clear the remembered page (used by tests; navigation follows a read). */
-export function clearPreviewPage(): void {
-  previewReader.clearLastPage();
-}
-
 function toErrorItem(d: vscode.Diagnostic, file?: string): ErrorItem {
   const code =
     typeof d.code === 'object' && d.code !== null
@@ -1059,10 +1054,6 @@ export async function runTask(kind: TaskKind, speak: SpeakFn): Promise<void> {
   * touch this state.
   */
 let dictationSpellMode = false;
-
-export function isDictationSpellMode(): boolean {
-  return dictationSpellMode;
-}
 
 export async function setDictationSpellMode(
   enabled: boolean,
