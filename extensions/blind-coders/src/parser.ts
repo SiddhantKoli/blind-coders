@@ -1912,12 +1912,7 @@ function renderConditionValue(raw: string): string {
   * whether the expression is valid, and the spoken confirmation always
   * says exactly what condition was set.
   */
-export function parseCondition(text: string): string | undefined {
-  const condition = text.trim().toLowerCase();
-  if (!condition) {
-    return undefined;
-  }
-  const patterns: [RegExp, string][] = [
+const CONDITION_PATTERNS: [RegExp, string][] = [
     [/(.+?)\s+is\s+greater than or equal to\s+(.+)/, '>='],
     [/(.+?)\s+is\s+at least\s+(.+)/, '>='],
     [/(.+?)\s+is\s+less than or equal to\s+(.+)/, '<='],
@@ -1935,8 +1930,14 @@ export function parseCondition(text: string): string | undefined {
     [/(.+?)\s+is\s+equal to\s+(.+)/, '==='],
     [/(.+?)\s+equals\s+(.+)/, '==='],
     [/(.+?)\s+is\s+(.+)/, '==='],
-  ];
-  for (const [pattern, operator] of patterns) {
+];
+
+export function parseCondition(text: string): string | undefined {
+  const condition = text.trim().toLowerCase();
+  if (!condition) {
+    return undefined;
+  }
+  for (const [pattern, operator] of CONDITION_PATTERNS) {
     const match = condition.match(pattern);
     if (match) {
       const left = match[1].trim();
@@ -2055,6 +2056,11 @@ export function extractSpokenUrl(text: string): string | undefined {
   * the opposite of, or something other than, what was said, so callers
   * treat these as no match and the transcript falls through to unknown.
   */
+const PLACEHOLDER_ARGS = new Set([
+  'karo', 'करो', 'message', 'branch', 'ब्रांच',
+  'file', 'the file', 'the', 'फ़ाइल', 'फाइल',
+]);
+
 function isPlaceholderArg(arg: string): boolean {
   const tokens = arg.split(' ');
   if (
@@ -2064,10 +2070,7 @@ function isPlaceholderArg(arg: string): boolean {
   ) {
     return true;
   }
-  return [
-    'karo', 'करो', 'message', 'branch', 'ब्रांच',
-    'file', 'the file', 'the', 'फ़ाइल', 'फाइल',
-  ].includes(arg);
+  return PLACEHOLDER_ARGS.has(arg);
 }
 
 /**
@@ -2105,6 +2108,18 @@ function parseTabTarget(
     return { index };
   }
   return { name: target };
+}
+
+/** Normalized macro phrases, cached per macro object (phrase re-checked). */
+const macroPhraseCache = new WeakMap<MacroLike, { phrase: string; normalized: string }>();
+
+function normalizedMacroPhrase(macro: MacroLike): string {
+  let cached = macroPhraseCache.get(macro);
+  if (!cached || cached.phrase !== macro.phrase) {
+    cached = { phrase: macro.phrase, normalized: normalizeTranscript(macro.phrase) };
+    macroPhraseCache.set(macro, cached);
+  }
+  return cached.normalized;
 }
 
 export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Intent {
@@ -6566,9 +6581,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   // --- Taught phrases (macros) -------------------------------------------
   // Last on purpose: built-ins always win, so a taught phrase can never
   // shadow one. Only an exact normalized match runs a macro.
-  const macro = macros.find(
-    (m) => normalizeTranscript(m.phrase) === text,
-  );
+  const macro = macros.find((m) => normalizedMacroPhrase(m) === text);
   if (macro) {
     return { type: 'runMacro', phrase: macro.phrase };
   }
