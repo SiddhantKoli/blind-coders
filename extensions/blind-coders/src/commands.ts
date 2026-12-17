@@ -241,6 +241,9 @@ const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
 const gitlabCiHandlers = lazyNamespace<
   typeof import('./gitlabCiHandlers')
 >(() => require('./gitlabCiHandlers'));
+const ansibleHandlers = lazyNamespace<
+  typeof import('./ansibleHandlers')
+>(() => require('./ansibleHandlers'));
 const gradleHandlers = lazyNamespace<typeof import('./gradleHandlers')>(() =>
   require('./gradleHandlers'),
 );
@@ -2960,6 +2963,18 @@ async function executeIntentInner(
         intent.job,
         intent.language ?? 'en',
       );
+      return;
+    case 'explainAnsiblePlaybook':
+      await ansibleHandlers.explainAnsiblePlaybook(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'listAnsibleTasks':
+      await ansibleHandlers.listAnsibleTasks(speak, intent.language ?? 'en');
+      return;
+    case 'listAnsibleRoles':
+      await ansibleHandlers.listAnsibleRoles(speak, intent.language ?? 'en');
       return;
     case 'explainGradle':
       await gradleHandlers.explainGradle(speak, intent.language ?? 'en');

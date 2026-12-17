@@ -256,6 +256,9 @@ const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
 const gitlabCiHandlers = lazyNamespace<
   typeof import('./gitlabCiHandlers')
 >(() => require('./gitlabCiHandlers'));
+const ansibleHandlers = lazyNamespace<
+  typeof import('./ansibleHandlers')
+>(() => require('./ansibleHandlers'));
 const gradleHandlers = lazyNamespace<typeof import('./gradleHandlers')>(() =>
   require('./gradleHandlers'),
 );
@@ -2637,6 +2640,15 @@ export function activate(context: vscode.ExtensionContext): void {
       await speak('Type a job name, like build.');
     }
   });
+  register('explainAnsiblePlaybook', () =>
+    void ansibleHandlers.explainAnsiblePlaybook(speak),
+  );
+  register('listAnsibleTasks', () =>
+    void ansibleHandlers.listAnsibleTasks(speak),
+  );
+  register('listAnsibleRoles', () =>
+    void ansibleHandlers.listAnsibleRoles(speak),
+  );
   register('explainGradle', () => void gradleHandlers.explainGradle(speak));
   register('listGradleDependencies', () =>
     void gradleHandlers.listGradleDependencies(speak),

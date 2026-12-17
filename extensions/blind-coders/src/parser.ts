@@ -47,6 +47,7 @@ import { parseRuntimePhrase } from './runtimePhrase';
 import { parseMakefilePhrase } from './makefilePhrase';
 import { parseCMakePhrase } from './cmakePhrase';
 import { parseGitlabCiPhrase } from './gitlabCiPhrase';
+import { parseAnsiblePhrase } from './ansiblePhrase';
 import { parseGradlePhrase } from './gradlePhrase';
 import { parseEditorconfigPhrase } from './editorconfigPhrase';
 import { parsePyprojectPhrase } from './pyprojectPhrase';
@@ -292,6 +293,9 @@ export type Intent =
   | { type: 'explainGitlabCi'; language?: 'hi' | 'en' }
   | { type: 'listGitlabJobs'; language?: 'hi' | 'en' }
   | { type: 'explainGitlabJob'; job?: string; language?: 'hi' | 'en' }
+  | { type: 'explainAnsiblePlaybook'; language?: 'hi' | 'en' }
+  | { type: 'listAnsibleTasks'; language?: 'hi' | 'en' }
+  | { type: 'listAnsibleRoles'; language?: 'hi' | 'en' }
   | { type: 'explainGradle'; language?: 'hi' | 'en' }
   | { type: 'listGradleDependencies'; language?: 'hi' | 'en' }
   | { type: 'listGradleTasks'; language?: 'hi' | 'en' }
@@ -3210,6 +3214,17 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const gitlabCiIntent = parseGitlabCiPhrase(text, raw);
   if (gitlabCiIntent) {
     return gitlabCiIntent;
+  }
+  // Ansible playbook reader (explain this playbook / list
+  // ansible tasks / what roles does this use) — static parsing,
+  // ansible is never run, phrases in ansiblePhrase.ts. Before
+  // the ask-codebase catch-all below, which would otherwise
+  // swallow the playbook and roles questions; neighbours
+  // ("list tasks", "explain this file", "what keys are here",
+  // the k8s and GitLab phrases) match nothing there.
+  const ansibleIntent = parseAnsiblePhrase(text, raw);
+  if (ansibleIntent) {
+    return ansibleIntent;
   }
   // Gradle reader (explain this gradle build / list gradle
   // dependencies / what gradle tasks are defined) — static
