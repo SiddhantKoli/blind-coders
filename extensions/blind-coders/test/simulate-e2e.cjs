@@ -5560,6 +5560,8 @@ let stopSpeakingCancelled = 0;
     currentEditor.selection = new Selection(new Position(1, 4), new Position(1, 4));
     await dispatch('comment out this line');
     assert.equal(currentEditor.document._lines[1], '    # token = authenticate(user)');
+  });
+
   await check('tabs and windows by voice: list, switch, close, split (english + hindi)', async () => {
     resetTabGroups([
       { path: '/workspace/src/auth.js' },
@@ -5639,6 +5641,8 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /Group 1 of 2/);
     await dispatch('math tab band karo');
     assert.match(spoken.at(-1), /Closed math\.js/);
+  });
+
   await check('AI selection explain and preview-confirm flows (mocked provider, english + hindi)', async () => {
     // Fresh copies: earlier checks edited these files in place.
     FAKE_FILES['/workspace/src/auth.js'] = [
