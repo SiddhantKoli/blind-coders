@@ -8713,6 +8713,63 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('codeowners reader: discovery priority, who owns, list, explain, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/.github/CODEOWNERS'] = [
+      '* @org/everyone', '/src/ @org/core @alice',
+      '!src/auth.js @nobody', 'orphan-pattern',
+    ];
+    FAKE_FILES['/workspace/CODEOWNERS'] = ['* @root-owner'];
+    try {
+      await dispatch('open file scratch.js');
+      // .github/CODEOWNERS wins over the root file; last match wins;
+      // the ! line is named unsupported, never applied.
+      await dispatch('who owns this file');
+      assert.match(spoken.at(-1), /^src\/scratch\.js is owned by @org\/core and @alice, per pattern "\/src\/" in \.github\/CODEOWNERS line 2\./);
+      assert.match(spoken.at(-1), /does not support negation/);
+      assert.match(spoken.at(-1), /1 invalid line \(line 4\)/);
+      assert.match(spoken.at(-1), /Read-only/);
+      await dispatch('list code owners');
+      assert.match(spoken.at(-1), /^\.github\/CODEOWNERS lists 3 distinct owners across 2 rules:/);
+      await dispatch('explain the codeowners file');
+      assert.match(spoken.at(-1), /^\.github\/CODEOWNERS has 2 owner rules and 3 distinct owners\. The last matching pattern wins\./);
+      // Hindi ask, Devanagari answer.
+      await dispatch('is file ka owner kaun hai');
+      assert.match(spoken.at(-1), /src\/scratch\.js के owner हैं @org\/core और @alice/);
+      await dispatch('यह file किसकी है');
+      assert.match(spoken.at(-1), /के owner हैं/);
+      // Negations refused; neighbours keep their intents.
+      await dispatch('do not tell me who owns this file');
+      assert.doesNotMatch(spoken.at(-1), /is owned by/);
+      await dispatch('owner mat batao');
+      assert.doesNotMatch(spoken.at(-1), /is owned by/);
+      await dispatch('who wrote this line');
+      assert.doesNotMatch(spoken.at(-1), /is owned by/);
+      await dispatch('who owns this repo');
+      assert.doesNotMatch(spoken.at(-1), /is owned by/);
+      await dispatch('list contributors');
+      assert.doesNotMatch(spoken.at(-1), /distinct owners/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /is owned by|owner rules/);
+      await dispatch('help with codeowners');
+      assert.match(spoken.at(-1), /who owns this file/);
+      // Discovery falls through: root next, then docs/, then none.
+      delete FAKE_FILES['/workspace/.github/CODEOWNERS'];
+      await dispatch('who owns this file');
+      assert.match(spoken.at(-1), /owned by @root-owner, per pattern "\*" in CODEOWNERS line 1/);
+      delete FAKE_FILES['/workspace/CODEOWNERS'];
+      FAKE_FILES['/workspace/docs/CODEOWNERS'] = ['*.js @docs-owner'];
+      await dispatch('who owns this file');
+      assert.match(spoken.at(-1), /owned by @docs-owner, per pattern "\*\.js" in docs\/CODEOWNERS line 1/);
+      delete FAKE_FILES['/workspace/docs/CODEOWNERS'];
+      await dispatch('who owns this file');
+      assert.match(spoken.at(-1), /^No CODEOWNERS file found/);
+    } finally {
+      delete FAKE_FILES['/workspace/.github/CODEOWNERS'];
+      delete FAKE_FILES['/workspace/CODEOWNERS'];
+      delete FAKE_FILES['/workspace/docs/CODEOWNERS'];
+    }
+  });
+
   await check('markdown link checker: offline summary, next broken link, hindi (english + hindi)', async () => {
     FAKE_FILES['/workspace/docs/linkcheck.md'] = [
       '# Link Check',
