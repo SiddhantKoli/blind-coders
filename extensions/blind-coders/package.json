@@ -2501,5 +2501,5 @@
     "bench": "node test/bench.cjs",
     "verify": "npx tsc --noEmit && npm run compile && npm run test:unit && npm run test:e2e"
   },
-  "version": "0.2.0"
+  "version": "0.2.1"
 }
