@@ -212,3 +212,24 @@ test('retrieve clamps a non-positive limit', () => {
   assert.deepEqual(retrieve('login', docs, 0), []);
   assert.deepEqual(retrieve('login', docs, -2), []);
 });
+
+test('tokenize keeps whole identifier plus parts, deduped in order', () => {
+  assert.deepEqual(tokenize('login_user loginUser login'), [
+    'login_user',
+    'login',
+    'user',
+    'loginuser',
+  ]);
+});
+
+test('cached doc tokens never score a mutated doc from stale text', () => {
+  const doc = { id: '1', kind: 'doc' as const, title: 'Notes', text: 'login flow' };
+  assert.ok(scoreDoc(['login'], doc) > 0);
+  doc.text = 'deploy pipeline';
+  assert.equal(scoreDoc(['login'], doc), 0);
+  assert.ok(scoreDoc(['deploy'], doc) > 0);
+  doc.text = 'login flow';
+  const bodyOnly = scoreDoc(['login'], doc);
+  doc.title = 'Login';
+  assert.ok(scoreDoc(['login'], doc) > bodyOnly);
+});
