@@ -1839,3 +1839,54 @@ test('clipboard intents: copy line/selection, read, paste propose/confirm/cancel
   assert.deepEqual(parseVoiceCommand('make a braille copy'), { type: 'readForBraille' });
   assert.deepEqual(parseVoiceCommand('read selection'), { type: 'readSelection' });
 });
+
+test('hindi bookmark and clipboard phrases route like english', () => {
+  // Exact phrases (also covered by the table-driven test above).
+  assert.deepEqual(parseVoiceCommand('इस लाइन पर बुकमार्क लगाओ'), { type: 'addBookmark' });
+  assert.deepEqual(parseVoiceCommand('बुकमार्क दिखाओ'), { type: 'listBookmarks' });
+  assert.deepEqual(parseVoiceCommand('यह लाइन कॉपी करो'), { type: 'copyLine' });
+  assert.deepEqual(parseVoiceCommand('चयन कॉपी करो'), { type: 'copySelection' });
+  assert.deepEqual(parseVoiceCommand('क्लिपबोर्ड में क्या है'), { type: 'readClipboard' });
+  assert.deepEqual(parseVoiceCommand('क्लिपबोर्ड चिपकाओ'), { type: 'pasteClipboard' });
+  assert.deepEqual(parseVoiceCommand('पेस्ट मत करो'), { type: 'cancelPaste' });
+  assert.deepEqual(parseVoiceCommand('is line par bookmark lagao'), { type: 'addBookmark' });
+  assert.deepEqual(parseVoiceCommand('bookmark dikhao'), { type: 'listBookmarks' });
+  assert.deepEqual(parseVoiceCommand('yeh line copy karo'), { type: 'copyLine' });
+  assert.deepEqual(parseVoiceCommand('clipboard mein kya hai'), { type: 'readClipboard' });
+  assert.deepEqual(parseVoiceCommand('paste karo'), { type: 'pasteClipboard' });
+  assert.deepEqual(parseVoiceCommand('haan paste karo'), { type: 'confirmPaste' });
+  // Parameterized: named add / go to / delete, both scripts.
+  assert.deepEqual(parseVoiceCommand('इस लाइन पर बुकमार्क लगाओ नाम login'), {
+    type: 'addBookmark', name: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('login नाम का बुकमार्क लगाओ'), {
+    type: 'addBookmark', name: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('bookmark lagao naam login'), {
+    type: 'addBookmark', name: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('login naam ka bookmark lagao'), {
+    type: 'addBookmark', name: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('बुकमार्क login पर जाओ'), {
+    type: 'goToBookmark', name: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('login बुकमार्क पर जाओ'), {
+    type: 'goToBookmark', name: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('bookmark login par jao'), {
+    type: 'goToBookmark', name: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('बुकमार्क login हटाओ'), {
+    type: 'deleteBookmark', name: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('bookmark login hatao'), {
+    type: 'deleteBookmark', name: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('login bookmark hatao'), {
+    type: 'deleteBookmark', name: 'login',
+  });
+  // Unnamed delete stays unnamed; open-by-name is not hijacked.
+  assert.deepEqual(parseVoiceCommand('बुकमार्क हटाओ'), { type: 'deleteBookmark' });
+  assert.deepEqual(parseVoiceCommand('auth फ़ाइल खोलो'), { type: 'openFile', name: 'auth' });
+});
