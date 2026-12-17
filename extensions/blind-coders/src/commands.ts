@@ -143,6 +143,7 @@ import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
+import { detectDataKind } from './jsonNavPure';
 import { expandDictation } from './dictatePure';
 import {
   displayPath,
@@ -2314,13 +2315,27 @@ async function executeIntentInner(
         intent.language ?? 'en',
       );
       return;
-    case 'dataKeyValue':
-      await jsonNavHandlers.dataKeyValue(
-        intent.name,
-        speak,
-        intent.language ?? 'en',
-      );
+    case 'dataKeyValue': {
+      // "What is the value of count" is the debugger's phrase in a
+      // code file and a key ask in JSON/YAML; the open file decides,
+      // so neither family hijacks the other. Hindi value asks and
+      // "value of this key" are always key asks.
+      const editor = vscode.window.activeTextEditor;
+      const inDataFile =
+        editor !== undefined &&
+        detectDataKind(editor.document.fileName, editor.document.languageId) !==
+          undefined;
+      if (intent.name && intent.language !== 'hi' && !inDataFile) {
+        await debug.debugValue(intent.name, speak);
+      } else {
+        await jsonNavHandlers.dataKeyValue(
+          intent.name,
+          speak,
+          intent.language ?? 'en',
+        );
+      }
       return;
+    }
     case 'dataWhereAmI':
       await jsonNavHandlers.dataWhereAmI(speak, intent.language ?? 'en');
       return;
