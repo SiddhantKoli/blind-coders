@@ -3025,7 +3025,8 @@ async function executeIntentInner(
       await mavenHandlers.explainMavenPom(speak, intent.language ?? 'en');
       return;
     case 'listMavenDependencies':
-      await mavenHandlers.listMavenDependencies(
+      await mavenHandlers.listMavenDependencies(speak, intent.language ?? 'en');
+      return;
     case 'explainAirflowDag':
       await airflowHandlers.explainAirflowDag(
         speak,
