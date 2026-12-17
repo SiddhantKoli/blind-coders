@@ -140,7 +140,7 @@ export function parseEditorconfig(text: string): EditorconfigInfo {
 // ---------------------------------------------------------------------------
 
 function escapeRegExpChar(char: string): string {
-  return /[.+^$()|\\]/.test(char) ? `\\${char}` : char;
+  return /[.+^$()|\\*?{}[\]]/.test(char) ? `\\${char}` : char;
 }
 
 /** Split brace contents on commas that are not nested or escaped. */
