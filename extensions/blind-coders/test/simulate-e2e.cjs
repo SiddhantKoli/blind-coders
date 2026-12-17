@@ -9165,6 +9165,63 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/src/.editorconfig'];
     }
   });
+  await check('gitattributes reader: walk-up chain, info override, lfs, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/.gitattributes'] = [
+      '*.js text eol=lf',
+      '*.psd filter=lfs diff=lfs merge=lfs -text',
+      '*.png binary',
+      '!keep.js text',
+    ];
+    FAKE_FILES['/workspace/src/.gitattributes'] = ['*.js eol=crlf'];
+    FAKE_FILES['/workspace/.git/info/attributes'] = ['*.js diff=customdriver'];
+    try {
+      await dispatch('open file scratch.js');
+      // Walk-up collects root + src, info/attributes overrides
+      // both (git semantics) and is named; the negation line is
+      // warned about, never applied; git is not run.
+      await dispatch('how does git treat this file');
+      assert.match(spoken.at(-1), /^Git treats src\/scratch\.js like this, from 3 files \(\.gitattributes, src\/\.gitattributes, \.git\/info\/attributes\)/);
+      assert.match(spoken.at(-1), /text is set/);
+      assert.match(spoken.at(-1), /eol is crlf.*src\/\.gitattributes line 1/);
+      assert.match(spoken.at(-1), /diff driver is customdriver.*\.git\/info\/attributes line 1/);
+      assert.match(spoken.at(-1), /negation is not allowed in \.gitattributes/);
+      assert.match(spoken.at(-1), /did not run git; this is read-only/);
+      await dispatch('explain the gitattributes file');
+      assert.match(spoken.at(-1), /have 5 rules in total/);
+      assert.match(spoken.at(-1), /Git LFS patterns: \*\.psd/);
+      await dispatch('which files use git lfs');
+      assert.match(spoken.at(-1), /These patterns use Git LFS/);
+      assert.match(spoken.at(-1), /"\*\.psd" \(\.gitattributes line 2\)/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('is file ko git kaise treat karta hai');
+      assert.match(spoken.at(-1), /Git src\/scratch\.js को ऐसे treat करता है/);
+      await dispatch('कौन सी files git lfs use करती हैं');
+      assert.match(spoken.at(-1), /ये patterns Git LFS इस्तेमाल करते हैं/);
+      // Negations refused; neighbours keep their intents.
+      await dispatch('do not explain the gitattributes file');
+      assert.doesNotMatch(spoken.at(-1), /rules in total/);
+      await dispatch('gitattributes mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /rules हैं/);
+      await dispatch('is this file ignored');
+      assert.doesNotMatch(spoken.at(-1), /Git treats/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /Git treats/);
+      await dispatch('is this file binary');
+      assert.doesNotMatch(spoken.at(-1), /macro/);
+      await dispatch('help with lfs');
+      assert.match(spoken.at(-1), /is this file ignored/);
+      // No gitattributes anywhere: said plainly.
+      delete FAKE_FILES['/workspace/.gitattributes'];
+      delete FAKE_FILES['/workspace/src/.gitattributes'];
+      delete FAKE_FILES['/workspace/.git/info/attributes'];
+      await dispatch('which files use git lfs');
+      assert.match(spoken.at(-1), /^I found no \.gitattributes file/);
+    } finally {
+      delete FAKE_FILES['/workspace/.gitattributes'];
+      delete FAKE_FILES['/workspace/src/.gitattributes'];
+      delete FAKE_FILES['/workspace/.git/info/attributes'];
+    }
+  });
   await check('terraform reader: folder discovery, explain, resources, variables, hindi, negation, neighbours', async () => {
     FAKE_FILES['/workspace/infra/main.tf'] = [
       'terraform {',
