@@ -8,13 +8,14 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 237 commands in the Command
+Welcome / Getting Started**. There are 265 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
 2. Say **"help"** to hear the topics (reading, errors, editing, finding and replacing text, files and folders, bookmarks, running, git
    and GitHub, debugging, AI explanations, building apps, display and
-   braille, packages and scripts, settings, comments and TODOs, voice), then **"help with git"** (or any topic) for example
+   braille, packages and scripts, settings, comments and TODOs,
+   tabs and splits, voice), then **"help with git"** (or any topic) for example
    phrases. Every phrase help advertises is a phrase the parser really
    understands. An unrecognised command also points you at help, and
    **Blind Coders: Help — What Can I Say?** in the Command Palette
@@ -345,7 +346,7 @@ wire in your real server request where the code says so.
    "इंपोर्ट ठीक करो" / "import theek karo", "क्विक फिक्स बताओ" /
    "quick fix batao", "दूसरा क्विक फिक्स लगाओ" / "dusra quick fix
    lagao", "हाँ फिक्स लगाओ". The same nine commands are in the
-   Command Palette (237 commands in total), and "help with
+   Command Palette (265 commands in total), and "help with
    refactoring" lists the phrases.
 
 - **Sonified code map** — hear a file's structure before reading it.
@@ -403,6 +404,28 @@ at all, every feature falls back to its deterministic offline answer.
   in memory only. With no explanation yet, a follow-up says so and sends
   nothing. Both are also in the Command Palette as **Blind Coders: Ask Muse
   a Follow-Up** and **Blind Coders: Explain More (Muse Follow-Up)**.
+- **AI selection explain and fix preview** — select code and say **explain
+  the selection** to hear exactly that code explained, named by its lines
+  (with nothing selected it says so and sends nothing; it never falls back
+  to the whole function). **Simplify the selection** and **add error
+  handling** (the selection, or the function at the cursor) ask the
+  provider for a rewrite and only *preview* it aloud: the summary, the
+  line counts before and after, and the replacement itself when it is
+  short. Nothing changes until **confirm preview** or a bare **yes**;
+  **cancel preview** or **no** drops it, confirming re-checks that the
+  exact original code still sits at the previewed place, and a selection
+  too large to send in full is refused rather than rewritten from an
+  excerpt. **Preview tests for this function** generates tests — with the
+  provider when one answers, else the deterministic sketch, said plainly —
+  and previews the function, destination file and counted test cases
+  without writing anything; confirming writes and opens the test file,
+  and an existing test file is never overwritten. One preview waits at a
+  time; a new one replaces the old and says so. Hindi too: "चुना हुआ कोड
+  समझाओ" / "selection samjhao", "सेलेक्शन आसान करो" / "code saral karo",
+  "एरर हैंडलिंग जोड़ो" / "error handling jodo", "इस फंक्शन के टेस्ट पहले
+  दिखाओ" / "test preview dikhao", "प्रीव्यू पक्का करो" / "preview pakka
+  karo", "प्रीव्यू रद्द करो". The same six commands are in the Command
+  Palette (265 commands in total), and "help with AI" lists the phrases.
 
 ## Voice commands (debugging and git)
 
@@ -530,7 +553,7 @@ messages lose their original capitalisation.
    seven commands are in the Command Palette (**Blind Coders: List
    Dependencies Aloud**, **Install Package (Reads the Command Back
    First)**, **Check for Outdated Packages Aloud** and friends;
-   237 commands in total), and "help with packages" speaks the
+   265 commands in total), and "help with packages" speaks the
    phrases.
 - **Comments, TODOs and docstrings by voice** — "add a comment above
    this line saying fix this later" inserts the comment on its own
@@ -560,6 +583,68 @@ messages lose their original capitalisation.
    Line**, **List TODOs in This File Aloud**, **List TODOs in the
    Workspace Aloud**, **Add a Docstring Skeleton for This
    Function**), and "help with comments" lists the phrases.
+- **Selecting and editing lines by voice** — "select this line",
+   "select this function" and "select this block" select whole lines
+   and speak the exact span ("Selected function login, lines 1 to
+   7"), so what is selected is never a guess. Function selection
+   uses the language's symbol provider when it has one, and falls
+   back to a signature + brace/indentation scan; a block is the
+   innermost `{ … }` around the cursor, or the indentation block in
+   Python. Line editing acts on the selected lines, or the cursor
+   line when nothing is selected: "duplicate this line" copies it
+   below and selects the copy, "move this line up/down" swaps it
+   with its neighbour (and says so at the top/bottom of the file),
+   "toggle comment" comments or uncomments in the file's own syntax
+   (`//`, `#`, …), and "indent/outdent this line" moves one level.
+   Delete is destructive, so it never happens on the first ask:
+   "delete this line" reads the line back ("Delete line 5: return
+   token;? Say yes to delete it, or no to keep it") and only a yes
+   deletes — if the lines changed while waiting, confirming refuses
+   instead of deleting something you did not hear. Hindi too: "यह
+   लाइन चुनो" / "yeh line chuno", "यह फ़ंक्शन चुनो" / "yeh function
+   chuno", "यह ब्लॉक चुनो" / "yeh block chuno", "यह लाइन हटाओ" /
+   "line hatao" then "हाँ" / "haan" (or "लाइन मत हटाओ" / "line mat
+   hatao" to keep it), "यह लाइन दोहराओ" / "line dohrao", "लाइन ऊपर
+   ले जाओ" / "line upar le jao", "लाइन नीचे ले जाओ" / "line neeche
+   le jao", "कमेंट टॉगल करो" / "comment toggle karo", "इंडेंट करो" /
+   "indent karo", "इंडेंट घटाओ" / "indent ghatao". The same twelve
+   commands are in the Command Palette (**Blind Coders: Select This
+   Line**, **Select This Function**, **Select This Block**, **Delete
+   This Line (Reads It Back, Asks First)**, **Duplicate This Line**,
+   **Move This Line Up/Down**, **Toggle Comment on This Line**,
+   **Indent/Outdent This Line** and the confirm/cancel pair), and
+   "help with editing" (or "help with selection") lists the phrases.
+- **Tabs and editor windows by voice** — "list open tabs" (or
+  "what files are open") reads every tab across every split,
+  numbered, with the active one and any unsaved changes named;
+  two open files with the same name get their folder paths spoken
+  so they can be told apart. "Switch to tab auth", "switch to
+  tab 2", "switch to the second tab", "next tab" and "previous
+  tab" (wrapping at the ends) move focus and read the landing
+  back — an ambiguous name lists the candidates instead of
+  guessing, and bare "switch to auth" still means a branch
+  checkout. "Close tab", "close tab auth" and "close tab 2" close
+  a clean tab at once; a tab with unsaved changes is never closed
+  on the first ask and never through VS Code's visual Save /
+  Don't Save dialog — it says what would be lost and waits for a
+  spoken "yes" (the proposal expires after two minutes and is
+  re-checked, so a file saved in the meantime just closes
+  cleanly; "no" keeps it). The older "close editor" / "बंद करो"
+  gets the same guard. "Split editor", "split editor down" and
+  "focus the other editor group" drive the windows themselves.
+  Honest limit: text and diff tabs can be focused by voice;
+  notebook, custom-editor and webview tabs are listed and can be
+  closed, but the VS Code API cannot activate one, so switching
+  to one says so. Hindi too: "खुली फ़ाइलें दिखाओ" / "khuli files
+  dikhao", "टैब 2 पर जाओ" / "tab do par jao", "auth टैब पर जाओ",
+  "अगला टैब" / "agla tab", "टैब auth बंद करो" / "auth tab band
+  karo", "हाँ टैब बंद करो" / "tab band mat karo", "एडिटर बांटो" /
+  "editor neeche baanto", "दूसरी विंडो पर जाओ" / "dusre editor
+  par jao". The same ten commands are in the Command Palette
+  (**Blind Coders: List Open Tabs Aloud**, **Switch to Tab by
+  Name or Number**, **Close Tab (Asks Before Discarding Unsaved
+  Changes)**, **Split Editor Right** and friends; 265 commands
+  in total), and "help with tabs" speaks the phrases.
 - **Audio cues (earcons)** — short tones generated locally, no key or
    network: an ascending chime when a build task passes, a descending
    tone when a test task fails, a double beep when new errors appear in

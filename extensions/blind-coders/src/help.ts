@@ -57,7 +57,18 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'editing',
     label: 'editing and moving around',
-    aliases: ['editing', 'edit', 'moving', 'navigation', 'writing code'],
+    aliases: [
+      'editing',
+      'edit',
+      'moving',
+      'navigation',
+      'writing code',
+      'selection',
+      'selecting',
+      'select',
+      'line editing',
+      'indent',
+    ],
     examples: [
       'open file auth',
       'go to line 42',
@@ -68,7 +79,15 @@ export const HELP_TOPICS: HelpTopic[] = [
       'next function',
       'previous function',
       'save',
-      'make a function called login',
+      'select this line',
+      'select this function',
+      'select this block',
+      'delete this line',
+      'duplicate this line',
+      'move this line up',
+      'toggle comment',
+      'indent this line',
+      'outdent this line',
       'dictate hello',
       'undo',
       'redo',
@@ -199,6 +218,12 @@ export const HELP_TOPICS: HelpTopic[] = [
     examples: [
       'explain this function',
       'explain with muse',
+      'explain the selection',
+      'simplify the selection',
+      'add error handling',
+      'preview tests for this function',
+      'confirm preview',
+      'cancel preview',
       'ask the codebase where is login',
       'walk me through this repo',
       'what does this file do',
@@ -270,6 +295,24 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: 'tabs',
+    label: 'tabs and splits',
+    aliases: ['tabs', 'tab', 'windows', 'window', 'split', 'editor groups', 'open files'],
+    examples: [
+      'list open tabs',
+      'what files are open',
+      'switch to tab 2',
+      'switch to the auth tab',
+      'next tab',
+      'previous tab',
+      'close tab',
+      'close tab 2',
+      'split editor',
+      'split editor down',
+      'focus the other editor group',
+    ],
+  },
+  {
     id: 'voice',
     label: 'voice and your own commands',
     aliases: ['voice', 'custom commands', 'macros', 'translation', 'offline'],
@@ -320,6 +363,6 @@ export function formatHelp(rawTopic?: string): string {
   return (
     `I can help with: ${topicList}. ` +
     'Say help with reading, or help with git. ' +
-    'To start, try "read this line", "open file" plus a name, or "what changed".'
+    'Try "read this line" or "what changed".'
   );
 }

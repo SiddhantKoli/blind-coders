@@ -58,6 +58,9 @@ import * as testRunnerHandlers from './testRunnerHandlers';
 import * as settingsVoiceHandlers from './settingsVoiceHandlers';
 import * as packageVoiceHandlers from './packageVoiceHandlers';
 import * as docsVoiceHandlers from './docsVoiceHandlers';
+import * as selectEditHandlers from './selectEditHandlers';
+import * as tabVoiceHandlers from './tabVoiceHandlers';
+import * as aiSelectionHandlers from './aiSelectionHandlers';
 import { parseVoiceCommand } from './parser';
 import { sessionTracker } from './sessionRecap';
 import { formatHelp } from './help';
@@ -1123,6 +1126,16 @@ export function activate(context: vscode.ExtensionContext): void {
   register('suggestFixWithMuse', () => museReview.suggestFix(speak, context.secrets));
   register('confirmFix', () => museReview.confirmFix(speak));
   register('cancelFix', () => museReview.cancelFix(speak));
+  register('explainSelection', () =>
+    aiSelectionHandlers.explainSelection(speak, context.secrets));
+  register('simplifySelection', () =>
+    aiSelectionHandlers.proposeSimplifySelection(speak, context.secrets));
+  register('addErrorHandling', () =>
+    aiSelectionHandlers.proposeAddErrorHandling(speak, context.secrets));
+  register('generateTestsPreview', () =>
+    aiSelectionHandlers.proposeGenerateTestsPreview(speak, context.secrets));
+  register('confirmAiPreview', () => aiSelectionHandlers.confirmAiPreview(speak));
+  register('cancelAiPreview', () => aiSelectionHandlers.cancelAiPreview(speak));
   register('askCodebase', async () => {
     const question = await vscode.window.showInputBox({
       prompt: 'Ask the codebase (e.g. "where do we handle login?")',
@@ -1787,6 +1800,100 @@ export function activate(context: vscode.ExtensionContext): void {
     void docsVoiceHandlers.listTodos('workspace', speak),
   );
   register('addDocstring', () => void docsVoiceHandlers.addDocstring(speak));
+  register('selectThisLine', () =>
+    void selectEditHandlers.selectThisLine(speak),
+  );
+  register('selectThisFunction', () =>
+    void selectEditHandlers.selectThisFunction(speak),
+  );
+  register('selectThisBlock', () =>
+    void selectEditHandlers.selectThisBlock(speak),
+  );
+  register('deleteLine', () =>
+    void selectEditHandlers.proposeDeleteLine(speak),
+  );
+  register('confirmDeleteLine', () =>
+    void selectEditHandlers.confirmDeleteLine(speak),
+  );
+  register('cancelDeleteLine', () =>
+    void selectEditHandlers.cancelDeleteLine(speak),
+  );
+  register('duplicateLine', () =>
+    void selectEditHandlers.duplicateLine(speak),
+  );
+  register('moveLineUp', () =>
+    void selectEditHandlers.moveLine('up', speak),
+  );
+  register('moveLineDown', () =>
+    void selectEditHandlers.moveLine('down', speak),
+  );
+  register('toggleComment', () =>
+    void selectEditHandlers.toggleComment(speak),
+  );
+  register('indentLines', () =>
+    void selectEditHandlers.indentOrOutdent('indent', speak),
+  );
+  register('outdentLines', () =>
+    void selectEditHandlers.indentOrOutdent('outdent', speak),
+  );
+  register('listOpenTabs', () => void tabVoiceHandlers.listOpenTabs(speak));
+  register('switchTab', async (...args: unknown[]) => {
+    const given = typeof args[0] === 'string' ? args[0] : undefined;
+    const input =
+      given?.trim() ||
+      (await vscode.window.showInputBox({
+        prompt: 'Tab to switch to (name or number from the spoken list)',
+        placeHolder: 'auth, or 2',
+      }));
+    if (!input?.trim()) {
+      return;
+    }
+    // Reuse the voice parser so typed and spoken targets agree.
+    const intent = parseVoiceCommand(`switch to tab ${input.trim()}`);
+    if (intent.type === 'switchTab') {
+      await tabVoiceHandlers.switchTab(intent.name, intent.index, speak);
+    }
+  });
+  register('nextTab', () => void tabVoiceHandlers.stepTab('next', speak));
+  register('previousTab', () =>
+    void tabVoiceHandlers.stepTab('previous', speak),
+  );
+  register('closeTab', async (...args: unknown[]) => {
+    const given = typeof args[0] === 'string' ? args[0] : undefined;
+    const input =
+      given ??
+      (await vscode.window.showInputBox({
+        prompt:
+          'Tab to close (name or number; empty closes the current tab, unsaved changes ask first)',
+        placeHolder: 'auth, or 2',
+      }));
+    if (input === undefined) {
+      return;
+    }
+    if (!input.trim()) {
+      await tabVoiceHandlers.closeTab(undefined, undefined, speak);
+      return;
+    }
+    const intent = parseVoiceCommand(`close tab ${input.trim()}`);
+    if (intent.type === 'closeTab') {
+      await tabVoiceHandlers.closeTab(intent.name, intent.index, speak);
+    }
+  });
+  register('confirmCloseTab', () =>
+    void tabVoiceHandlers.confirmCloseTab(speak),
+  );
+  register('cancelCloseTab', () =>
+    void tabVoiceHandlers.cancelCloseTab(speak),
+  );
+  register('splitEditorRight', () =>
+    void tabVoiceHandlers.splitEditor('right', speak),
+  );
+  register('splitEditorDown', () =>
+    void tabVoiceHandlers.splitEditor('down', speak),
+  );
+  register('focusOtherEditorGroup', () =>
+    void tabVoiceHandlers.focusOtherGroup(speak),
+  );
   register('readForBraille', () => void braille.readForBraille(speak));
   register('showBraille', () => void braille.showBraille(speak));
   register('braillePanForward', () => void braille.panBraille('forward', speak));
@@ -2032,6 +2139,7 @@ export function deactivate(): void {
   terminalVoiceHandlers.clearPendingTerminalVoice();
   testRunnerHandlers.clearPendingTestCommand();
   packageVoiceHandlers.clearPendingPackageInstall();
+  tabVoiceHandlers.clearPendingCloseTab();
   micHandle?.stop();
   sttSession?.stop();
   s2sSession?.stop();

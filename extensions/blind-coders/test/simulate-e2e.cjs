@@ -531,6 +531,109 @@ const configDefaults = {
   'blindCoders.earconsEnabled': true,
 };
 
+// --- Fake tab groups (tabs/windows by voice) ---------------------------
+// Mirrors vscode.window.tabGroups closely enough for the handlers:
+// groups in order, one active group, one active tab per group, and
+// showTextDocument / split / focus-next / revert-and-close moving
+// that state the way the real workbench does.
+class TabInputText {
+  constructor(uri) { this.uri = uri; }
+}
+class TabInputTextDiff {
+  constructor(original, modified) { this.original = original; this.modified = modified; }
+}
+class TabInputCustom {
+  constructor(uri, viewType) { this.uri = uri; this.viewType = viewType; }
+}
+class TabInputWebview {
+  constructor(viewType) { this.viewType = viewType; }
+}
+class TabInputNotebook {
+  constructor(uri, notebookType) { this.uri = uri; this.notebookType = notebookType; }
+}
+class TabInputNotebookDiff {
+  constructor(original, modified, notebookType) {
+    this.original = original; this.modified = modified; this.notebookType = notebookType;
+  }
+}
+class TabInputTerminal {}
+
+let fakeTabGroups = [];
+
+function makeFakeTab(fsPath, group, dirty = false) {
+  return {
+    label: fsPath.split('/').pop(),
+    group,
+    input: new TabInputText(Uri.file(fsPath)),
+    isActive: false,
+    isDirty: dirty,
+    isPinned: false,
+    isPreview: false,
+  };
+}
+
+function activateFakeTab(group, tab) {
+  for (const g of fakeTabGroups) g.isActive = g === group;
+  for (const t of group.tabs) t.isActive = t === tab;
+  group.activeTab = tab;
+  if (tab) {
+    const fsPath = tab.input.uri.fsPath;
+    currentEditor = makeEditor(makeDoc(fsPath, [...(FAKE_FILES[fsPath] ?? [''])]));
+  }
+}
+
+/** Seed the tab state for a scenario: [{path, dirty, group}], 1-based. */
+function resetTabGroups(specs, activeNumber = 1) {
+  fakeTabGroups = [];
+  const flat = [];
+  for (const spec of specs) {
+    const groupIndex = (spec.group ?? 1) - 1;
+    while (fakeTabGroups.length <= groupIndex) {
+      const group = {
+        isActive: false,
+        viewColumn: fakeTabGroups.length + 1,
+        activeTab: undefined,
+        tabs: [],
+      };
+      fakeTabGroups.push(group);
+    }
+    const tab = makeFakeTab(spec.path, fakeTabGroups[groupIndex], spec.dirty);
+    fakeTabGroups[groupIndex].tabs.push(tab);
+    flat.push(tab);
+  }
+  for (const group of fakeTabGroups) {
+    group.activeTab = group.tabs[0];
+    if (group.tabs[0]) group.tabs[0].isActive = true;
+  }
+  const active = flat[activeNumber - 1];
+  if (active) activateFakeTab(active.group, active);
+  return flat;
+}
+
+function removeFakeTab(tab) {
+  const group = tab.group;
+  const at = group.tabs.indexOf(tab);
+  if (at < 0) return false;
+  group.tabs.splice(at, 1);
+  if (group.activeTab === tab) {
+    const next = group.tabs[Math.min(at, group.tabs.length - 1)];
+    group.activeTab = next;
+    for (const t of group.tabs) t.isActive = t === next;
+    if (group.isActive && next) activateFakeTab(group, next);
+  }
+  return true;
+}
+
+const fakeTabGroupsApi = {
+  get all() { return fakeTabGroups; },
+  get activeTabGroup() {
+    return fakeTabGroups.find((g) => g.isActive) ?? fakeTabGroups[0];
+  },
+  close(tab) {
+    return Promise.resolve(removeFakeTab(tab));
+  },
+};
+
 const vscodeStub = {
   Uri,
   FileType: { Unknown: 0, File: 1, Directory: 2, SymbolicLink: 64 },
@@ -551,6 +654,13 @@ const vscodeStub = {
   ShellExecution,
   StatusBarAlignment,
   ViewColumn,
+  TabInputText,
+  TabInputTextDiff,
+  TabInputCustom,
+  TabInputWebview,
+  TabInputNotebook,
+  TabInputNotebookDiff,
+  TabInputTerminal,
   window: {
     get activeTextEditor() {
       return currentEditor;
@@ -561,9 +671,35 @@ const vscodeStub = {
     get terminals() {
       return [...openTerminals];
     },
-    showTextDocument(doc) {
+    tabGroups: fakeTabGroupsApi,
+    showTextDocument(docOrUri, options) {
+      const doc = docOrUri && docOrUri._lines
+        ? docOrUri
+        : makeDoc(docOrUri.fsPath, [...(FAKE_FILES[docOrUri.fsPath] ?? [''])]);
       currentEditor = makeEditor(doc);
       calls.showTextDocument.push(doc);
+      // Keep the fake tab groups in sync, like the real workbench:
+      // showing a document selects (or opens) its tab in the group.
+      const wantedColumn = options && options.viewColumn > 0
+        ? options.viewColumn
+        : undefined;
+      let group = wantedColumn
+        ? fakeTabGroups.find((g) => g.viewColumn === wantedColumn)
+        : fakeTabGroups.find((g) => g.isActive) ?? fakeTabGroups[0];
+      if (!group) {
+        group = { isActive: true, viewColumn: 1, activeTab: undefined, tabs: [] };
+        fakeTabGroups.push(group);
+      }
+      let tab = group.tabs.find(
+        (t) => t.input.uri && t.input.uri.fsPath === doc.uri.fsPath,
+      );
+      if (!tab) {
+        tab = makeFakeTab(doc.uri.fsPath, group);
+        group.tabs.push(tab);
+      }
+      for (const g of fakeTabGroups) g.isActive = g === group;
+      for (const t of group.tabs) t.isActive = t === tab;
+      group.activeTab = tab;
       return Promise.resolve(currentEditor);
     },
     showInformationMessage: (m) => { calls.messages.push(['info', m]); return Promise.resolve(undefined); },
@@ -829,6 +965,39 @@ const vscodeStub = {
   commands: {
     executeCommand(command, ...args) {
       calls.executeCommand.push(command);
+      if (
+        command === 'workbench.action.splitEditorRight' ||
+        command === 'workbench.action.splitEditorDown'
+      ) {
+        const source = fakeTabGroupsApi.activeTabGroup;
+        const active = source && source.activeTab;
+        if (active) {
+          const group = {
+            isActive: false,
+            viewColumn: fakeTabGroups.length + 1,
+            activeTab: undefined,
+            tabs: [],
+          };
+          const copy = makeFakeTab(active.input.uri.fsPath, group, active.isDirty);
+          group.tabs.push(copy);
+          fakeTabGroups.push(group);
+          activateFakeTab(group, copy);
+        }
+        return Promise.resolve(undefined);
+      }
+      if (command === 'workbench.action.focusNextGroup') {
+        if (fakeTabGroups.length > 1) {
+          const at = fakeTabGroups.findIndex((g) => g.isActive);
+          const next = fakeTabGroups[(at + 1) % fakeTabGroups.length];
+          activateFakeTab(next, next.activeTab);
+        }
+        return Promise.resolve(undefined);
+      }
+      if (command === 'workbench.action.revertAndCloseActiveEditor') {
+        const group = fakeTabGroupsApi.activeTabGroup;
+        if (group && group.activeTab) removeFakeTab(group.activeTab);
+        return Promise.resolve(undefined);
+      }
       if (command === 'vscode.executeDocumentSymbolProvider') {
         // Ranges match AUTH_LINES: login lines 1-7, logout lines 9-11.
         // Only auth.js has symbols in this harness; other files have none.
@@ -5283,6 +5452,342 @@ let stopSpeakingCancelled = 0;
     currentEditor.document.lineCount = flatPy.length;
     await dispatch('mere todo padho');
     assert.match(spoken.at(-1), /TODOs? in script\.py/);
+  });
+
+  await check('selection and line editing by voice (english + hindi)', async () => {
+    await dispatch('open file auth');
+    const resetAuth = () => {
+      currentEditor.document._lines.splice(
+        0,
+        currentEditor.document._lines.length,
+        'function login(user) {',
+        '  const token = authenticate(user);',
+        '  if (!token) {',
+        '    throw new Error("no token");',
+        '  }',
+        '  return token;',
+        '}',
+      );
+      currentEditor.document.lineCount = 7;
+    };
+    resetAuth();
+    // Select line / function (symbol provider) / block (brace scan).
+    currentEditor.selection = new Selection(new Position(1, 2), new Position(1, 2));
+    await dispatch('select this line');
+    assert.match(spoken.at(-1), /Selected line 2: const token/);
+    assert.equal(currentEditor.selection.start.line, 1);
+    assert.equal(currentEditor.selection.end.line, 1);
+    await dispatch('select this function');
+    assert.match(spoken.at(-1), /Selected function login, lines 1 to 7, 7 lines/);
+    currentEditor.selection = new Selection(new Position(3, 4), new Position(3, 4));
+    await dispatch('select this block');
+    assert.match(spoken.at(-1), /Selected the block, lines 3 to 5, 3 lines/);
+    // Duplicate selects the copy; delete reads it back and waits.
+    currentEditor.selection = new Selection(new Position(1, 2), new Position(1, 2));
+    await dispatch('duplicate this line');
+    assert.match(spoken.at(-1), /Duplicated line 2\. The copy is on line 3 and is selected/);
+    // The fake editor keeps an inserted newline inside one _lines
+    // entry; flatten it the way the real editor stores the lines.
+    const flatDup = currentEditor.document._lines.join('\n').split('\n');
+    currentEditor.document._lines.splice(0, currentEditor.document._lines.length, ...flatDup);
+    currentEditor.document.lineCount = flatDup.length;
+    assert.equal(currentEditor.document._lines[2], '  const token = authenticate(user);');
+    assert.equal(currentEditor.document.lineCount, 8);
+    await dispatch('delete this line');
+    assert.match(spoken.at(-1), /Delete line 3: const token = authenticate\(user\);.*Say yes/);
+    assert.equal(currentEditor.document.lineCount, 8, 'nothing deleted before yes');
+    await dispatch('no');
+    assert.match(spoken.at(-1), /Kept line 3\. Nothing was deleted/);
+    assert.equal(currentEditor.document.lineCount, 8);
+    await dispatch('delete this line');
+    await dispatch('yes');
+    assert.match(spoken.at(-1), /Deleted line 3: const token/);
+    assert.equal(currentEditor.document.lineCount, 7);
+    // Move down, then back up; selection follows the line.
+    currentEditor.selection = new Selection(new Position(1, 2), new Position(1, 2));
+    await dispatch('move this line down');
+    assert.match(spoken.at(-1), /Moved line 2 down\. Now on line 3/);
+    assert.equal(currentEditor.document._lines[2], '  const token = authenticate(user);');
+    await dispatch('move this line up');
+    assert.match(spoken.at(-1), /Moved line 3 up\. Now on line 2/);
+    assert.equal(currentEditor.document._lines[1], '  const token = authenticate(user);');
+    // Edge of file: nowhere to move.
+    currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+    await dispatch('move this line up');
+    assert.match(spoken.at(-1), /Already at the top of the file/);
+    // Comment toggle in JS syntax, Hindi toggles it back.
+    currentEditor.selection = new Selection(new Position(1, 2), new Position(1, 2));
+    await dispatch('toggle comment');
+    assert.match(spoken.at(-1), /Commented out line 2/);
+    assert.equal(currentEditor.document._lines[1], '  // const token = authenticate(user);');
+    await dispatch('कमेंट टॉगल करो');
+    assert.match(spoken.at(-1), /Uncommented line 2/);
+    assert.equal(currentEditor.document._lines[1], '  const token = authenticate(user);');
+    // Indent / outdent in Hindi.
+    await dispatch('इंडेंट करो');
+    assert.match(spoken.at(-1), /Indented line 2 by one level/);
+    assert.equal(currentEditor.document._lines[1], '    const token = authenticate(user);');
+    await dispatch('इंडेंट घटाओ');
+    assert.match(spoken.at(-1), /Outdented line 2 by one level/);
+    assert.equal(currentEditor.document._lines[1], '  const token = authenticate(user);');
+    // Hindi select + delete, confirmed with a bare Hindi yes.
+    currentEditor.selection = new Selection(new Position(5, 2), new Position(5, 2));
+    await dispatch('यह लाइन चुनो');
+    assert.match(spoken.at(-1), /Selected line 6: return token;/);
+    await dispatch('यह लाइन हटाओ');
+    assert.match(spoken.at(-1), /Delete line 6: return token;/);
+    await dispatch('हाँ');
+    assert.match(spoken.at(-1), /Deleted line 6: return token;/);
+    assert.equal(currentEditor.document.lineCount, 6);
+    // Python: indentation block, and function fallback (no symbols).
+    await dispatch('open file script');
+    currentEditor.document._lines.splice(
+      0,
+      currentEditor.document._lines.length,
+      'def login(user):',
+      '    token = authenticate(user)',
+      '    if not token:',
+      '        raise ValueError("no token")',
+      '    return token',
+    );
+    currentEditor.document.lineCount = 5;
+    currentEditor.selection = new Selection(new Position(3, 8), new Position(3, 8));
+    await dispatch('yeh block chuno');
+    assert.match(spoken.at(-1), /Selected the block, lines 3 to 4, 2 lines/);
+    await dispatch('select this function');
+    assert.match(spoken.at(-1), /Selected function login, lines 1 to 5, 5 lines/);
+    // Comment toggle uses # in Python.
+    currentEditor.selection = new Selection(new Position(1, 4), new Position(1, 4));
+    await dispatch('comment out this line');
+    assert.equal(currentEditor.document._lines[1], '    # token = authenticate(user)');
+  });
+
+  await check('tabs and windows by voice: list, switch, close, split (english + hindi)', async () => {
+    resetTabGroups([
+      { path: '/workspace/src/auth.js' },
+      { path: '/workspace/src/index.ts', dirty: true },
+      { path: '/workspace/README.md' },
+    ], 1);
+    await dispatch('list open tabs');
+    assert.match(spoken.at(-1), /3 tabs open\. Tab 1: auth\.js, active/);
+    assert.match(spoken.at(-1), /Tab 2: index\.ts, unsaved changes/);
+    assert.match(spoken.at(-1), /Tab 3: README\.md/);
+    // Switch by name and by number, landing read back each time.
+    await dispatch('switch to tab index');
+    assert.match(spoken.at(-1), /index\.ts, tab 2 of 3, unsaved changes\./);
+    assert.equal(currentEditor.document.fileName, '/workspace/src/index.ts');
+    await dispatch('switch to tab 3');
+    assert.match(spoken.at(-1), /README\.md, tab 3 of 3\./);
+    await dispatch('next tab');
+    assert.match(spoken.at(-1), /auth\.js, tab 1 of 3\./, 'next wraps');
+    await dispatch('previous tab');
+    assert.match(spoken.at(-1), /README\.md, tab 3 of 3\./, 'previous wraps');
+    await dispatch('switch to tab 9');
+    assert.match(spoken.at(-1), /There is no tab 9\. 3 tabs are open/);
+    await dispatch('switch to tab nope');
+    assert.match(spoken.at(-1), /No open tab matches "nope"/);
+    // Closing a clean tab is immediate.
+    await dispatch('close tab readme');
+    assert.match(spoken.at(-1), /Closed README\.md\. 2 tabs left/);
+    // Closing the unsaved tab asks first; no keeps it, yes discards.
+    await dispatch('close tab index');
+    assert.match(spoken.at(-1), /index\.ts has unsaved changes/);
+    assert.match(spoken.at(-1), /Say yes to close without saving, or no/);
+    await dispatch('no');
+    assert.match(spoken.at(-1), /Kept index\.ts open/);
+    await dispatch('list open tabs');
+    assert.match(spoken.at(-1), /2 tabs open/);
+    await dispatch('close tab 2');
+    assert.match(spoken.at(-1), /index\.ts has unsaved changes/);
+    await dispatch('yes');
+    assert.match(spoken.at(-1), /Closed index\.ts without saving\. 1 tab left, now on auth\.js\./);
+    assert.ok(
+      calls.executeCommand.includes('workbench.action.revertAndCloseActiveEditor'),
+      'discard went through revert-and-close, not the visual dialog',
+    );
+    // The old close-editor phrase gets the same unsaved guard.
+    resetTabGroups([
+      { path: '/workspace/src/auth.js', dirty: true },
+      { path: '/workspace/src/math.js' },
+    ], 1);
+    await dispatch('close editor');
+    assert.match(spoken.at(-1), /auth\.js has unsaved changes/);
+    await dispatch('cancel close tab');
+    assert.match(spoken.at(-1), /Kept auth\.js open/);
+    // Split, list across groups, focus the other group.
+    await dispatch('split editor');
+    assert.match(spoken.at(-1), /Split the editor to the right\. 2 editor groups now, auth\.js active in group 2/);
+    await dispatch('list open tabs');
+    assert.match(spoken.at(-1), /3 tabs open in 2 editor groups/);
+    assert.match(spoken.at(-1), /Tab 3: src\/auth\.js, group 2, active, unsaved changes/);
+    await dispatch('focus the other editor group');
+    assert.match(spoken.at(-1), /Group 1 of 2: auth\.js, tab 1 of 3, group 1/);
+    await dispatch('split editor down');
+    assert.match(spoken.at(-1), /Split the editor down\. 3 editor groups now/);
+    // Hindi drives the same handlers.
+    resetTabGroups([
+      { path: '/workspace/src/auth.js' },
+      { path: '/workspace/src/math.js' },
+    ], 1);
+    await dispatch('खुली फ़ाइलें दिखाओ');
+    assert.match(spoken.at(-1), /2 tabs open/);
+    await dispatch('टैब 2 पर जाओ');
+    assert.match(spoken.at(-1), /math\.js, tab 2 of 2\./);
+    await dispatch('agla tab');
+    assert.match(spoken.at(-1), /auth\.js, tab 1 of 2\./);
+    await dispatch('editor baanto');
+    assert.match(spoken.at(-1), /Split the editor to the right/);
+    await dispatch('dusre editor par jao');
+    assert.match(spoken.at(-1), /Group 1 of 2/);
+    await dispatch('math tab band karo');
+    assert.match(spoken.at(-1), /Closed math\.js/);
+  });
+
+  await check('AI selection explain and preview-confirm flows (mocked provider, english + hindi)', async () => {
+    // Fresh copies: earlier checks edited these files in place.
+    FAKE_FILES['/workspace/src/auth.js'] = [
+      'function login(user) {',
+      '  const token = authenticate(user);',
+      '  if (!token) {',
+      '    throw new Error("no token");',
+      '  }',
+      '  return token;',
+      '}',
+    ];
+    FAKE_FILES['/workspace/src/math.js'] = [
+      'function add(a, b) {',
+      '  return a + b;',
+      '}',
+    ];
+    delete FAKE_FILES['/workspace/src/math.test.js'];
+    const museSecrets = { get: async (name) => (name === 'blindCoders.museApiKey' ? 'test-muse-key' : undefined) };
+    const originalFetch = globalThis.fetch;
+    let requests = 0;
+    globalThis.fetch = async (_url, init) => {
+      requests += 1;
+      const body = JSON.parse(init.body);
+      if (/^Explain what this code does/.test(body.instructions)) {
+        assert.equal(body.input, 'const token = authenticate(user);');
+        return new Response(JSON.stringify({
+          output_text: 'It asks authenticate for a token and saves it.',
+        }));
+      }
+      if (/^Simplify this code/.test(body.instructions)) {
+        return new Response(JSON.stringify({
+          output_text: JSON.stringify({
+            summary: 'Throws in one line when there is no token.',
+            newText: '  if (!token) throw new Error("no token");',
+          }),
+        }));
+      }
+      if (/^Add error handling/.test(body.instructions)) {
+        return new Response(JSON.stringify({
+          output_text: JSON.stringify({
+            summary: 'Wrapped login in try catch and rethrows.',
+            newText: [
+              'function login(user) {',
+              '  try {',
+              '    const token = authenticate(user);',
+              '    if (!token) {',
+              '      throw new Error("no token");',
+              '    }',
+              '    return token;',
+              '  } catch (err) {',
+              '    console.error(err);',
+              '    throw err;',
+              '  }',
+              '}',
+            ].join('\n'),
+          }),
+        }));
+      }
+      if (/^Generate tests for the function add/.test(body.instructions)) {
+        return new Response(JSON.stringify({
+          output_text: "import test from 'node:test';\ntest('add adds', () => {});\ntest('add handles zero', () => {});",
+        }));
+      }
+      throw new Error(`Unexpected mocked request: ${body.instructions}`);
+    };
+    try {
+      await dispatch('open file auth');
+      // Explain needs a selection; without one nothing is sent.
+      currentEditor.selection = new Selection(new Position(1, 2), new Position(1, 2));
+      await dispatch('explain the selection', { museSecrets });
+      assert.match(spoken.at(-1), /Nothing is selected/);
+      assert.equal(requests, 0);
+      // Explain the selection, named by line.
+      currentEditor.selection = new Selection(new Position(1, 2), new Position(1, 37));
+      await dispatch('explain the selection', { museSecrets });
+      assert.match(spoken.at(-1), /Selected code, line 2\. It asks authenticate/);
+
+      // Simplify previews only; a bare yes applies it.
+      currentEditor.selection = new Selection(new Position(2, 0), new Position(4, 3));
+      await dispatch('simplify the selection', { museSecrets });
+      assert.match(spoken.at(-1), /Preview, simplified code: Throws in one line/);
+      assert.match(spoken.at(-1), /3 lines become 1 line/);
+      assert.match(spoken.at(-1), /Nothing is changed yet/);
+      assert.equal(currentEditor.document._lines[2], '  if (!token) {');
+      await dispatch('yes', { museSecrets });
+      assert.match(spoken.at(-1), /Applied the simplified code preview/);
+      assert.equal(
+        currentEditor.document._lines[2],
+        '  if (!token) throw new Error("no token");',
+      );
+
+      // Hindi simplify previews the same way; Hindi no cancels it.
+      currentEditor.selection = new Selection(new Position(2, 0), new Position(2, 41));
+      await dispatch('सेलेक्शन आसान करो', { museSecrets });
+      assert.match(spoken.at(-1), /Preview, simplified code/);
+      await dispatch('नहीं', { museSecrets });
+      assert.match(spoken.at(-1), /AI preview cancelled \(simplified code\)/);
+      assert.equal(
+        currentEditor.document._lines[2],
+        '  if (!token) throw new Error("no token");',
+      );
+
+      // Error handling targets the function at the cursor; cancel
+      // changes nothing, a fresh preview plus confirm applies.
+      await dispatch('open file auth');
+      currentEditor.selection = new Selection(new Position(1, 2), new Position(1, 2));
+      await dispatch('add error handling', { museSecrets });
+      assert.match(spoken.at(-1), /Preview, error handling: Wrapped login/);
+      assert.equal(currentEditor.document._lines[1], '  const token = authenticate(user);');
+      await dispatch('cancel preview', { museSecrets });
+      assert.match(spoken.at(-1), /AI preview cancelled \(error handling\)/);
+      await dispatch('add error handling', { museSecrets });
+      assert.match(spoken.at(-1), /Preview, error handling/);
+      // Editing the previewed code drops the preview at confirm.
+      currentEditor.document._lines[1] = '  const token = authenticate(other);';
+      await dispatch('confirm preview', { museSecrets });
+      assert.match(spoken.at(-1), /has changed since it was made/);
+      assert.match(spoken.at(-1), /dropped without changing anything/);
+      currentEditor.document._lines[1] = '  const token = authenticate(user);';
+      await dispatch('add error handling', { museSecrets });
+      await dispatch('confirm preview', { museSecrets });
+      assert.match(spoken.at(-1), /Applied the error handling preview/);
+      assert.ok(currentEditor.document._lines.join('\n').includes('} catch (err) {'));
+
+      // Generated tests preview writes nothing until confirm.
+      await dispatch('open file math');
+      currentEditor.selection = new Selection(new Position(1, 2), new Position(1, 2));
+      await dispatch('preview tests for this function', { museSecrets });
+      assert.match(spoken.at(-1), /Preview, generated tests: Muse wrote tests for add, 2 test cases/);
+      assert.match(spoken.at(-1), /Nothing is written yet/);
+      assert.equal(FAKE_FILES['/workspace/src/math.test.js'], undefined);
+      await dispatch('confirm preview', { museSecrets });
+      assert.match(spoken.at(-1), /Tests for add written to math\.test\.js/);
+      assert.match(FAKE_FILES['/workspace/src/math.test.js'].join('\n'), /add handles zero/);
+      // An existing test file is never previewed over or overwritten.
+      await dispatch('open file math');
+      currentEditor.selection = new Selection(new Position(1, 2), new Position(1, 2));
+      await dispatch('preview tests for this function', { museSecrets });
+      assert.match(spoken.at(-1), /already exist in math\.test\.js, so there is nothing to preview/);
+      await dispatch('confirm preview', { museSecrets });
+      assert.match(spoken.at(-1), /Nothing to confirm — no AI preview is waiting/);
+      delete FAKE_FILES['/workspace/src/math.test.js'];
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);

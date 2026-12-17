@@ -135,6 +135,12 @@ export type Intent =
   | { type: 'suggestFix' }
   | { type: 'confirmFix' }
   | { type: 'cancelFix' }
+  | { type: 'explainSelection' }
+  | { type: 'simplifySelection' }
+  | { type: 'addErrorHandling' }
+  | { type: 'generateTestsPreview' }
+  | { type: 'confirmAiPreview' }
+  | { type: 'cancelAiPreview' }
   | { type: 'askCodebase'; question: string }
   | { type: 'walkRepo' }
   | { type: 'describeFile' }
@@ -231,6 +237,25 @@ export type Intent =
   | { type: 'addTodo'; text?: string }
   | { type: 'listTodos'; scope: 'file' | 'workspace' }
   | { type: 'addDocstring' }
+  | { type: 'selectThisLine' }
+  | { type: 'selectThisFunction' }
+  | { type: 'selectThisBlock' }
+  | { type: 'deleteLine' }
+  | { type: 'confirmDeleteLine' }
+  | { type: 'cancelDeleteLine' }
+  | { type: 'duplicateLine' }
+  | { type: 'moveLine'; direction: 'up' | 'down' }
+  | { type: 'toggleComment' }
+  | { type: 'indentLines'; direction: 'indent' | 'outdent' }
+  | { type: 'listOpenTabs' }
+  | { type: 'switchTab'; name?: string; index?: number }
+  | { type: 'nextTab' }
+  | { type: 'prevTab' }
+  | { type: 'closeTab'; name?: string; index?: number }
+  | { type: 'confirmCloseTab' }
+  | { type: 'cancelCloseTab' }
+  | { type: 'splitEditor'; direction: 'right' | 'down' }
+  | { type: 'focusOtherGroup' }
   | { type: 'readForBraille' }
   | { type: 'showBraille' }
   | { type: 'braillePanForward' }
@@ -672,6 +697,88 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'इस फ़ंक्शन के लिए डॉकस्ट्रिंग जोड़ो': { type: 'addDocstring' },
   'इस फंक्शन के लिए डॉकस्ट्रिंग जोड़ो': { type: 'addDocstring' },
   'फ़ंक्शन का डॉकस्ट्रिंग बनाओ': { type: 'addDocstring' },
+  // Selection / line editing (delete only proposes; yes confirms)
+  'यह लाइन चुनो': { type: 'selectThisLine' },
+  'इस लाइन को चुनो': { type: 'selectThisLine' },
+  'वर्तमान लाइन चुनो': { type: 'selectThisLine' },
+  'यह फ़ंक्शन चुनो': { type: 'selectThisFunction' },
+  'यह फंक्शन चुनो': { type: 'selectThisFunction' },
+  'इस फ़ंक्शन को चुनो': { type: 'selectThisFunction' },
+  'इस फंक्शन को चुनो': { type: 'selectThisFunction' },
+  'फ़ंक्शन चुनो': { type: 'selectThisFunction' },
+  'फंक्शन चुनो': { type: 'selectThisFunction' },
+  'यह ब्लॉक चुनो': { type: 'selectThisBlock' },
+  'इस ब्लॉक को चुनो': { type: 'selectThisBlock' },
+  'ब्लॉक चुनो': { type: 'selectThisBlock' },
+  'यह लाइन हटाओ': { type: 'deleteLine' },
+  'इस लाइन को हटाओ': { type: 'deleteLine' },
+  'लाइन हटाओ': { type: 'deleteLine' },
+  'चुनी हुई लाइनें हटाओ': { type: 'deleteLine' },
+  'हाँ लाइन हटाओ': { type: 'confirmDeleteLine' },
+  'लाइन हटाना पक्का करो': { type: 'confirmDeleteLine' },
+  'लाइन मत हटाओ': { type: 'cancelDeleteLine' },
+  'लाइन हटाना रद्द करो': { type: 'cancelDeleteLine' },
+  'यह लाइन दोहराओ': { type: 'duplicateLine' },
+  'इस लाइन को दोहराओ': { type: 'duplicateLine' },
+  'लाइन दोहराओ': { type: 'duplicateLine' },
+  'यह लाइन डुप्लिकेट करो': { type: 'duplicateLine' },
+  'लाइन डुप्लिकेट करो': { type: 'duplicateLine' },
+  'लाइन ऊपर ले जाओ': { type: 'moveLine', direction: 'up' },
+  'यह लाइन ऊपर ले जाओ': { type: 'moveLine', direction: 'up' },
+  'लाइन ऊपर खिसकाओ': { type: 'moveLine', direction: 'up' },
+  'लाइन नीचे ले जाओ': { type: 'moveLine', direction: 'down' },
+  'यह लाइन नीचे ले जाओ': { type: 'moveLine', direction: 'down' },
+  'लाइन नीचे खिसकाओ': { type: 'moveLine', direction: 'down' },
+  'कमेंट टॉगल करो': { type: 'toggleComment' },
+  'टिप्पणी टॉगल करो': { type: 'toggleComment' },
+  'यह लाइन कमेंट करो': { type: 'toggleComment' },
+  'इस लाइन को कमेंट करो': { type: 'toggleComment' },
+  'लाइन कमेंट करो': { type: 'toggleComment' },
+  'इंडेंट करो': { type: 'indentLines', direction: 'indent' },
+  'लाइन इंडेंट करो': { type: 'indentLines', direction: 'indent' },
+  'इंडेंट बढ़ाओ': { type: 'indentLines', direction: 'indent' },
+  'आउटडेंट करो': { type: 'indentLines', direction: 'outdent' },
+  'लाइन आउटडेंट करो': { type: 'indentLines', direction: 'outdent' },
+  'इंडेंट घटाओ': { type: 'indentLines', direction: 'outdent' },
+  // Tabs / editor windows (parameterized switch/close are regexes)
+  'खुली फ़ाइलें दिखाओ': { type: 'listOpenTabs' },
+  'खुली फाइलें दिखाओ': { type: 'listOpenTabs' },
+  'कौन सी फ़ाइलें खुली हैं': { type: 'listOpenTabs' },
+  'कितने टैब खुले हैं': { type: 'listOpenTabs' },
+  'टैब दिखाओ': { type: 'listOpenTabs' },
+  'टैब की सूची': { type: 'listOpenTabs' },
+  'खुले टैब दिखाओ': { type: 'listOpenTabs' },
+  'अगला टैब': { type: 'nextTab' },
+  'पिछला टैब': { type: 'prevTab' },
+  'टैब बंद करो': { type: 'closeTab' },
+  'यह टैब बंद करो': { type: 'closeTab' },
+  'हाँ टैब बंद करो': { type: 'confirmCloseTab' },
+  'बिना सहेजे बंद करो': { type: 'confirmCloseTab' },
+  'टैब बंद मत करो': { type: 'cancelCloseTab' },
+  'टैब रहने दो': { type: 'cancelCloseTab' },
+  'एडिटर बांटो': { type: 'splitEditor', direction: 'right' },
+  'एडिटर दाएं बांटो': { type: 'splitEditor', direction: 'right' },
+  'एडिटर नीचे बांटो': { type: 'splitEditor', direction: 'down' },
+  'स्क्रीन बांटो': { type: 'splitEditor', direction: 'right' },
+  'दूसरे एडिटर पर जाओ': { type: 'focusOtherGroup' },
+  'दूसरी विंडो पर जाओ': { type: 'focusOtherGroup' },
+  'दूसरे ग्रुप पर जाओ': { type: 'focusOtherGroup' },
+  // AI selection explain / fix preview (confirm applies, cancel drops)
+  'चुना हुआ कोड समझाओ': { type: 'explainSelection' },
+  'सेलेक्शन समझाओ': { type: 'explainSelection' },
+  'चयन समझाओ': { type: 'explainSelection' },
+  'चुना हुआ कोड आसान करो': { type: 'simplifySelection' },
+  'सेलेक्शन आसान करो': { type: 'simplifySelection' },
+  'कोड सरल करो': { type: 'simplifySelection' },
+  'एरर हैंडलिंग जोड़ो': { type: 'addErrorHandling' },
+  'इसमें एरर हैंडलिंग जोड़ो': { type: 'addErrorHandling' },
+  'टेस्ट का प्रीव्यू दिखाओ': { type: 'generateTestsPreview' },
+  'इस फंक्शन के टेस्ट पहले दिखाओ': { type: 'generateTestsPreview' },
+  'इस फ़ंक्शन के टेस्ट पहले दिखाओ': { type: 'generateTestsPreview' },
+  'प्रीव्यू पक्का करो': { type: 'confirmAiPreview' },
+  'हाँ प्रीव्यू लगाओ': { type: 'confirmAiPreview' },
+  'प्रीव्यू रद्द करो': { type: 'cancelAiPreview' },
+  'प्रीव्यू मत लगाओ': { type: 'cancelAiPreview' },
   // Bookmarks + clipboard
   'बुकमार्क लगाओ': { type: 'addBookmark' },
   'यहाँ बुकमार्क लगाओ': { type: 'addBookmark' },
@@ -930,6 +1037,83 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'docstring jodo': { type: 'addDocstring' },
   'is function ke liye docstring jodo': { type: 'addDocstring' },
   'function ka docstring banao': { type: 'addDocstring' },
+  // Selection / line editing (delete only proposes; yes confirms)
+  'yeh line chuno': { type: 'selectThisLine' },
+  'is line ko chuno': { type: 'selectThisLine' },
+  'vartamaan line chuno': { type: 'selectThisLine' },
+  'yeh function chuno': { type: 'selectThisFunction' },
+  'is function ko chuno': { type: 'selectThisFunction' },
+  'function chuno': { type: 'selectThisFunction' },
+  'yeh block chuno': { type: 'selectThisBlock' },
+  'is block ko chuno': { type: 'selectThisBlock' },
+  'block chuno': { type: 'selectThisBlock' },
+  'yeh line hatao': { type: 'deleteLine' },
+  'is line ko hatao': { type: 'deleteLine' },
+  'line hatao': { type: 'deleteLine' },
+  'chuni hui lines hatao': { type: 'deleteLine' },
+  'haan line hatao': { type: 'confirmDeleteLine' },
+  'line hatana pakka karo': { type: 'confirmDeleteLine' },
+  'line mat hatao': { type: 'cancelDeleteLine' },
+  'line hatana radd karo': { type: 'cancelDeleteLine' },
+  'yeh line dohrao': { type: 'duplicateLine' },
+  'is line ko dohrao': { type: 'duplicateLine' },
+  'line dohrao': { type: 'duplicateLine' },
+  'yeh line duplicate karo': { type: 'duplicateLine' },
+  'line duplicate karo': { type: 'duplicateLine' },
+  'line upar le jao': { type: 'moveLine', direction: 'up' },
+  'yeh line upar le jao': { type: 'moveLine', direction: 'up' },
+  'line upar khiskao': { type: 'moveLine', direction: 'up' },
+  'line neeche le jao': { type: 'moveLine', direction: 'down' },
+  'yeh line neeche le jao': { type: 'moveLine', direction: 'down' },
+  'line neeche khiskao': { type: 'moveLine', direction: 'down' },
+  'comment toggle karo': { type: 'toggleComment' },
+  'yeh line comment karo': { type: 'toggleComment' },
+  'is line ko comment karo': { type: 'toggleComment' },
+  'line comment karo': { type: 'toggleComment' },
+  'indent karo': { type: 'indentLines', direction: 'indent' },
+  'line indent karo': { type: 'indentLines', direction: 'indent' },
+  'indent badhao': { type: 'indentLines', direction: 'indent' },
+  'outdent karo': { type: 'indentLines', direction: 'outdent' },
+  'line outdent karo': { type: 'indentLines', direction: 'outdent' },
+  'indent ghatao': { type: 'indentLines', direction: 'outdent' },
+  // Tabs / editor windows (parameterized switch/close are regexes)
+  'khuli files dikhao': { type: 'listOpenTabs' },
+  'kaun si files khuli hain': { type: 'listOpenTabs' },
+  'kitne tab khule hain': { type: 'listOpenTabs' },
+  'tab dikhao': { type: 'listOpenTabs' },
+  'tab ki soochi': { type: 'listOpenTabs' },
+  'khule tab dikhao': { type: 'listOpenTabs' },
+  'agla tab': { type: 'nextTab' },
+  'pichla tab': { type: 'prevTab' },
+  'tab band karo': { type: 'closeTab' },
+  'yeh tab band karo': { type: 'closeTab' },
+  'haan tab band karo': { type: 'confirmCloseTab' },
+  'bina saheje band karo': { type: 'confirmCloseTab' },
+  'tab band mat karo': { type: 'cancelCloseTab' },
+  'tab rehne do': { type: 'cancelCloseTab' },
+  'editor baanto': { type: 'splitEditor', direction: 'right' },
+  'editor daayein baanto': { type: 'splitEditor', direction: 'right' },
+  'editor neeche baanto': { type: 'splitEditor', direction: 'down' },
+  'screen baanto': { type: 'splitEditor', direction: 'right' },
+  'dusre editor par jao': { type: 'focusOtherGroup' },
+  'dusri window par jao': { type: 'focusOtherGroup' },
+  'dusre group par jao': { type: 'focusOtherGroup' },
+  // AI selection explain / fix preview (confirm applies, cancel drops)
+  'selection samjhao': { type: 'explainSelection' },
+  'chuna hua code samjhao': { type: 'explainSelection' },
+  'selected code samjhao': { type: 'explainSelection' },
+  'selection aasan karo': { type: 'simplifySelection' },
+  'chuna hua code aasan karo': { type: 'simplifySelection' },
+  'code saral karo': { type: 'simplifySelection' },
+  'selected code simplify karo': { type: 'simplifySelection' },
+  'error handling jodo': { type: 'addErrorHandling' },
+  'isme error handling jodo': { type: 'addErrorHandling' },
+  'test preview dikhao': { type: 'generateTestsPreview' },
+  'is function ke test pehle dikhao': { type: 'generateTestsPreview' },
+  'preview pakka karo': { type: 'confirmAiPreview' },
+  'haan preview lagao': { type: 'confirmAiPreview' },
+  'preview radd karo': { type: 'cancelAiPreview' },
+  'preview mat lagao': { type: 'cancelAiPreview' },
   // Bookmarks + clipboard
   'bookmark lagao': { type: 'addBookmark' },
   'yahan bookmark lagao': { type: 'addBookmark' },
@@ -1329,6 +1513,83 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'docstring jodo': { type: 'addDocstring' },
   'is function ke liye docstring jodo': { type: 'addDocstring' },
   'function ka docstring banao': { type: 'addDocstring' },
+  // Selection / line editing (delete only proposes; yes confirms)
+  'yeh line chuno': { type: 'selectThisLine' },
+  'is line ko chuno': { type: 'selectThisLine' },
+  'vartamaan line chuno': { type: 'selectThisLine' },
+  'yeh function chuno': { type: 'selectThisFunction' },
+  'is function ko chuno': { type: 'selectThisFunction' },
+  'function chuno': { type: 'selectThisFunction' },
+  'yeh block chuno': { type: 'selectThisBlock' },
+  'is block ko chuno': { type: 'selectThisBlock' },
+  'block chuno': { type: 'selectThisBlock' },
+  'yeh line hatao': { type: 'deleteLine' },
+  'is line ko hatao': { type: 'deleteLine' },
+  'line hatao': { type: 'deleteLine' },
+  'chuni hui lines hatao': { type: 'deleteLine' },
+  'haan line hatao': { type: 'confirmDeleteLine' },
+  'line hatana pakka karo': { type: 'confirmDeleteLine' },
+  'line mat hatao': { type: 'cancelDeleteLine' },
+  'line hatana radd karo': { type: 'cancelDeleteLine' },
+  'yeh line dohrao': { type: 'duplicateLine' },
+  'is line ko dohrao': { type: 'duplicateLine' },
+  'line dohrao': { type: 'duplicateLine' },
+  'yeh line duplicate karo': { type: 'duplicateLine' },
+  'line duplicate karo': { type: 'duplicateLine' },
+  'line upar le jao': { type: 'moveLine', direction: 'up' },
+  'yeh line upar le jao': { type: 'moveLine', direction: 'up' },
+  'line upar khiskao': { type: 'moveLine', direction: 'up' },
+  'line neeche le jao': { type: 'moveLine', direction: 'down' },
+  'yeh line neeche le jao': { type: 'moveLine', direction: 'down' },
+  'line neeche khiskao': { type: 'moveLine', direction: 'down' },
+  'comment toggle karo': { type: 'toggleComment' },
+  'yeh line comment karo': { type: 'toggleComment' },
+  'is line ko comment karo': { type: 'toggleComment' },
+  'line comment karo': { type: 'toggleComment' },
+  'indent karo': { type: 'indentLines', direction: 'indent' },
+  'line indent karo': { type: 'indentLines', direction: 'indent' },
+  'indent badhao': { type: 'indentLines', direction: 'indent' },
+  'outdent karo': { type: 'indentLines', direction: 'outdent' },
+  'line outdent karo': { type: 'indentLines', direction: 'outdent' },
+  'indent ghatao': { type: 'indentLines', direction: 'outdent' },
+  // Tabs / editor windows (parameterized switch/close are regexes)
+  'khuli files dikhao': { type: 'listOpenTabs' },
+  'kaun si files khuli hain': { type: 'listOpenTabs' },
+  'kitne tab khule hain': { type: 'listOpenTabs' },
+  'tab dikhao': { type: 'listOpenTabs' },
+  'tab ki soochi': { type: 'listOpenTabs' },
+  'khule tab dikhao': { type: 'listOpenTabs' },
+  'agla tab': { type: 'nextTab' },
+  'pichla tab': { type: 'prevTab' },
+  'tab band karo': { type: 'closeTab' },
+  'yeh tab band karo': { type: 'closeTab' },
+  'haan tab band karo': { type: 'confirmCloseTab' },
+  'bina saheje band karo': { type: 'confirmCloseTab' },
+  'tab band mat karo': { type: 'cancelCloseTab' },
+  'tab rehne do': { type: 'cancelCloseTab' },
+  'editor baanto': { type: 'splitEditor', direction: 'right' },
+  'editor daayein baanto': { type: 'splitEditor', direction: 'right' },
+  'editor neeche baanto': { type: 'splitEditor', direction: 'down' },
+  'screen baanto': { type: 'splitEditor', direction: 'right' },
+  'dusre editor par jao': { type: 'focusOtherGroup' },
+  'dusri window par jao': { type: 'focusOtherGroup' },
+  'dusre group par jao': { type: 'focusOtherGroup' },
+  // AI selection explain / fix preview (confirm applies, cancel drops)
+  'selection samjhao': { type: 'explainSelection' },
+  'chuna hua code samjhao': { type: 'explainSelection' },
+  'selected code samjhao': { type: 'explainSelection' },
+  'selection aasan karo': { type: 'simplifySelection' },
+  'chuna hua code aasan karo': { type: 'simplifySelection' },
+  'code saral karo': { type: 'simplifySelection' },
+  'selected code simplify karo': { type: 'simplifySelection' },
+  'error handling jodo': { type: 'addErrorHandling' },
+  'isme error handling jodo': { type: 'addErrorHandling' },
+  'test preview dikhao': { type: 'generateTestsPreview' },
+  'is function ke test pehle dikhao': { type: 'generateTestsPreview' },
+  'preview pakka karo': { type: 'confirmAiPreview' },
+  'haan preview lagao': { type: 'confirmAiPreview' },
+  'preview radd karo': { type: 'cancelAiPreview' },
+  'preview mat lagao': { type: 'cancelAiPreview' },
   // Bookmarks + clipboard
   'bookmark lagao': { type: 'addBookmark' },
   'yahan bookmark lagao': { type: 'addBookmark' },
@@ -1809,6 +2070,43 @@ function isPlaceholderArg(arg: string): boolean {
   ].includes(arg);
 }
 
+/**
+ * A spoken tab target: a number ("2", "two", "दो", "do"), an ordinal
+ * ("second", "दूसरा", "dusra"; "last"/"आखिरी" is index -1, resolved
+ * by the handler against the live tab count), or a name. A target
+ * carrying a negation ("auth mat band karo" reached here as a name)
+ * is refused — acting on it would do the opposite of what was said.
+ */
+const TAB_ORDINALS: Record<string, number> = {
+  first: 1, second: 2, third: 3, fourth: 4, fifth: 5,
+  sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10,
+  last: -1,
+  'पहला': 1, 'पहली': 1, 'दूसरा': 2, 'दूसरी': 2, 'तीसरा': 3,
+  'तीसरी': 3, 'चौथा': 4, 'चौथी': 4, 'पांचवां': 5, 'आखिरी': -1,
+  'अंतिम': -1,
+  pehla: 1, pehli: 1, dusra: 2, dusri: 2, doosra: 2, teesra: 3,
+  teesri: 3, chautha: 4, chauthi: 4, paanchva: 5, aakhiri: -1,
+  antim: -1,
+};
+
+function parseTabTarget(
+  raw: string,
+): { name: string } | { index: number } | undefined {
+  const target = raw.replace(/^[\"']|[\"']$/g, '').trim();
+  if (!target || isPlaceholderArg(target)) {
+    return undefined;
+  }
+  const ordinal = ownValue(TAB_ORDINALS, target);
+  if (ordinal !== undefined) {
+    return { index: ordinal };
+  }
+  const index = parseNumber(target);
+  if (index !== undefined && index >= 1) {
+    return { index };
+  }
+  return { name: target };
+}
+
 export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Intent {
   const raw = input.trim();
   const text = normalizeTranscript(raw);
@@ -1965,6 +2263,78 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'propose a fix'
   ) {
     return { type: 'suggestFix' };
+  }
+  // --- AI selection explain / fix preview -------------------------------
+  // Selection wording is explicit in every phrase, so these never
+  // steal "explain this function" or "generate tests for this
+  // function" (which write immediately) from their handlers below.
+  // Simplify / error handling / test generation only preview; the
+  // confirm phrases further down (and bare yes/no while a preview is
+  // pending) are what apply or write anything.
+  if (
+    text === 'explain the selection' ||
+    text === 'explain selection' ||
+    text === 'explain this selection' ||
+    text === 'explain the selected code' ||
+    text === 'explain selected code' ||
+    text === 'explain the selection with ai' ||
+    text === 'explain the selection with muse' ||
+    text === 'what does the selected code do'
+  ) {
+    return { type: 'explainSelection' };
+  }
+  if (
+    text === 'simplify the selection' ||
+    text === 'simplify selection' ||
+    text === 'simplify this selection' ||
+    text === 'simplify the selected code' ||
+    text === 'simplify selected code' ||
+    text === 'simplify this code' ||
+    text === 'make this code simpler' ||
+    text === 'make the selected code simpler'
+  ) {
+    return { type: 'simplifySelection' };
+  }
+  if (
+    text === 'add error handling' ||
+    text === 'add error handling to this' ||
+    text === 'add error handling to the selection' ||
+    text === 'add error handling to this selection' ||
+    text === 'add error handling to this function' ||
+    text === 'add error handling to the selected code' ||
+    text === 'wrap this in try catch' ||
+    text === 'wrap the selection in try catch'
+  ) {
+    return { type: 'addErrorHandling' };
+  }
+  if (
+    text === 'preview tests for this function' ||
+    text === 'preview generated tests' ||
+    text === 'preview tests' ||
+    text === 'generate tests for this function with preview' ||
+    text === 'generate tests with preview' ||
+    text === 'show me the tests before writing them'
+  ) {
+    return { type: 'generateTestsPreview' };
+  }
+  if (
+    text === 'confirm preview' ||
+    text === 'confirm the preview' ||
+    text === 'confirm ai preview' ||
+    text === 'apply the preview' ||
+    text === 'yes apply the preview'
+  ) {
+    return { type: 'confirmAiPreview' };
+  }
+  if (
+    text === 'cancel preview' ||
+    text === 'cancel the preview' ||
+    text === 'cancel ai preview' ||
+    text === 'discard the preview' ||
+    text === 'do not apply the preview' ||
+    text === "don't apply the preview"
+  ) {
+    return { type: 'cancelAiPreview' };
   }
   // --- Pending confirmations (bare yes/no) ------------------------------
   // "yes" / "no" / "apply the fix" / "cancel fix" answer the most
@@ -2410,6 +2780,120 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'cancelInstallPackage' };
     }
   }
+  if (pending === 'deleteLine') {
+    // A line was read back ("Delete line 5: …? Say yes to delete
+    // it, or no to keep it") — bare yes/no, Hindi included, answers
+    // it. Nothing was deleted yet; "yes delete it" means this line
+    // here, not a pending file delete, which is only reached when
+    // no line delete is waiting.
+    if (
+      isYes ||
+      text === 'yes delete it' ||
+      text === 'yes delete' ||
+      text === 'yes delete the line' ||
+      text === 'delete it' ||
+      text === 'go ahead' ||
+      text === 'confirm' ||
+      text === 'confirm delete' ||
+      text === 'confirm the delete' ||
+      text === 'confirm delete line' ||
+      text === 'हाँ लाइन हटाओ' ||
+      text === 'हाँ हटाओ' ||
+      text === 'haan line hatao' ||
+      text === 'haan hatao'
+    ) {
+      return { type: 'confirmDeleteLine' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel delete' ||
+      text === 'cancel the delete' ||
+      text === "don't delete it" ||
+      text === 'do not delete it' ||
+      text === "don't delete the line" ||
+      text === 'do not delete the line' ||
+      text === 'keep it' ||
+      text === 'keep the line' ||
+      text === 'लाइन मत हटाओ' ||
+      text === 'line mat hatao' ||
+      text === 'रद्द करो' ||
+      text === 'radd karo'
+    ) {
+      return { type: 'cancelDeleteLine' };
+    }
+  }
+  if (pending === 'closeTab') {
+    // A tab with unsaved changes was named and the loss read out
+    // ("auth.js has unsaved changes. Say yes to close without
+    // saving, or no to keep it open") — bare yes/no, Hindi
+    // included, answers it. Nothing was closed yet.
+    if (
+      isYes ||
+      text === 'yes close it' ||
+      text === 'yes close the tab' ||
+      text === 'close it' ||
+      text === 'close without saving' ||
+      text === 'discard and close' ||
+      text === 'confirm close tab' ||
+      text === 'go ahead' ||
+      text === 'confirm' ||
+      text === 'हाँ टैब बंद करो' ||
+      text === 'बिना सहेजे बंद करो' ||
+      text === 'haan tab band karo' ||
+      text === 'bina saheje band karo'
+    ) {
+      return { type: 'confirmCloseTab' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel close tab' ||
+      text === "don't close it" ||
+      text === 'do not close it' ||
+      text === 'keep it open' ||
+      text === 'टैब बंद मत करो' ||
+      text === 'टैब रहने दो' ||
+      text === 'tab band mat karo' ||
+      text === 'tab rehne do' ||
+      text === 'रद्द करो' ||
+      text === 'radd karo'
+    ) {
+      return { type: 'cancelCloseTab' };
+    }
+  }
+  if (pending === 'aiPreview') {
+    // An AI preview (simplified code, added error handling, or
+    // generated tests) was read back — bare yes/no, Hindi included,
+    // answers it. Nothing was applied or written yet.
+    if (
+      isYes ||
+      text === 'yes apply it' ||
+      text === 'apply it' ||
+      text === 'go ahead' ||
+      text === 'confirm' ||
+      text === 'हाँ प्रीव्यू लगाओ' ||
+      text === 'haan preview lagao' ||
+      text === 'preview pakka karo'
+    ) {
+      return { type: 'confirmAiPreview' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'प्रीव्यू रद्द करो' ||
+      text === 'preview radd karo' ||
+      text === 'preview mat lagao'
+    ) {
+      return { type: 'cancelAiPreview' };
+    }
+  }
   if (
     text === 'confirm fix' ||
     text === 'confirm the fix' ||
@@ -2730,6 +3214,37 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const hinglishHit = ownValue(HINGLISH_COMMANDS, text);
   if (hinglishHit) {
     return hinglishHit;
+  }
+  // Parameterized Hindi tabs: switch by name/number ("टैब 2 पर जाओ",
+  // "auth टैब पर जाओ", "tab do par jao") and close by name/number
+  // ("टैब auth बंद करो", "auth tab band karo"). These run before
+  // the open-by-name patterns below, whose object-first form
+  // ("<name> खोलो") would otherwise claim "टैब auth खोलो" as a file
+  // to open. Exact table entries ("टैब बंद करो") won above; a
+  // negated target ("auth tab mat band karo") is refused outright.
+  const hindiSwitchTabMatch =
+    text.match(
+      /^(?:टैब|tab)\s+(.+?)\s+(?:पर\s+जाओ|par\s+jao|खोलो|kholo)$/,
+    ) ||
+    text.match(/^(.+?)\s+(?:टैब|tab)\s+(?:पर\s+जाओ|par\s+jao)$/);
+  if (hindiSwitchTabMatch) {
+    const target = parseTabTarget(hindiSwitchTabMatch[1]);
+    if (target) {
+      return { type: 'switchTab', ...target };
+    }
+    return { type: 'unknown', raw };
+  }
+  const hindiCloseTabMatch =
+    text.match(
+      /^(?:टैब|tab)\s+(.+?)\s+(?:बंद\s+करो|band\s+karo)$/,
+    ) ||
+    text.match(/^(.+?)\s+(?:टैब|tab)\s+(?:बंद\s+करो|band\s+karo)$/);
+  if (hindiCloseTabMatch) {
+    const target = parseTabTarget(hindiCloseTabMatch[1]);
+    if (target) {
+      return { type: 'closeTab', ...target };
+    }
+    return { type: 'unknown', raw };
   }
   // Parameterized Hindi bookmarks: named add / go to / delete, in
   // Devanagari and Roman spelling. These run before the open-by-name
@@ -4110,6 +4625,132 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'selectOccurrences', text: query };
     }
   }
+  // --- Selection / line editing -------------------------------------------
+  // Whole-line operations on the cursor line, or the selected lines
+  // when there is a selection. Delete only PROPOSES here: the handler
+  // reads the line back and a bare yes/no answers it (pending block
+  // above), so a misheard "delete" never deletes on the first ask.
+  // Exact phrases only, so "don't delete this line" and "delete this
+  // file" can never land here. Bare "confirm delete" / "cancel
+  // delete" stay with file operations when nothing is pending;
+  // while a line delete waits, the pending block routes them here.
+  if (
+    text === 'select this line' ||
+    text === 'select the current line' ||
+    text === 'select current line' ||
+    text === 'select this whole line' ||
+    text === 'select the whole line' ||
+    text === 'select line'
+  ) {
+    return { type: 'selectThisLine' };
+  }
+  if (
+    text === 'select this function' ||
+    text === 'select the function' ||
+    text === 'select current function' ||
+    text === 'select the current function' ||
+    text === 'select the whole function' ||
+    text === 'select function'
+  ) {
+    return { type: 'selectThisFunction' };
+  }
+  if (
+    text === 'select this block' ||
+    text === 'select the block' ||
+    text === 'select current block' ||
+    text === 'select the current block' ||
+    text === 'select block'
+  ) {
+    return { type: 'selectThisBlock' };
+  }
+  if (
+    text === 'delete this line' ||
+    text === 'delete the line' ||
+    text === 'delete line' ||
+    text === 'delete current line' ||
+    text === 'delete the current line' ||
+    text === 'remove this line' ||
+    text === 'remove the line' ||
+    text === 'delete selected lines' ||
+    text === 'delete the selected lines' ||
+    text === 'delete the selection' ||
+    text === 'delete selection'
+  ) {
+    return { type: 'deleteLine' };
+  }
+  if (
+    text === 'confirm delete line' ||
+    text === 'yes delete the line'
+  ) {
+    return { type: 'confirmDeleteLine' };
+  }
+  if (
+    text === 'cancel delete line' ||
+    text === "don't delete the line" ||
+    text === 'do not delete the line'
+  ) {
+    return { type: 'cancelDeleteLine' };
+  }
+  if (
+    text === 'duplicate this line' ||
+    text === 'duplicate the line' ||
+    text === 'duplicate line' ||
+    text === 'duplicate current line' ||
+    text === 'duplicate the current line' ||
+    text === 'duplicate the selection' ||
+    text === 'duplicate selected lines' ||
+    text === 'duplicate the selected lines'
+  ) {
+    return { type: 'duplicateLine' };
+  }
+  const moveLineMatch = text.match(
+    /^move\s+(?:this\s+line|the\s+line|line|current\s+line|the\s+current\s+line|the\s+selection|selection|selected\s+lines|the\s+selected\s+lines)\s+(up|down)$/,
+  );
+  if (moveLineMatch) {
+    return {
+      type: 'moveLine',
+      direction: moveLineMatch[1] === 'up' ? 'up' : 'down',
+    };
+  }
+  if (
+    text === 'toggle comment' ||
+    text === 'toggle the comment' ||
+    text === 'comment out this line' ||
+    text === 'comment out the line' ||
+    text === 'comment out the selection' ||
+    text === 'comment this line' ||
+    text === 'comment the line' ||
+    text === 'comment the selection' ||
+    text === 'uncomment this line' ||
+    text === 'uncomment the line' ||
+    text === 'uncomment the selection'
+  ) {
+    return { type: 'toggleComment' };
+  }
+  if (
+    text === 'indent this line' ||
+    text === 'indent the line' ||
+    text === 'indent line' ||
+    text === 'indent' ||
+    text === 'indent the selection' ||
+    text === 'indent selected lines' ||
+    text === 'indent the selected lines'
+  ) {
+    return { type: 'indentLines', direction: 'indent' };
+  }
+  if (
+    text === 'outdent this line' ||
+    text === 'outdent the line' ||
+    text === 'outdent line' ||
+    text === 'outdent' ||
+    text === 'outdent the selection' ||
+    text === 'unindent this line' ||
+    text === 'unindent' ||
+    text === 'dedent this line' ||
+    text === 'dedent'
+  ) {
+    return { type: 'indentLines', direction: 'outdent' };
+  }
   // --- User-defined voice commands (macros) ------------------------------
   // "teach me a command" starts the guided teach flow; "when I say X,
   // do Y" teaches in one utterance. Listing and forgetting are built-ins
@@ -4257,6 +4898,143 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'docstring this function'
   ) {
     return { type: 'addDocstring' };
+  }
+
+  // --- Tabs / editor windows ---------------------------------------------
+  // List open tabs, switch by name or number, close (the handler
+  // asks before discarding unsaved changes), split, and focus the
+  // other group. Every switch/close form carries the word "tab":
+  // bare "switch to auth" is a branch checkout and bare "open auth"
+  // opens a file, and neither may be stolen. This block runs before
+  // code generation and dictation so "type close tab" still
+  // dictates. Hindi exact phrases are in the tables above; the
+  // parameterized Hindi forms sit with the Hindi regexes.
+  if (
+    text === 'list open tabs' ||
+    text === 'list tabs' ||
+    text === 'show open tabs' ||
+    text === 'show tabs' ||
+    text === 'what tabs are open' ||
+    text === 'which tabs are open' ||
+    text === 'how many tabs are open' ||
+    text === 'how many tabs' ||
+    text === 'open tabs' ||
+    text === 'list open files' ||
+    text === 'show open files' ||
+    text === 'what files are open' ||
+    text === 'which files are open' ||
+    text === 'how many files are open' ||
+    text === 'open files'
+  ) {
+    return { type: 'listOpenTabs' };
+  }
+  if (
+    text === 'next tab' ||
+    text === 'go to next tab' ||
+    text === 'go to the next tab' ||
+    text === 'switch to next tab' ||
+    text === 'switch to the next tab'
+  ) {
+    return { type: 'nextTab' };
+  }
+  if (
+    text === 'previous tab' ||
+    text === 'prev tab' ||
+    text === 'go to previous tab' ||
+    text === 'go to the previous tab' ||
+    text === 'switch to previous tab' ||
+    text === 'switch to the previous tab'
+  ) {
+    return { type: 'prevTab' };
+  }
+  if (
+    text === 'confirm close tab' ||
+    text === 'close without saving' ||
+    text === 'discard and close' ||
+    text === 'yes close the tab'
+  ) {
+    return { type: 'confirmCloseTab' };
+  }
+  if (
+    text === 'cancel close tab' ||
+    text === "don't close the tab" ||
+    text === 'do not close the tab'
+  ) {
+    return { type: 'cancelCloseTab' };
+  }
+  if (
+    text === 'close tab' ||
+    text === 'close this tab' ||
+    text === 'close the tab' ||
+    text === 'close current tab' ||
+    text === 'close the current tab'
+  ) {
+    return { type: 'closeTab' };
+  }
+  const switchTabMatch =
+    text.match(
+      /^(?:switch to|switch|go to|goto|jump to|focus|show)(?:\s+the)?\s+tab\s+(.+)$/,
+    ) ||
+    text.match(
+      /^(?:switch to|switch|go to|goto|jump to|focus|show)\s+(?:the\s+)?(.+?)\s+tab$/,
+    );
+  if (switchTabMatch) {
+    const target = parseTabTarget(switchTabMatch[1]);
+    if (target) {
+      return { type: 'switchTab', ...target };
+    }
+    return { type: 'unknown', raw };
+  }
+  const closeTabMatch =
+    text.match(/^close(?:\s+the)?\s+tab\s+(.+)$/) ||
+    text.match(/^close\s+(?:the\s+)?(.+?)\s+tab$/);
+  if (closeTabMatch) {
+    const target = parseTabTarget(closeTabMatch[1]);
+    if (target) {
+      return { type: 'closeTab', ...target };
+    }
+    return { type: 'unknown', raw };
+  }
+  if (
+    text === 'split editor' ||
+    text === 'split the editor' ||
+    text === 'split editor right' ||
+    text === 'split the editor right' ||
+    text === 'split right' ||
+    text === 'split screen' ||
+    text === 'split the screen' ||
+    text === 'split this file' ||
+    text === 'split window' ||
+    text === 'split the window'
+  ) {
+    return { type: 'splitEditor', direction: 'right' };
+  }
+  if (
+    text === 'split editor down' ||
+    text === 'split the editor down' ||
+    text === 'split down' ||
+    text === 'split editor below' ||
+    text === 'split below'
+  ) {
+    return { type: 'splitEditor', direction: 'down' };
+  }
+  if (
+    text === 'focus the other editor group' ||
+    text === 'focus other editor group' ||
+    text === 'focus the other group' ||
+    text === 'focus other group' ||
+    text === 'focus next editor group' ||
+    text === 'focus the next editor group' ||
+    text === 'go to the other editor group' ||
+    text === 'go to other editor group' ||
+    text === 'go to the other window' ||
+    text === 'go to other window' ||
+    text === 'switch editor group' ||
+    text === 'next editor group' ||
+    text === 'focus the other split' ||
+    text === 'go to the other split'
+  ) {
+    return { type: 'focusOtherGroup' };
   }
 
   // --- App builder ("build me a login page", "build a dashboard") -----

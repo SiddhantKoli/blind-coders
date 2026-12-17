@@ -52,6 +52,9 @@ import * as testRunnerHandlers from './testRunnerHandlers';
 import * as settingsVoiceHandlers from './settingsVoiceHandlers';
 import * as packageVoiceHandlers from './packageVoiceHandlers';
 import * as docsVoiceHandlers from './docsVoiceHandlers';
+import * as selectEditHandlers from './selectEditHandlers';
+import * as tabVoiceHandlers from './tabVoiceHandlers';
+import * as aiSelectionHandlers from './aiSelectionHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
 import {
@@ -856,14 +859,10 @@ export async function saveFile(speak: SpeakFn): Promise<void> {
 
 /** Close the active editor. */
 export async function closeEditor(speak: SpeakFn): Promise<void> {
-  const editor = vscode.window.activeTextEditor;
-  if (!editor) {
-    await speak('No file is open.');
-    return;
-  }
-  const name = editor.document.fileName.split(/[\\/]/).pop();
-  await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
-  await speak(`Closed ${name}.`);
+  // Through the tab handler, so an unsaved file asks out loud
+  // ("say yes to close without saving") instead of popping VS
+  // Code's visual Save / Don't Save dialog.
+  await tabVoiceHandlers.closeTab(undefined, undefined, speak);
 }
 
 /** Show the integrated terminal (creating one if needed). */
@@ -1755,6 +1754,7 @@ const EDITING_INTENTS = new Set([
   'confirmReplace',
   'insertSnippet',
   'confirmFix',
+  'confirmAiPreview',
   'tddConfirmFix',
   'undoEdit',
   'redoEdit',
@@ -2004,6 +2004,33 @@ async function executeIntentInner(
       return;
     case 'closeEditor':
       await closeEditor(speak);
+      return;
+    case 'listOpenTabs':
+      await tabVoiceHandlers.listOpenTabs(speak);
+      return;
+    case 'switchTab':
+      await tabVoiceHandlers.switchTab(intent.name, intent.index, speak);
+      return;
+    case 'nextTab':
+      await tabVoiceHandlers.stepTab('next', speak);
+      return;
+    case 'prevTab':
+      await tabVoiceHandlers.stepTab('previous', speak);
+      return;
+    case 'closeTab':
+      await tabVoiceHandlers.closeTab(intent.name, intent.index, speak);
+      return;
+    case 'confirmCloseTab':
+      await tabVoiceHandlers.confirmCloseTab(speak);
+      return;
+    case 'cancelCloseTab':
+      await tabVoiceHandlers.cancelCloseTab(speak);
+      return;
+    case 'splitEditor':
+      await tabVoiceHandlers.splitEditor(intent.direction, speak);
+      return;
+    case 'focusOtherGroup':
+      await tabVoiceHandlers.focusOtherGroup(speak);
       return;
     case 'showTerminal':
       await showTerminal(speak);
@@ -2296,6 +2323,24 @@ async function executeIntentInner(
     case 'cancelFix':
       await museReview.cancelFix(speak);
       return;
+    case 'explainSelection':
+      await aiSelectionHandlers.explainSelection(speak, hooks.museSecrets);
+      return;
+    case 'simplifySelection':
+      await aiSelectionHandlers.proposeSimplifySelection(speak, hooks.museSecrets);
+      return;
+    case 'addErrorHandling':
+      await aiSelectionHandlers.proposeAddErrorHandling(speak, hooks.museSecrets);
+      return;
+    case 'generateTestsPreview':
+      await aiSelectionHandlers.proposeGenerateTestsPreview(speak, hooks.museSecrets);
+      return;
+    case 'confirmAiPreview':
+      await aiSelectionHandlers.confirmAiPreview(speak);
+      return;
+    case 'cancelAiPreview':
+      await aiSelectionHandlers.cancelAiPreview(speak);
+      return;
     case 'askCodebase':
       await pairProgrammer.askCodebase(intent.question, speak, hooks.museSecrets);
       return;
@@ -2506,6 +2551,36 @@ async function executeIntentInner(
       return;
     case 'addDocstring':
       await docsVoiceHandlers.addDocstring(speak);
+      return;
+    case 'selectThisLine':
+      await selectEditHandlers.selectThisLine(speak);
+      return;
+    case 'selectThisFunction':
+      await selectEditHandlers.selectThisFunction(speak);
+      return;
+    case 'selectThisBlock':
+      await selectEditHandlers.selectThisBlock(speak);
+      return;
+    case 'deleteLine':
+      await selectEditHandlers.proposeDeleteLine(speak);
+      return;
+    case 'confirmDeleteLine':
+      await selectEditHandlers.confirmDeleteLine(speak);
+      return;
+    case 'cancelDeleteLine':
+      await selectEditHandlers.cancelDeleteLine(speak);
+      return;
+    case 'duplicateLine':
+      await selectEditHandlers.duplicateLine(speak);
+      return;
+    case 'moveLine':
+      await selectEditHandlers.moveLine(intent.direction, speak);
+      return;
+    case 'toggleComment':
+      await selectEditHandlers.toggleComment(speak);
+      return;
+    case 'indentLines':
+      await selectEditHandlers.indentOrOutdent(intent.direction, speak);
       return;
     case 'readForBraille':
       await braille.readForBraille(speak);
