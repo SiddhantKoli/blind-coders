@@ -175,6 +175,9 @@ const regexHandlers = lazyNamespace<typeof import('./regexHandlers')>(() =>
 const colourHandlers = lazyNamespace<typeof import('./colourHandlers')>(
   () => require('./colourHandlers'),
 );
+const cronHandlers = lazyNamespace<typeof import('./cronHandlers')>(() =>
+  require('./cronHandlers'),
+);
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2454,6 +2457,8 @@ export function activate(context: vscode.ExtensionContext): void {
   register('listColoursInFile', () =>
     void colourHandlers.listColoursInFile(speak),
   );
+  register('explainCron', () => void cronHandlers.explainCron(speak));
+  register('cronNextRuns', () => void cronHandlers.cronNextRuns(speak));
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
   register('forgetCommand', async () => {
