@@ -10367,7 +10367,6 @@ let stopSpeakingCancelled = 0;
     );
   });
 
-  });
   await check('packer reader: folder discovery, explain, provisioners, variables, hindi, negation, neighbours', async () => {
     FAKE_FILES['/workspace/image/aws.pkr.hcl'] = [
       'packer {',
