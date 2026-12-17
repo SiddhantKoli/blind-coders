@@ -5,6 +5,7 @@ import { parseDictatePhrase } from './dictatePhrase';
 import { parseEditingPhrase } from './editingPhrase';
 import { normalizeSpokenFileName } from './fileExplorer';
 import { parseFileExplorerPhrase } from './fileExplorerPhrase';
+import { parseFoldPhrase } from './foldPhrase';
 import { parseGitPhrase } from './gitPhrase';
 import { parseMultiCursorPhrase } from './multiCursorPhrase';
 import { isUsableNoteText } from './notes';
@@ -339,6 +340,20 @@ export type Intent =
       thisLine?: boolean;
     }
   | { type: 'workspaceSummary'; language?: 'hi' | 'en' }
+  | {
+      type: 'foldCode';
+      scope: 'function' | 'block' | 'all' | 'here';
+      name?: string;
+      language?: 'hi' | 'en';
+    }
+  | {
+      type: 'unfoldCode';
+      scope: 'function' | 'block' | 'all' | 'here';
+      name?: string;
+      language?: 'hi' | 'en';
+    }
+  | { type: 'toggleFold'; language?: 'hi' | 'en' }
+  | { type: 'listFoldedRegions'; language?: 'hi' | 'en' }
   | { type: 'sessionRecap' }
   | { type: 'undoHistory' }
   | { type: 'undoEdit' }
@@ -2714,6 +2729,13 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const summaryIntent = parseSummaryPhrase(text);
   if (summaryIntent) {
     return summaryIntent;
+  }
+  // Fold/unfold function/block/all, toggle, and the spoken folded
+  // list — phrases in foldPhrase.ts, before the Hindi tables so an
+  // unfold ("इस फंक्शन को खोलो") is never an open-file guess.
+  const foldIntent = parseFoldPhrase(text, raw);
+  if (foldIntent) {
+    return foldIntent;
   }
   if (
     text === 'walk me through this repo' ||

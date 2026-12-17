@@ -8,11 +8,11 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 290 commands in the Command
+Welcome / Getting Started**. There are 298 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
-2. Say **"help"** to hear the topics (reading, errors, editing, finding and replacing text, files and folders, bookmarks, notes, running, git
+2. Say **"help"** to hear the topics (reading, errors, editing, folding, finding and replacing text, files and folders, bookmarks, notes, running, git
    and GitHub, debugging, AI explanations, building apps, display and
    braille, packages and scripts, settings, comments and TODOs,
    tabs and splits, voice, snippets, multiple cursors, guided
@@ -40,7 +40,7 @@ Palette, but you do not need to memorise them:
    are in the Command Palette (**Blind Coders: Start Guided
    Tutorial**, **Next/Previous/Repeat Tutorial Lesson**, **Tutorial
    Practice Prompt**, **Tutorial Progress**, **Restart Guided
-   Tutorial**; 290 commands in total), and "help with tutorial"
+   Tutorial**; 298 commands in total), and "help with tutorial"
    speaks the phrases.
 
 No key is needed to start: with no Gradium key, readback uses the
@@ -224,7 +224,7 @@ cut off by a text-to-speech time limit.
   alpviram world", "vartani mode band karo"). Say "literal comma" to
   dictate the word itself. The same commands are in the Command
   Palette (**Blind Coders: Toggle Dictation Spell Mode**, **Blind
-  Coders: Dictate with Code Speak**; 290 commands in total), and
+  Coders: Dictate with Code Speak**; 298 commands in total), and
   "help with dictation" speaks the phrases.
 - **Snippets by voice** — "insert a function called login", "insert a
    class", "insert an if statement", "insert an if else statement",
@@ -238,7 +238,7 @@ cut off by a text-to-speech time limit.
    सूची" (or Hinglish: "function dalo", "login naam ka function
    dalo", "snippets ki suchi"). The same commands are in the Command
    Palette (**Blind Coders: Insert Snippet**, **Blind Coders: List
-   Snippets**; 290 commands in total), and "help with snippets"
+   Snippets**; 298 commands in total), and "help with snippets"
    speaks the phrases.
 - **Generate tests by voice** — say "generate tests for this function"
    and a test file is written next to the source (`auth.test.js`,
@@ -402,7 +402,7 @@ wire in your real server request where the code says so.
    "इंपोर्ट ठीक करो" / "import theek karo", "क्विक फिक्स बताओ" /
    "quick fix batao", "दूसरा क्विक फिक्स लगाओ" / "dusra quick fix
    lagao", "हाँ फिक्स लगाओ". The same nine commands are in the
-   Command Palette (290 commands in total), and "help with
+   Command Palette (298 commands in total), and "help with
    refactoring" lists the phrases.
 
 - **Sonified code map** — hear a file's structure before reading it.
@@ -481,7 +481,7 @@ at all, every feature falls back to its deterministic offline answer.
   "एरर हैंडलिंग जोड़ो" / "error handling jodo", "इस फंक्शन के टेस्ट पहले
   दिखाओ" / "test preview dikhao", "प्रीव्यू पक्का करो" / "preview pakka
   karo", "प्रीव्यू रद्द करो". The same six commands are in the Command
-  Palette (290 commands in total), and "help with AI" lists the phrases.
+  Palette (298 commands in total), and "help with AI" lists the phrases.
 
 ## Voice commands (debugging and git)
 
@@ -609,7 +609,7 @@ messages lose their original capitalisation.
    seven commands are in the Command Palette (**Blind Coders: List
    Dependencies Aloud**, **Install Package (Reads the Command Back
    First)**, **Check for Outdated Packages Aloud** and friends;
-   290 commands in total), and "help with packages" speaks the
+   298 commands in total), and "help with packages" speaks the
    phrases.
 - **Tasks and scripts by voice** — "list tasks" (or "list tasks and
    scripts", "what can i run") hears every VS Code task and
@@ -641,7 +641,7 @@ messages lose their original capitalisation.
    "हाँ टास्क चलाओ" / "task mat chalao". The same five commands
    are in the Command Palette (**Blind Coders: List Tasks and
    Scripts Aloud**, **Run Task or Script by Name**, **Stop
-   Running Task** and friends; 290 commands in total), and
+   Running Task** and friends; 298 commands in total), and
    "help with tasks" speaks the phrases.
 - **Comments, TODOs and docstrings by voice** — "add a comment above
    this line saying fix this later" inserts the comment on its own
@@ -752,7 +752,7 @@ messages lose their original capitalisation.
   par jao". The same ten commands are in the Command Palette
   (**Blind Coders: List Open Tabs Aloud**, **Switch to Tab by
   Name or Number**, **Close Tab (Asks Before Discarding Unsaved
-  Changes)**, **Split Editor Right** and friends; 290 commands
+  Changes)**, **Split Editor Right** and friends; 298 commands
   in total), and "help with tabs" speaks the phrases.
 - **Audio cues (earcons)** — short tones generated locally, no key or
    network: an ascending chime when a build task passes, a descending
@@ -889,7 +889,7 @@ workspaceState), so they survive restarts and belong to the
 project, not the machine; the journal keeps up to 200 notes and
 says so instead of silently dropping the oldest. The same commands
 are in the Command Palette (Blind Coders: Add Note for This Line,
-List Notes, Read Note Aloud, Delete Note — 290 commands in total),
+List Notes, Read Note Aloud, Delete Note — 298 commands in total),
 "help with notes" lists the phrases, and they work in Hindi too:
 "नोट जोड़ो टोकन देखना है" / "note jodo token dekhna hai", "मेरे नोट" /
 "mere notes", "इस फ़ाइल के नोट" / "is file ke notes", "इस लाइन के
@@ -923,13 +923,51 @@ pubspec.yaml, requirements.txt, Cargo.toml, go.mod, composer.json
 or Gemfile — and "no manifest found" is spoken as unknown, never
 as zero dependencies. It is read-only: nothing is opened, edited
 or run. The same command is in the Command Palette (**Blind
-Coders: Project Summary Aloud**; 290 commands in total), "help
+Coders: Project Summary Aloud**; 298 commands in total), "help
 with summary" (or "help with project") lists the phrases, and
 it works in Hindi too — asked in Hindi, the report is spoken back
 in Hindi: "प्रोजेक्ट का सारांश" / "project ka summary",
 "प्रोजेक्ट सारांश सुनाओ" / "project summary sunao",
 "वर्कस्पेस का सारांश" / "workspace ka summary",
 "इस प्रोजेक्ट के बारे में बताओ" / "is project ke baare mein batao".
+
+## Voice folding
+
+Collapse code you are not working on and hear exactly what folded —
+the name, the lines, and how many lines are hidden. Folding is VS
+Code's own, so keyboard shortcuts and the screen reader agree with
+what voice did, and the cursor lands on the folded header line:
+
+| Say | Does |
+|---|---|
+| fold this function / unfold this function | Fold or unfold the function at the cursor, spoken with its name and lines |
+| fold function login / unfold the login function | Fold or unfold a named function in this file (several matches are named, never guessed between) |
+| fold this block / unfold this block | Fold or unfold the innermost block at the cursor (an if, a loop, a brace or indentation block) |
+| fold / unfold this / toggle fold | Fold, unfold, or toggle the region at the cursor |
+| fold all / unfold all | Fold every region in the file, or open everything, with the count spoken |
+| what is folded / list folded regions | Speak the regions voice folded in this file — name, lines, hidden-line count (first eight named, the rest counted) |
+
+Foldable regions come from the language's folding provider when it
+answers, else a brace/indentation/`#region` scan, so plain files
+fold too. VS Code cannot report which regions are folded, so the
+list remembers what voice folded and says so ("folded by voice");
+regions folded by mouse or shortcut are not in it, stale entries
+whose header was edited away are dropped and counted, and "unfold
+all" always opens everything regardless. Folding a region that is
+already folded says so instead of folding its parent. The same
+eight commands are in the Command Palette (**Blind Coders: Fold
+This Function**, **Unfold This Function**, **Fold This Block**,
+**Unfold This Block**, **Fold All Regions**, **Unfold All
+Regions**, **Toggle Fold Here**, **List Folded Regions Aloud**;
+298 commands in total), "help with folding" lists the phrases, and
+it works in Hindi too — asked in Hindi, the answer is spoken back
+in Hindi: "इस फंक्शन को फोल्ड करो" / "is function ko fold karo",
+"इस फंक्शन को खोलो" / "function unfold karo", "इस ब्लॉक को फोल्ड
+करो" / "is block ko fold karo", "सब फोल्ड करो" / "sab fold karo",
+"सारा कोड खोलो" / "saara code unfold karo", "क्या फोल्ड है" / "kya
+fold hai", "login फंक्शन फोल्ड करो" / "login function fold karo".
+A negated ask ("do not fold this function", "function mat fold
+karo") never folds.
 
 ## Voice find and replace
 
