@@ -402,3 +402,50 @@ test('help: aliases only, no new topic, caps and uniqueness hold', () => {
     }
   }
 });
+
+test('audit39: kitni-healthy phrases are not dead behind the keyword gate', () => {
+  assert.equal(
+    parseVoiceCommand('dependencies kitni healthy hain').type,
+    'lockHealthExplain',
+  );
+  assert.equal(
+    parseVoiceCommand('dependencies कितनी healthy हैं').type,
+    'lockHealthExplain',
+  );
+  assert.notEqual(
+    parseVoiceCommand('do not dependencies kitni healthy hain').type,
+    'lockHealthExplain',
+  );
+});
+
+test('audit39: credential-shaped package names and deprecated text are never spoken', () => {
+  const token = 'sk-live-ABCDEFGHIJKLMNOP1234567890';
+  const analysis = analyseLockfile(
+    JSON.stringify({
+      name: 'x',
+      lockfileVersion: 3,
+      packages: {
+        '': { name: 'x' },
+        [`node_modules/${token}`]: {
+          version: '1.0.0',
+          hasInstallScript: true,
+          deprecated: `use other ${token}`,
+          resolved: `https://user:${token}@registry.example.com/a.tgz`,
+        },
+      },
+    }),
+    'package-lock.json',
+  );
+  assert.ok(analysis.ok);
+  if (analysis.ok) {
+    assert.ok(!JSON.stringify(analysis.health).includes(token));
+    assert.ok(
+      !formatLockHealth(analysis.health, 'package-lock.json').includes(token),
+    );
+    assert.ok(
+      !formatInstallScripts(analysis.health, 'package-lock.json').includes(
+        token,
+      ),
+    );
+  }
+});

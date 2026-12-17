@@ -466,3 +466,15 @@ test('README: every stated command total matches package.json', () => {
   }
   assert.match(readme, /Environment-variable usage by voice/);
 });
+
+test('audit39: credential-shaped names and paths are never spoken', () => {
+  const token = 'sk-live-ABCDEFGHIJKLMNOP1234567890';
+  const scan = scanEnvUsage([
+    { path: `src/${token}.ts`, text: 'process.env.API_KEY;' },
+    { path: 'src/b.ts', text: 'process.env.API_KEY;' },
+  ]);
+  assert.ok(!formatEnvUsage(scan, 'this code').includes(token));
+  assert.ok(
+    !formatEnvUsageMissing(scan, [], `${token}.example`).includes(token),
+  );
+});

@@ -389,3 +389,10 @@ test('help: aliases only, no new topic, caps and uniqueness hold', () => {
     }
   }
 });
+
+test('audit39: credential-shaped paths are never spoken', () => {
+  const token = 'sk-live-ABCDEFGHIJKLMNOP1234567890';
+  const report = analyseTestGaps([`src/${token}.ts`, 'src/a.ts']);
+  assert.ok(!JSON.stringify(report).includes(token));
+  assert.ok(!formatTestGaps(report).includes(token));
+});
