@@ -85,6 +85,9 @@ export function parseReadingPhrase(text: string): Intent | undefined {
   }
   if (
     text === 'read file' ||
+    text === 'read this file' ||
+    text === 'read current file' ||
+    text === 'read the current file' ||
     text === 'read whole file' ||
     text === 'read the file' ||
     text === 'read entire file'
