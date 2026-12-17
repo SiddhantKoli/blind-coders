@@ -11399,6 +11399,45 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('public API surface reader: surface, functions, default, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/src/api-surface.ts'] = [
+      '/** @deprecated Use fetchUserV2. */',
+      'export async function fetchUser(id, options) { return load(id, options); }',
+      "export const API_KEY = 'e2e-api-secret';",
+      'export class Store extends Base { }',
+      "export { readFile } from 'node:fs';",
+      'export default function main(argv) { }',
+    ];
+    try {
+      await dispatch('open file api-surface.ts');
+      await dispatch('what does this module export');
+      assert.match(spoken.at(-1), /^Public API of api-surface\.ts: 5 exports\./);
+      assert.match(spoken.at(-1), /Functions \(2\): async fetchUser\(id, options\) \(deprecated\); main\(argv\) \(the default export\)/);
+      assert.match(spoken.at(-1), /Constants \(1\): API_KEY/);
+      assert.match(spoken.at(-1), /Re-exports \(1\): readFile from node:fs/);
+      assert.match(spoken.at(-1), /heuristic reading of the export statements, not a type checker/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-api-secret/);
+      await dispatch('list exported functions');
+      assert.match(spoken.at(-1), /^api-surface\.ts exports 2 functions:/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-api-secret/);
+      await dispatch('what is the default export');
+      assert.match(spoken.at(-1), /^The default export of api-surface\.ts is main\(argv\)/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('is file ke exports batao');
+      assert.match(spoken.at(-1), /api-surface\.ts का public API: कुल 5 exports/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-api-secret/);
+      // Negations read nothing; neighbours keep theirs.
+      await dispatch('do not list exported functions');
+      assert.doesNotMatch(spoken.at(-1), /^api-surface\.ts exports/);
+      await dispatch('list imports');
+      assert.doesNotMatch(spoken.at(-1), /^Public API of api-surface/);
+      await dispatch('help with exports');
+      assert.match(spoken.at(-1), /Help with reading code/);
+    } finally {
+      delete FAKE_FILES['/workspace/src/api-surface.ts'];
+    }
+  });
+
   await check('lockfile health reader: explain, duplicates, scripts, hindi, negation, neighbours', async () => {
     FAKE_FILES['/workspace/package-lock.json'] = [JSON.stringify({
       name: 'demo',
