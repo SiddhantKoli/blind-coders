@@ -11478,6 +11478,45 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('test-gap finder: gaps, share, orphans, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/src/gapdemo.ts'] = ['export const gapDemo = 1;'];
+    FAKE_FILES['/workspace/src/ghost.test.ts'] = ['// tests nothing by name'];
+    FAKE_FILES['/workspace/node_modules/pkg/index.js'] = ['module.exports = {};'];
+    FAKE_FILES['/workspace/src/secretKeys.ts'] = ["export const k = 'e2e-gap-secret';"];
+    try {
+      await dispatch('which files have no tests');
+      assert.match(spoken.at(-1), /source files have no matching test file by name:/);
+      assert.match(spoken.at(-1), /src\/gapdemo\.ts/);
+      assert.doesNotMatch(spoken.at(-1), /src\/auth\.js/);
+      assert.doesNotMatch(spoken.at(-1), /node_modules|secretKeys|e2e-gap-secret/);
+      assert.match(spoken.at(-1), /name matching only/);
+      assert.match(spoken.at(-1), /coverage was not measured/);
+      await dispatch('how much of this project has tests');
+      assert.match(spoken.at(-1), /have a matching test file by name, which is [0-9.]+ percent/);
+      assert.match(spoken.at(-1), /By folder:/);
+      await dispatch('are there orphan tests');
+      assert.match(spoken.at(-1), /test files are orphans/);
+      assert.match(spoken.at(-1), /src\/ghost\.test\.ts/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('test gaps batao');
+      assert.match(spoken.at(-1), /के नाम से मिलता कोई test file नहीं है/);
+      assert.match(spoken.at(-1), /सिर्फ़ नाम मिलान है/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-gap-secret/);
+      // Negations find nothing; neighbours keep theirs.
+      await dispatch('do not find test gaps');
+      assert.doesNotMatch(spoken.at(-1), /have no matching test file by name/);
+      await dispatch('what is the test coverage');
+      assert.doesNotMatch(spoken.at(-1), /have no matching test file by name/);
+      await dispatch('help with test gaps');
+      assert.match(spoken.at(-1), /Help with running and testing/);
+    } finally {
+      delete FAKE_FILES['/workspace/src/gapdemo.ts'];
+      delete FAKE_FILES['/workspace/src/ghost.test.ts'];
+      delete FAKE_FILES['/workspace/node_modules/pkg/index.js'];
+      delete FAKE_FILES['/workspace/src/secretKeys.ts'];
+    }
+  });
+
   await check('lockfile health reader: explain, duplicates, scripts, hindi, negation, neighbours', async () => {
     FAKE_FILES['/workspace/package-lock.json'] = [JSON.stringify({
       name: 'demo',
