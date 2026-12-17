@@ -42,6 +42,7 @@ import { parseChangelogPhrase } from './changelogPhrase';
 import { parseTerraformPhrase } from './terraformPhrase';
 import { parseK8sPhrase } from './k8sPhrase';
 import { parseHelmPhrase } from './helmPhrase';
+import { parseNixPhrase } from './nixPhrase';
 import { parseSemverPhrase } from './semverPhrase';
 import { parseManifestPhrase } from './manifestPhrase';
 import { parseRuntimePhrase } from './runtimePhrase';
@@ -376,6 +377,9 @@ export type Intent =
   | { type: 'helmExplain'; language?: 'hi' | 'en' }
   | { type: 'helmValues'; language?: 'hi' | 'en' }
   | { type: 'helmTemplates'; language?: 'hi' | 'en' }
+  | { type: 'nixExplain'; language?: 'hi' | 'en' }
+  | { type: 'nixShellPackages'; language?: 'hi' | 'en' }
+  | { type: 'nixFlakeInputs'; language?: 'hi' | 'en' }
   | { type: 'identifyToken'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
@@ -2907,6 +2911,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const helmIntent = parseHelmPhrase(text, raw);
   if (helmIntent) {
     return helmIntent;
+  }
+  // Nix flake / shell reader (explain this flake / what packages
+  // does this shell provide / list flake inputs) — exact phrases
+  // in nixPhrase.ts, scanner in nixPure.ts. Before the
+  // ask-codebase catch-all and the AI explain phrases, so "what
+  // does this flake do" is the static reader while "explain this
+  // file", "list dependencies" (package voice), "explain this
+  // terraform" and "explain this flake with ai" keep their
+  // intents. Read-only: nix is never run and nothing is
+  // evaluated or fetched.
+  const nixIntent = parseNixPhrase(text, raw);
+  if (nixIntent) {
+    return nixIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------
