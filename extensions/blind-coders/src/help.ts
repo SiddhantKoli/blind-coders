@@ -472,6 +472,10 @@ export const HELP_TOPICS: HelpTopic[] = [
       'kubernetes',
       'k8s',
       'kubectl',
+      // Helm reader aliases (same: no example, aliases only).
+      'helm',
+      'chart',
+      'values',
     ],
     examples: [
       'list dependencies',

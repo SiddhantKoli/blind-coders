@@ -232,6 +232,9 @@ const terraformHandlers = lazyNamespace<
 const k8sHandlers = lazyNamespace<typeof import('./k8sHandlers')>(() =>
   require('./k8sHandlers'),
 );
+const helmHandlers = lazyNamespace<typeof import('./helmHandlers')>(() =>
+  require('./helmHandlers'),
+);
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -2866,6 +2869,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('listKubernetesResourcesAloud', () =>
     void k8sHandlers.listKubernetesResources(speak),
+  );
+  register('explainHelmChartAloud', () =>
+    void helmHandlers.explainHelmChart(speak),
+  );
+  register('helmChartValuesAloud', () =>
+    void helmHandlers.helmChartValues(speak),
+  );
+  register('listHelmTemplatesAloud', () =>
+    void helmHandlers.listHelmTemplates(speak),
   );
   register('checkLinksInThisFileAloud', () =>
     void mdLinksHandlers.checkLinksInThisFile(speak),
