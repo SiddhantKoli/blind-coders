@@ -223,6 +223,9 @@ const tokenHandlers = lazyNamespace<typeof import('./tokenHandlers')>(() =>
 const manifestHandlers = lazyNamespace<
   typeof import('./manifestHandlers')
 >(() => require('./manifestHandlers'));
+const runtimeHandlers = lazyNamespace<
+  typeof import('./runtimeHandlers')
+>(() => require('./runtimeHandlers'));
 const makefileHandlers = lazyNamespace<
   typeof import('./makefileHandlers')
 >(() => require('./makefileHandlers'));
@@ -2888,6 +2891,18 @@ async function executeIntentInner(
       return;
     case 'listRustDependencies':
       await manifestHandlers.listRustDependencies(speak, intent.language ?? 'en');
+      return;
+    case 'nodeVersionNeeded':
+      await runtimeHandlers.nodeVersionNeeded(speak, intent.language ?? 'en');
+      return;
+    case 'runtimeVersionsNeeded':
+      await runtimeHandlers.runtimeVersionsNeeded(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'pinnedPythonVersion':
+      await runtimeHandlers.pinnedPythonVersion(speak, intent.language ?? 'en');
       return;
     case 'explainMakefile':
       await makefileHandlers.explainMakefile(speak, intent.language ?? 'en');
