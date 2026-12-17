@@ -1298,6 +1298,105 @@ test('find and replace intents', () => {
   assert.equal(parseVoiceCommand('find all').type, 'unknown');
 });
 
+test('voice search: walk matches and count them', () => {
+  assert.deepEqual(parseVoiceCommand('next match'), { type: 'nextMatch' });
+  assert.deepEqual(parseVoiceCommand('go to the next match'), { type: 'nextMatch' });
+  assert.deepEqual(parseVoiceCommand('previous match'), { type: 'prevMatch' });
+  assert.deepEqual(parseVoiceCommand('prev match'), { type: 'prevMatch' });
+  assert.deepEqual(parseVoiceCommand('first match'), { type: 'firstMatch' });
+  assert.deepEqual(parseVoiceCommand('last match'), { type: 'lastMatch' });
+  assert.deepEqual(parseVoiceCommand('how many matches'), { type: 'countMatches' });
+  assert.deepEqual(parseVoiceCommand('count matches'), { type: 'countMatches' });
+  assert.deepEqual(parseVoiceCommand('how many matches for login'), {
+    type: 'countMatches', text: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('how many matches for login in this file'), {
+    type: 'countMatches', text: 'login', scope: 'file',
+  });
+  assert.deepEqual(
+    parseVoiceCommand('how many times does login appear in the workspace'),
+    { type: 'countMatches', text: 'login', scope: 'workspace' },
+  );
+  // Bare find/search is this file (Ctrl+F); find all is the workspace.
+  assert.deepEqual(parseVoiceCommand('find login'), {
+    type: 'findAll', text: 'login', scope: 'file',
+  });
+  assert.deepEqual(parseVoiceCommand('search for login in workspace'), {
+    type: 'findAll', text: 'login', scope: 'workspace',
+  });
+  assert.deepEqual(parseVoiceCommand('replace all token with auth'), {
+    type: 'replace', from: 'token', to: 'auth', scope: 'file',
+  });
+  assert.deepEqual(parseVoiceCommand('replace token with auth everywhere'), {
+    type: 'replace', from: 'token', to: 'auth', scope: 'workspace',
+  });
+  // Neighbours are not swallowed: symbol jump and usages still win.
+  assert.equal(parseVoiceCommand('find symbol parseNumber').type, 'goToSymbol');
+  assert.equal(parseVoiceCommand('find usages').type, 'findUsages');
+  // A negated replace never starts one.
+  assert.notEqual(parseVoiceCommand("don't replace token with auth").type, 'replace');
+});
+
+test('voice search works in hindi and hinglish', () => {
+  assert.deepEqual(parseVoiceCommand('अगला मैच'), { type: 'nextMatch' });
+  assert.deepEqual(parseVoiceCommand('पिछला मैच'), { type: 'prevMatch' });
+  assert.deepEqual(parseVoiceCommand('पहला मैच'), { type: 'firstMatch' });
+  assert.deepEqual(parseVoiceCommand('आखिरी मैच'), { type: 'lastMatch' });
+  assert.deepEqual(parseVoiceCommand('कितने मैच हैं'), { type: 'countMatches' });
+  assert.deepEqual(parseVoiceCommand('login कितनी बार है'), {
+    type: 'countMatches', text: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('इस फ़ाइल में login ढूंढो'), {
+    type: 'findAll', text: 'login', scope: 'file',
+  });
+  assert.deepEqual(parseVoiceCommand('पूरे प्रोजेक्ट में login ढूंढो'), {
+    type: 'findAll', text: 'login', scope: 'workspace',
+  });
+  assert.deepEqual(parseVoiceCommand('login को signin से बदलो'), {
+    type: 'replace', from: 'login', to: 'signin', scope: 'file',
+  });
+  assert.deepEqual(parseVoiceCommand('हाँ बदल दो'), { type: 'confirmReplace' });
+  assert.deepEqual(parseVoiceCommand('मत बदलो'), { type: 'cancelReplace' });
+  assert.deepEqual(parseVoiceCommand('agla match'), { type: 'nextMatch' });
+  assert.deepEqual(parseVoiceCommand('pichhla match'), { type: 'prevMatch' });
+  assert.deepEqual(parseVoiceCommand('kitne match hain'), { type: 'countMatches' });
+  assert.deepEqual(parseVoiceCommand('login kitni baar hai'), {
+    type: 'countMatches', text: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('login is file mein dhoondho'), {
+    type: 'findAll', text: 'login', scope: 'file',
+  });
+  assert.deepEqual(parseVoiceCommand('poore project mein login dhoondho'), {
+    type: 'findAll', text: 'login', scope: 'workspace',
+  });
+  assert.deepEqual(parseVoiceCommand('login ko signin se badlo'), {
+    type: 'replace', from: 'login', to: 'signin', scope: 'file',
+  });
+  assert.deepEqual(parseVoiceCommand('poore project mein login ko signin se badlo'), {
+    type: 'replace', from: 'login', to: 'signin', scope: 'workspace',
+  });
+  assert.deepEqual(parseVoiceCommand('haan badal do'), { type: 'confirmReplace' });
+  assert.deepEqual(parseVoiceCommand('mat badlo'), { type: 'cancelReplace' });
+  // A Hindi negation is never a replace.
+  assert.equal(parseVoiceCommand('login ko signin se mat badlo').type, 'unknown');
+});
+
+test('bare yes/no answer a pending replace preview', () => {
+  try {
+    setPendingConfirm('replace');
+    assert.deepEqual(parseVoiceCommand('yes'), { type: 'confirmReplace' });
+    assert.deepEqual(parseVoiceCommand('हाँ'), { type: 'confirmReplace' });
+    assert.deepEqual(parseVoiceCommand('yes replace it'), { type: 'confirmReplace' });
+    assert.deepEqual(parseVoiceCommand('no'), { type: 'cancelReplace' });
+    assert.deepEqual(parseVoiceCommand('नहीं'), { type: 'cancelReplace' });
+    assert.deepEqual(parseVoiceCommand("don't replace it"), { type: 'cancelReplace' });
+  } finally {
+    clearAllPendingConfirms();
+  }
+  // With nothing pending, the app-builder meaning returns.
+  assert.deepEqual(parseVoiceCommand('yes replace it'), { type: 'confirmAppBuild' });
+});
+
 test('select intents', () => {
   assert.deepEqual(parseVoiceCommand('select the next 5 lines'), {
     type: 'selectLines',
@@ -2418,4 +2517,257 @@ test('file explorer works in hindi and hinglish', () => {
     type: 'openFile',
     name: 'auth',
   });
+});
+
+test('git spoken detail intents (English, Hindi, Hinglish)', () => {
+  assert.deepEqual(parseVoiceCommand('detailed git status'), {
+    type: 'gitStatusDetailed',
+  });
+  assert.deepEqual(parseVoiceCommand('git status in detail'), {
+    type: 'gitStatusDetailed',
+  });
+  assert.deepEqual(parseVoiceCommand('diff summary'), {
+    type: 'gitDiffSummary',
+  });
+  assert.deepEqual(parseVoiceCommand('how many lines changed'), {
+    type: 'gitDiffSummary',
+  });
+  assert.deepEqual(parseVoiceCommand('list branches'), {
+    type: 'gitListBranches',
+  });
+  assert.deepEqual(parseVoiceCommand('what branches are there'), {
+    type: 'gitListBranches',
+  });
+  assert.deepEqual(parseVoiceCommand('list stashes'), {
+    type: 'gitStashList',
+  });
+  assert.deepEqual(parseVoiceCommand('what is stashed'), {
+    type: 'gitStashList',
+  });
+  assert.deepEqual(parseVoiceCommand('last commits'), {
+    type: 'gitLastCommits',
+  });
+  assert.deepEqual(parseVoiceCommand('last 3 commits'), {
+    type: 'gitLastCommits',
+    count: 3,
+  });
+  assert.deepEqual(parseVoiceCommand('show the last five commits'), {
+    type: 'gitLastCommits',
+    count: 5,
+  });
+  assert.deepEqual(parseVoiceCommand('commit history'), {
+    type: 'gitLastCommits',
+  });
+  // Hindi (Devanagari) and Hinglish.
+  assert.deepEqual(parseVoiceCommand('गिट स्टेटस विस्तार से'), {
+    type: 'gitStatusDetailed',
+  });
+  assert.deepEqual(parseVoiceCommand('git status vistaar se'), {
+    type: 'gitStatusDetailed',
+  });
+  assert.deepEqual(parseVoiceCommand('डिफ का सारांश'), {
+    type: 'gitDiffSummary',
+  });
+  assert.deepEqual(parseVoiceCommand('diff ka saransh'), {
+    type: 'gitDiffSummary',
+  });
+  assert.deepEqual(parseVoiceCommand('ब्रांच की सूची'), {
+    type: 'gitListBranches',
+  });
+  assert.deepEqual(parseVoiceCommand('branches dikhao'), {
+    type: 'gitListBranches',
+  });
+  assert.deepEqual(parseVoiceCommand('स्टैश दिखाओ'), {
+    type: 'gitStashList',
+  });
+  assert.deepEqual(parseVoiceCommand('stash ki soochi'), {
+    type: 'gitStashList',
+  });
+  assert.deepEqual(parseVoiceCommand('पिछले कमिट दिखाओ'), {
+    type: 'gitLastCommits',
+  });
+  assert.deepEqual(parseVoiceCommand('पिछले ३ कमिट दिखाओ'), {
+    type: 'gitLastCommits',
+    count: 3,
+  });
+  assert.deepEqual(parseVoiceCommand('aakhiri teen commit dikhao'), {
+    type: 'gitLastCommits',
+    count: 3,
+  });
+  // Safety: stash mutation and branch deletion are never parsed.
+  assert.notEqual(parseVoiceCommand('pop the stash').type, 'gitStashList');
+  assert.notEqual(parseVoiceCommand('drop the stash').type, 'gitStashList');
+  assert.notEqual(parseVoiceCommand('delete branch main').type, 'gitListBranches');
+  // A dirty-tree switch offer claims bare yes/no, Hindi included.
+  clearAllPendingConfirms();
+  setPendingConfirm('branchSwitch');
+  assert.deepEqual(parseVoiceCommand('yes'), { type: 'gitConfirmCheckout' });
+  assert.deepEqual(parseVoiceCommand('yes switch'), {
+    type: 'gitConfirmCheckout',
+  });
+  assert.deepEqual(parseVoiceCommand('हाँ'), { type: 'gitConfirmCheckout' });
+  assert.deepEqual(parseVoiceCommand('no'), { type: 'gitCancelCheckout' });
+  assert.deepEqual(parseVoiceCommand('stay here'), {
+    type: 'gitCancelCheckout',
+  });
+  // The spoken prompt is "no, stay here"; the comma survives normalisation.
+  assert.deepEqual(parseVoiceCommand('no, stay here'), {
+    type: 'gitCancelCheckout',
+  });
+  assert.deepEqual(parseVoiceCommand('मत बदलो'), {
+    type: 'gitCancelCheckout',
+  });
+  clearAllPendingConfirms();
+});
+
+test('terminal voice: run, list, last output and kill parse in English', () => {
+  clearAllPendingConfirms();
+  assert.deepEqual(parseVoiceCommand('run command npm test'), {
+    type: 'runTerminalCommand',
+    command: 'npm test',
+  });
+  assert.deepEqual(parseVoiceCommand('run in the terminal git status'), {
+    type: 'runTerminalCommand',
+    command: 'git status',
+  });
+  assert.deepEqual(parseVoiceCommand('run npm run dev in terminal'), {
+    type: 'runTerminalCommand',
+    command: 'npm run dev',
+  });
+  assert.deepEqual(parseVoiceCommand('execute command ls -la'), {
+    type: 'runTerminalCommand',
+    command: 'ls -la',
+  });
+  assert.deepEqual(parseVoiceCommand('run command'), {
+    type: 'runTerminalCommand',
+    command: '',
+  });
+  // Reserved objects stay with the existing run/test intents.
+  assert.deepEqual(parseVoiceCommand('run tests'), { type: 'runTests' });
+  assert.deepEqual(parseVoiceCommand('run this file'), { type: 'run' });
+  assert.notEqual(
+    parseVoiceCommand('run tests in the terminal').type,
+    'runTerminalCommand',
+  );
+  assert.deepEqual(parseVoiceCommand('list terminals'), {
+    type: 'listTerminals',
+  });
+  assert.deepEqual(parseVoiceCommand('what terminals are open'), {
+    type: 'listTerminals',
+  });
+  assert.deepEqual(parseVoiceCommand('read last terminal output'), {
+    type: 'readLastTerminalOutput',
+  });
+  assert.deepEqual(parseVoiceCommand('what was the last output'), {
+    type: 'readLastTerminalOutput',
+  });
+  assert.deepEqual(parseVoiceCommand('kill terminal'), {
+    type: 'killTerminal',
+  });
+  assert.deepEqual(parseVoiceCommand('kill terminal 2'), {
+    type: 'killTerminal',
+    index: 2,
+  });
+  assert.deepEqual(parseVoiceCommand('kill terminal two'), {
+    type: 'killTerminal',
+    index: 2,
+  });
+  assert.deepEqual(parseVoiceCommand('close the powershell terminal'), {
+    type: 'killTerminal',
+    name: 'powershell',
+  });
+  assert.deepEqual(parseVoiceCommand('kill terminal named bash'), {
+    type: 'killTerminal',
+    name: 'bash',
+  });
+});
+
+test('terminal voice: Hindi and Hinglish run/list/kill parse', () => {
+  clearAllPendingConfirms();
+  assert.deepEqual(parseVoiceCommand('टर्मिनल में npm test चलाओ'), {
+    type: 'runTerminalCommand',
+    command: 'npm test',
+  });
+  assert.deepEqual(parseVoiceCommand('git status टर्मिनल में चलाओ'), {
+    type: 'runTerminalCommand',
+    command: 'git status',
+  });
+  assert.deepEqual(parseVoiceCommand('कमांड चलाओ ls'), {
+    type: 'runTerminalCommand',
+    command: 'ls',
+  });
+  assert.deepEqual(parseVoiceCommand('terminal mein npm test chalao'), {
+    type: 'runTerminalCommand',
+    command: 'npm test',
+  });
+  assert.deepEqual(parseVoiceCommand('npm test terminal mein chalao'), {
+    type: 'runTerminalCommand',
+    command: 'npm test',
+  });
+  assert.deepEqual(parseVoiceCommand('command chalao git status'), {
+    type: 'runTerminalCommand',
+    command: 'git status',
+  });
+  // A negation must never parse as a run.
+  assert.notEqual(
+    parseVoiceCommand('npm test mat chalao').type,
+    'runTerminalCommand',
+  );
+  assert.deepEqual(parseVoiceCommand('टर्मिनलों की सूची'), {
+    type: 'listTerminals',
+  });
+  assert.deepEqual(parseVoiceCommand('terminalon ki soochi'), {
+    type: 'listTerminals',
+  });
+  assert.deepEqual(parseVoiceCommand('आखिरी आउटपुट क्या था'), {
+    type: 'readLastTerminalOutput',
+  });
+  assert.deepEqual(parseVoiceCommand('aakhiri output kya tha'), {
+    type: 'readLastTerminalOutput',
+  });
+  assert.deepEqual(parseVoiceCommand('टर्मिनल बंद करो'), {
+    type: 'killTerminal',
+  });
+  assert.deepEqual(parseVoiceCommand('टर्मिनल 2 बंद करो'), {
+    type: 'killTerminal',
+    index: 2,
+  });
+  assert.deepEqual(parseVoiceCommand('terminal band karo'), {
+    type: 'killTerminal',
+  });
+  assert.deepEqual(parseVoiceCommand('terminal do band karo'), {
+    type: 'killTerminal',
+    index: 2,
+  });
+});
+
+test('terminal voice: bare yes/no answers the pending proposal', () => {
+  clearAllPendingConfirms();
+  setPendingConfirm('terminalCommand');
+  assert.deepEqual(parseVoiceCommand('yes'), {
+    type: 'confirmTerminalCommand',
+  });
+  assert.deepEqual(parseVoiceCommand('हाँ'), {
+    type: 'confirmTerminalCommand',
+  });
+  assert.deepEqual(parseVoiceCommand('no'), {
+    type: 'cancelTerminalCommand',
+  });
+  assert.deepEqual(parseVoiceCommand('mat chalao'), {
+    type: 'cancelTerminalCommand',
+  });
+  setPendingConfirm('killTerminal');
+  assert.deepEqual(parseVoiceCommand('yes'), {
+    type: 'confirmKillTerminal',
+  });
+  assert.deepEqual(parseVoiceCommand('haan'), {
+    type: 'confirmKillTerminal',
+  });
+  assert.deepEqual(parseVoiceCommand('nahi'), {
+    type: 'cancelKillTerminal',
+  });
+  assert.deepEqual(parseVoiceCommand('band mat karo'), {
+    type: 'cancelKillTerminal',
+  });
+  clearAllPendingConfirms();
 });

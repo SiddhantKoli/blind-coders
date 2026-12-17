@@ -221,6 +221,38 @@
         "title": "Blind Coders: Read All Terminal Output Aloud"
       },
       {
+        "command": "blindCoders.runTerminalCommand",
+        "title": "Blind Coders: Run a Command in the Terminal (Spoken Safety Check)"
+      },
+      {
+        "command": "blindCoders.confirmTerminalCommand",
+        "title": "Blind Coders: Confirm the Destructive Terminal Command"
+      },
+      {
+        "command": "blindCoders.cancelTerminalCommand",
+        "title": "Blind Coders: Cancel the Destructive Terminal Command"
+      },
+      {
+        "command": "blindCoders.listTerminals",
+        "title": "Blind Coders: List Open Terminals Aloud"
+      },
+      {
+        "command": "blindCoders.readLastTerminalOutput",
+        "title": "Blind Coders: Read the Last Terminal Output Aloud"
+      },
+      {
+        "command": "blindCoders.killTerminal",
+        "title": "Blind Coders: Kill a Terminal (Asks First)"
+      },
+      {
+        "command": "blindCoders.confirmKillTerminal",
+        "title": "Blind Coders: Confirm Killing the Terminal"
+      },
+      {
+        "command": "blindCoders.cancelKillTerminal",
+        "title": "Blind Coders: Cancel Killing the Terminal"
+      },
+      {
         "command": "blindCoders.readTestResults",
         "title": "Blind Coders: Read Test Results Aloud — Which Tests Failed and Why"
       },
@@ -327,6 +359,26 @@
       {
         "command": "blindCoders.gitCheckout",
         "title": "Blind Coders: Git Switch Branch"
+      },
+      {
+        "command": "blindCoders.gitStatusDetailed",
+        "title": "Blind Coders: Git Status in Detail"
+      },
+      {
+        "command": "blindCoders.gitDiffSummary",
+        "title": "Blind Coders: Git Diff Summary per File"
+      },
+      {
+        "command": "blindCoders.gitLastCommits",
+        "title": "Blind Coders: Git Last Commits"
+      },
+      {
+        "command": "blindCoders.gitListBranches",
+        "title": "Blind Coders: Git List Branches"
+      },
+      {
+        "command": "blindCoders.gitStashList",
+        "title": "Blind Coders: Git List Stashes (Read-Only)"
       },
       {
         "command": "blindCoders.reviewDiff",
@@ -517,20 +569,44 @@
         "title": "Blind Coders: Find All in Workspace"
       },
       {
+        "command": "blindCoders.findInFile",
+        "title": "Blind Coders: Find in This File"
+      },
+      {
+        "command": "blindCoders.nextMatch",
+        "title": "Blind Coders: Go to Next Match"
+      },
+      {
+        "command": "blindCoders.previousMatch",
+        "title": "Blind Coders: Go to Previous Match"
+      },
+      {
+        "command": "blindCoders.firstMatch",
+        "title": "Blind Coders: Go to First Match"
+      },
+      {
+        "command": "blindCoders.lastMatch",
+        "title": "Blind Coders: Go to Last Match"
+      },
+      {
+        "command": "blindCoders.countMatches",
+        "title": "Blind Coders: Count Matches"
+      },
+      {
         "command": "blindCoders.replaceInFile",
-        "title": "Blind Coders: Replace in This File"
+        "title": "Blind Coders: Replace in This File (preview, asks first)"
       },
       {
         "command": "blindCoders.replaceInWorkspace",
-        "title": "Blind Coders: Replace in Workspace (asks first)"
+        "title": "Blind Coders: Replace in Workspace (preview, asks first)"
       },
       {
         "command": "blindCoders.confirmReplace",
-        "title": "Blind Coders: Confirm Pending Workspace Replace"
+        "title": "Blind Coders: Confirm Pending Replace"
       },
       {
         "command": "blindCoders.cancelReplace",
-        "title": "Blind Coders: Cancel Pending Workspace Replace"
+        "title": "Blind Coders: Cancel Pending Replace"
       },
       {
         "command": "blindCoders.selectNextLines",
@@ -872,7 +948,7 @@
     "test": "npm run test:unit && npm run test:e2e",
     "watch": "tsc -watch -p ./",
     "test:vscode": "node ./out/test/runTest.js",
-                "test:unit": "node --test out/test/aiProvider.test.js out/test/gradiumKey.test.js out/test/parser.test.js out/test/terminal.test.js out/test/codegen.test.js out/test/appTemplates.test.js out/test/voiceSample.test.js out/test/errorExplanations.test.js out/test/understand.test.js out/test/editUtils.test.js out/test/testResults.test.js out/test/diffReview.test.js out/test/earcons.test.js out/test/cues.test.js out/test/macros.test.js out/test/offlineVoice.test.js out/test/museExplain.test.js out/test/museReview.test.js out/test/brailleCells.test.js out/test/brailleDisplay.test.js out/test/testgen.test.js out/test/settingsSync.test.js out/test/codebase.test.js out/test/githubApi.test.js out/test/sonify.test.js out/test/tddLoop.test.js out/test/pendingConfirm.test.js out/test/previewReader.test.js out/test/retrieval.test.js out/test/offlineMatrix.test.js out/test/localModel.test.js out/test/debugPure.test.js out/test/displayPure.test.js out/test/redact.test.js out/test/commandRegistration.test.js out/test/help.test.js out/test/spoken.test.js out/test/onboarding.test.js out/test/indexCache.test.js out/test/speechQueue.test.js out/test/fuzz.test.js out/test/contextPure.test.js out/test/bookmarks.test.js out/test/clipboardPure.test.js out/test/sessionRecap.test.js out/test/errorNavPure.test.js out/test/symbolNav.test.js out/test/fileExplorer.test.js",
+                "test:unit": "node --test out/test/aiProvider.test.js out/test/gradiumKey.test.js out/test/parser.test.js out/test/terminal.test.js out/test/codegen.test.js out/test/appTemplates.test.js out/test/voiceSample.test.js out/test/errorExplanations.test.js out/test/understand.test.js out/test/editUtils.test.js out/test/testResults.test.js out/test/diffReview.test.js out/test/earcons.test.js out/test/cues.test.js out/test/macros.test.js out/test/offlineVoice.test.js out/test/museExplain.test.js out/test/museReview.test.js out/test/brailleCells.test.js out/test/brailleDisplay.test.js out/test/testgen.test.js out/test/settingsSync.test.js out/test/codebase.test.js out/test/githubApi.test.js out/test/sonify.test.js out/test/tddLoop.test.js out/test/pendingConfirm.test.js out/test/previewReader.test.js out/test/retrieval.test.js out/test/offlineMatrix.test.js out/test/localModel.test.js out/test/debugPure.test.js out/test/displayPure.test.js out/test/redact.test.js out/test/commandRegistration.test.js out/test/help.test.js out/test/spoken.test.js out/test/onboarding.test.js out/test/indexCache.test.js out/test/speechQueue.test.js out/test/fuzz.test.js out/test/contextPure.test.js out/test/bookmarks.test.js out/test/clipboardPure.test.js out/test/sessionRecap.test.js out/test/errorNavPure.test.js out/test/symbolNav.test.js out/test/fileExplorer.test.js out/test/searchPure.test.js out/test/gitDetailPure.test.js out/test/terminalVoice.test.js",
     "test:e2e": "node test/simulate-e2e.cjs",
     "verify": "npx tsc --noEmit && npm run compile && npm run test:unit && npm run test:e2e"
   },

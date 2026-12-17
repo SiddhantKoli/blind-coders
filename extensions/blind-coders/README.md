@@ -8,11 +8,11 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 166 commands in the Command
+Welcome / Getting Started**. There are 185 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
-2. Say **"help"** to hear the topics (reading, editing, files and folders, running, git
+2. Say **"help"** to hear the topics (reading, errors, editing, finding and replacing text, files and folders, bookmarks, running, git
    and GitHub, debugging, AI explanations, building apps, display and
    braille, voice), then **"help with git"** (or any topic) for example
    phrases. Every phrase help advertises is a phrase the parser really
@@ -94,6 +94,32 @@ cut off by a text-to-speech time limit.
    the last read (long output is summarized with a count and last line;
    "read it all" hears everything), and a finished terminal command is
    auto-announced with a one-line summary and exit code.
+- **Terminal by voice** — "run command npm test" (or "run npm run dev
+   in terminal", "टर्मिनल में npm test चलाओ" / "terminal mein npm test
+   chalao") types the command into the active terminal and speaks it
+   back; "list terminals" numbers the open terminals and marks the
+   active one ("टर्मिनलों की सूची" / "terminalon ki soochi"); "read
+   last terminal output" speaks the last ten captured lines even if
+   already read ("आखिरी आउटपुट क्या था" / "aakhiri output kya tha");
+   "kill terminal", "kill terminal 2" or "kill the powershell
+   terminal" ("टर्मिनल बंद करो" / "terminal band karo") closes one —
+   always after a spoken yes naming the exact terminal, and an
+   ambiguous name is refused, never guessed. Safety: every spoken
+   command is classified first. A denylist is refused outright — no
+   yes can run `rm -rf /` or `~`, `del /s /q C:\`, `format`, `mkfs`,
+   `dd` to a device, `shutdown`/`reboot`, a fork bomb, a download
+   piped into a shell, or encoded PowerShell, including hiding behind
+   `&&`, `sudo` or `bash -c`. Destructive commands (`rm` a file or
+   folder, `git reset --hard`, force push, `kill`, moves, truncating
+   `>` redirects, uninstalls, anything under `sudo`) are read back
+   with the reason and run only after you say yes ("हाँ चलाओ" /
+   "haan chalao"); the proposal expires after two minutes. Safe
+   commands run at once. This is a guardrail against mishearing, not
+   a sandbox — aliases and scripts can still do anything, and spoken
+   commands are lowercased by transcript normalization, so use the
+   Command Palette form (**Blind Coders: Run a Command in the
+   Terminal**) when case matters. The same eight commands are in the
+   Command Palette, and "help with terminal" lists the phrases.
 - **Structured test readback** — "which tests failed and why?" parses the
    captured terminal output instead of dumping it: pass/fail/skip counts,
    failing test names, and the first failure reason with file and line
@@ -218,6 +244,23 @@ wire in your real server request where the code says so.
    Debugging and git need no Gradium key: they work with no key at all.
    Git prefers the built-in git extension API and falls back to the `git`
    command-line tool in the workspace folder.
+- **Git spoken detail (read-only)** — "detailed git status" speaks the
+   branch, how far ahead/behind its upstream it is, and staged,
+   unstaged, untracked and conflicted files as separate groups;
+   "diff summary" speaks per-file plus/minus line counts against HEAD,
+   biggest change first (untracked files are counted and announced,
+   never silently omitted); "last commits" / "last 3 commits" speaks
+   subject, author, age and hash (1–10 commits); "list branches"
+   speaks local branches with the current one marked and its upstream
+   tracking; "list stashes" speaks each stash — listing only, a stash
+   is never applied, popped or dropped by voice, and branches are
+   never created or deleted. Switching branches with uncommitted
+   changes asks first ("2 uncommitted changed files… say yes switch,
+   or no, stay here") and nothing moves until you confirm; a clean
+   tree switches straight away. Hindi works too: "गिट स्टेटस विस्तार
+   से" / "git status vistaar se", "डिफ का सारांश", "ब्रांच की सूची",
+   "स्टैश दिखाओ", "पिछले ३ कमिट दिखाओ" / "aakhiri teen commit dikhao".
+   The five detail commands are also in the Command Palette.
 - **Voice GitHub (pull requests)** — "create a pull request" drafts
    from the branch's commits (say "title it …" / "describe it as …" to
    edit, "confirm pull request" to create it, "cancel the pull request"
@@ -319,9 +362,14 @@ at all, every feature falls back to its deterministic offline answer.
 | what is the value of \<variable\> | Evaluate it in the active session and speak it |
 | stop debugging | Stop the active session |
 | what changed / git status | Changed-file count + names (first 5) + branch |
+| detailed git status | Branch + ahead/behind upstream + staged / unstaged / untracked / conflicted groups |
+| diff summary | Per-file plus/minus lines vs HEAD, biggest first; untracked counted |
+| last commits / last 3 commits | Subject, author, age, hash (1–10) |
+| list branches | Local branches, current marked, upstream tracking |
+| list stashes | Stash list only — never applied, popped or dropped by voice |
 | commit this with message \<msg\> | Stage all + commit |
 | push | Push to the current upstream |
-| switch to branch \<name\> / checkout branch \<name\> | Switch, only if the branch exists |
+| switch to branch \<name\> / checkout branch \<name\> | Switch, only if the branch exists; with uncommitted changes it asks first (yes switch / no, stay here) |
 | what branch am I on | Speak the current branch |
 | review changes | Walk `git diff HEAD` hunk by hunk |
 | next / previous hunk | Read the next / previous change |
@@ -456,6 +504,46 @@ Cancel Paste), and they work in Hindi too: "इस लाइन पर बुक
 जाओ" / "bookmark login par jao", "यह लाइन कॉपी करो" / "yeh line
 copy karo", "क्लिपबोर्ड में क्या है" / "clipboard mein kya hai",
 "पेस्ट करो" / "paste karo", then "हाँ" to confirm.
+
+## Voice find and replace
+
+Search by ear, walk the matches one at a time, and replace only
+after hearing exactly what will change:
+
+| Say | Does |
+|---|---|
+| find login in this file / find login | Count and places in this file, landing on the first match at or after the cursor, selected, with its line read aloud |
+| find all login in the workspace / find all login | Count across the workspace with per-file counts |
+| next match / previous match | Walk the remembered search from where the cursor actually is — across files in workspace scope, opening each match's file — wrapping around with the wrap announced. Each landing speaks "Match 2 of 5", file, line, column and the line itself |
+| first match / last match | Jump to either end of the remembered search |
+| how many matches / how many matches for login in this file | A fresh count (never a remembered number); with a query it also becomes the search "next match" walks |
+| replace token with auth token | **Preview only**: match count, places, and sample lines as they would read after the change. Nothing changes yet |
+| replace token with auth token in the workspace | The same preview across every file |
+| confirm replace / yes | Apply the previewed replace, then say how many occurrences changed and where |
+| cancel replace / no | Drop the preview; nothing was changed |
+
+Safety rules: matching is literal and case-insensitive, never
+regex, so the preview is exactly what applies. A preview expires
+after two minutes, and confirming re-scans first — if any file
+changed since the preview, the stale confirm applies nothing and
+asks you to preview again. A search with more than 200 matches is
+counted honestly as "at least 200" and a replace that large is
+refused rather than partially applied; narrow the text or replace
+in one file at a time. Replacing text with itself is refused, and
+"next match" before any search says so instead of jumping
+somewhere arbitrary. The same commands are in the Command Palette
+(Blind Coders: Find in This File, Find All in Workspace, Go to
+Next/Previous/First/Last Match, Count Matches, Replace in This
+File, Replace in Workspace, Confirm/Cancel Pending Replace),
+"help with search" speaks the phrases, and they work in Hindi
+too: "इस फ़ाइल में login ढूंढो" / "login is file mein dhoondho",
+"पूरे प्रोजेक्ट में login ढूंढो" / "poore project mein login
+dhoondho", "अगला मैच" / "agla match", "पिछला मैच" / "pichhla
+match", "कितने मैच हैं" / "kitne match hain", "login कितनी बार
+है" / "login kitni baar hai", "login को signin से बदलो" /
+"login ko signin se badlo" — then "हाँ बदल दो" / "haan badal do"
+to confirm, "मत बदलो" / "mat badlo" to cancel. "Login ko signin
+se mat badlo" (do *not* replace) is never read as a replace.
 
 ## Ask the codebase (AI pair programmer)
 

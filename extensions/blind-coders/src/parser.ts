@@ -37,6 +37,14 @@ export type Intent =
   | { type: 'continueReading' }
   | { type: 'readTerminal' }
   | { type: 'readTerminalAll' }
+  | { type: 'runTerminalCommand'; command: string }
+  | { type: 'confirmTerminalCommand' }
+  | { type: 'cancelTerminalCommand' }
+  | { type: 'listTerminals' }
+  | { type: 'readLastTerminalOutput' }
+  | { type: 'killTerminal'; name?: string; index?: number }
+  | { type: 'confirmKillTerminal' }
+  | { type: 'cancelKillTerminal' }
   | { type: 'readProblems' }
   | { type: 'listErrors'; scope: 'file' | 'workspace' }
   | { type: 'nextError' }
@@ -76,6 +84,13 @@ export type Intent =
   | { type: 'gitPush' }
   | { type: 'gitCheckout'; branch: string }
   | { type: 'gitBranch' }
+  | { type: 'gitStatusDetailed' }
+  | { type: 'gitDiffSummary' }
+  | { type: 'gitLastCommits'; count?: number }
+  | { type: 'gitListBranches' }
+  | { type: 'gitStashList' }
+  | { type: 'gitConfirmCheckout' }
+  | { type: 'gitCancelCheckout' }
   | { type: 'fileOutline' }
   | { type: 'listFunctions' }
   | { type: 'listClasses' }
@@ -108,6 +123,11 @@ export type Intent =
   | { type: 'renameSymbol'; newName: string; expectedOldName?: string }
   | { type: 'extractFunction'; name?: string }
   | { type: 'findAll'; text: string; scope: 'file' | 'workspace' }
+  | { type: 'nextMatch' }
+  | { type: 'prevMatch' }
+  | { type: 'firstMatch' }
+  | { type: 'lastMatch' }
+  | { type: 'countMatches'; text?: string; scope?: 'file' | 'workspace' }
   | { type: 'replace'; from: string; to: string; scope: 'file' | 'workspace' }
   | { type: 'confirmReplace' }
   | { type: 'cancelReplace' }
@@ -395,6 +415,18 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'सारा टर्मिनल पढ़ो': { type: 'readTerminalAll' },
   'टर्मिनल खोलो': { type: 'showTerminal' },
   'टर्मिनल दिखाओ': { type: 'showTerminal' },
+  'टर्मिनलों की सूची': { type: 'listTerminals' },
+  'कौन से टर्मिनल खुले हैं': { type: 'listTerminals' },
+  'कितने टर्मिनल खुले हैं': { type: 'listTerminals' },
+  'आखिरी टर्मिनल आउटपुट पढ़ो': { type: 'readLastTerminalOutput' },
+  'पिछला आउटपुट पढ़ो': { type: 'readLastTerminalOutput' },
+  'आखिरी आउटपुट क्या था': { type: 'readLastTerminalOutput' },
+  'टर्मिनल बंद करो': { type: 'killTerminal' },
+  'टर्मिनल मारो': { type: 'killTerminal' },
+  'हाँ चलाओ': { type: 'confirmTerminalCommand' },
+  'मत चलाओ': { type: 'cancelTerminalCommand' },
+  'हाँ बंद करो': { type: 'confirmKillTerminal' },
+  'बंद मत करो': { type: 'cancelKillTerminal' },
   'साइडबार दिखाओ': { type: 'toggleSidebar' },
   'साइडबार छिपाओ': { type: 'toggleSidebar' },
   'फ़ाइल एक्सप्लोरर दिखाओ': { type: 'toggleSidebar' },
@@ -413,6 +445,20 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'करंट ब्रांच क्या है': { type: 'gitBranch' },
   'पुश करो': { type: 'gitPush' },
   'गिट पुश करो': { type: 'gitPush' },
+  'गिट स्टेटस विस्तार से': { type: 'gitStatusDetailed' },
+  'विस्तृत गिट स्टेटस': { type: 'gitStatusDetailed' },
+  'बदलाव विस्तार से बताओ': { type: 'gitStatusDetailed' },
+  'डिफ़ का सारांश': { type: 'gitDiffSummary' },
+  'डिफ का सारांश': { type: 'gitDiffSummary' },
+  'कितनी लाइनें बदलीं': { type: 'gitDiffSummary' },
+  'ब्रांच की सूची': { type: 'gitListBranches' },
+  'ब्रांचेस दिखाओ': { type: 'gitListBranches' },
+  'सारी ब्रांच दिखाओ': { type: 'gitListBranches' },
+  'स्टैश की सूची': { type: 'gitStashList' },
+  'स्टैश दिखाओ': { type: 'gitStashList' },
+  'क्या स्टैश है': { type: 'gitStashList' },
+  'पिछले कमिट दिखाओ': { type: 'gitLastCommits' },
+  'आखिरी कमिट दिखाओ': { type: 'gitLastCommits' },
   // Diff review
   'बदलाव देखो': { type: 'reviewDiff' },
   'डिफ़ देखो': { type: 'reviewDiff' },
@@ -541,6 +587,24 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'हाँ बनाओ': { type: 'confirmFileOperation' },
   'मत हटाओ': { type: 'cancelFileOperation' },
   'फ़ाइल ऑपरेशन रद्द करो': { type: 'cancelFileOperation' },
+  // Voice search: walk / count matches, confirm or cancel a
+  // previewed replace. Parameterized find/count/replace are regexes
+  // in parseVoiceCommand, like open-by-name.
+  'अगला मैच': { type: 'nextMatch' },
+  'अगला मिलान': { type: 'nextMatch' },
+  'पिछला मैच': { type: 'prevMatch' },
+  'पिछला मिलान': { type: 'prevMatch' },
+  'पहला मैच': { type: 'firstMatch' },
+  'आखिरी मैच': { type: 'lastMatch' },
+  'अंतिम मैच': { type: 'lastMatch' },
+  'कितने मैच हैं': { type: 'countMatches' },
+  'मैच गिनो': { type: 'countMatches' },
+  'हाँ बदल दो': { type: 'confirmReplace' },
+  'बदल दो': { type: 'confirmReplace' },
+  'रिप्लेस पक्का करो': { type: 'confirmReplace' },
+  'मत बदलो': { type: 'cancelReplace' },
+  'बदलाव रद्द करो': { type: 'cancelReplace' },
+  'रिप्लेस रद्द करो': { type: 'cancelReplace' },
   // Session recap / undo / redo / repeat
   'मैंने क्या किया': { type: 'sessionRecap' },
   'मैंने क्या क्या किया': { type: 'sessionRecap' },
@@ -633,6 +697,18 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   // Terminal
   'terminal padho': { type: 'readTerminal' },
   'terminal kholo': { type: 'showTerminal' },
+  'terminalon ki soochi': { type: 'listTerminals' },
+  'kaun se terminal khule hain': { type: 'listTerminals' },
+  'kitne terminal khule hain': { type: 'listTerminals' },
+  'aakhiri terminal output padho': { type: 'readLastTerminalOutput' },
+  'pichla output padho': { type: 'readLastTerminalOutput' },
+  'aakhiri output kya tha': { type: 'readLastTerminalOutput' },
+  'terminal band karo': { type: 'killTerminal' },
+  'terminal kill karo': { type: 'killTerminal' },
+  'haan chalao': { type: 'confirmTerminalCommand' },
+  'mat chalao': { type: 'cancelTerminalCommand' },
+  'haan band karo': { type: 'confirmKillTerminal' },
+  'band mat karo': { type: 'cancelKillTerminal' },
   // Display / accessibility
   'high contrast chalu karo': { type: 'highContrastOn' },
   'high contrast band karo': { type: 'highContrastOff' },
@@ -692,6 +768,21 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'haan hatao': { type: 'confirmFileOperation' },
   'haan banao': { type: 'confirmFileOperation' },
   'mat hatao': { type: 'cancelFileOperation' },
+  // Voice search (parameterized forms are regexes below)
+  'agla match': { type: 'nextMatch' },
+  'agla milan': { type: 'nextMatch' },
+  'pichla match': { type: 'prevMatch' },
+  'pichhla match': { type: 'prevMatch' },
+  'pehla match': { type: 'firstMatch' },
+  'aakhiri match': { type: 'lastMatch' },
+  'kitne match hain': { type: 'countMatches' },
+  'match gino': { type: 'countMatches' },
+  'haan badal do': { type: 'confirmReplace' },
+  'badal do': { type: 'confirmReplace' },
+  'replace pakka karo': { type: 'confirmReplace' },
+  'mat badlo': { type: 'cancelReplace' },
+  'badlav radd karo': { type: 'cancelReplace' },
+  'replace radd karo': { type: 'cancelReplace' },
   // Session recap / undo / redo / repeat
   'maine kya kiya': { type: 'sessionRecap' },
   'aaj maine kya kiya': { type: 'sessionRecap' },
@@ -821,6 +912,18 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'saara terminal padho': { type: 'readTerminalAll' },
   'terminal kholo': { type: 'showTerminal' },
   'terminal dikhao': { type: 'showTerminal' },
+  'terminalon ki soochi': { type: 'listTerminals' },
+  'kaun se terminal khule hain': { type: 'listTerminals' },
+  'kitne terminal khule hain': { type: 'listTerminals' },
+  'aakhiri terminal output padho': { type: 'readLastTerminalOutput' },
+  'pichla output padho': { type: 'readLastTerminalOutput' },
+  'aakhiri output kya tha': { type: 'readLastTerminalOutput' },
+  'terminal band karo': { type: 'killTerminal' },
+  'terminal kill karo': { type: 'killTerminal' },
+  'haan chalao': { type: 'confirmTerminalCommand' },
+  'mat chalao': { type: 'cancelTerminalCommand' },
+  'haan band karo': { type: 'confirmKillTerminal' },
+  'band mat karo': { type: 'cancelKillTerminal' },
   'sidebar dikhao': { type: 'toggleSidebar' },
   'sidebar chhipao': { type: 'toggleSidebar' },
   'file explorer dikhao': { type: 'toggleSidebar' },
@@ -838,6 +941,20 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'current branch kya hai': { type: 'gitBranch' },
   'push karo': { type: 'gitPush' },
   'git push karo': { type: 'gitPush' },
+  'git status vistaar se': { type: 'gitStatusDetailed' },
+  'vistaarit git status': { type: 'gitStatusDetailed' },
+  'badlav vistaar se batao': { type: 'gitStatusDetailed' },
+  'diff ka saaraansh': { type: 'gitDiffSummary' },
+  'diff ka saransh': { type: 'gitDiffSummary' },
+  'kitni linein badleen': { type: 'gitDiffSummary' },
+  'branch ki soochi': { type: 'gitListBranches' },
+  'branches dikhao': { type: 'gitListBranches' },
+  'saari branch dikhao': { type: 'gitListBranches' },
+  'stash ki soochi': { type: 'gitStashList' },
+  'stash dikhao': { type: 'gitStashList' },
+  'kya stash hai': { type: 'gitStashList' },
+  'pichhle commit dikhao': { type: 'gitLastCommits' },
+  'aakhiri commit dikhao': { type: 'gitLastCommits' },
   // Diff review
   'badlav dekho': { type: 'reviewDiff' },
   'diff dekho': { type: 'reviewDiff' },
@@ -951,6 +1068,21 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'haan banao': { type: 'confirmFileOperation' },
   'mat hatao': { type: 'cancelFileOperation' },
   'file operation radd karo': { type: 'cancelFileOperation' },
+  // Voice search (parameterized forms are regexes below)
+  'agla match': { type: 'nextMatch' },
+  'agla milan': { type: 'nextMatch' },
+  'pichla match': { type: 'prevMatch' },
+  'pichhla match': { type: 'prevMatch' },
+  'pehla match': { type: 'firstMatch' },
+  'aakhiri match': { type: 'lastMatch' },
+  'kitne match hain': { type: 'countMatches' },
+  'match gino': { type: 'countMatches' },
+  'haan badal do': { type: 'confirmReplace' },
+  'badal do': { type: 'confirmReplace' },
+  'replace pakka karo': { type: 'confirmReplace' },
+  'mat badlo': { type: 'cancelReplace' },
+  'badlav radd karo': { type: 'cancelReplace' },
+  'replace radd karo': { type: 'cancelReplace' },
   // Session recap / undo / redo / repeat
   'maine kya kiya': { type: 'sessionRecap' },
   'maine kya kya kiya': { type: 'sessionRecap' },
@@ -1617,6 +1749,40 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'cancelPaste' };
     }
   }
+  if (pending === 'replace') {
+    // A previewed replace ("3 matches … say confirm replace, or
+    // yes") claims bare yes/no while it is pending — in Hindi too.
+    // "yes replace it" means this replace here, not the app
+    // builder's overwrite offer, which is only reached when no
+    // replace preview is waiting.
+    if (
+      isYes ||
+      text === 'yes replace' ||
+      text === 'yes replace it' ||
+      text === 'yes, replace it' ||
+      text === 'yes replace them' ||
+      text === 'confirm replace' ||
+      text === 'confirm the replace' ||
+      text === 'do the replace' ||
+      text === 'go ahead'
+    ) {
+      return { type: 'confirmReplace' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel replace' ||
+      text === 'cancel the replace' ||
+      text === "don't replace" ||
+      text === 'do not replace' ||
+      text === "don't replace it" ||
+      text === 'do not replace it'
+    ) {
+      return { type: 'cancelReplace' };
+    }
+  }
   if (pending === 'fileOperation') {
     // A proposed create/rename/delete ("Delete src/old.js? Say yes")
     // claims bare yes/no while pending — in Hindi too, since the
@@ -1650,6 +1816,106 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       text === 'radd karo'
     ) {
       return { type: 'cancelFileOperation' };
+    }
+  }
+  if (pending === 'branchSwitch') {
+    // A dirty-tree branch switch ("3 uncommitted changes. Switch to
+    // feature-x anyway?") claims bare yes/no while pending — Hindi
+    // too. Nothing switches until this yes arrives.
+    if (
+      isYes ||
+      text === 'yes switch' ||
+      text === 'yes switch branch' ||
+      text === 'switch anyway' ||
+      text === 'go ahead' ||
+      text === 'confirm' ||
+      text === 'confirm switch' ||
+      text === 'हाँ बदलो' ||
+      text === 'haan badlo'
+    ) {
+      return { type: 'gitConfirmCheckout' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel switch' ||
+      text === 'stay here' ||
+      text === 'no stay here' ||
+      text === 'no, stay here' ||
+      text === 'do not switch' ||
+      text === "don't switch" ||
+      text === 'मत बदलो' ||
+      text === 'mat badlo' ||
+      text === 'यहीं रहो' ||
+      text === 'yaheen raho'
+    ) {
+      return { type: 'gitCancelCheckout' };
+    }
+  }
+  if (pending === 'terminalCommand') {
+    // A destructive terminal command was read back ("That deletes
+    // files. Say yes to run it") — bare yes/no, Hindi included,
+    // answers it. Nothing was typed into the terminal yet.
+    if (
+      isYes ||
+      text === 'yes run it' ||
+      text === 'yes do it' ||
+      text === 'go ahead' ||
+      text === 'confirm' ||
+      text === 'confirm terminal command' ||
+      text === 'run it' ||
+      text === 'हाँ चलाओ' ||
+      text === 'haan chalao'
+    ) {
+      return { type: 'confirmTerminalCommand' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel terminal command' ||
+      text === "don't run it" ||
+      text === 'do not run it' ||
+      text === 'मत चलाओ' ||
+      text === 'mat chalao' ||
+      text === 'रद्द करो' ||
+      text === 'radd karo'
+    ) {
+      return { type: 'cancelTerminalCommand' };
+    }
+  }
+  if (pending === 'killTerminal') {
+    // Killing a terminal always asks first; bare yes/no answers it.
+    if (
+      isYes ||
+      text === 'yes kill it' ||
+      text === 'yes close it' ||
+      text === 'go ahead' ||
+      text === 'confirm' ||
+      text === 'confirm kill terminal' ||
+      text === 'kill it' ||
+      text === 'हाँ बंद करो' ||
+      text === 'haan band karo'
+    ) {
+      return { type: 'confirmKillTerminal' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel kill terminal' ||
+      text === "don't kill it" ||
+      text === 'do not kill it' ||
+      text === 'बंद मत करो' ||
+      text === 'band mat karo' ||
+      text === 'रद्द करो' ||
+      text === 'radd karo'
+    ) {
+      return { type: 'cancelKillTerminal' };
     }
   }
   if (
@@ -2098,6 +2364,37 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     }
     return { type: 'unknown', raw };
   }
+  // Parameterized Hindi terminal voice: run a command in the terminal
+  // ("टर्मिनल में npm test चलाओ", "npm test terminal mein chalao",
+  // "कमांड चलाओ git status") and kill a numbered/named terminal
+  // ("टर्मिनल 2 बंद करो", "terminal do band karo"). The command itself
+  // is kept verbatim; the handler classifies it before typing anything,
+  // and a negation in the capture ("npm test mat chalao") is refused.
+  const hindiRunTerminalMatch =
+    text.match(/^(?:टर्मिनल\s+में|terminal\s+mein)\s+(.+?)\s+(?:चलाओ|chalao)$/) ||
+    text.match(/^(.+?)\s+(?:टर्मिनल\s+में|terminal\s+mein)\s+(?:चलाओ|chalao)$/) ||
+    text.match(/^(?:कमांड|command)\s+(?:चलाओ|chalao)\s+(.+)$/) ||
+    text.match(/^(?:कमांड|command)\s+(.+?)\s+(?:चलाओ|chalao)$/);
+  if (hindiRunTerminalMatch) {
+    const command = hindiRunTerminalMatch[1].trim();
+    if (command && !isPlaceholderArg(command)) {
+      return { type: 'runTerminalCommand', command };
+    }
+    return { type: 'unknown', raw };
+  }
+  const hindiKillTerminalMatch =
+    text.match(/^(?:टर्मिनल|terminal)\s+(.+?)\s+(?:बंद\s+करो|band\s+karo|मारो|kill\s+karo)$/);
+  if (hindiKillTerminalMatch) {
+    const target = hindiKillTerminalMatch[1].trim();
+    const index = parseNumber(target);
+    if (index !== undefined && index >= 1) {
+      return { type: 'killTerminal', index };
+    }
+    if (target && !isPlaceholderArg(target)) {
+      return { type: 'killTerminal', name: target };
+    }
+    return { type: 'unknown', raw };
+  }
   // Parameterized Hindi: "फ़ाइल खोलो auth" / "खोलो auth" /
   // "file kholo auth" / "kholo auth" (open by name).
   const hindiOpenMatch =
@@ -2274,6 +2571,17 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'gitCheckout', branch };
     }
   }
+  // Parameterized Hindi: "पिछले ३ कमिट दिखाओ" / "aakhiri teen commit
+  // dikhao" (last N commits; parseNumber handles Hindi digits/words).
+  const hindiCommitsMatch =
+    text.match(/^(?:पिछले|आखिरी|अंतिम)\s+(.+?)\s+कमिट(?:\s+(?:दिखाओ|बताओ|सुनाओ))?$/) ||
+    text.match(/^(?:pichhle|aakhiri|antim)\s+(.+?)\s+commits?(?:\s+(?:dikhao|batao|sunao))?$/);
+  if (hindiCommitsMatch) {
+    const count = parseNumber(hindiCommitsMatch[1]);
+    if (count !== undefined && count >= 1) {
+      return { type: 'gitLastCommits', count };
+    }
+  }
   // Parameterized Hindi: "count की वैल्यू क्या है" / "count ki value
   // kya hai" (show a variable's value while debugging).
   const hindiValueMatch = text.match(
@@ -2285,12 +2593,76 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'debugValue', name };
     }
   }
+  // Parameterized Hindi voice search. Scope words may lead or trail
+  // the query ("इस फ़ाइल में login ढूंढो", "login is file mein
+  // dhoondho", "poore project mein login dhoondho"); a negation
+  // inside the captured query is refused, never searched/replaced.
+  const hindiScopeOf = (raw: string): 'file' | 'workspace' | undefined =>
+    /(?:इस\s+(?:फ़ाइल|फाइल)\s+में|is\s+file\s+mein)/.test(raw)
+      ? 'file'
+      : /(?:पूरे\s+प्रोजेक्ट\s+में|वर्कस्पेस\s+में|poore\s+project\s+mein|workspace\s+mein)/.test(
+            raw,
+          )
+        ? 'workspace'
+        : undefined;
+  const stripHindiScope = (raw: string): string =>
+    raw
+      .replace(
+        /(?:इस\s+(?:फ़ाइल|फाइल)\s+में|पूरे\s+प्रोजेक्ट\s+में|वर्कस्पेस\s+में|is\s+file\s+mein|poore\s+project\s+mein|workspace\s+mein)\s*/g,
+        '',
+      )
+      .trim();
+  const hindiCountMatch =
+    text.match(/^(.+?)\s+(?:कितनी\s+बार\s+(?:है|आता\s+है|मिलता\s+है)|kitni\s+baar\s+(?:hai|aata\s+hai|milta\s+hai))$/) ||
+    text.match(/^(?:कितने\s+मैच\s+हैं|kitne\s+match\s+hain)\s+(.+)$/);
+  if (hindiCountMatch) {
+    const scope = hindiScopeOf(hindiCountMatch[1]);
+    const query = stripHindiScope(hindiCountMatch[1])
+      .replace(/^["']|["']$/g, '')
+      .trim();
+    if (query && !isPlaceholderArg(query)) {
+      return scope
+        ? { type: 'countMatches', text: query, scope }
+        : { type: 'countMatches', text: query };
+    }
+    return { type: 'unknown', raw };
+  }
+  // "<from> को <to> से बदलो" / "<from> ko <to> se badlo" (replace,
+  // previewed first by the handler). "…se mat badlo" (do NOT
+  // replace) does not match the anchored verb and stays unknown.
+  const hindiReplaceMatch =
+    text.match(/^(.+?)\s+को\s+(.+?)\s+से\s+(?:बदलो|बदल\s+दो)$/) ||
+    text.match(/^(.+?)\s+ko\s+(.+?)\s+se\s+(?:badlo|badal\s+do)$/);
+  if (hindiReplaceMatch) {
+    const scope = hindiScopeOf(text) ?? 'file';
+    const from = stripHindiScope(hindiReplaceMatch[1])
+      .replace(/^["']|["']$/g, '')
+      .trim();
+    const to = hindiReplaceMatch[2].replace(/^["']|["']$/g, '').trim();
+    if (from && to && !isPlaceholderArg(from) && !isPlaceholderArg(to)) {
+      return { type: 'replace', from, to, scope };
+    }
+    return { type: 'unknown', raw };
+  }
+  const hindiScopedFindMatch = text.match(
+    /^(.+?)\s+(?:ढूंढो|खोजो|dhoondho|khojo)$/,
+  );
+  const hindiFindScope = hindiScopeOf(text);
+  if (hindiScopedFindMatch && hindiFindScope) {
+    const query = stripHindiScope(hindiScopedFindMatch[1])
+      .replace(/^["']|["']$/g, '')
+      .trim();
+    if (query && !isPlaceholderArg(query)) {
+      return { type: 'findAll', text: query, scope: hindiFindScope };
+    }
+    return { type: 'unknown', raw };
+  }
   // Parameterized Hindi: "auth ढूंढो" / "auth dhoondho" (find in the
   // workspace, like English "find all auth").
   const hindiFindMatch = text.match(/^(.+?)\s+(?:ढूंढो|खोजो|dhoondho|khojo)$/);
   if (hindiFindMatch) {
     const query = hindiFindMatch[1].trim();
-    if (query) {
+    if (query && !isPlaceholderArg(query)) {
       return { type: 'findAll', text: query, scope: 'workspace' };
     }
   }
@@ -2750,28 +3122,117 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   ) {
     return { type: 'cancelAppBuild' };
   }
-  const findMatch = text.match(
-    /^find\s+all\s+(.+?)(?:\s+in\s+(?:the\s+)?workspace|\s+in\s+(?:the\s+|this\s+)?file)?$/,
-  );
-  if (findMatch) {
-    const query = findMatch[1].trim();
-    if (query) {
+  // --- Voice search: walk matches, count them, find, replace ---------
+  // "next match" walks the remembered search (find / count set it);
+  // the handler re-scans, so edits between steps cannot strand it.
+  if (
+    text === 'next match' ||
+    text === 'go to next match' ||
+    text === 'go to the next match' ||
+    text === 'next occurrence' ||
+    text === 'find next' ||
+    text === 'find next match'
+  ) {
+    return { type: 'nextMatch' };
+  }
+  if (
+    text === 'previous match' ||
+    text === 'prev match' ||
+    text === 'go to previous match' ||
+    text === 'go to the previous match' ||
+    text === 'previous occurrence' ||
+    text === 'find previous' ||
+    text === 'find previous match'
+  ) {
+    return { type: 'prevMatch' };
+  }
+  if (text === 'first match' || text === 'go to first match') {
+    return { type: 'firstMatch' };
+  }
+  if (text === 'last match' || text === 'go to last match') {
+    return { type: 'lastMatch' };
+  }
+  // "how many matches" counts the remembered search; with a query
+  // ("how many matches for login in this file", "how many times
+  // does login appear") it counts that and remembers it, so
+  // "next match" walks what was just counted.
+  if (
+    text === 'how many matches' ||
+    text === 'count matches' ||
+    text === 'how many matches are there' ||
+    text === 'count the matches'
+  ) {
+    return { type: 'countMatches' };
+  }
+  const countMatch =
+    text.match(
+      /^(?:how many matches(?: for| of)?|count matches(?: for| of)?|how many times does)\s+(.+?)(?:\s+appear)?(?:\s+in\s+(?:the\s+)?workspace|\s+in\s+(?:the\s+|this\s+)?file|\s+everywhere)?$/,
+    );
+  if (countMatch) {
+    const query = countMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (query && !isPlaceholderArg(query)) {
       const scope = /\bin\s+(?:the\s+|this\s+)?file$/.test(text)
-        ? 'file'
-        : 'workspace';
+        ? ('file' as const)
+        : /\bworkspace$/.test(text) || /\beverywhere$/.test(text)
+          ? ('workspace' as const)
+          : undefined;
+      return scope
+        ? { type: 'countMatches', text: query, scope }
+        : { type: 'countMatches', text: query };
+    }
+  }
+  // "find all X" searches the workspace unless a file is named (the
+  // long-standing meaning); bare "find X" / "search for X" is the
+  // editor's Ctrl+F — this file unless the workspace is named.
+  const findAllMatch = text.match(
+    /^find\s+all\s+(.+?)(?:\s+in\s+(?:the\s+)?workspace|\s+in\s+(?:the\s+|this\s+)?file|\s+everywhere)?$/,
+  );
+  if (findAllMatch) {
+    const query = findAllMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (query === 'match' || query === 'matches') {
+      return { type: 'countMatches' };
+    }
+    if (query && !isPlaceholderArg(query)) {
+      const scope = /\bin\s+(?:the\s+|this\s+)?file$/.test(text)
+        ? ('file' as const)
+        : ('workspace' as const);
       return { type: 'findAll', text: query, scope };
     }
   }
+  const findMatch = text.match(
+    /^(?:find|search for|search)\s+(.+?)(?:\s+in\s+(?:the\s+)?workspace|\s+in\s+(?:the\s+|this\s+)?file|\s+everywhere)?$/,
+  );
+  if (findMatch) {
+    const query = findMatch[1].replace(/^["']|["']$/g, '').trim();
+    // "find all" alone is scaffolding, and "find function login" /
+    // "find symbol x" are symbol jumps handled below — neither is a
+    // text search for the words "all" or "function login".
+    if (
+      query &&
+      query !== 'all' &&
+      !/^(?:function|class|symbol|method)\s/.test(query) &&
+      !isPlaceholderArg(query)
+    ) {
+      const scope =
+        /\bworkspace$/.test(text) || /\beverywhere$/.test(text)
+          ? ('workspace' as const)
+          : ('file' as const);
+      return { type: 'findAll', text: query, scope };
+    }
+  }
+  // Replace always previews first (handler-side): this intent only
+  // starts the preview, in this file unless the workspace is named.
   const replaceMatch = text.match(
-    /^replace\s+(.+?)\s+with\s+(.+?)(?:\s+in\s+(?:the\s+)?workspace|\s+in\s+(?:the\s+|this\s+)?file)?$/,
+    /^replace\s+(?:all\s+|every\s+)?(.+?)\s+with\s+(.+?)(?:\s+in\s+(?:the\s+)?workspace|\s+in\s+(?:the\s+|this\s+)?file|\s+everywhere)?$/,
   );
   if (replaceMatch) {
-    const from = replaceMatch[1].trim();
+    const from = replaceMatch[1].replace(/^["']|["']$/g, '').trim();
     const to = replaceMatch[2].replace(/^["']|["']$/g, '').trim();
-    if (from && to) {
-      const scope = /\bin\s+(?:the\s+)?workspace$/.test(text)
-        ? 'workspace'
-        : 'file';
+    if (from && to && !isPlaceholderArg(from)) {
+      const scope =
+        /\bworkspace$/.test(text) || /\beverywhere$/.test(text)
+          ? ('workspace' as const)
+          : ('file' as const);
       return { type: 'replace', from, to, scope };
     }
   }
@@ -2959,6 +3420,114 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'toggle terminal'
   ) {
     return { type: 'showTerminal' };
+  }
+  // Terminal by voice: list, last output, kill (always confirmed by
+  // the handler), and run a spoken command. "Run command …" keeps the
+  // rest verbatim — the handler classifies it (denylist / destructive
+  // confirm / safe) before typing anything into a shell. Reserved
+  // objects ("run tests in the terminal") stay with the run/test
+  // intents below instead of becoming a shell command called "tests".
+  if (
+    text === 'list terminals' ||
+    text === 'show terminals' ||
+    text === 'what terminals are open' ||
+    text === 'which terminals are open' ||
+    text === 'how many terminals are open' ||
+    text === 'how many terminals'
+  ) {
+    return { type: 'listTerminals' };
+  }
+  if (
+    text === 'read last terminal output' ||
+    text === 'read the last terminal output' ||
+    text === 'read last output' ||
+    text === 'read the last output' ||
+    text === 'last terminal output' ||
+    text === 'what was the last output' ||
+    text === 'what was the last terminal output'
+  ) {
+    return { type: 'readLastTerminalOutput' };
+  }
+  if (
+    text === 'confirm terminal command' ||
+    text === 'yes run it'
+  ) {
+    return { type: 'confirmTerminalCommand' };
+  }
+  if (
+    text === 'cancel terminal command' ||
+    text === "don't run it" ||
+    text === 'do not run it'
+  ) {
+    return { type: 'cancelTerminalCommand' };
+  }
+  if (text === 'confirm kill terminal' || text === 'yes kill it') {
+    return { type: 'confirmKillTerminal' };
+  }
+  if (
+    text === 'cancel kill terminal' ||
+    text === "don't kill it" ||
+    text === 'do not kill it'
+  ) {
+    return { type: 'cancelKillTerminal' };
+  }
+  if (
+    text === 'kill terminal' ||
+    text === 'kill the terminal' ||
+    text === 'close terminal' ||
+    text === 'close the terminal'
+  ) {
+    return { type: 'killTerminal' };
+  }
+  const killNamedTerminalMatch =
+    text.match(/^(?:kill|close)\s+(?:the\s+)?terminal\s+(?:named\s+|called\s+)?(.+)$/) ||
+    text.match(/^(?:kill|close)\s+(?:the\s+)?(.+?)\s+terminal$/);
+  if (killNamedTerminalMatch) {
+    const target = killNamedTerminalMatch[1].trim();
+    const index = parseNumber(target);
+    if (index !== undefined && index >= 1) {
+      return { type: 'killTerminal', index };
+    }
+    if (target && !isPlaceholderArg(target)) {
+      return { type: 'killTerminal', name: target };
+    }
+    return { type: 'unknown', raw };
+  }
+  if (
+    text === 'run command' ||
+    text === 'run a command' ||
+    text === 'run in terminal' ||
+    text === 'run in the terminal'
+  ) {
+    return { type: 'runTerminalCommand', command: '' };
+  }
+  const runTerminalMatch =
+    text.match(
+      /^(?:run|execute)\s+(?:the\s+)?command\s+(.+)$/,
+    ) ||
+    text.match(/^run\s+(?:in\s+)?(?:the\s+)?terminal\s+(.+)$/) ||
+    text.match(/^terminal\s+command\s+(.+)$/) ||
+    text.match(/^run\s+(.+?)\s+in\s+(?:the\s+)?terminal$/);
+  if (runTerminalMatch) {
+    const command = runTerminalMatch[1].trim();
+    const reserved = [
+      'tests',
+      'the tests',
+      'test',
+      'this',
+      'it',
+      'this file',
+      'the file',
+      'build',
+    ];
+    if (command && !reserved.includes(command) && !isPlaceholderArg(command)) {
+      return { type: 'runTerminalCommand', command };
+    }
+    if (reserved.includes(command)) {
+      // "run tests in the terminal" — fall through to run/test below.
+    } else {
+      return { type: 'unknown', raw };
+    }
   }
   if (
     text === 'toggle sidebar' ||
@@ -3626,6 +4195,76 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   }
 
   // --- Git ---------------------------------------------------------------
+  // Detailed, read-only git detail. These exact phrases come before
+  // the generic status/commit/checkout patterns below so "detailed
+  // git status" can never be read as a commit message or a branch.
+  if (
+    text === 'detailed git status' ||
+    text === 'git status in detail' ||
+    text === 'full git status' ||
+    text === 'git status details' ||
+    text === 'detailed status' ||
+    text === 'what changed in detail'
+  ) {
+    return { type: 'gitStatusDetailed' };
+  }
+  if (
+    text === 'diff summary' ||
+    text === 'summarize the diff' ||
+    text === 'summarise the diff' ||
+    text === 'summarize changes' ||
+    text === 'summarise changes' ||
+    text === 'how many lines changed' ||
+    text === 'lines changed per file' ||
+    text === 'diff summary per file'
+  ) {
+    return { type: 'gitDiffSummary' };
+  }
+  if (
+    text === 'list branches' ||
+    text === 'show branches' ||
+    text === 'what branches are there' ||
+    text === 'which branches are there' ||
+    text === 'list all branches' ||
+    text === 'show all branches' ||
+    text === 'branch list'
+  ) {
+    return { type: 'gitListBranches' };
+  }
+  if (
+    text === 'list stashes' ||
+    text === 'show stashes' ||
+    text === 'stash list' ||
+    text === 'show stash' ||
+    text === 'list stash' ||
+    text === 'what is stashed' ||
+    text === "what's stashed"
+  ) {
+    return { type: 'gitStashList' };
+  }
+  // "last commits" / "last 3 commits" / "show the last five commits".
+  // The count goes through parseNumber (digits, English and Hindi
+  // number words); the handler clamps it to a speakable range.
+  const lastCommitsMatch = text.match(
+    /^(?:show |read |list )?(?:the )?(?:last|recent)(?: (.+?))? commits?$/,
+  );
+  if (lastCommitsMatch) {
+    const countText = lastCommitsMatch[1]?.trim();
+    if (!countText) {
+      return { type: 'gitLastCommits' };
+    }
+    const count = parseNumber(countText);
+    if (count !== undefined && count >= 1) {
+      return { type: 'gitLastCommits', count };
+    }
+  }
+  if (
+    text === 'commit history' ||
+    text === 'show commit history' ||
+    text === 'recent commit history'
+  ) {
+    return { type: 'gitLastCommits' };
+  }
   if (
     text === 'git status' ||
     text === 'what changed' ||

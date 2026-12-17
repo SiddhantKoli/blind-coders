@@ -75,6 +75,21 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: 'search',
+    label: 'finding and replacing text',
+    aliases: ['search', 'find', 'finding', 'replace', 'replacing', 'matches'],
+    examples: [
+      'find login in this file',
+      'find all login in the workspace',
+      'next match',
+      'previous match',
+      'how many matches for login',
+      'replace token with auth token',
+      'confirm replace',
+      'cancel replace',
+    ],
+  },
+  {
     id: 'files',
     label: 'files and folders',
     aliases: ['files', 'file', 'folders', 'folder', 'file explorer', 'recent files'],
@@ -109,10 +124,23 @@ export const HELP_TOPICS: HelpTopic[] = [
     examples: ['run tests', 'build', 'test this function', 'generate tests for this function'],
   },
   {
+    id: 'terminal',
+    label: 'the terminal',
+    aliases: ['terminal', 'terminals', 'command line', 'shell'],
+    examples: [
+      'open terminal',
+      'run command npm test',
+      'list terminals',
+      'read last terminal output',
+      'read the terminal',
+      'kill terminal',
+    ],
+  },
+  {
     id: 'git',
     label: 'git and GitHub',
     aliases: ['git', 'github', 'pull requests', 'commits'],
-    examples: ['what changed', 'push', 'review changes', 'create a pull request'],
+    examples: ['what changed', 'detailed git status', 'diff summary', 'last commits', 'list branches', 'list stashes', 'create a pull request'],
   },
   {
     id: 'debugging',

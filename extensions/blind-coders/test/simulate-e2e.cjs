@@ -28,6 +28,7 @@ const calls = {
   messages: [],
   terminalSendText: [],
   terminalsCreated: 0,
+  terminalsDisposed: [],
   applyEdit: [],
   debugStart: [],
   git: { add: [], commit: [], push: 0, checkout: [], status: 0 },
@@ -421,6 +422,7 @@ function makeEditor(doc) {
 
 let currentEditor;
 let currentTerminal;
+const openTerminals = [];
 // Fake system clipboard (vscode.env.clipboard).
 let clipboardText = '';
 
@@ -526,6 +528,9 @@ const vscodeStub = {
     get activeTerminal() {
       return currentTerminal;
     },
+    get terminals() {
+      return [...openTerminals];
+    },
     showTextDocument(doc) {
       currentEditor = makeEditor(doc);
       calls.showTextDocument.push(doc);
@@ -537,13 +542,22 @@ const vscodeStub = {
     showErrorMessage: (m) => { calls.messages.push(['error', m]); return Promise.resolve(undefined); },
     createTerminal(name) {
       calls.terminalsCreated += 1;
-      currentTerminal = {
-        name,
-        show() {},
+      const terminal = {
+        name: typeof name === 'string' ? name : name?.name,
+        show() { currentTerminal = terminal; },
         sendText(t) { calls.terminalSendText.push(t); },
-        dispose() {},
+        dispose() {
+          calls.terminalsDisposed.push(terminal.name);
+          const at = openTerminals.indexOf(terminal);
+          if (at >= 0) openTerminals.splice(at, 1);
+          if (currentTerminal === terminal) {
+            currentTerminal = openTerminals.at(-1);
+          }
+        },
       };
-      return currentTerminal;
+      openTerminals.push(terminal);
+      currentTerminal = terminal;
+      return terminal;
     },
     createOutputChannel: () => ({ appendLine() {}, dispose() {}, show() {} }),
     createStatusBarItem: () => ({ text: '', tooltip: '', command: '', show() {}, dispose() {} }),
@@ -2143,6 +2157,89 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /Terminal open/);
   });
 
+  await check('terminal voice: list, safe run, denylist refusal', async () => {
+    await dispatch('list terminals');
+    assert.match(spoken.at(-1), /1 terminal open: 1, Blind Coders, active/);
+    await dispatch('run command npm test');
+    assert.equal(calls.terminalSendText.at(-1), 'npm test');
+    assert.match(spoken.at(-1), /Running in terminal Blind Coders: npm test/);
+    const sentBefore = calls.terminalSendText.length;
+    await dispatch('run command rm -rf /');
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    assert.match(spoken.at(-1), /I will not run that by voice/);
+    assert.match(spoken.at(-1), /Nothing was typed/);
+    await dispatch('run command format c:');
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    assert.match(spoken.at(-1), /erases a whole drive/);
+    // Hindi run phrase reaches the same handler.
+    await dispatch('terminal mein git status chalao');
+    assert.equal(calls.terminalSendText.at(-1), 'git status');
+    await dispatch('टर्मिनलों की सूची');
+    assert.match(spoken.at(-1), /terminal open/);
+  });
+
+  await check('terminal voice: destructive run waits for a spoken yes', async () => {
+    const sentBefore = calls.terminalSendText.length;
+    await dispatch('run command rm old-notes.txt');
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    assert.match(spoken.at(-1), /That is destructive: it deletes files/);
+    assert.match(spoken.at(-1), /Say yes to run it, or no to cancel/);
+    await dispatch('no');
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    assert.match(spoken.at(-1), /Cancelled/);
+    await dispatch('run command rm old-notes.txt');
+    await dispatch('yes');
+    assert.equal(calls.terminalSendText.at(-1), 'rm old-notes.txt');
+    // A Hindi yes confirms too.
+    await dispatch('run command git reset --hard');
+    assert.match(spoken.at(-1), /throws away uncommitted work/);
+    await dispatch('हाँ');
+    assert.equal(calls.terminalSendText.at(-1), 'git reset --hard');
+  });
+
+  await check('terminal voice: read last output speaks the bounded tail', async () => {
+    const reader = new TerminalReader(() => {});
+    reader.feedForTest(
+      Array.from({ length: 12 }, (_, i) => `output line ${i + 1}`).join('\n') + '\n',
+    );
+    await dispatch('read last terminal output', { terminalReader: reader });
+    assert.match(spoken.at(-1), /Last terminal output, 10 lines/);
+    assert.match(spoken.at(-1), /output line 12/);
+    assert.doesNotMatch(spoken.at(-1), /output line 2\n/);
+    await dispatch('आखिरी आउटपुट क्या था', { terminalReader: reader });
+    assert.match(spoken.at(-1), /Last terminal output/);
+  });
+
+  await check('terminal voice: kill asks first, ambiguous names refused', async () => {
+    vscodeStub.window.createTerminal('powershell');
+    await dispatch('list terminals');
+    assert.match(spoken.at(-1), /2 terminals open/);
+    assert.match(spoken.at(-1), /2, powershell, active/);
+    await dispatch('kill terminal 2');
+    assert.match(spoken.at(-1), /Kill terminal 2, powershell\?/);
+    assert.equal(openTerminals.length, 2);
+    await dispatch('no');
+    assert.match(spoken.at(-1), /stays open/);
+    assert.equal(openTerminals.length, 2);
+    await dispatch('kill the powershell terminal');
+    await dispatch('yes');
+    assert.match(spoken.at(-1), /Killed terminal 2, powershell/);
+    assert.equal(openTerminals.length, 1);
+    assert.equal(calls.terminalsDisposed.at(-1), 'powershell');
+    // Two terminals with one name: never guess which one dies.
+    vscodeStub.window.createTerminal('bash');
+    vscodeStub.window.createTerminal('bash');
+    await dispatch('kill terminal bash');
+    assert.match(spoken.at(-1), /More than one terminal matches/);
+    assert.equal(openTerminals.length, 3);
+    await dispatch('kill terminal 3');
+    await dispatch('haan band karo');
+    assert.equal(openTerminals.length, 2);
+    await dispatch('kill terminal 2');
+    await dispatch('yes');
+    assert.equal(openTerminals.length, 1);
+  });
+
   await check('read terminal with nothing captured says so', async () => {
     const reader = new TerminalReader(() => {});
     await dispatch('read terminal', { terminalReader: reader });
@@ -2893,16 +2990,45 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /On branch main/);
     assert.match(spoken.at(-1), /2 changed files/);
     assert.match(spoken.at(-1), /src\/auth\.js/);
+    // Detailed status and branch list fall back to the git API when
+    // the CLI cannot run in the (fake) workspace folder.
+    await dispatch('detailed git status');
+    assert.match(spoken.at(-1), /On branch main/);
+    assert.match(spoken.at(-1), /Unstaged: 2 files/);
+    assert.match(spoken.at(-1), /src\/auth\.js/);
+    await dispatch('list branches');
+    assert.match(spoken.at(-1), /2 local branches, you are on main/);
+    assert.match(spoken.at(-1), /feature-x/);
+    // Diff/commits/stash need the CLI: they fail gracefully, spoken.
+    await dispatch('diff summary');
+    assert.match(spoken.at(-1), /Git/);
+    await dispatch('last commits');
+    assert.match(spoken.at(-1), /Git|No commits/);
+    await dispatch('list stashes');
+    assert.match(spoken.at(-1), /Git|No stashes/);
     await dispatch('what branch am i on');
     assert.match(spoken.at(-1), /You are on branch main/);
+    // Dirty tree: the switch waits for a spoken yes, nothing moves yet.
     await dispatch('switch to branch feature-x');
+    assert.equal(fakeGitRepo.state.HEAD.name, 'main');
+    assert.match(spoken.at(-1), /2 uncommitted changed files/);
+    assert.match(spoken.at(-1), /Nothing switched yet/);
+    await dispatch('no, stay here');
+    assert.equal(fakeGitRepo.state.HEAD.name, 'main');
+    assert.match(spoken.at(-1), /Staying on branch main/);
+    await dispatch('switch to branch feature-x');
+    assert.equal(fakeGitRepo.state.HEAD.name, 'main');
+    await dispatch('yes switch');
     assert.equal(fakeGitRepo.state.HEAD.name, 'feature-x');
     assert.match(spoken.at(-1), /Switched to branch feature-x/);
     await dispatch('checkout branch nope');
     assert.match(spoken.at(-1), /No branch named nope/);
     assert.equal(fakeGitRepo.state.HEAD.name, 'feature-x');
     await dispatch('switch to branch main');
+    assert.equal(fakeGitRepo.state.HEAD.name, 'feature-x');
+    await dispatch('yes');
     assert.equal(fakeGitRepo.state.HEAD.name, 'main');
+    assert.match(spoken.at(-1), /Switched to branch main/);
     await dispatch('commit this with message fix login bug');
     assert.deepEqual(calls.git.add.at(-1), ['src/auth.js', 'src/index.ts']);
     assert.equal(calls.git.commit.at(-1), 'fix login bug');
@@ -2945,33 +3071,111 @@ let stopSpeakingCancelled = 0;
 
   await check('find all reads counts and locations, file and workspace', async () => {
     await dispatch('open file auth');
+    // Walking before any search says so instead of jumping somewhere.
+    await dispatch('next match');
+    assert.match(spoken.at(-1), /No search yet/);
     await dispatch('find all login');
-    assert.match(spoken.at(-1), /5 matches for login in 3 files: auth\.js \(1\), index\.ts \(2\), README\.md \(2\)/);
+    assert.match(spoken.at(-1), /5 matches for login in 3 files/);
+    assert.match(spoken.at(-1), /auth\.js \(1\)/);
+    assert.match(spoken.at(-1), /Say next match/);
     await dispatch('find all token in this file');
     assert.match(spoken.at(-1), /4 matches for token in this file: line 2, line 3, line 4, line 6/);
+    assert.match(spoken.at(-1), /Match 1 of 4 for token/);
     assert.equal(currentEditor.selection.active.line, 1);
     assert.equal(currentEditor.selection.active.character, 8);
+    // The match itself is selected, cursor at its start.
+    assert.equal(currentEditor.selection.active.character, 8);
+    assert.equal(currentEditor.selection.anchor.character, 13);
     await dispatch('find all zzz');
     assert.match(spoken.at(-1), /No matches for zzz in the workspace/);
     await dispatch('find all zzz in this file');
     assert.match(spoken.at(-1), /No matches for zzz in this file/);
   });
 
-  await check('replace in file replaces every occurrence and reports the count', async () => {
+  await check('next/previous match walk the remembered search, count recounts', async () => {
+    await dispatch('open file auth');
+    await dispatch('find token in this file');
+    assert.match(spoken.at(-1), /Match 1 of 4/);
+    await dispatch('next match');
+    assert.match(spoken.at(-1), /Match 2 of 4 for token, src\/auth\.js, line 3/);
+    assert.equal(currentEditor.selection.active.line, 2);
+    await dispatch('next match');
+    assert.match(spoken.at(-1), /Match 3 of 4/);
+    await dispatch('previous match');
+    assert.match(spoken.at(-1), /Match 2 of 4/);
+    await dispatch('last match');
+    assert.match(spoken.at(-1), /Match 4 of 4/);
+    // Past the end wraps, and the wrap is announced.
+    await dispatch('next match');
+    assert.match(spoken.at(-1), /Wrapped back to the first match\. Match 1 of 4/);
+    await dispatch('first match');
+    assert.match(spoken.at(-1), /Match 1 of 4/);
+    await dispatch('how many matches');
+    assert.match(spoken.at(-1), /^4 matches for token in this file\./);
+    await dispatch('how many matches for login in the workspace');
+    assert.match(spoken.at(-1), /^5 matches for login in the workspace in 3 files\./);
+    // Workspace walking crosses files, opening the match's file.
+    await dispatch('find all login');
+    await dispatch('next match');
+    assert.match(spoken.at(-1), /Match \d of 5 for login/);
+    await dispatch('previous match');
+    assert.match(spoken.at(-1), /Match \d of 5 for login/);
+    // Hindi walking and counting use the same remembered search.
+    await dispatch('open file auth');
+    await dispatch('इस फ़ाइल में login ढूंढो');
+    assert.match(spoken.at(-1), /1 match for login in this file/);
+    await dispatch('कितने मैच हैं');
+    assert.match(spoken.at(-1), /^1 match for login in this file\./);
+  });
+
+  await check('replace in file previews first and only applies on confirm', async () => {
     await dispatch('open file auth');
     await dispatch('replace token with authtoken');
+    assert.match(spoken.at(-1), /Replace preview: 4 matches of token in this file, to become authtoken/);
+    assert.match(spoken.at(-1), /const token = authenticate\(user\); becomes const authtoken = authenticate\(user\);/);
+    assert.match(spoken.at(-1), /Nothing has changed yet\. Say confirm replace, or yes/);
+    // Preview alone changed nothing.
+    assert.equal(currentEditor.document._lines[1], '  const token = authenticate(user);');
+    await dispatch('confirm replace');
     assert.match(spoken.at(-1), /Replaced 4 occurrences of token with authtoken/);
     assert.equal(currentEditor.document._lines[1], '  const authtoken = authenticate(user);');
     assert.equal(currentEditor.document._lines[5], '  return authtoken;');
     await dispatch('replace zzz with yyy');
-    assert.match(spoken.at(-1), /nothing replaced/);
+    assert.match(spoken.at(-1), /nothing to replace/);
+    // Cancel drops the preview; a later confirm has nothing to apply.
+    await dispatch('replace authtoken with token');
+    assert.match(spoken.at(-1), /Replace preview: 4 matches/);
+    await dispatch('cancel replace');
+    assert.match(spoken.at(-1), /Replace cancelled\. Nothing was changed\./);
+    assert.equal(currentEditor.document._lines[1], '  const authtoken = authenticate(user);');
+    await dispatch('confirm replace');
+    assert.match(spoken.at(-1), /Nothing to confirm/);
+    // A stale preview (code changed after it) applies nothing.
+    await dispatch('replace authtoken with sessiontoken');
+    assert.match(spoken.at(-1), /Replace preview: 4 matches/);
+    const originalLine = currentEditor.document._lines[1];
+    currentEditor.document._lines[1] = '  const changedtoken = authenticate(user);';
+    await dispatch('confirm replace');
+    assert.match(spoken.at(-1), /changed since that preview, so nothing was replaced/);
+    assert.equal(currentEditor.document._lines[5], '  return authtoken;');
+    currentEditor.document._lines[1] = originalLine;
+    // Bare yes confirms a fresh preview (and restores token).
+    await dispatch('replace authtoken with token');
+    assert.match(spoken.at(-1), /Replace preview: 4 matches/);
+    await dispatch('yes');
+    assert.match(spoken.at(-1), /Replaced 4 occurrences of authtoken with token/);
+    assert.equal(currentEditor.document._lines[1], '  const token = authenticate(user);');
+    // Replacing text with itself is refused, not previewed.
+    await dispatch('replace token with token');
+    assert.match(spoken.at(-1), /would change nothing/);
   });
 
   await check('workspace replace asks first and only applies on confirm', async () => {
     await dispatch('open file auth');
     await dispatch('replace login with signin in workspace');
-    assert.match(spoken.at(-1), /Found 5 matches of login in 3 files/);
-    assert.match(spoken.at(-1), /Say confirm replace/);
+    assert.match(spoken.at(-1), /Replace preview: 5 matches of login in 3 files in the workspace, to become signin/);
+    assert.match(spoken.at(-1), /becomes/);
+    assert.match(spoken.at(-1), /Nothing has changed yet\. Say confirm replace, or yes/);
     // Nothing changed yet: the search was read-only.
     assert.equal(currentEditor.document._lines[0], 'function login(user) {');
     await dispatch('confirm replace');
@@ -2983,7 +3187,7 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /Nothing to confirm/);
     // Cancel drops the pending replace without changing anything.
     await dispatch('replace signin with login in workspace');
-    assert.match(spoken.at(-1), /Say confirm replace/);
+    assert.match(spoken.at(-1), /Replace preview: 5 matches of signin/);
     await dispatch('cancel replace');
     assert.match(spoken.at(-1), /Replace cancelled/);
     assert.equal(currentEditor.document._lines[0], 'function signin(user) {');

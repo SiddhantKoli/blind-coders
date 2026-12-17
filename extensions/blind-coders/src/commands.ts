@@ -46,6 +46,7 @@ import * as sonify from './sonifyHandlers';
 import * as symbolHandlers from './symbolHandlers';
 import * as bookmarkHandlers from './bookmarkHandlers';
 import * as fileExplorerHandlers from './fileExplorerHandlers';
+import * as terminalVoiceHandlers from './terminalVoiceHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
 import {
@@ -1813,6 +1814,36 @@ async function executeIntentInner(
     case 'readTerminalAll':
       await readTerminalAll(speak, hooks.terminalReader);
       return;
+    case 'runTerminalCommand':
+      await terminalVoiceHandlers.runTerminalCommand(intent.command, speak);
+      return;
+    case 'confirmTerminalCommand':
+      await terminalVoiceHandlers.confirmTerminalCommand(speak);
+      return;
+    case 'cancelTerminalCommand':
+      await terminalVoiceHandlers.cancelTerminalCommand(speak);
+      return;
+    case 'listTerminals':
+      await terminalVoiceHandlers.listTerminals(speak);
+      return;
+    case 'readLastTerminalOutput':
+      await terminalVoiceHandlers.readLastTerminalOutput(
+        speak,
+        hooks.terminalReader,
+      );
+      return;
+    case 'killTerminal':
+      await terminalVoiceHandlers.killTerminal(
+        { name: intent.name, index: intent.index },
+        speak,
+      );
+      return;
+    case 'confirmKillTerminal':
+      await terminalVoiceHandlers.confirmKillTerminal(speak);
+      return;
+    case 'cancelKillTerminal':
+      await terminalVoiceHandlers.cancelKillTerminal(speak);
+      return;
     case 'readTestResults':
       await readTestResults(speak, hooks.terminalReader);
       return;
@@ -1903,6 +1934,21 @@ async function executeIntentInner(
     case 'findAll':
       await edit.findAll(intent.text, intent.scope, speak);
       return;
+    case 'nextMatch':
+      await edit.nextMatch(speak);
+      return;
+    case 'prevMatch':
+      await edit.prevMatch(speak);
+      return;
+    case 'firstMatch':
+      await edit.firstMatch(speak);
+      return;
+    case 'lastMatch':
+      await edit.lastMatch(speak);
+      return;
+    case 'countMatches':
+      await edit.countMatches(intent.text, intent.scope, speak);
+      return;
     case 'replace':
       if (intent.scope === 'workspace') {
         await edit.replaceInWorkspace(intent.from, intent.to, speak);
@@ -1984,6 +2030,27 @@ async function executeIntentInner(
       return;
     case 'gitBranch':
       await git.gitBranch(speak);
+      return;
+    case 'gitStatusDetailed':
+      await git.gitStatusDetailed(speak);
+      return;
+    case 'gitDiffSummary':
+      await git.gitDiffSummary(speak);
+      return;
+    case 'gitLastCommits':
+      await git.gitLastCommits(intent.count, speak);
+      return;
+    case 'gitListBranches':
+      await git.gitListBranches(speak);
+      return;
+    case 'gitStashList':
+      await git.gitStashList(speak);
+      return;
+    case 'gitConfirmCheckout':
+      await git.gitConfirmCheckout(speak);
+      return;
+    case 'gitCancelCheckout':
+      await git.gitCancelCheckout(speak);
       return;
     case 'fileOutline':
       await symbolHandlers.spokenFileOutline(speak);
