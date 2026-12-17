@@ -8,7 +8,8 @@
  * ("say yes to paste"), a previewed find/replace asks for
  * "confirm replace, or yes", a dirty-tree branch switch asks before
  * switching, and terminal voice proposes a destructive command or
- * killing a terminal. The parser is stateless, so without this
+ * killing a terminal, and test-runner voice proposes a test command
+ * whose runner it could not identify. The parser is stateless, so without this
  * registry a bare "yes" could only ever mean one of them — whichever
  * phrase block comes first in the parser wins, and the other flows'
  * documented confirm phrases silently stop working.
@@ -32,7 +33,8 @@ export type PendingConfirmKind =
   | 'pairTarget'
   | 'pasteClipboard'
   | 'replace'
-  | 'branchSwitch';
+  | 'branchSwitch'
+  | 'testCommand';
 
 let current: PendingConfirmKind | undefined;
 
