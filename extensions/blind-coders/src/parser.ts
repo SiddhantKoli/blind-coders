@@ -27,6 +27,7 @@ import { parseEnvPhrase } from './envPhrase';
 import { parseConvertPhrase } from './convertPhrase';
 import { parseA11yPhrase } from './a11yPhrase';
 import { parseKeysPhrase } from './keysPhrase';
+import { parseDockerPhrase } from './dockerPhrase';
 import type { NumberBase } from './convertPure';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
@@ -264,6 +265,10 @@ export type Intent =
   | { type: 'a11yStructure'; language?: 'hi' | 'en' }
   | { type: 'shortcutFor'; action: string; language?: 'hi' | 'en' }
   | { type: 'listShortcuts'; category?: string; language?: 'hi' | 'en' }
+  | { type: 'explainDockerfile'; language?: 'hi' | 'en' }
+  | { type: 'dockerBaseImage'; language?: 'hi' | 'en' }
+  | { type: 'dockerPorts'; language?: 'hi' | 'en' }
+  | { type: 'checkDockerfile'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -3114,6 +3119,17 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const sqlIntent = parseSqlPhrase(text, raw);
   if (sqlIntent) {
     return sqlIntent;
+  }
+  // Dockerfile reader (explain this dockerfile / what base image
+  // does this use / what ports does this expose / check this
+  // dockerfile) — static, never builds; phrases in
+  // dockerPhrase.ts. Before the Hindi tables and the AI explain
+  // phrases; neighbours ("explain this query / cron / regex",
+  // "list env keys", "explain this dockerfile with ai") match
+  // nothing there.
+  const dockerIntent = parseDockerPhrase(text, raw);
+  if (dockerIntent) {
+    return dockerIntent;
   }
   // Number/unit converter (what is this number in hex / convert
   // 255 to hex / convert 1024 bytes to kilobytes / convert 90

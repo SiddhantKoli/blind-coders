@@ -178,6 +178,9 @@ const a11yHandlers = lazyNamespace<typeof import('./a11yHandlers')>(
 const keysHandlers = lazyNamespace<typeof import('./keysHandlers')>(() =>
   require('./keysHandlers'),
 );
+const dockerHandlers = lazyNamespace<typeof import('./dockerHandlers')>(() =>
+  require('./dockerHandlers'),
+);
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2853,6 +2856,18 @@ async function executeIntentInner(
         speak,
         intent.language ?? 'en',
       );
+      return;
+    case 'explainDockerfile':
+      await dockerHandlers.explainDockerfile(speak, intent.language ?? 'en');
+      return;
+    case 'dockerBaseImage':
+      await dockerHandlers.dockerBaseImage(speak, intent.language ?? 'en');
+      return;
+    case 'dockerPorts':
+      await dockerHandlers.dockerPorts(speak, intent.language ?? 'en');
+      return;
+    case 'checkDockerfile':
+      await dockerHandlers.checkDockerfile(speak, intent.language ?? 'en');
       return;
     case 'documentStats':
       await docReadHandlers.documentStats(speak, intent.language ?? 'en');

@@ -7743,6 +7743,87 @@ let stopSpeakingCancelled = 0;
     assert.doesNotMatch(spoken.at(-1), /shortcut for/);
   });
 
+
+  await check('dockerfile reader: explain, base, ports, check (english + hindi)', async () => {
+    const secret = 'e2e-docker-secret-456';
+    FAKE_FILES['/workspace/Dockerfile'] = [
+      'ARG NODE_VERSION=20',
+      'FROM node:${NODE_VERSION}-alpine AS builder',
+      'WORKDIR /app',
+      'COPY package.json ./',
+      'RUN npm ci',
+      'COPY . .',
+      'RUN npm run build',
+      'FROM node:20-alpine',
+      'WORKDIR /app',
+      `ENV NODE_ENV=production API_TOKEN=${secret}`,
+      'COPY --from=builder /app/dist ./dist',
+      'EXPOSE 3000',
+      'USER node',
+      'CMD ["node", "dist/server.js"]',
+    ];
+    FAKE_FILES['/workspace/Dockerfile.dev'] = [
+      'FROM ubuntu:latest',
+      'RUN apt-get install -y curl',
+      'COPY . .',
+      'RUN pip install -r requirements.txt',
+      'CMD python app.py',
+    ];
+    const spokenFrom = spoken.length;
+    try {
+      await dispatch('open file Dockerfile');
+      await dispatch('explain this dockerfile');
+      assert.match(spoken.at(-1), /^Dockerfile is a 2-stage Docker build\./);
+      assert.match(spoken.at(-1), /named builder, builds on node:20-alpine/);
+      assert.match(spoken.at(-1), /env keys, names only: NODE_ENV and API_TOKEN/);
+      assert.match(spoken.at(-1), /exposes port 3000; runs as user node; command: node dist\/server\.js/);
+      await dispatch('what base image does this use');
+      assert.match(spoken.at(-1), /final image builds on node:20-alpine/);
+      await dispatch('what ports does this expose');
+      assert.match(spoken.at(-1), /^Dockerfile exposes port 3000\./);
+      await dispatch('check this dockerfile');
+      assert.match(spoken.at(-1), /1 warning found/);
+      assert.match(spoken.at(-1), /API_TOKEN looks like a secret/);
+      // The warning-heavy dev file: latest, apt, cache, root, shell CMD.
+      await dispatch('open file Dockerfile.dev');
+      await dispatch('check this dockerfile');
+      assert.match(spoken.at(-1), /warnings found/);
+      assert.match(spoken.at(-1), /uses the latest tag/);
+      assert.match(spoken.at(-1), /no cleanup of the apt lists/);
+      assert.match(spoken.at(-1), /whole build context is copied before the dependency install/);
+      assert.match(spoken.at(-1), /may run as root/);
+      assert.match(spoken.at(-1), /CMD is in shell form/);
+      // Hindi ask, Hindi answer.
+      await dispatch('open file Dockerfile');
+      await dispatch('dockerfile samjhao');
+      assert.match(spoken.at(-1), /2-stage Docker build है/);
+      await dispatch('base image kya hai');
+      assert.match(spoken.at(-1), /आख़िरी image node:20-alpine/);
+      await dispatch('dockerfile check karo');
+      assert.match(spoken.at(-1), /warning मिलीं/);
+      // Negation explains nothing; neighbours keep their intents.
+      await dispatch('do not explain this dockerfile');
+      assert.doesNotMatch(spoken.at(-1), /2-stage Docker build/);
+      await dispatch('list env keys');
+      assert.match(spoken.at(-1), /is not an env file/);
+      await dispatch('help with dockerfile');
+      assert.match(spoken.at(-1), /explain this dockerfile/);
+      assert.match(spoken.at(-1), /check this dockerfile/);
+      // Non-Dockerfile refused by name.
+      FAKE_FILES['/workspace/app.ts'] = ['const x = 1;'];
+      await dispatch('open file app.ts');
+      await dispatch('explain this dockerfile');
+      assert.match(spoken.at(-1), /^app\.ts is not a Dockerfile/);
+      delete FAKE_FILES['/workspace/app.ts'];
+      // The hard rule, across everything spoken in this scenario.
+      const everything = spoken.slice(spokenFrom).join('\n');
+      assert.ok(!everything.includes(secret), 'env value never spoken');
+    } finally {
+      delete FAKE_FILES['/workspace/Dockerfile'];
+      delete FAKE_FILES['/workspace/Dockerfile.dev'];
+    }
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {
