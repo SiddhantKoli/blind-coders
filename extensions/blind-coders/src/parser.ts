@@ -231,6 +231,16 @@ export type Intent =
   | { type: 'addTodo'; text?: string }
   | { type: 'listTodos'; scope: 'file' | 'workspace' }
   | { type: 'addDocstring' }
+  | { type: 'selectThisLine' }
+  | { type: 'selectThisFunction' }
+  | { type: 'selectThisBlock' }
+  | { type: 'deleteLine' }
+  | { type: 'confirmDeleteLine' }
+  | { type: 'cancelDeleteLine' }
+  | { type: 'duplicateLine' }
+  | { type: 'moveLine'; direction: 'up' | 'down' }
+  | { type: 'toggleComment' }
+  | { type: 'indentLines'; direction: 'indent' | 'outdent' }
   | { type: 'readForBraille' }
   | { type: 'showBraille' }
   | { type: 'braillePanForward' }
@@ -672,6 +682,49 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'इस फ़ंक्शन के लिए डॉकस्ट्रिंग जोड़ो': { type: 'addDocstring' },
   'इस फंक्शन के लिए डॉकस्ट्रिंग जोड़ो': { type: 'addDocstring' },
   'फ़ंक्शन का डॉकस्ट्रिंग बनाओ': { type: 'addDocstring' },
+  // Selection / line editing (delete only proposes; yes confirms)
+  'यह लाइन चुनो': { type: 'selectThisLine' },
+  'इस लाइन को चुनो': { type: 'selectThisLine' },
+  'वर्तमान लाइन चुनो': { type: 'selectThisLine' },
+  'यह फ़ंक्शन चुनो': { type: 'selectThisFunction' },
+  'यह फंक्शन चुनो': { type: 'selectThisFunction' },
+  'इस फ़ंक्शन को चुनो': { type: 'selectThisFunction' },
+  'इस फंक्शन को चुनो': { type: 'selectThisFunction' },
+  'फ़ंक्शन चुनो': { type: 'selectThisFunction' },
+  'फंक्शन चुनो': { type: 'selectThisFunction' },
+  'यह ब्लॉक चुनो': { type: 'selectThisBlock' },
+  'इस ब्लॉक को चुनो': { type: 'selectThisBlock' },
+  'ब्लॉक चुनो': { type: 'selectThisBlock' },
+  'यह लाइन हटाओ': { type: 'deleteLine' },
+  'इस लाइन को हटाओ': { type: 'deleteLine' },
+  'लाइन हटाओ': { type: 'deleteLine' },
+  'चुनी हुई लाइनें हटाओ': { type: 'deleteLine' },
+  'हाँ लाइन हटाओ': { type: 'confirmDeleteLine' },
+  'लाइन हटाना पक्का करो': { type: 'confirmDeleteLine' },
+  'लाइन मत हटाओ': { type: 'cancelDeleteLine' },
+  'लाइन हटाना रद्द करो': { type: 'cancelDeleteLine' },
+  'यह लाइन दोहराओ': { type: 'duplicateLine' },
+  'इस लाइन को दोहराओ': { type: 'duplicateLine' },
+  'लाइन दोहराओ': { type: 'duplicateLine' },
+  'यह लाइन डुप्लिकेट करो': { type: 'duplicateLine' },
+  'लाइन डुप्लिकेट करो': { type: 'duplicateLine' },
+  'लाइन ऊपर ले जाओ': { type: 'moveLine', direction: 'up' },
+  'यह लाइन ऊपर ले जाओ': { type: 'moveLine', direction: 'up' },
+  'लाइन ऊपर खिसकाओ': { type: 'moveLine', direction: 'up' },
+  'लाइन नीचे ले जाओ': { type: 'moveLine', direction: 'down' },
+  'यह लाइन नीचे ले जाओ': { type: 'moveLine', direction: 'down' },
+  'लाइन नीचे खिसकाओ': { type: 'moveLine', direction: 'down' },
+  'कमेंट टॉगल करो': { type: 'toggleComment' },
+  'टिप्पणी टॉगल करो': { type: 'toggleComment' },
+  'यह लाइन कमेंट करो': { type: 'toggleComment' },
+  'इस लाइन को कमेंट करो': { type: 'toggleComment' },
+  'लाइन कमेंट करो': { type: 'toggleComment' },
+  'इंडेंट करो': { type: 'indentLines', direction: 'indent' },
+  'लाइन इंडेंट करो': { type: 'indentLines', direction: 'indent' },
+  'इंडेंट बढ़ाओ': { type: 'indentLines', direction: 'indent' },
+  'आउटडेंट करो': { type: 'indentLines', direction: 'outdent' },
+  'लाइन आउटडेंट करो': { type: 'indentLines', direction: 'outdent' },
+  'इंडेंट घटाओ': { type: 'indentLines', direction: 'outdent' },
   // Bookmarks + clipboard
   'बुकमार्क लगाओ': { type: 'addBookmark' },
   'यहाँ बुकमार्क लगाओ': { type: 'addBookmark' },
@@ -930,6 +983,45 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'docstring jodo': { type: 'addDocstring' },
   'is function ke liye docstring jodo': { type: 'addDocstring' },
   'function ka docstring banao': { type: 'addDocstring' },
+  // Selection / line editing (delete only proposes; yes confirms)
+  'yeh line chuno': { type: 'selectThisLine' },
+  'is line ko chuno': { type: 'selectThisLine' },
+  'vartamaan line chuno': { type: 'selectThisLine' },
+  'yeh function chuno': { type: 'selectThisFunction' },
+  'is function ko chuno': { type: 'selectThisFunction' },
+  'function chuno': { type: 'selectThisFunction' },
+  'yeh block chuno': { type: 'selectThisBlock' },
+  'is block ko chuno': { type: 'selectThisBlock' },
+  'block chuno': { type: 'selectThisBlock' },
+  'yeh line hatao': { type: 'deleteLine' },
+  'is line ko hatao': { type: 'deleteLine' },
+  'line hatao': { type: 'deleteLine' },
+  'chuni hui lines hatao': { type: 'deleteLine' },
+  'haan line hatao': { type: 'confirmDeleteLine' },
+  'line hatana pakka karo': { type: 'confirmDeleteLine' },
+  'line mat hatao': { type: 'cancelDeleteLine' },
+  'line hatana radd karo': { type: 'cancelDeleteLine' },
+  'yeh line dohrao': { type: 'duplicateLine' },
+  'is line ko dohrao': { type: 'duplicateLine' },
+  'line dohrao': { type: 'duplicateLine' },
+  'yeh line duplicate karo': { type: 'duplicateLine' },
+  'line duplicate karo': { type: 'duplicateLine' },
+  'line upar le jao': { type: 'moveLine', direction: 'up' },
+  'yeh line upar le jao': { type: 'moveLine', direction: 'up' },
+  'line upar khiskao': { type: 'moveLine', direction: 'up' },
+  'line neeche le jao': { type: 'moveLine', direction: 'down' },
+  'yeh line neeche le jao': { type: 'moveLine', direction: 'down' },
+  'line neeche khiskao': { type: 'moveLine', direction: 'down' },
+  'comment toggle karo': { type: 'toggleComment' },
+  'yeh line comment karo': { type: 'toggleComment' },
+  'is line ko comment karo': { type: 'toggleComment' },
+  'line comment karo': { type: 'toggleComment' },
+  'indent karo': { type: 'indentLines', direction: 'indent' },
+  'line indent karo': { type: 'indentLines', direction: 'indent' },
+  'indent badhao': { type: 'indentLines', direction: 'indent' },
+  'outdent karo': { type: 'indentLines', direction: 'outdent' },
+  'line outdent karo': { type: 'indentLines', direction: 'outdent' },
+  'indent ghatao': { type: 'indentLines', direction: 'outdent' },
   // Bookmarks + clipboard
   'bookmark lagao': { type: 'addBookmark' },
   'yahan bookmark lagao': { type: 'addBookmark' },
@@ -1329,6 +1421,45 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'docstring jodo': { type: 'addDocstring' },
   'is function ke liye docstring jodo': { type: 'addDocstring' },
   'function ka docstring banao': { type: 'addDocstring' },
+  // Selection / line editing (delete only proposes; yes confirms)
+  'yeh line chuno': { type: 'selectThisLine' },
+  'is line ko chuno': { type: 'selectThisLine' },
+  'vartamaan line chuno': { type: 'selectThisLine' },
+  'yeh function chuno': { type: 'selectThisFunction' },
+  'is function ko chuno': { type: 'selectThisFunction' },
+  'function chuno': { type: 'selectThisFunction' },
+  'yeh block chuno': { type: 'selectThisBlock' },
+  'is block ko chuno': { type: 'selectThisBlock' },
+  'block chuno': { type: 'selectThisBlock' },
+  'yeh line hatao': { type: 'deleteLine' },
+  'is line ko hatao': { type: 'deleteLine' },
+  'line hatao': { type: 'deleteLine' },
+  'chuni hui lines hatao': { type: 'deleteLine' },
+  'haan line hatao': { type: 'confirmDeleteLine' },
+  'line hatana pakka karo': { type: 'confirmDeleteLine' },
+  'line mat hatao': { type: 'cancelDeleteLine' },
+  'line hatana radd karo': { type: 'cancelDeleteLine' },
+  'yeh line dohrao': { type: 'duplicateLine' },
+  'is line ko dohrao': { type: 'duplicateLine' },
+  'line dohrao': { type: 'duplicateLine' },
+  'yeh line duplicate karo': { type: 'duplicateLine' },
+  'line duplicate karo': { type: 'duplicateLine' },
+  'line upar le jao': { type: 'moveLine', direction: 'up' },
+  'yeh line upar le jao': { type: 'moveLine', direction: 'up' },
+  'line upar khiskao': { type: 'moveLine', direction: 'up' },
+  'line neeche le jao': { type: 'moveLine', direction: 'down' },
+  'yeh line neeche le jao': { type: 'moveLine', direction: 'down' },
+  'line neeche khiskao': { type: 'moveLine', direction: 'down' },
+  'comment toggle karo': { type: 'toggleComment' },
+  'yeh line comment karo': { type: 'toggleComment' },
+  'is line ko comment karo': { type: 'toggleComment' },
+  'line comment karo': { type: 'toggleComment' },
+  'indent karo': { type: 'indentLines', direction: 'indent' },
+  'line indent karo': { type: 'indentLines', direction: 'indent' },
+  'indent badhao': { type: 'indentLines', direction: 'indent' },
+  'outdent karo': { type: 'indentLines', direction: 'outdent' },
+  'line outdent karo': { type: 'indentLines', direction: 'outdent' },
+  'indent ghatao': { type: 'indentLines', direction: 'outdent' },
   // Bookmarks + clipboard
   'bookmark lagao': { type: 'addBookmark' },
   'yahan bookmark lagao': { type: 'addBookmark' },
@@ -2408,6 +2539,51 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       text === 'radd karo'
     ) {
       return { type: 'cancelInstallPackage' };
+    }
+  }
+  if (pending === 'deleteLine') {
+    // A line was read back ("Delete line 5: …? Say yes to delete
+    // it, or no to keep it") — bare yes/no, Hindi included, answers
+    // it. Nothing was deleted yet; "yes delete it" means this line
+    // here, not a pending file delete, which is only reached when
+    // no line delete is waiting.
+    if (
+      isYes ||
+      text === 'yes delete it' ||
+      text === 'yes delete' ||
+      text === 'yes delete the line' ||
+      text === 'delete it' ||
+      text === 'go ahead' ||
+      text === 'confirm' ||
+      text === 'confirm delete' ||
+      text === 'confirm the delete' ||
+      text === 'confirm delete line' ||
+      text === 'हाँ लाइन हटाओ' ||
+      text === 'हाँ हटाओ' ||
+      text === 'haan line hatao' ||
+      text === 'haan hatao'
+    ) {
+      return { type: 'confirmDeleteLine' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel delete' ||
+      text === 'cancel the delete' ||
+      text === "don't delete it" ||
+      text === 'do not delete it' ||
+      text === "don't delete the line" ||
+      text === 'do not delete the line' ||
+      text === 'keep it' ||
+      text === 'keep the line' ||
+      text === 'लाइन मत हटाओ' ||
+      text === 'line mat hatao' ||
+      text === 'रद्द करो' ||
+      text === 'radd karo'
+    ) {
+      return { type: 'cancelDeleteLine' };
     }
   }
   if (
@@ -4109,6 +4285,132 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     if (query) {
       return { type: 'selectOccurrences', text: query };
     }
+  }
+  // --- Selection / line editing -------------------------------------------
+  // Whole-line operations on the cursor line, or the selected lines
+  // when there is a selection. Delete only PROPOSES here: the handler
+  // reads the line back and a bare yes/no answers it (pending block
+  // above), so a misheard "delete" never deletes on the first ask.
+  // Exact phrases only, so "don't delete this line" and "delete this
+  // file" can never land here. Bare "confirm delete" / "cancel
+  // delete" stay with file operations when nothing is pending;
+  // while a line delete waits, the pending block routes them here.
+  if (
+    text === 'select this line' ||
+    text === 'select the current line' ||
+    text === 'select current line' ||
+    text === 'select this whole line' ||
+    text === 'select the whole line' ||
+    text === 'select line'
+  ) {
+    return { type: 'selectThisLine' };
+  }
+  if (
+    text === 'select this function' ||
+    text === 'select the function' ||
+    text === 'select current function' ||
+    text === 'select the current function' ||
+    text === 'select the whole function' ||
+    text === 'select function'
+  ) {
+    return { type: 'selectThisFunction' };
+  }
+  if (
+    text === 'select this block' ||
+    text === 'select the block' ||
+    text === 'select current block' ||
+    text === 'select the current block' ||
+    text === 'select block'
+  ) {
+    return { type: 'selectThisBlock' };
+  }
+  if (
+    text === 'delete this line' ||
+    text === 'delete the line' ||
+    text === 'delete line' ||
+    text === 'delete current line' ||
+    text === 'delete the current line' ||
+    text === 'remove this line' ||
+    text === 'remove the line' ||
+    text === 'delete selected lines' ||
+    text === 'delete the selected lines' ||
+    text === 'delete the selection' ||
+    text === 'delete selection'
+  ) {
+    return { type: 'deleteLine' };
+  }
+  if (
+    text === 'confirm delete line' ||
+    text === 'yes delete the line'
+  ) {
+    return { type: 'confirmDeleteLine' };
+  }
+  if (
+    text === 'cancel delete line' ||
+    text === "don't delete the line" ||
+    text === 'do not delete the line'
+  ) {
+    return { type: 'cancelDeleteLine' };
+  }
+  if (
+    text === 'duplicate this line' ||
+    text === 'duplicate the line' ||
+    text === 'duplicate line' ||
+    text === 'duplicate current line' ||
+    text === 'duplicate the current line' ||
+    text === 'duplicate the selection' ||
+    text === 'duplicate selected lines' ||
+    text === 'duplicate the selected lines'
+  ) {
+    return { type: 'duplicateLine' };
+  }
+  const moveLineMatch = text.match(
+    /^move\s+(?:this\s+line|the\s+line|line|current\s+line|the\s+current\s+line|the\s+selection|selection|selected\s+lines|the\s+selected\s+lines)\s+(up|down)$/,
+  );
+  if (moveLineMatch) {
+    return {
+      type: 'moveLine',
+      direction: moveLineMatch[1] === 'up' ? 'up' : 'down',
+    };
+  }
+  if (
+    text === 'toggle comment' ||
+    text === 'toggle the comment' ||
+    text === 'comment out this line' ||
+    text === 'comment out the line' ||
+    text === 'comment out the selection' ||
+    text === 'comment this line' ||
+    text === 'comment the line' ||
+    text === 'comment the selection' ||
+    text === 'uncomment this line' ||
+    text === 'uncomment the line' ||
+    text === 'uncomment the selection'
+  ) {
+    return { type: 'toggleComment' };
+  }
+  if (
+    text === 'indent this line' ||
+    text === 'indent the line' ||
+    text === 'indent line' ||
+    text === 'indent' ||
+    text === 'indent the selection' ||
+    text === 'indent selected lines' ||
+    text === 'indent the selected lines'
+  ) {
+    return { type: 'indentLines', direction: 'indent' };
+  }
+  if (
+    text === 'outdent this line' ||
+    text === 'outdent the line' ||
+    text === 'outdent line' ||
+    text === 'outdent' ||
+    text === 'outdent the selection' ||
+    text === 'unindent this line' ||
+    text === 'unindent' ||
+    text === 'dedent this line' ||
+    text === 'dedent'
+  ) {
+    return { type: 'indentLines', direction: 'outdent' };
   }
   // --- User-defined voice commands (macros) ------------------------------
   // "teach me a command" starts the guided teach flow; "when I say X,
