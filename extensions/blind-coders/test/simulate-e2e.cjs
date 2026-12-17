@@ -7998,6 +7998,87 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/settings.xml'];
     }
   });
+  await check('airflow DAG reader: explain, tasks, deps (english + hindi)', async () => {
+    FAKE_FILES['/workspace/dags/etl.py'] = [
+      'from airflow import DAG',
+      'from airflow.operators.bash import BashOperator',
+      'from airflow.operators.python import PythonOperator',
+      "default_args = {'owner': 'data-team', 'retries': 2}",
+      'with DAG(',
+      "    dag_id='etl_daily',",
+      "    schedule='@daily',",
+      '    catchup=False,',
+      "    tags=['etl', 'prod'],",
+      '    default_args=default_args,',
+      ') as dag:',
+      "    extract = BashOperator(task_id='extract',",
+      "        bash_command='python /opt/etl/extract.py --token e2e-secret-value')",
+      "    transform = PythonOperator(task_id='transform',",
+      '        python_callable=run_transform)',
+      "    load = BashOperator(task_id='load',",
+      "        bash_command='psql -h db.internal',",
+      "        postgres_conn_id='warehouse_pg', password='e2e-password')",
+      '    extract >> transform >> load',
+    ];
+    try {
+      // Discovered in the dags folder beside the open file;
+      // Airflow and Python are not run, the bash command is
+      // summarized and secret values are hidden.
+      await dispatch('open file package.json');
+      await dispatch('explain this dag');
+      assert.match(spoken.at(-1), /Airflow DAG etl_daily, defined with with DAG/);
+      assert.match(spoken.at(-1), /did not run Airflow or Python or import this file; this is read-only/);
+      assert.match(spoken.at(-1), /scheduled daily, at midnight \(@daily\)/);
+      assert.match(spoken.at(-1), /Catchup is off/);
+      assert.match(spoken.at(-1), /It has 3 tasks/);
+      await dispatch('list dag tasks');
+      assert.match(spoken.at(-1), /There are 3 tasks, in file order: extract \(BashOperator/);
+      assert.match(spoken.at(-1), /runs the bash program python/);
+      assert.match(spoken.at(-1), /transform \(PythonOperator; calls run_transform\)/);
+      assert.match(spoken.at(-1), /connection warehouse_pg/);
+      assert.match(spoken.at(-1), /password value hidden/);
+      assert.doesNotMatch(spoken.at(-1), /extract\.py|e2e-secret-value|e2e-password|db\.internal/);
+      await dispatch('what runs after the extract task');
+      assert.match(spoken.at(-1), /After extract runs: transform/);
+      await dispatch('what runs before load');
+      assert.match(spoken.at(-1), /Before load runs: transform/);
+      // A second DAG file in dags/ is listed, not guessed at.
+      FAKE_FILES['/workspace/dags/other.py'] = [
+        "with DAG(dag_id='other_dag') as dag:",
+        '    pass',
+      ];
+      await dispatch('explain this dag');
+      assert.match(spoken.at(-1), /2 DAG files in the dags folder: etl\.py, other\.py/);
+      delete FAKE_FILES['/workspace/dags/other.py'];
+      // The open DAG file itself is read too.
+      await dispatch('open file etl.py');
+      await dispatch('explain this airflow dag');
+      assert.match(spoken.at(-1), /Airflow DAG etl_daily/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('dag samjhao');
+      assert.match(spoken.at(-1), /यह etl\.py है, Airflow DAG etl_daily/);
+      await dispatch('dag ke tasks batao');
+      assert.match(spoken.at(-1), /3 tasks हैं/);
+      await dispatch('extract task ke baad kya chalta hai');
+      assert.match(spoken.at(-1), /extract के बाद चलता है: transform/);
+      await dispatch('do not explain this dag');
+      assert.doesNotMatch(spoken.at(-1), /Airflow DAG etl_daily/);
+      await dispatch('dag mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /etl_daily/);
+      // Neighbours keep their intents.
+      await dispatch('list tasks');
+      assert.doesNotMatch(spoken.at(-1), /There are 3 tasks/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /Airflow DAG etl_daily/);
+      await dispatch('help with airflow');
+      assert.match(spoken.at(-1), /list dependencies/);
+      await dispatch('help with dag');
+      assert.match(spoken.at(-1), /list dependencies/);
+    } finally {
+      delete FAKE_FILES['/workspace/dags/etl.py'];
+      delete FAKE_FILES['/workspace/dags/other.py'];
+    }
+  });
   await check('bazel reader: explain, targets, deps (english + hindi)', async () => {
     FAKE_FILES['/workspace/src/BUILD.bazel'] = [
       'load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")',

@@ -259,6 +259,9 @@ const conanHandlers = lazyNamespace<typeof import('./conanHandlers')>(() =>
 const mavenHandlers = lazyNamespace<typeof import('./mavenHandlers')>(() =>
   require('./mavenHandlers'),
 );
+const airflowHandlers = lazyNamespace<
+  typeof import('./airflowHandlers')
+>(() => require('./airflowHandlers'));
 const gitlabCiHandlers = lazyNamespace<
   typeof import('./gitlabCiHandlers')
 >(() => require('./gitlabCiHandlers'));
@@ -3023,12 +3026,28 @@ async function executeIntentInner(
       return;
     case 'listMavenDependencies':
       await mavenHandlers.listMavenDependencies(
+    case 'explainAirflowDag':
+      await airflowHandlers.explainAirflowDag(
         speak,
         intent.language ?? 'en',
       );
       return;
     case 'listMavenPlugins':
       await mavenHandlers.listMavenPlugins(speak, intent.language ?? 'en');
+      return;
+    case 'listAirflowDagTasks':
+      await airflowHandlers.listAirflowDagTasks(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'airflowTaskDependencies':
+      await airflowHandlers.airflowTaskDependencies(
+        speak,
+        intent.task,
+        intent.language ?? 'en',
+        intent.direction ?? 'both',
+      );
       return;
     case 'explainGitlabCi':
       await gitlabCiHandlers.explainGitlabCi(speak, intent.language ?? 'en');

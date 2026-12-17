@@ -505,6 +505,10 @@ export const HELP_TOPICS: HelpTopic[] = [
       // aliases only; this topic stays at 479 spoken chars).
       'maven',
       'pom',
+      // Airflow DAG reader aliases (same: no example,
+      // aliases only; this topic stays at 479 spoken chars).
+      'airflow',
+      'dag',
     ],
     examples: [
       'list dependencies',
