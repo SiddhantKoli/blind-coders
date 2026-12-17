@@ -541,6 +541,27 @@ async function speak(
   await speechQueue.enqueue(text, priority);
 }
 
+/**
+  * Replay the welcome introduction (1+2 chord in the sidebar, the
+  * scoped "1 2"/"2 1" keybindings, palette, "getting started").
+  * The chord can arrive twice for one press — webview handler and
+  * host keybinding — so replays inside 1.5 s collapse to one.
+  */
+let lastWelcomeReplayAt = 0;
+function speakWelcomeReplay(): void {
+  const now = Date.now();
+  if (now - lastWelcomeReplayAt < 1500) {
+    return;
+  }
+  lastWelcomeReplayAt = now;
+  void speak(
+    formatWelcome({
+      hasGradiumKey: voice?.hasKey() ?? false,
+      offlineTtsAvailable,
+    }),
+  );
+}
+
 /** Speak an error: preempts readback instead of queueing behind it. */
 async function speakError(text: string): Promise<void> {
   await speak(text, 'error');
@@ -1296,6 +1317,9 @@ export function activate(context: vscode.ExtensionContext): void {
         return;
       case 'whereAmI':
         void cmd.whereAmI(speak);
+        return;
+      case 'replayWelcome':
+        speakWelcomeReplay();
         return;
     }
   });
@@ -2397,14 +2421,7 @@ export function activate(context: vscode.ExtensionContext): void {
   register('repeatLastAnnouncement', () =>
     void cmd.repeatLastAnnouncement(speak),
   );
-  register('welcome', () =>
-    void speak(
-      formatWelcome({
-        hasGradiumKey: voice!.hasKey(),
-        offlineTtsAvailable,
-      }),
-    ),
-  );
+  register('welcome', () => speakWelcomeReplay());
   register('startTutorial', () =>
     void tutorialHandlers.startTutorialLesson(speak, context.globalState),
   );
