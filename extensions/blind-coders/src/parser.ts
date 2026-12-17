@@ -46,6 +46,7 @@ import { parseSemverPhrase } from './semverPhrase';
 import { parseManifestPhrase } from './manifestPhrase';
 import { parseRuntimePhrase } from './runtimePhrase';
 import { parseMakefilePhrase } from './makefilePhrase';
+import { parseBazelPhrase } from './bazelPhrase';
 import { parseCMakePhrase } from './cmakePhrase';
 import { parseGitlabCiPhrase } from './gitlabCiPhrase';
 import { parseAnsiblePhrase } from './ansiblePhrase';
@@ -290,6 +291,9 @@ export type Intent =
   | { type: 'explainMakefile'; language?: 'hi' | 'en' }
   | { type: 'listMakefileTargets'; language?: 'hi' | 'en' }
   | { type: 'explainMakefileTarget'; target?: string; language?: 'hi' | 'en' }
+  | { type: 'explainBazel'; language?: 'hi' | 'en' }
+  | { type: 'listBazelTargets'; language?: 'hi' | 'en' }
+  | { type: 'bazelTargetDeps'; target?: string; language?: 'hi' | 'en' }
   | { type: 'explainCMake'; language?: 'hi' | 'en' }
   | { type: 'listCMakeTargets'; language?: 'hi' | 'en' }
   | { type: 'cmakeTargetLinks'; target?: string; language?: 'hi' | 'en' }
@@ -3291,6 +3295,20 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const gradleIntent = parseGradlePhrase(text, raw);
   if (gradleIntent) {
     return gradleIntent;
+  }
+  // Bazel reader (explain this bazel build / what targets
+  // does this bazel file have / what does the app target
+  // depend on) — static parsing, bazel is never run,
+  // phrases in bazelPhrase.ts. Before the cmake and
+  // makefile phrases and the ask-codebase catch-all below;
+  // every phrase names bazel/starlark or a target plus
+  // depending, so neighbours ("what targets does this
+  // makefile have", "what does the build target do", "what
+  // does the app target link", "explain this gradle build",
+  // "list tasks", "explain this file") keep their intents.
+  const bazelIntent = parseBazelPhrase(text, raw);
+  if (bazelIntent) {
+    return bazelIntent;
   }
   const cmakeIntent = parseCMakePhrase(text, raw);
   if (cmakeIntent) {
