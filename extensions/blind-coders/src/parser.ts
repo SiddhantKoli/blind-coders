@@ -232,6 +232,11 @@ export type Intent =
       language?: 'hi' | 'en';
     }
   | { type: 'listColoursInFile'; language?: 'hi' | 'en' }
+  | { type: 'listEnvKeys'; language?: 'hi' | 'en' }
+  | { type: 'checkEnvKey'; key: string; language?: 'hi' | 'en' }
+  | { type: 'compareEnvExample'; language?: 'hi' | 'en' }
+  | { type: 'listEnvFiles'; language?: 'hi' | 'en' }
+  | { type: 'envValuesRefused'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
