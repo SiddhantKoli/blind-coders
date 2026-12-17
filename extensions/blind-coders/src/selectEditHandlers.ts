@@ -243,11 +243,14 @@ export async function confirmDeleteLine(speak: SpeakFn): Promise<void> {
   }
   const plan = planDeleteLines(lines, pending.range);
   const applied = await editor.edit((edit) => {
-    edit.delete(
+    // Replace-with-empty rather than delete: the same edit in the
+    // real editor, and the span already includes the newline.
+    edit.replace(
       new vscode.Range(
         new vscode.Position(plan.startLine, plan.startCharacter),
         new vscode.Position(plan.endLine, plan.endCharacter),
       ),
+      '',
     );
   });
   if (!applied) {
