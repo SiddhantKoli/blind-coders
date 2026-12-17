@@ -8,7 +8,7 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 123 commands in the Command
+Welcome / Getting Started**. There are 124 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
@@ -201,6 +201,7 @@ TDD fix proposals — can use either of two AI providers:
   service answers 503) or stalls, the editor retries once on
   `gemini-flash-lite-latest` and never waits more than 18 seconds in
   total before speaking an answer or a fixed "Gemini is busy" message.
+  **Blind Coders: Clear Gemini API Key** removes it.
 - **Muse** — run **Blind Coders: Set Muse API Key** and enter your
   Meta Model API key. **Blind Coders: Clear Muse API Key** removes it.
 
