@@ -21,9 +21,23 @@ export const MAX_SPOKEN_CHARS = 600;
 /** Split one over-long unit at sentence ends, then words, then hard. */
 function splitLongUnit(unit: string, maxChars: number): string[] {
   const pieces: string[] = [];
-  let rest = unit.trim();
-  while (rest.length > maxChars) {
-    const window = rest.slice(0, maxChars);
+  // Walk an offset into the original string instead of re-slicing and
+  // re-trimming the remainder per piece: a minified 200 KB line read
+  // aloud is ~350 pieces, and each old iteration copied/scanned what
+  // was left of the line.
+  let start = 0;
+  let end = unit.length;
+  while (end > 0 && /\s/.test(unit[end - 1])) {
+    end--;
+  }
+  const skipSpace = (): void => {
+    while (start < unit.length && /\s/.test(unit[start])) {
+      start++;
+    }
+  };
+  skipSpace();
+  while (end - start > maxChars) {
+    const window = unit.slice(start, start + maxChars);
     // Prefer a sentence end, then a line/word break, in the last
     // stretch of the window; a single huge token is hard-split.
     const sentenceAt = Math.max(
@@ -40,13 +54,15 @@ function splitLongUnit(unit: string, maxChars: number): string[] {
           : maxChars;
     // Never hard-split inside a surrogate pair (emoji in readback):
     // a lone surrogate chunk is garbled or dropped by TTS.
-    const lastCode = rest.charCodeAt(cut - 1);
+    const lastCode = unit.charCodeAt(start + cut - 1);
     if (cut > 1 && lastCode >= 0xd800 && lastCode <= 0xdbff) {
       cut -= 1;
     }
-    pieces.push(rest.slice(0, cut).trim());
-    rest = rest.slice(cut).trim();
+    pieces.push(unit.slice(start, start + cut).trim());
+    start += cut;
+    skipSpace();
   }
+  const rest = unit.slice(start, end).trim();
   if (rest) {
     pieces.push(rest);
   }
@@ -77,28 +93,36 @@ export function splitSpokenText(
     return [trimmed];
   }
   const chunks: string[] = [];
-  let current = '';
+  let parts: string[] = [];
+  let partsLength = 0;
   const flush = (): void => {
-    if (current) {
-      chunks.push(current);
-      current = '';
+    if (parts.length > 0) {
+      const chunk = parts.join('\n');
+      if (chunk.trim().length > 0) {
+        chunks.push(chunk);
+      }
+      parts = [];
+      partsLength = 0;
     }
   };
   for (const line of trimmed.split('\n')) {
     const units = line.length > maxChars ? splitLongUnit(line, maxChars) : [line];
     for (const unit of units) {
-      if (!current) {
-        current = unit;
-      } else if (current.length + 1 + unit.length <= maxChars) {
-        current = `${current}\n${unit}`;
+      if (parts.length === 0) {
+        parts.push(unit);
+        partsLength = unit.length;
+      } else if (partsLength + 1 + unit.length <= maxChars) {
+        parts.push(unit);
+        partsLength += 1 + unit.length;
       } else {
         flush();
-        current = unit;
+        parts.push(unit);
+        partsLength = unit.length;
       }
     }
   }
   flush();
-  return chunks.filter((chunk) => chunk.trim().length > 0);
+  return chunks;
 }
 
 /** How chatty routine confirmations are (`blindCoders.verbosity`). */
