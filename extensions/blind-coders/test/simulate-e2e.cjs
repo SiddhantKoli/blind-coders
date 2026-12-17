@@ -7922,6 +7922,104 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/ci/templates.yml'];
     }
   });
+  await check('azure pipelines reader: explain, jobs, job (english + hindi)', async () => {
+    FAKE_FILES['/workspace/azure-pipelines.yml'] = [
+      'trigger:',
+      '  branches:',
+      '    include: [main]',
+      '  paths:',
+      '    include: [src/*]',
+      'pr: none',
+      'pool:',
+      '  vmImage: ubuntu-latest',
+      'variables:',
+      '- name: buildConfiguration',
+      '  value: e2e-secret-value',
+      '- group: prod-secrets',
+      'stages:',
+      '- stage: Build',
+      '  jobs:',
+      '  - job: BuildJob',
+      '    steps:',
+      '    - task: UseDotNet@2',
+      '      displayName: Install .NET',
+      '      inputs:',
+      '        password: e2e-input-secret',
+      '    - script: |',
+      '        npm ci',
+      '        TOKEN=e2e-script-secret npm test',
+      '      displayName: Run tests',
+      '    - template: templates/steps.yml',
+      '- stage: Deploy',
+      '  dependsOn: Build',
+      '  jobs:',
+      '  - deployment: DeployWeb',
+      '    environment: production',
+      '    strategy:',
+      '      runOnce:',
+      '        deploy:',
+      '          steps:',
+      '          - task: AzureWebApp@1',
+    ];
+    FAKE_FILES['/workspace/templates/steps.yml'] = [
+      'steps:',
+      '- script: echo hi',
+      '- task: Npm@1',
+    ];
+    try {
+      // Found walking up from src/script.py; local template read
+      // one level, secrets never spoken, no pipeline triggered.
+      await dispatch('open file script.py');
+      await dispatch('explain this azure pipeline');
+      assert.match(spoken.at(-1), /CI trigger runs on branches main, for paths src\/\*/);
+      assert.match(spoken.at(-1), /pull request trigger is off \(none\)/);
+      assert.match(spoken.at(-1), /default pool: vmImage ubuntu-latest/);
+      assert.match(spoken.at(-1), /2 stages, in order: Build \(1 job\), Deploy \(1 job\)/);
+      assert.match(spoken.at(-1), /variable groups: prod-secrets/);
+      assert.match(spoken.at(-1), /local template templates\/steps\.yml, read, holding 2 steps/);
+      assert.match(spoken.at(-1), /I did not trigger a pipeline; this is read-only and offline/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      await dispatch('list azure jobs');
+      assert.match(spoken.at(-1), /Job BuildJob, stage Build\./);
+      assert.match(spoken.at(-1), /Deployment job DeployWeb, stage Deploy, for environment production/);
+      await dispatch('what does the azure build job do');
+      assert.match(spoken.at(-1), /could not find a job called build/);
+      await dispatch('explain the azure BuildJob job');
+      assert.match(spoken.at(-1), /'Install \.NET' \(task Use Dot Net version 2\)/);
+      assert.match(spoken.at(-1), /'Run tests' \(a script step with 2 commands, starting with: npm and npm\)/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-input-secret|e2e-script-secret/);
+      // The open azure-pipelines.yml itself is read too, and YAML
+      // key navigation on it keeps its own intent.
+      await dispatch('open file azure-pipelines.yml');
+      await dispatch('explain this azure pipeline');
+      assert.match(spoken.at(-1), /default pool: vmImage ubuntu-latest/);
+      await dispatch('what keys are here');
+      assert.match(spoken.at(-1), /trigger has 2 keys: branches/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('azure pipeline samjhao');
+      assert.match(spoken.at(-1), /यह azure-pipelines\.yml है, एक Azure Pipelines pipeline।/);
+      assert.match(spoken.at(-1), /मैंने कोई pipeline नहीं चलाया/);
+      await dispatch('azure jobs batao');
+      assert.match(spoken.at(-1), /jobs हैं/);
+      await dispatch('do not explain this azure pipeline');
+      assert.doesNotMatch(spoken.at(-1), /stages, in order/);
+      await dispatch('azure pipeline mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /stages/);
+      // Neighbours keep their intents: the bare pipeline forms
+      // stay GitLab's, workflow stays Actions.
+      await dispatch('explain this pipeline');
+      assert.match(spoken.at(-1), /could not find a \.gitlab-ci\.yml/);
+      await dispatch('explain this workflow');
+      assert.match(spoken.at(-1), /does not look like a GitHub Actions workflow/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /Azure Pipelines pipeline/);
+      await dispatch('help with azure');
+      assert.match(spoken.at(-1), /explain this workflow/);
+    } finally {
+      delete FAKE_FILES['/workspace/azure-pipelines.yml'];
+      delete FAKE_FILES['/workspace/templates/steps.yml'];
+    }
+  });
   await check('gradle reader: explain, dependencies, tasks (english + hindi)', async () => {
     FAKE_FILES['/workspace/build.gradle.kts'] = [
       'plugins {',
