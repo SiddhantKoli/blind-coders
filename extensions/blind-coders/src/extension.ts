@@ -124,6 +124,9 @@ const aiSelectionHandlers = lazyNamespace<typeof import('./aiSelectionHandlers')
 const tutorialHandlers = lazyNamespace<typeof import('./tutorialHandlers')>(() =>
   require('./tutorialHandlers'),
 );
+const taskVoiceHandlers = lazyNamespace<typeof import('./taskVoiceHandlers')>(() =>
+  require('./taskVoiceHandlers'),
+);
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -1869,6 +1872,43 @@ export function activate(context: vscode.ExtensionContext): void {
   register('checkOutdatedPackages', () =>
     void packageVoiceHandlers.checkOutdatedPackages(speak),
   );
+  register('listTasks', () => void taskVoiceHandlers.listTasks(speak));
+  register('runNamedTask', async (...args: unknown[]) => {
+    const given = typeof args[0] === 'string' ? args[0] : undefined;
+    const input =
+      given?.trim() ||
+      (await vscode.window.showInputBox({
+        prompt:
+          'Task or script to run (an unknown name is read back with the closest match before anything runs)',
+        placeHolder: 'lint, or script dev',
+      }));
+    if (!input?.trim()) {
+      return;
+    }
+    // Reuse the voice parser so typed and spoken names share the
+    // task/script phrasing; a bare name means a task.
+    const text = input.trim();
+    const intent = parseVoiceCommand(
+      /^(?:task|script)\s+/i.test(text) ? `run ${text}` : `run task ${text}`,
+    );
+    if (intent.type === 'runNamedTask') {
+      await taskVoiceHandlers.runNamedTask(intent.name, intent.kind, speak);
+    } else {
+      await speak(
+        'I could not understand that task name. Try a plain name like lint, or "script dev".',
+      );
+    }
+  });
+  register('confirmRunTask', () =>
+    void taskVoiceHandlers.confirmRunTask(speak),
+  );
+  register('cancelRunTask', () =>
+    void taskVoiceHandlers.cancelRunTask(speak),
+  );
+  register('stopTask', async (...args: unknown[]) => {
+    const name = typeof args[0] === 'string' ? args[0] : undefined;
+    await taskVoiceHandlers.stopTask(name?.trim() || undefined, speak);
+  });
   register('addCommentAbove', async (...args: unknown[]) => {
     const text =
       typeof args[0] === 'string' && args[0].trim()
@@ -2032,7 +2072,7 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('tddConfirmFix', () => void tdd.confirmTddFix(speak));
   register('tddCancelFix', () => void tdd.cancelTddFix(speak));
-  register('build', () => void cmd.runTask('build', speak));
+  register('build', () => void taskVoiceHandlers.runBuildTask(speak));
   register('run', () => void cmd.runTask('run', speak));
   register('teachCommand', () => void startTeachSession());
   register('listCommands', () => void cmd.listMacros(speak, {}));
@@ -2258,6 +2298,7 @@ export function deactivate(): void {
   ifLazyLoaded(terminalVoiceHandlers, (m) => m.clearPendingTerminalVoice());
   ifLazyLoaded(testRunnerHandlers, (m) => m.clearPendingTestCommand());
   ifLazyLoaded(packageVoiceHandlers, (m) => m.clearPendingPackageInstall());
+  ifLazyLoaded(taskVoiceHandlers, (m) => m.clearPendingRunTask());
   ifLazyLoaded(tabVoiceHandlers, (m) => m.clearPendingCloseTab());
   micHandle?.stop();
   sttSession?.stop();
