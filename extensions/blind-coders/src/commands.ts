@@ -220,6 +220,9 @@ const k8sHandlers = lazyNamespace<typeof import('./k8sHandlers')>(() =>
 const helmHandlers = lazyNamespace<typeof import('./helmHandlers')>(() =>
   require('./helmHandlers'),
 );
+const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
+  require('./nixHandlers'),
+);
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -3318,6 +3321,15 @@ async function executeIntentInner(
       return;
     case 'helmTemplates':
       await helmHandlers.listHelmTemplates(speak, intent.language ?? 'en');
+      return;
+    case 'nixExplain':
+      await nixHandlers.explainNixFlake(speak, intent.language ?? 'en');
+      return;
+    case 'nixShellPackages':
+      await nixHandlers.nixShellPackages(speak, intent.language ?? 'en');
+      return;
+    case 'nixFlakeInputs':
+      await nixHandlers.listFlakeInputs(speak, intent.language ?? 'en');
       return;
     case 'mdCheckLinks':
       await mdLinksHandlers.checkLinksInThisFile(speak, intent.language ?? 'en');
