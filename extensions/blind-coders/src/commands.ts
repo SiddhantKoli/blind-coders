@@ -160,6 +160,9 @@ const regexHandlers = lazyNamespace<typeof import('./regexHandlers')>(() =>
 const colourHandlers = lazyNamespace<typeof import('./colourHandlers')>(
   () => require('./colourHandlers'),
 );
+const convertHandlers = lazyNamespace<typeof import('./convertHandlers')>(
+  () => require('./convertHandlers'),
+);
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2740,6 +2743,36 @@ async function executeIntentInner(
       return;
     case 'listColoursInFile':
       await colourHandlers.listColoursInFile(speak, intent.language ?? 'en');
+      return;
+    case 'numberAtCursor':
+      await convertHandlers.describeNumberAtCursor(
+        speak,
+        intent.language ?? 'en',
+        intent.to,
+      );
+      return;
+    case 'convertValue':
+      await convertHandlers.convertSpokenValue(
+        intent.value,
+        intent.from,
+        intent.to,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'howManyBytes':
+      await convertHandlers.howManyBytesIsThis(
+        speak,
+        intent.language ?? 'en',
+        intent.to,
+      );
+      return;
+    case 'timestampAtCursor':
+      await convertHandlers.describeTimestampAtCursor(
+        speak,
+        intent.language ?? 'en',
+        intent.value,
+      );
       return;
     case 'documentStats':
       await docReadHandlers.documentStats(speak, intent.language ?? 'en');
