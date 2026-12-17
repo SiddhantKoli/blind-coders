@@ -594,6 +594,35 @@ async function downloadFileInner(
 // OfflineVoice — the fallback provider used by extension.ts.
 // ---------------------------------------------------------------------------
 
+/**
+ * Wait `ms` for scheduled PCM to finish sounding. Resolves true when
+ * the wait completed, false when `signal` aborted it (stop speaking /
+ * barge-in) — the caller then reports 'cancelled' immediately
+ * instead of holding the speech queue for the full utterance.
+ */
+function waitForPlayback(
+  ms: number,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  if (signal?.aborted) {
+    return Promise.resolve(false);
+  }
+  if (!(ms > 0)) {
+    return Promise.resolve(true);
+  }
+  return new Promise<boolean>((resolve) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve(true);
+    }, ms);
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 export interface OfflineVoiceOptions {
   /** Extension global storage dir; whisper files live under <dir>/whisper. */
   storageDir: string;
@@ -750,6 +779,18 @@ export class OfflineVoice {
           return 'cancelled';
         }
         this.opts.play(chunk);
+      }
+      // Synthesis is far faster than speech: the PCM above is only
+      // scheduled in the audio webview, not yet heard. Wait out its
+      // playback duration so the speech queue's idea of "speaking"
+      // matches the speakers — otherwise the next utterance (or an
+      // error trying to preempt this one) is scheduled behind audio
+      // the queue believes already finished. Aborting ends the wait
+      // at once; recalling the scheduled PCM is the caller's
+      // AudioPlayer.stop() (see speechQueue.ts onCancelCurrent).
+      const playbackMs = (resampled.length / 48000) * 1000;
+      if (!(await waitForPlayback(playbackMs, signal))) {
+        return 'cancelled';
       }
       return 'ok';
     } catch (err) {
