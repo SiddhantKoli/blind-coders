@@ -1705,7 +1705,7 @@ const translateTargets = [];
   await check('read terminal summarizes long output and read it all reads it', async () => {
     const reader = new TerminalReader(() => {});
     reader.feedForTest(
-      Array.from({ length: 12 }, (_, i) => `output line ${i + 1}`).join('\n'),
+      Array.from({ length: 12 }, (_, i) => `output line ${i + 1}`).join('\n') + '\n',
     );
     await dispatch('read terminal', { terminalReader: reader });
     assert.match(spoken.at(-1), /12 lines/);
@@ -2867,7 +2867,7 @@ const translateTargets = [];
 
   await check('read for braille makes a clean numbered text copy', async () => {
     await dispatch('open file auth');
-    currentEditor.selection = new Selection(new Position(0, 0), new Position(1, 0));
+    currentEditor.selection = new Selection(new Position(0, 0), new Position(1, 10));
     await dispatch('read for braille');
     const doc = calls.showTextDocument.at(-1);
     assert.equal(doc.fileName, 'untitled:braille-copy');
@@ -2913,7 +2913,7 @@ const translateTargets = [];
 
   await check('pan braille forward and back move the window one display-width at a time', async () => {
     await dispatch('open file auth');
-    currentEditor.selection = new Selection(new Position(0, 0), new Position(4, 0));
+    currentEditor.selection = new Selection(new Position(0, 0), new Position(4, 10));
     await dispatch('show braille');
     const doc = calls.showTextDocument.at(-1);
     assert.match(doc._lines[2], /cells 1–40 of 115 · computer braille/);
