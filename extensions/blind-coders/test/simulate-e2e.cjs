@@ -426,6 +426,8 @@ const openTerminals = [];
 // Fake system clipboard (vscode.env.clipboard).
 let clipboardText = '';
 
+// Running task executions the stop-task checks control directly.
+const fakeTaskExecutions = [];
 const FAKE_TASKS = [
   Object.assign(new Task({ type: 'npm', script: 'test' }, TaskScope.Workspace, 'test', 'npm'), { group: TaskGroup.Test }),
   Object.assign(new Task({ type: 'npm', script: 'build' }, TaskScope.Workspace, 'build', 'npm'), { group: TaskGroup.Build }),
@@ -1171,6 +1173,9 @@ const vscodeStub = {
   },
   tasks: {
     fetchTasks: () => Promise.resolve([...FAKE_TASKS]),
+    get taskExecutions() {
+      return fakeTaskExecutions;
+    },
     executeTask(task) {
       calls.executeTask.push(task);
       return Promise.resolve({ terminate: () => {} });
@@ -4427,6 +4432,121 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /could not read an outdated report/);
     assert.doesNotMatch(spoken.at(-1), /All packages are up to date/);
     restoreFakePackages();
+  });
+
+
+  // --- Tasks and scripts by voice ----------------------------------------
+  // List tasks+scripts together, run a known name directly, an
+  // unknown name only as a confirmed closest-match proposal, build
+  // with a confirmed fallback when no build task exists, and stop
+  // running tasks without ever stopping the wrong one.
+  await check('tasks by voice: list tasks and scripts together', async () => {
+    setFakePackages();
+    await dispatch('list tasks');
+    assert.match(spoken.at(-1), /2 tasks: test \(test group\)\. build \(build group\)/);
+    // The test script is covered by the test task, listed once.
+    assert.match(spoken.at(-1), /1 script: dev \(runs vite\)/);
+    await dispatch('task dikhao');
+    assert.match(spoken.at(-1), /2 tasks/);
+    await dispatch('टास्क और स्क्रिप्ट दिखाओ');
+    assert.match(spoken.at(-1), /1 script/);
+    restoreFakePackages();
+  });
+
+  await check('tasks by voice: known task and script run directly', async () => {
+    setFakePackages();
+    await dispatch('run task build');
+    assert.equal(calls.executeTask.at(-1).name, 'build');
+    assert.match(spoken.at(-1), /Started task build \(build group\)/);
+    await dispatch('run the dev script');
+    assert.equal(calls.executeTask.at(-1).name, 'dev');
+    assert.equal(calls.executeTask.at(-1).execution.commandLine, 'npm run dev');
+    assert.match(spoken.at(-1), /Started script dev: npm run dev/);
+    await dispatch('build');
+    assert.equal(calls.executeTask.at(-1).name, 'build');
+    await dispatch('build task chalao');
+    assert.equal(calls.executeTask.at(-1).name, 'build');
+    restoreFakePackages();
+  });
+
+  await check('tasks by voice: unknown name confirms closest, or nothing', async () => {
+    setFakePackages();
+    const before = calls.executeTask.length;
+    await dispatch('run task biuld');
+    assert.equal(calls.executeTask.length, before);
+    assert.match(spoken.at(-1), /no task called "biuld"\. The closest is the build task/);
+    assert.match(spoken.at(-1), /Say yes to run build/);
+    await dispatch('yes');
+    assert.equal(calls.executeTask.at(-1).name, 'build');
+    // No cancels the proposal; a far-off name proposes nothing.
+    await dispatch('run task biuld');
+    await dispatch('no');
+    assert.match(spoken.at(-1), /Cancelled\. build was not run/);
+    const beforeFar = calls.executeTask.length;
+    await dispatch('run task deployeverything');
+    assert.equal(calls.executeTask.length, beforeFar);
+    assert.match(spoken.at(-1), /nothing close to it\. Nothing ran/);
+    await dispatch('yes');
+    assert.equal(calls.executeTask.length, beforeFar);
+    restoreFakePackages();
+  });
+
+  await check('tasks by voice: build fallback needs a yes', async () => {
+    setFakePackages();
+    const buildTask = FAKE_TASKS.find((task) => task.name === 'build');
+    FAKE_TASKS.splice(FAKE_TASKS.indexOf(buildTask), 1);
+    try {
+      const before = calls.executeTask.length;
+      await dispatch('build');
+      assert.equal(calls.executeTask.length, before);
+      assert.match(spoken.at(-1), /No build task or build script is defined/);
+      assert.match(spoken.at(-1), /Say yes to run npm run build/);
+      await dispatch('हाँ');
+      assert.equal(calls.executeTask.at(-1).name, 'build');
+      assert.equal(
+        calls.executeTask.at(-1).execution.commandLine,
+        'npm run build',
+      );
+    } finally {
+      FAKE_TASKS.push(buildTask);
+      restoreFakePackages();
+    }
+  });
+
+  await check('tasks by voice: stop task stops only the right one', async () => {
+    const terminated = [];
+    const execution = (name) => ({
+      task: { name },
+      terminate() {
+        terminated.push(name);
+        const i = fakeTaskExecutions.findIndex((e) => e.task.name === name);
+        if (i >= 0) fakeTaskExecutions.splice(i, 1);
+      },
+    });
+    await dispatch('stop task');
+    assert.match(spoken.at(-1), /No task is running/);
+    fakeTaskExecutions.push(execution('build'), execution('dev'));
+    // Already-running tasks are not started twice.
+    const before = calls.executeTask.length;
+    await dispatch('run task build');
+    assert.equal(calls.executeTask.length, before);
+    assert.match(spoken.at(-1), /already running/);
+    // No name with several running stops none.
+    await dispatch('stop task');
+    assert.deepEqual(terminated, []);
+    assert.match(spoken.at(-1), /2 tasks are running: build, dev/);
+    // Unknown name stops none.
+    await dispatch('stop task nope');
+    assert.deepEqual(terminated, []);
+    assert.match(spoken.at(-1), /stopped nothing/);
+    await dispatch('stop the build task');
+    assert.deepEqual(terminated, ['build']);
+    assert.match(spoken.at(-1), /Stopped task build/);
+    // The last one stops by bare "stop task", Hindi included.
+    await dispatch('task band karo');
+    assert.deepEqual(terminated, ['build', 'dev']);
+    assert.match(spoken.at(-1), /Stopped task dev/);
+    fakeTaskExecutions.length = 0;
   });
 
   await check('hindi commands drive the same handlers (devanagari + transliterated)', async () => {
