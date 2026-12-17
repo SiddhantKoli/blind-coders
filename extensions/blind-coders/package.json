@@ -1594,6 +1594,18 @@
         "title": "Blind Coders: Check Tracked Secrets Aloud"
       },
       {
+        "command": "blindCoders.howDoesGitTreatThisFileAloud",
+        "title": "Blind Coders: How Does Git Treat This File Aloud"
+      },
+      {
+        "command": "blindCoders.explainGitattributesAloud",
+        "title": "Blind Coders: Explain the Gitattributes File Aloud"
+      },
+      {
+        "command": "blindCoders.whichFilesUseGitLfsAloud",
+        "title": "Blind Coders: Which Files Use Git Lfs Aloud"
+      },
+      {
         "command": "blindCoders.whoOwnsThisFileAloud",
         "title": "Blind Coders: Who Owns This File Aloud"
       },
@@ -1748,6 +1760,30 @@
       {
         "command": "blindCoders.cmakeTargetLinks",
         "title": "Blind Coders: What a CMake Target Links Aloud"
+      },
+      {
+        "command": "blindCoders.explainGitlabCi",
+        "title": "Blind Coders: Explain This GitLab CI Aloud"
+      },
+      {
+        "command": "blindCoders.listGitlabJobs",
+        "title": "Blind Coders: List GitLab Jobs Aloud"
+      },
+      {
+        "command": "blindCoders.explainGitlabJob",
+        "title": "Blind Coders: Explain a GitLab Job Aloud"
+      },
+      {
+        "command": "blindCoders.explainGradle",
+        "title": "Blind Coders: Explain This Gradle Build Aloud"
+      },
+      {
+        "command": "blindCoders.listGradleDependencies",
+        "title": "Blind Coders: List Gradle Dependencies Aloud"
+      },
+      {
+        "command": "blindCoders.listGradleTasks",
+        "title": "Blind Coders: What Gradle Tasks Are Defined Aloud"
       },
       {
         "command": "blindCoders.readLatestChangelogAloud",
@@ -1979,7 +2015,7 @@
     "test": "npm run test:unit && npm run test:e2e",
     "watch": "tsc -watch -p ./",
     "test:vscode": "node ./out/test/runTest.js",
-                "test:unit": "node --test out/test/aiProvider.test.js out/test/gradiumKey.test.js out/test/parser.test.js out/test/terminal.test.js out/test/codegen.test.js out/test/appTemplates.test.js out/test/voiceSample.test.js out/test/errorExplanations.test.js out/test/understand.test.js out/test/editUtils.test.js out/test/testResults.test.js out/test/diffReview.test.js out/test/earcons.test.js out/test/cues.test.js out/test/macros.test.js out/test/offlineVoice.test.js out/test/museExplain.test.js out/test/museReview.test.js out/test/brailleCells.test.js out/test/brailleDisplay.test.js out/test/testgen.test.js out/test/settingsSync.test.js out/test/codebase.test.js out/test/githubApi.test.js out/test/sonify.test.js out/test/tddLoop.test.js out/test/pendingConfirm.test.js out/test/previewReader.test.js out/test/retrieval.test.js out/test/offlineMatrix.test.js out/test/localModel.test.js out/test/debugPure.test.js out/test/displayPure.test.js out/test/redact.test.js out/test/commandRegistration.test.js out/test/help.test.js out/test/spoken.test.js out/test/onboarding.test.js out/test/indexCache.test.js out/test/lazyModule.test.js out/test/speechQueue.test.js out/test/fuzz.test.js out/test/contextPure.test.js out/test/bookmarks.test.js out/test/clipboardPure.test.js out/test/sessionRecap.test.js out/test/errorNavPure.test.js out/test/symbolNav.test.js out/test/fileExplorer.test.js out/test/searchPure.test.js out/test/gitDetailPure.test.js out/test/terminalVoice.test.js out/test/refactorPure.test.js out/test/testRunnerPure.test.js out/test/settingsVoice.test.js out/test/packageVoice.test.js out/test/docsVoice.test.js out/test/selectEdit.test.js out/test/tabVoice.test.js out/test/aiSelection.test.js out/test/sidebarA11y.test.js out/test/tutorial.test.js out/test/snippets.test.js out/test/taskVoice.test.js out/test/notes.test.js out/test/dictate.test.js out/test/workspaceSummary.test.js out/test/multiCursor.test.js out/test/foldPure.test.js out/test/foldVoice.test.js out/test/hover.test.js out/test/structural.test.js out/test/blame.test.js out/test/workspaceSearch.test.js out/test/workspaceSearchVoice.test.js out/test/jsonNav.test.js out/test/docRead.test.js out/test/importVoice.test.js out/test/csvTable.test.js out/test/fileFormat.test.js out/test/compare.test.js out/test/regex.test.js out/test/colour.test.js out/test/cron.test.js out/test/env.test.js out/test/convert.test.js out/test/sql.test.js out/test/a11y.test.js out/test/keys.test.js out/test/docker.test.js out/test/actions.test.js out/test/coverage.test.js out/test/stash.test.js out/test/license.test.js out/test/gitignore.test.js out/test/mdLinks.test.js out/test/semver.test.js out/test/token.test.js out/test/manifest.test.js out/test/pyproject.test.js out/test/tsconfig.test.js out/test/makefile.test.js out/test/changelog.test.js out/test/codeowners.test.js out/test/editorconfig.test.js out/test/issueTemplate.test.js out/test/terraform.test.js out/test/runtime.test.js out/test/k8s.test.js out/test/cmake.test.js",
+                "test:unit": "node --test out/test/aiProvider.test.js out/test/gradiumKey.test.js out/test/parser.test.js out/test/terminal.test.js out/test/codegen.test.js out/test/appTemplates.test.js out/test/voiceSample.test.js out/test/errorExplanations.test.js out/test/understand.test.js out/test/editUtils.test.js out/test/testResults.test.js out/test/diffReview.test.js out/test/earcons.test.js out/test/cues.test.js out/test/macros.test.js out/test/offlineVoice.test.js out/test/museExplain.test.js out/test/museReview.test.js out/test/brailleCells.test.js out/test/brailleDisplay.test.js out/test/testgen.test.js out/test/settingsSync.test.js out/test/codebase.test.js out/test/githubApi.test.js out/test/sonify.test.js out/test/tddLoop.test.js out/test/pendingConfirm.test.js out/test/previewReader.test.js out/test/retrieval.test.js out/test/offlineMatrix.test.js out/test/localModel.test.js out/test/debugPure.test.js out/test/displayPure.test.js out/test/redact.test.js out/test/commandRegistration.test.js out/test/help.test.js out/test/spoken.test.js out/test/onboarding.test.js out/test/indexCache.test.js out/test/lazyModule.test.js out/test/speechQueue.test.js out/test/fuzz.test.js out/test/contextPure.test.js out/test/bookmarks.test.js out/test/clipboardPure.test.js out/test/sessionRecap.test.js out/test/errorNavPure.test.js out/test/symbolNav.test.js out/test/fileExplorer.test.js out/test/searchPure.test.js out/test/gitDetailPure.test.js out/test/terminalVoice.test.js out/test/refactorPure.test.js out/test/testRunnerPure.test.js out/test/settingsVoice.test.js out/test/packageVoice.test.js out/test/docsVoice.test.js out/test/selectEdit.test.js out/test/tabVoice.test.js out/test/aiSelection.test.js out/test/sidebarA11y.test.js out/test/tutorial.test.js out/test/snippets.test.js out/test/taskVoice.test.js out/test/notes.test.js out/test/dictate.test.js out/test/workspaceSummary.test.js out/test/multiCursor.test.js out/test/foldPure.test.js out/test/foldVoice.test.js out/test/hover.test.js out/test/structural.test.js out/test/blame.test.js out/test/workspaceSearch.test.js out/test/workspaceSearchVoice.test.js out/test/jsonNav.test.js out/test/docRead.test.js out/test/importVoice.test.js out/test/csvTable.test.js out/test/fileFormat.test.js out/test/compare.test.js out/test/regex.test.js out/test/colour.test.js out/test/cron.test.js out/test/env.test.js out/test/convert.test.js out/test/sql.test.js out/test/a11y.test.js out/test/keys.test.js out/test/docker.test.js out/test/actions.test.js out/test/coverage.test.js out/test/stash.test.js out/test/license.test.js out/test/gitignore.test.js out/test/mdLinks.test.js out/test/semver.test.js out/test/token.test.js out/test/manifest.test.js out/test/pyproject.test.js out/test/tsconfig.test.js out/test/makefile.test.js out/test/changelog.test.js out/test/codeowners.test.js out/test/editorconfig.test.js out/test/issueTemplate.test.js out/test/terraform.test.js out/test/runtime.test.js out/test/k8s.test.js out/test/cmake.test.js out/test/gitattributes.test.js out/test/gitlabCi.test.js out/test/gradle.test.js",
     "test:e2e": "node test/simulate-e2e.cjs",
     "bench": "node test/bench.cjs",
     "verify": "npx tsc --noEmit && npm run compile && npm run test:unit && npm run test:e2e"

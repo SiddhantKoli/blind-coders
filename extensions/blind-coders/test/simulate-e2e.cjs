@@ -7839,6 +7839,191 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/lib/CMakeLists.txt'];
     }
   });
+  await check('gitlab ci reader: explain, jobs, job (english + hindi)', async () => {
+    FAKE_FILES['/workspace/.gitlab-ci.yml'] = [
+      'stages: [build, test, deploy]',
+      'image: node:20',
+      'workflow:',
+      '  rules:',
+      "    - if: $CI_PIPELINE_SOURCE == 'merge_request_event'",
+      'include:',
+      "  - local: 'ci/templates.yml'",
+      "  - template: 'Security/SAST.gitlab-ci.yml'",
+      'variables:',
+      '  GLOBAL_TOKEN: e2e-secret-value',
+      '.base:',
+      '  image: alpine:3.19',
+      'build:',
+      '  extends: .base',
+      '  stage: build',
+      '  script:',
+      '    - npm ci',
+      '    - TOKEN=e2e-script-secret npm run build',
+      '  artifacts:',
+      '    paths: [dist/]',
+      'deploy:',
+      '  stage: deploy',
+      '  when: manual',
+      '  only: [main]',
+      '  needs: [build]',
+      '  script: ./deploy.sh',
+    ];
+    FAKE_FILES['/workspace/ci/templates.yml'] = [
+      'lint:',
+      '  stage: test',
+      '  script: [npm run lint]',
+    ];
+    try {
+      // Found walking up from src/script.py; local include read
+      // one level, template include named not fetched, secrets
+      // never spoken, no pipeline triggered.
+      await dispatch('open file script.py');
+      await dispatch('explain this gitlab ci');
+      assert.match(spoken.at(-1), /3 stages, in order: build \(1 job\), test \(1 job\), deploy \(1 job\)/);
+      assert.match(spoken.at(-1), /local include ci\/templates\.yml, read, 1 job from it/);
+      assert.match(spoken.at(-1), /template include Security\/SAST\.gitlab-ci\.yml, named only, not fetched/);
+      assert.match(spoken.at(-1), /Workflow rules are present \(1 rule\)/);
+      assert.match(spoken.at(-1), /I did not trigger a pipeline; this is read-only and offline/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      await dispatch('list gitlab jobs');
+      assert.match(spoken.at(-1), /Job lint, stage test, from include ci\/templates\.yml/);
+      assert.match(spoken.at(-1), /Job deploy, stage deploy, when: manual, only on main/);
+      assert.match(spoken.at(-1), /Hidden template jobs/);
+      await dispatch('what does the build job do');
+      assert.match(spoken.at(-1), /It extends \.base; inherited keys: image/);
+      assert.match(spoken.at(-1), /script has 2 commands, starting with: npm and npm/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-script-secret/);
+      // The open .gitlab-ci.yml itself is read too, and YAML key
+      // navigation on it keeps its own intent.
+      await dispatch('open file .gitlab-ci.yml');
+      await dispatch('explain this gitlab ci');
+      assert.match(spoken.at(-1), /default image is node:20/);
+      await dispatch('what keys are here');
+      assert.match(spoken.at(-1), /keys: stages/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('gitlab ci samjhao');
+      assert.match(spoken.at(-1), /यह \.gitlab-ci\.yml है, एक GitLab CI pipeline।/);
+      assert.match(spoken.at(-1), /मैंने कोई pipeline नहीं चलाया/);
+      await dispatch('gitlab jobs batao');
+      assert.match(spoken.at(-1), /jobs हैं।/);
+      await dispatch('do not explain this gitlab ci');
+      assert.doesNotMatch(spoken.at(-1), /stages, in order/);
+      await dispatch('gitlab ci mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /stages/);
+      // Neighbours keep their intents.
+      await dispatch('explain this workflow');
+      assert.match(spoken.at(-1), /does not look like a GitHub Actions workflow/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /GitLab CI pipeline/);
+      await dispatch('help with gitlab');
+      assert.match(spoken.at(-1), /explain this workflow/);
+    } finally {
+      delete FAKE_FILES['/workspace/.gitlab-ci.yml'];
+      delete FAKE_FILES['/workspace/ci/templates.yml'];
+    }
+  });
+  await check('gradle reader: explain, dependencies, tasks (english + hindi)', async () => {
+    FAKE_FILES['/workspace/build.gradle.kts'] = [
+      'plugins {',
+      '    alias(libs.plugins.android.application) apply false',
+      '    kotlin("android") version "1.9.24"',
+      '}',
+      'android {',
+      '    namespace = "com.example.app"',
+      '    compileSdk = 34',
+      '    defaultConfig {',
+      '        applicationId = "com.example.app"',
+      '        minSdk = 24',
+      '        targetSdk = 34',
+      '        versionName = "1.2"',
+      '    }',
+      '    compileOptions { sourceCompatibility = JavaVersion.VERSION_17 }',
+      '    kotlinOptions { jvmTarget = "17" }',
+      '}',
+      'repositories { google(); mavenCentral() }',
+      'dependencies {',
+      '    implementation(libs.androidx.core.ktx)',
+      '    implementation("com.squareup.okhttp3:okhttp:4.12.0")',
+      '    implementation(project(":core"))',
+      '}',
+      'tasks.register<Copy>("copyDocs") { from("docs") }',
+    ];
+    FAKE_FILES['/workspace/settings.gradle.kts'] = [
+      'rootProject.name = "Demo"',
+      'include(":app", ":core")',
+    ];
+    FAKE_FILES['/workspace/gradle/libs.versions.toml'] = [
+      '[versions]',
+      'agp = "8.5.2"',
+      '[libraries]',
+      'androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "agp" }',
+      '[plugins]',
+      'android-application = { id = "com.android.application", version.ref = "agp" }',
+    ];
+    FAKE_FILES['/workspace/gradle/wrapper/gradle-wrapper.properties'] = [
+      'distributionUrl=https\\://services.gradle.org/distributions/gradle-8.7-bin.zip',
+    ];
+    FAKE_FILES['/workspace/gradle.properties'] = [
+      'org.gradle.parallel=true',
+      'android.useAndroidX=true',
+      'signing.storePassword=e2e-secret-value',
+    ];
+    try {
+      // Found from a file in the workspace root; gradle not run,
+      // secret property values never spoken, settings modules,
+      // catalog and wrapper version included.
+      await dispatch('open file script.py');
+      await dispatch('explain this gradle build');
+      assert.match(spoken.at(-1), /did not run gradle or download anything; this is read-only/);
+      assert.match(spoken.at(-1), /kotlin android \(version 1\.9\.24\)/);
+      assert.match(spoken.at(-1), /compileSdk 34, minSdk 24, targetSdk 34/);
+      assert.match(spoken.at(-1), /applicationId com\.example\.app, versionName 1\.2/);
+      assert.match(spoken.at(-1), /2 modules are included in the settings file: :app, :core/);
+      assert.match(spoken.at(-1), /version catalog gradle\/libs\.versions\.toml/);
+      assert.match(spoken.at(-1), /gradle wrapper is version 8\.7 \(bin\)/);
+      assert.match(spoken.at(-1), /signing\.storePassword \(value hidden\)/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      await dispatch('list gradle dependencies');
+      assert.match(spoken.at(-1), /declares 3 dependencies:/);
+      assert.match(spoken.at(-1), /libs\.androidx\.core\.ktx \(version catalog reference\)/);
+      assert.match(spoken.at(-1), /:core \(project dependency\)/);
+      await dispatch('what gradle tasks are defined');
+      assert.match(spoken.at(-1), /defines 1 task: copyDocs \(Copy type\)/);
+      assert.match(spoken.at(-1), /Standard lifecycle tasks are not listed/);
+      // The open build file itself is read too.
+      await dispatch('open file build.gradle.kts');
+      await dispatch('explain this gradle');
+      assert.match(spoken.at(-1), /This is build\.gradle\.kts/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('gradle build samjhao');
+      assert.match(spoken.at(-1), /यह build\.gradle\.kts है। मैंने gradle नहीं चलाया/);
+      await dispatch('gradle dependencies batao');
+      assert.match(spoken.at(-1), /dependencies हैं/);
+      await dispatch('do not explain this gradle build');
+      assert.doesNotMatch(spoken.at(-1), /compileSdk 34/);
+      await dispatch('gradle build mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /compileSdk 34/);
+      // Neighbours keep their intents.
+      await dispatch('list dependencies');
+      assert.doesNotMatch(spoken.at(-1), /declares 3 dependencies/);
+      await dispatch('list tasks');
+      assert.doesNotMatch(spoken.at(-1), /copyDocs/);
+      await dispatch('what targets does this makefile have');
+      assert.doesNotMatch(spoken.at(-1), /copyDocs/);
+      await dispatch('what targets does this cmake have');
+      assert.doesNotMatch(spoken.at(-1), /copyDocs/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /compileSdk 34/);
+      await dispatch('help with gradle');
+      assert.match(spoken.at(-1), /explain this makefile/);
+    } finally {
+      delete FAKE_FILES['/workspace/build.gradle.kts'];
+      delete FAKE_FILES['/workspace/settings.gradle.kts'];
+      delete FAKE_FILES['/workspace/gradle/libs.versions.toml'];
+      delete FAKE_FILES['/workspace/gradle/wrapper/gradle-wrapper.properties'];
+      delete FAKE_FILES['/workspace/gradle.properties'];
+    }
+  });
   await check('tsconfig reader: explain, strict, target (english + hindi)', async () => {
     FAKE_FILES['/workspace/tsconfig.base.json'] = [
       '{',
@@ -9163,6 +9348,63 @@ let stopSpeakingCancelled = 0;
     } finally {
       delete FAKE_FILES['/workspace/.editorconfig'];
       delete FAKE_FILES['/workspace/src/.editorconfig'];
+    }
+  });
+  await check('gitattributes reader: walk-up chain, info override, lfs, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/.gitattributes'] = [
+      '*.js text eol=lf',
+      '*.psd filter=lfs diff=lfs merge=lfs -text',
+      '*.png binary',
+      '!keep.js text',
+    ];
+    FAKE_FILES['/workspace/src/.gitattributes'] = ['*.js eol=crlf'];
+    FAKE_FILES['/workspace/.git/info/attributes'] = ['*.js diff=customdriver'];
+    try {
+      await dispatch('open file scratch.js');
+      // Walk-up collects root + src, info/attributes overrides
+      // both (git semantics) and is named; the negation line is
+      // warned about, never applied; git is not run.
+      await dispatch('how does git treat this file');
+      assert.match(spoken.at(-1), /^Git treats src\/scratch\.js like this, from 3 files \(\.gitattributes, src\/\.gitattributes, \.git\/info\/attributes\)/);
+      assert.match(spoken.at(-1), /text is set/);
+      assert.match(spoken.at(-1), /eol is crlf.*src\/\.gitattributes line 1/);
+      assert.match(spoken.at(-1), /diff driver is customdriver.*\.git\/info\/attributes line 1/);
+      assert.match(spoken.at(-1), /negation is not allowed in \.gitattributes/);
+      assert.match(spoken.at(-1), /did not run git; this is read-only/);
+      await dispatch('explain the gitattributes file');
+      assert.match(spoken.at(-1), /have 5 rules in total/);
+      assert.match(spoken.at(-1), /Git LFS patterns: \*\.psd/);
+      await dispatch('which files use git lfs');
+      assert.match(spoken.at(-1), /These patterns use Git LFS/);
+      assert.match(spoken.at(-1), /"\*\.psd" \(\.gitattributes line 2\)/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('is file ko git kaise treat karta hai');
+      assert.match(spoken.at(-1), /Git src\/scratch\.js को ऐसे treat करता है/);
+      await dispatch('कौन सी files git lfs use करती हैं');
+      assert.match(spoken.at(-1), /ये patterns Git LFS इस्तेमाल करते हैं/);
+      // Negations refused; neighbours keep their intents.
+      await dispatch('do not explain the gitattributes file');
+      assert.doesNotMatch(spoken.at(-1), /rules in total/);
+      await dispatch('gitattributes mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /rules हैं/);
+      await dispatch('is this file ignored');
+      assert.doesNotMatch(spoken.at(-1), /Git treats/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /Git treats/);
+      await dispatch('is this file binary');
+      assert.doesNotMatch(spoken.at(-1), /macro/);
+      await dispatch('help with lfs');
+      assert.match(spoken.at(-1), /is this file ignored/);
+      // No gitattributes anywhere: said plainly.
+      delete FAKE_FILES['/workspace/.gitattributes'];
+      delete FAKE_FILES['/workspace/src/.gitattributes'];
+      delete FAKE_FILES['/workspace/.git/info/attributes'];
+      await dispatch('which files use git lfs');
+      assert.match(spoken.at(-1), /^I found no \.gitattributes file/);
+    } finally {
+      delete FAKE_FILES['/workspace/.gitattributes'];
+      delete FAKE_FILES['/workspace/src/.gitattributes'];
+      delete FAKE_FILES['/workspace/.git/info/attributes'];
     }
   });
   await check('terraform reader: folder discovery, explain, resources, variables, hindi, negation, neighbours', async () => {

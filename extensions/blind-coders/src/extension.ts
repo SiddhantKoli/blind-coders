@@ -211,6 +211,9 @@ const licenseHandlers = lazyNamespace<
 const gitignoreHandlers = lazyNamespace<
   typeof import('./gitignoreHandlers')
 >(() => require('./gitignoreHandlers'));
+const gitattributesHandlers = lazyNamespace<
+  typeof import('./gitattributesHandlers')
+>(() => require('./gitattributesHandlers'));
 const codeownersHandlers = lazyNamespace<
   typeof import('./codeownersHandlers')
 >(() => require('./codeownersHandlers'));
@@ -249,6 +252,12 @@ const makefileHandlers = lazyNamespace<
 >(() => require('./makefileHandlers'));
 const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
   require('./cmakeHandlers'),
+);
+const gitlabCiHandlers = lazyNamespace<
+  typeof import('./gitlabCiHandlers')
+>(() => require('./gitlabCiHandlers'));
+const gradleHandlers = lazyNamespace<typeof import('./gradleHandlers')>(() =>
+  require('./gradleHandlers'),
 );
 const editorconfigHandlers = lazyNamespace<
   typeof import('./editorconfigHandlers')
@@ -2611,6 +2620,30 @@ export function activate(context: vscode.ExtensionContext): void {
       await speak('Type a target name, like app.');
     }
   });
+  register('explainGitlabCi', () =>
+    void gitlabCiHandlers.explainGitlabCi(speak),
+  );
+  register('listGitlabJobs', () =>
+    void gitlabCiHandlers.listGitlabJobs(speak),
+  );
+  register('explainGitlabJob', async () => {
+    const job = await vscode.window.showInputBox({
+      prompt: 'GitLab job to explain aloud (no pipeline is triggered)',
+      placeHolder: 'build',
+    });
+    if (job?.trim()) {
+      await gitlabCiHandlers.explainGitlabJob(speak, job.trim());
+    } else {
+      await speak('Type a job name, like build.');
+    }
+  });
+  register('explainGradle', () => void gradleHandlers.explainGradle(speak));
+  register('listGradleDependencies', () =>
+    void gradleHandlers.listGradleDependencies(speak),
+  );
+  register('listGradleTasks', () =>
+    void gradleHandlers.listGradleTasks(speak),
+  );
   register('explainPyproject', () =>
     void pyprojectHandlers.explainPyproject(speak),
   );
@@ -2771,6 +2804,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('checkTrackedSecretsAloud', () =>
     void gitignoreHandlers.checkTrackedSecrets(speak),
+  );
+  register('howDoesGitTreatThisFileAloud', () =>
+    void gitattributesHandlers.readFileAttributes(speak),
+  );
+  register('explainGitattributesAloud', () =>
+    void gitattributesHandlers.explainGitattributes(speak),
+  );
+  register('whichFilesUseGitLfsAloud', () =>
+    void gitattributesHandlers.readLfsPatterns(speak),
   );
   register('whoOwnsThisFileAloud', () =>
     void codeownersHandlers.whoOwnsThisFile(speak),

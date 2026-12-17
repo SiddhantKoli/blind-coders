@@ -34,6 +34,7 @@ import { parseStashPhrase } from './stashPhrase';
 import type { StashMutation } from './stashPure';
 import { parseLicensePhrase } from './licensePhrase';
 import { parseGitignorePhrase } from './gitignorePhrase';
+import { parseGitattributesPhrase } from './gitattributesPhrase';
 import { parseCodeownersPhrase } from './codeownersPhrase';
 import { parseIssueTemplatePhrase } from './issueTemplatePhrase';
 import { parseMdLinksPhrase } from './mdLinksPhrase';
@@ -45,6 +46,8 @@ import { parseManifestPhrase } from './manifestPhrase';
 import { parseRuntimePhrase } from './runtimePhrase';
 import { parseMakefilePhrase } from './makefilePhrase';
 import { parseCMakePhrase } from './cmakePhrase';
+import { parseGitlabCiPhrase } from './gitlabCiPhrase';
+import { parseGradlePhrase } from './gradlePhrase';
 import { parseEditorconfigPhrase } from './editorconfigPhrase';
 import { parsePyprojectPhrase } from './pyprojectPhrase';
 import { parseTsconfigPhrase } from './tsconfigPhrase';
@@ -286,6 +289,12 @@ export type Intent =
   | { type: 'explainCMake'; language?: 'hi' | 'en' }
   | { type: 'listCMakeTargets'; language?: 'hi' | 'en' }
   | { type: 'cmakeTargetLinks'; target?: string; language?: 'hi' | 'en' }
+  | { type: 'explainGitlabCi'; language?: 'hi' | 'en' }
+  | { type: 'listGitlabJobs'; language?: 'hi' | 'en' }
+  | { type: 'explainGitlabJob'; job?: string; language?: 'hi' | 'en' }
+  | { type: 'explainGradle'; language?: 'hi' | 'en' }
+  | { type: 'listGradleDependencies'; language?: 'hi' | 'en' }
+  | { type: 'listGradleTasks'; language?: 'hi' | 'en' }
   | { type: 'explainPyproject'; language?: 'hi' | 'en' }
   | { type: 'pythonVersionNeeded'; language?: 'hi' | 'en' }
   | { type: 'listPythonDependencies'; language?: 'hi' | 'en' }
@@ -332,6 +341,9 @@ export type Intent =
   | { type: 'gitignoreCheck'; target?: string; language?: 'hi' | 'en' }
   | { type: 'gitignoreSummary'; language?: 'hi' | 'en' }
   | { type: 'gitignoreTrackedSecrets'; language?: 'hi' | 'en' }
+  | { type: 'gitattributesFile'; language?: 'hi' | 'en' }
+  | { type: 'gitattributesExplain'; language?: 'hi' | 'en' }
+  | { type: 'gitattributesLfs'; language?: 'hi' | 'en' }
   | { type: 'codeownersWhoOwns'; language?: 'hi' | 'en' }
   | { type: 'codeownersListOwners'; language?: 'hi' | 'en' }
   | { type: 'codeownersExplain'; language?: 'hi' | 'en' }
@@ -2785,6 +2797,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   if (gitignoreIntent) {
     return gitignoreIntent;
   }
+  // .gitattributes reader (how does git treat this file / explain
+  // the gitattributes file / which files use git lfs) — exact
+  // phrases carrying "attributes", "gitattributes", "lfs" or
+  // "git treat", right after gitignore and well before the
+  // ask-codebase catch-all, so "is this file ignored", "explain
+  // this file" and "is this file binary" keep their intents;
+  // phrases in gitattributesPhrase.ts, matcher in
+  // gitattributesPure.ts. Read-only: git is never run.
+  const gitattributesIntent = parseGitattributesPhrase(text, raw);
+  if (gitattributesIntent) {
+    return gitattributesIntent;
+  }
   // CODEOWNERS reader (who owns this file / list code owners /
   // explain the codeowners file) — exact phrases carrying "own",
   // "owner" or "codeowners", before blame so ownership is never
@@ -3175,6 +3199,30 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   // so neighbours ("what targets does this makefile have",
   // "what does the build target do", "list tasks", "explain
   // this file") keep their intents.
+  // GitLab CI reader (explain this gitlab ci / list gitlab
+  // jobs / what does the build job do) — static parsing, a
+  // pipeline is never triggered, phrases in gitlabCiPhrase.ts.
+  // Before the ask-codebase "what does … do" catch-all below,
+  // which would otherwise swallow the job question; neighbours
+  // ("explain this workflow", "what jobs are in this workflow",
+  // "what does the build target do", "explain this file",
+  // "what keys are here") match nothing there.
+  const gitlabCiIntent = parseGitlabCiPhrase(text, raw);
+  if (gitlabCiIntent) {
+    return gitlabCiIntent;
+  }
+  // Gradle reader (explain this gradle build / list gradle
+  // dependencies / what gradle tasks are defined) — static
+  // parsing, gradle is never run, phrases in gradlePhrase.ts.
+  // Before the ask-codebase catch-all below, the package and
+  // task phrases and the AI explain phrases; every phrase
+  // names gradle, so neighbours ("list dependencies", "list
+  // tasks", "what targets does this makefile have", "explain
+  // this file") keep their intents.
+  const gradleIntent = parseGradlePhrase(text, raw);
+  if (gradleIntent) {
+    return gradleIntent;
+  }
   const cmakeIntent = parseCMakePhrase(text, raw);
   if (cmakeIntent) {
     return cmakeIntent;

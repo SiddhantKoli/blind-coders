@@ -196,6 +196,9 @@ const licenseHandlers = lazyNamespace<
 const gitignoreHandlers = lazyNamespace<
   typeof import('./gitignoreHandlers')
 >(() => require('./gitignoreHandlers'));
+const gitattributesHandlers = lazyNamespace<
+  typeof import('./gitattributesHandlers')
+>(() => require('./gitattributesHandlers'));
 const codeownersHandlers = lazyNamespace<
   typeof import('./codeownersHandlers')
 >(() => require('./codeownersHandlers'));
@@ -234,6 +237,12 @@ const makefileHandlers = lazyNamespace<
 >(() => require('./makefileHandlers'));
 const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
   require('./cmakeHandlers'),
+);
+const gitlabCiHandlers = lazyNamespace<
+  typeof import('./gitlabCiHandlers')
+>(() => require('./gitlabCiHandlers'));
+const gradleHandlers = lazyNamespace<typeof import('./gradleHandlers')>(() =>
+  require('./gradleHandlers'),
 );
 const editorconfigHandlers = lazyNamespace<
   typeof import('./editorconfigHandlers')
@@ -2939,6 +2948,31 @@ async function executeIntentInner(
         intent.language ?? 'en',
       );
       return;
+    case 'explainGitlabCi':
+      await gitlabCiHandlers.explainGitlabCi(speak, intent.language ?? 'en');
+      return;
+    case 'listGitlabJobs':
+      await gitlabCiHandlers.listGitlabJobs(speak, intent.language ?? 'en');
+      return;
+    case 'explainGitlabJob':
+      await gitlabCiHandlers.explainGitlabJob(
+        speak,
+        intent.job,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'explainGradle':
+      await gradleHandlers.explainGradle(speak, intent.language ?? 'en');
+      return;
+    case 'listGradleDependencies':
+      await gradleHandlers.listGradleDependencies(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'listGradleTasks':
+      await gradleHandlers.listGradleTasks(speak, intent.language ?? 'en');
+      return;
     case 'listPythonDependencies':
       await pyprojectHandlers.listPythonDependencies(speak, intent.language ?? 'en');
       return;
@@ -3106,6 +3140,24 @@ async function executeIntentInner(
       return;
     case 'dependencyLicenses':
       await licenseHandlers.readDependencyLicenses(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'gitattributesFile':
+      await gitattributesHandlers.readFileAttributes(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'gitattributesExplain':
+      await gitattributesHandlers.explainGitattributes(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'gitattributesLfs':
+      await gitattributesHandlers.readLfsPatterns(
         speak,
         intent.language ?? 'en',
       );
