@@ -170,3 +170,45 @@ test('HidBrailleDisplay reports unavailable without a device, and sends a padded
   assert.equal(reports.length, 1);
   assert.deepEqual([...reports[0]], [1, 3, 0, 0]);
 });
+
+test('describeBrailleTransport names the right screen reader per platform', async () => {
+  const { describeBrailleTransport } = await import('../brailleDisplay');
+  assert.match(describeBrailleTransport('darwin'), /macOS: VoiceOver/);
+  assert.match(describeBrailleTransport('win32'), /Windows:/);
+  assert.match(describeBrailleTransport('linux'), /Linux:/);
+});
+
+test('buildHidBrailleReport clamps a fractional or invalid cell count', () => {
+  assert.equal(buildHidBrailleReport('⠁⠃⠉', 2.9).length, 2);
+  assert.equal(buildHidBrailleReport('⠁', Number.NaN).length, 0);
+  assert.equal(buildHidBrailleReport('⠁', -4).length, 0);
+});
+
+test('a failing braille sink is a spoken status, not a thrown error', async () => {
+  const display = new ScreenReaderBrailleDisplay(async () => {
+    throw new Error('document closed');
+  });
+  await display.connect();
+  const status = await display.write('⠁', 0);
+  assert.equal(status.connected, false);
+  assert.match(status.detail, /Could not show the braille cells/);
+
+  const hid = new HidBrailleDisplay({
+    cellCount: 4,
+    async writeReport() {
+      throw new Error('unplugged');
+    },
+  });
+  await hid.connect();
+  const hidStatus = await hid.write('⠁', 0);
+  assert.equal(hidStatus.connected, false);
+  assert.equal(hid.isConnected, false);
+});
+
+test('BrailleSession routing rejects fractional cell indexes', () => {
+  const session = new BrailleSession(40);
+  session.setText(['ab'], 'computer');
+  assert.equal(session.routeToCell(0.5), undefined);
+  assert.equal(session.routeToCell(Number.NaN), undefined);
+  assert.deepEqual(session.routeToCell(1), { line: 0, character: 1 });
+});
