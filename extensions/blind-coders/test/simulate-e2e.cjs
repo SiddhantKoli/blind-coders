@@ -200,6 +200,10 @@ const gitignoreStub = { mode: 'repo', tracked: ['src/auth.js'] };
 // one untracked file. Disabled, rev-parse fails like git
 // outside a repository (the honest no-repo answer).
 const diffRiskStub = { enabled: false, diff: '', untracked: [] };
+// Where-was-I stub: when enabled, `git status --porcelain=v2
+// --branch` returns the fixture; disabled, it fails like git
+// outside a repository (the honest not-a-repo answer).
+const whereWasIStub = { enabled: false, status: '' };
 /** Files `git diff --name-only --diff-filter=U` reports; set by the GitHub checks. */
 const conflictedFiles = [];
 function fakeExecFile(file, args, options, callback) {
@@ -218,6 +222,16 @@ function fakeExecFile(file, args, options, callback) {
       options,
       callback,
     );
+  }
+  if (args[0] === 'status' && args.includes('--porcelain=v2')) {
+    if (whereWasIStub.enabled) {
+      return process.nextTick(() =>
+        callback(null, { stdout: whereWasIStub.status, stderr: '' }),
+      );
+    }
+    const err = new Error('fatal: not a git repository');
+    err.stderr = 'fatal: not a git repository (or any of the parent directories): .git\n';
+    return process.nextTick(() => callback(err));
   }
   if (diffRiskStub.enabled && args[0] === 'rev-parse') {
     return process.nextTick(() =>
@@ -12091,6 +12105,69 @@ let stopSpeakingCancelled = 0;
     assert.doesNotMatch(spoken.at(-1), /risky|Not safe to commit/);
     await dispatch('help with diff risk');
     assert.match(spoken.at(-1), /Help with git and GitHub/);
+  });
+
+
+  await check('where was i: briefing, open now, attention, hindi, negation, neighbours', async () => {
+    resetTabGroups(
+      [
+        { path: '/workspace/src/auth.js', dirty: true },
+        { path: '/workspace/src/math.js' },
+        { path: '/workspace/.env', dirty: true },
+      ],
+      1,
+    );
+    whereWasIStub.enabled = true;
+    whereWasIStub.status = [
+      '# branch.oid abc123',
+      '# branch.head feature-login',
+      '# branch.upstream origin/feature-login',
+      '# branch.ab +2 -1',
+      '1 .M N... 100644 100644 100644 abc abc src/auth.js',
+      '1 M. N... 100644 100644 100644 abc abc src/math.js',
+      '? scratch.txt',
+      '',
+    ].join('\n');
+    // A tracked command first, so the briefing can name it as
+    // the last command (the briefing itself is untracked).
+    await dispatch('list errors');
+    await dispatch('where was i');
+    assert.match(spoken.at(-1), /Here's where you left off\./);
+    assert.match(spoken.at(-1), /You are in src\/auth\.js, line \d+\./);
+    assert.match(
+      spoken.at(-1),
+      /Needs attention: 3 errors, worst in src\/auth\.js with 2; 2 unsaved files; 3 uncommitted changes; 1 warning/,
+    );
+    assert.match(spoken.at(-1), /3 editors open: src\/auth\.js \(active, unsaved\)/);
+    assert.match(spoken.at(-1), /a secret file \(unsaved\)/);
+    assert.doesNotMatch(spoken.at(-1), /\.env/);
+    assert.match(
+      spoken.at(-1),
+      /Git: on branch feature-login, 2 commits ahead, 1 commit behind, 3 uncommitted changes\./,
+    );
+    assert.match(spoken.at(-1), /Your last command was: list errors\./);
+    await dispatch('what is open right now');
+    assert.match(spoken.at(-1), /^3 editors are open right now:/);
+    assert.doesNotMatch(spoken.at(-1), /\.env/);
+    await dispatch('what needs attention');
+    assert.match(spoken.at(-1), /^What needs attention, in order: 3 errors/);
+    // Hindi ask, Devanagari answer, secret name still hidden.
+    await dispatch('main kahan tha');
+    assert.match(spoken.at(-1), /आप यहाँ थे।/);
+    assert.doesNotMatch(spoken.at(-1), /\.env/);
+    // Stub off: honest not-a-repository git section.
+    whereWasIStub.enabled = false;
+    await dispatch('catch me up');
+    assert.match(spoken.at(-1), /This folder is not a git repository\./);
+    // Negation refused; neighbours keep their intents.
+    await dispatch('do not catch me up');
+    assert.doesNotMatch(spoken.at(-1), /where you left off/);
+    await dispatch('where am i');
+    assert.doesNotMatch(spoken.at(-1), /where you left off|Needs attention/);
+    await dispatch('list tabs');
+    assert.doesNotMatch(spoken.at(-1), /open right now/);
+    await dispatch('help with where was i');
+    assert.match(spoken.at(-1), /Help with voice and your own commands/);
   });
 
 
