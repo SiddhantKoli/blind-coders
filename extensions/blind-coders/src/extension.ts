@@ -145,6 +145,9 @@ const hoverHandlers = lazyNamespace<typeof import('./hoverHandlers')>(() =>
 const structuralHandlers = lazyNamespace<
   typeof import('./structuralHandlers')
 >(() => require('./structuralHandlers'));
+const docReadHandlers = lazyNamespace<typeof import('./docReadHandlers')>(
+  () => require('./docReadHandlers'),
+);
 const blameHandlers = lazyNamespace<typeof import('./blameHandlers')>(() =>
   require('./blameHandlers'),
 );
@@ -2250,6 +2253,25 @@ export function activate(context: vscode.ExtensionContext): void {
   register('shrinkSelection', () =>
     void structuralHandlers.shrinkSelection(speak),
   );
+  register('readParagraph', () =>
+    void docReadHandlers.readParagraph('current', speak),
+  );
+  register('nextParagraph', () =>
+    void docReadHandlers.readParagraph('next', speak),
+  );
+  register('previousParagraph', () =>
+    void docReadHandlers.readParagraph('previous', speak),
+  );
+  register('readSentence', () =>
+    void docReadHandlers.readSentence('current', speak),
+  );
+  register('nextSentence', () =>
+    void docReadHandlers.readSentence('next', speak),
+  );
+  register('previousSentence', () =>
+    void docReadHandlers.readSentence('previous', speak),
+  );
+  register('documentStats', () => void docReadHandlers.documentStats(speak));
   register('blameThisLine', () => void blameHandlers.blameThisLine(speak));
   register('blameLineWhenChanged', () =>
     void blameHandlers.blameThisLine(speak, 'en', true),

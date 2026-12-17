@@ -1266,6 +1266,34 @@
         "title": "Blind Coders: Shrink Selection Aloud"
       },
       {
+        "command": "blindCoders.readParagraph",
+        "title": "Blind Coders: Read This Paragraph Aloud"
+      },
+      {
+        "command": "blindCoders.nextParagraph",
+        "title": "Blind Coders: Next Paragraph Aloud"
+      },
+      {
+        "command": "blindCoders.previousParagraph",
+        "title": "Blind Coders: Previous Paragraph Aloud"
+      },
+      {
+        "command": "blindCoders.readSentence",
+        "title": "Blind Coders: Read This Sentence Aloud"
+      },
+      {
+        "command": "blindCoders.nextSentence",
+        "title": "Blind Coders: Next Sentence Aloud"
+      },
+      {
+        "command": "blindCoders.previousSentence",
+        "title": "Blind Coders: Previous Sentence Aloud"
+      },
+      {
+        "command": "blindCoders.documentStats",
+        "title": "Blind Coders: How Many Paragraphs and Headings in This Document"
+      },
+      {
         "command": "blindCoders.blameThisLine",
         "title": "Blind Coders: Who Wrote This Line (Git Blame Aloud)"
       },
