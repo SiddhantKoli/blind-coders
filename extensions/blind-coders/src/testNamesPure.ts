@@ -94,6 +94,10 @@ interface RawEvent {
  */
 export function speakableTestName(raw: string): string {
   let name = redactSecrets(raw, []);
+  name = name
+    .replace(/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, '[redacted]')
+    .replace(/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, '[redacted]')
+    .replace(/[\0-\x1f\x7f]/g, ' ');
   name = name.replace(
     /\b(api[_-]?key|secret|token|password|passwd|credential)s?\b\s*[:=]\s*\S+/gi,
     '$1 [redacted]',
@@ -112,14 +116,69 @@ export function speakableTestName(raw: string): string {
   return name || '(unnamed test)';
 }
 
-function lineAt(text: string, index: number): number {
-  let line = 1;
-  for (let i = 0; i < index && i < text.length; i += 1) {
+/**
+ * A file name safe to speak alongside the outline: the
+ * same credential redaction as test names, control
+ * characters removed, length capped. A token pasted into
+ * a file name must not be read back (audit40 fuzz: the
+ * format functions interpolated the name verbatim).
+ */
+export function speakableTestFileName(raw: string): string {
+  let name = redactSecrets(raw, []);
+  name = name
+    .replace(/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, '[redacted]')
+    .replace(/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, '[redacted]')
+    .replace(
+      /\b(api[_-]?key|secret|token|password|passwd|credential)s?\b\s*[:=]\s*\S+/gi,
+      '$1 [redacted]',
+    )
+    .replace(/[\0-\x1f\x7f]/g, '');
+  const dot = name.indexOf('.');
+  const stem = dot >= 0 ? name.slice(0, dot) : name;
+  const rest = dot >= 0 ? name.slice(dot) : '';
+  if (
+    stem.length >= 24 &&
+    /^[A-Za-z0-9+/=_-]+$/.test(stem) &&
+    /[0-9]/.test(stem) &&
+    /[a-z]/.test(stem) &&
+    /[A-Z]/.test(stem)
+  ) {
+    name = `[redacted]${rest}`;
+  }
+  if (name.length > TEST_NAMES_NAME_CAP) {
+    name = `${name.slice(0, TEST_NAMES_NAME_CAP - 1)}…`;
+  }
+  return name || '(unnamed file)';
+}
+
+/**
+ * Line-start offsets, built once per scan. Counting
+ * newlines from the top for every event was quadratic: a
+ * 200k-char file of small tests took seconds (audit40).
+ */
+function lineStarts(text: string): number[] {
+  const starts = [0];
+  for (let i = 0; i < text.length; i += 1) {
     if (text[i] === '\n') {
-      line += 1;
+      starts.push(i + 1);
     }
   }
-  return line;
+  return starts;
+}
+
+/** 1-based line containing offset, by binary search. */
+function lineAt(starts: number[], index: number): number {
+  let low = 0;
+  let high = starts.length - 1;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (starts[mid] <= index) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return low + 1;
 }
 
 /**
@@ -214,6 +273,7 @@ const JS_CASES = new Set([
 ]);
 
 function jsEvents(text: string): RawEvent[] {
+  const starts = lineStarts(text);
   const masked = maskCommentsAndStrings(text);
   const depths = braceDepths(masked);
   const events: RawEvent[] = [];
@@ -258,7 +318,7 @@ function jsEvents(text: string): RawEvent[] {
       kind: JS_SUITES.has(keyword) ? 'suite' : 'case',
       name: match[4].replace(/\\(.)/g, '$1'),
       flag,
-      line: lineAt(text, match.index),
+      line: lineAt(starts, match.index),
       depth: depths[match.index] ?? 0,
       index: match.index,
     });
@@ -316,18 +376,17 @@ function pythonEvents(text: string): RawEvent[] {
 }
 
 function goEvents(text: string): RawEvent[] {
+  const starts = lineStarts(text);
   const masked = maskCommentsAndStrings(text);
   const depths = braceDepths(masked);
   const events: RawEvent[] = [];
   const fnPattern =
     /(?<![\w$.])func\s+(?:\([^)]*\)\s*)?(Test\w+)\s*\(/g;
   let match: RegExpExecArray | null;
-  const starts: number[] = [];
   while ((match = fnPattern.exec(text)) !== null) {
     if (masked[match.index] !== 'f') {
       continue;
     }
-    starts.push(match.index);
     // t.Skip inside this function (before the next one)
     // marks the whole test skipped.
     const rest = text.slice(match.index, match.index + 4000);
@@ -337,7 +396,7 @@ function goEvents(text: string): RawEvent[] {
       kind: 'case',
       name: match[1],
       flag: /\bt\.Skip(?:Now)?\s*\(/.test(body) ? 'skip' : undefined,
-      line: lineAt(text, match.index),
+      line: lineAt(starts, match.index),
       depth: depths[match.index] ?? 0,
       index: match.index,
     });
@@ -350,7 +409,7 @@ function goEvents(text: string): RawEvent[] {
     events.push({
       kind: 'case',
       name: match[1].replace(/\\(.)/g, '$1'),
-      line: lineAt(text, match.index),
+      line: lineAt(starts, match.index),
       depth: depths[match.index] ?? 0,
       index: match.index,
     });
@@ -484,34 +543,46 @@ export function analyseTestNames(
   let todoCount = 0;
   let xfailCount = 0;
   const nameCounts = new Map<string, { name: string; count: number }>();
-  const walk = (nodes: TestNode[], inherited?: TestFlag): void => {
-    for (const node of nodes) {
-      node.effectiveFlag = node.flag ?? inherited;
-      if (node.kind === 'suite') {
-        suiteCount += 1;
-        walk(node.children, node.effectiveFlag);
+  // Iterative walk: suites can nest thousands deep inside
+  // the scan cap, and a recursive walk overflowed the stack
+  // on such a file (audit40 fuzz, 8000 nested describes).
+  const walkStack: { node: TestNode; inherited?: TestFlag }[] = roots
+    .map((node) => ({ node }))
+    .reverse();
+  while (walkStack.length) {
+    const { node, inherited } = walkStack.pop() as {
+      node: TestNode;
+      inherited?: TestFlag;
+    };
+    node.effectiveFlag = node.flag ?? inherited;
+    if (node.kind === 'suite') {
+      suiteCount += 1;
+      for (let i = node.children.length - 1; i >= 0; i -= 1) {
+        walkStack.push({
+          node: node.children[i],
+          inherited: node.effectiveFlag,
+        });
+      }
+    } else {
+      caseCount += 1;
+      if (node.effectiveFlag === 'skip') {
+        skippedCount += 1;
+      } else if (node.effectiveFlag === 'only') {
+        onlyCount += 1;
+      } else if (node.effectiveFlag === 'todo') {
+        todoCount += 1;
+      } else if (node.effectiveFlag === 'xfail') {
+        xfailCount += 1;
+      }
+      const key = node.name.toLowerCase();
+      const seen = nameCounts.get(key);
+      if (seen) {
+        seen.count += 1;
       } else {
-        caseCount += 1;
-        if (node.effectiveFlag === 'skip') {
-          skippedCount += 1;
-        } else if (node.effectiveFlag === 'only') {
-          onlyCount += 1;
-        } else if (node.effectiveFlag === 'todo') {
-          todoCount += 1;
-        } else if (node.effectiveFlag === 'xfail') {
-          xfailCount += 1;
-        }
-        const key = node.name.toLowerCase();
-        const seen = nameCounts.get(key);
-        if (seen) {
-          seen.count += 1;
-        } else {
-          nameCounts.set(key, { name: node.name, count: 1 });
-        }
+        nameCounts.set(key, { name: node.name, count: 1 });
       }
     }
-  };
-  walk(roots);
+  }
   const duplicates = [...nameCounts.values()]
     .filter((entry) => entry.count > 1)
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
@@ -635,8 +706,8 @@ function noTests(
 ): string {
   const base =
     language === 'hi'
-      ? `${fileName} में कोई test नहीं मिला। मैं describe/it, Python के test_ functions, Go के Test functions और Rust के #[test] नाम पढ़ता हूँ; runtime पर बने नाम मुझे नहीं दिखते।`
-      : `No tests found in ${fileName}. I read describe and it names, Python test_ functions, Go Test functions and Rust #[test] names; names generated at runtime are invisible to me.`;
+      ? `${speakableTestFileName(fileName)} में कोई test नहीं मिला। मैं describe/it, Python के test_ functions, Go के Test functions और Rust के #[test] नाम पढ़ता हूँ; runtime पर बने नाम मुझे नहीं दिखते।`
+      : `No tests found in ${speakableTestFileName(fileName)}. I read describe and it names, Python test_ functions, Go Test functions and Rust #[test] names; names generated at runtime are invisible to me.`;
   return base + partialNote(report, language);
 }
 
@@ -648,12 +719,19 @@ interface OutlineBudget {
 }
 
 function countSubtree(node: TestNode): { suites: number; cases: number } {
-  let suites = node.kind === 'suite' ? 1 : 0;
-  let cases = node.kind === 'case' ? 1 : 0;
-  for (const child of node.children) {
-    const sub = countSubtree(child);
-    suites += sub.suites;
-    cases += sub.cases;
+  let suites = 0;
+  let cases = 0;
+  const stack: TestNode[] = [node];
+  while (stack.length) {
+    const current = stack.pop() as TestNode;
+    if (current.kind === 'suite') {
+      suites += 1;
+    } else {
+      cases += 1;
+    }
+    for (const child of current.children) {
+      stack.push(child);
+    }
   }
   return { suites, cases };
 }
@@ -663,8 +741,32 @@ function renderNodes(
   budget: OutlineBudget,
   language: TestNamesLanguage,
 ): string[] {
-  const segments: string[] = [];
-  for (const node of nodes) {
+  // Iterative rendering with an explicit frame stack: the
+  // recursive form overflowed on deeply nested suites even
+  // though the spoken budget caps what is rendered, because
+  // it recursed before the budget could stop it (audit40).
+  interface Frame {
+    nodes: TestNode[];
+    index: number;
+    segments: string[];
+    label?: string;
+  }
+  const stack: Frame[] = [{ nodes, index: 0, segments: [] }];
+  while (stack.length) {
+    const frame = stack[stack.length - 1];
+    if (frame.index >= frame.nodes.length) {
+      stack.pop();
+      if (!stack.length) {
+        return frame.segments;
+      }
+      const segment = frame.segments.length
+        ? `${frame.label}: ${frame.segments.join('; ')}`
+        : `${frame.label}: (empty)`;
+      stack[stack.length - 1].segments.push(segment);
+      continue;
+    }
+    const node = frame.nodes[frame.index];
+    frame.index += 1;
     if (node.kind === 'case') {
       if (budget.casesLeft <= 0) {
         budget.casesHidden += 1;
@@ -674,29 +776,25 @@ function renderNodes(
       const flag = node.effectiveFlag
         ? ` (${flagWord(node.effectiveFlag, language)})`
         : '';
-      segments.push(`"${node.name}"${flag}`);
+      frame.segments.push(`"${node.name}"${flag}`);
+    } else if (budget.suitesLeft <= 0) {
+      const sub = countSubtree(node);
+      budget.suitesHidden += sub.suites;
+      budget.casesHidden += sub.cases;
     } else {
-      if (budget.suitesLeft <= 0) {
-        const sub = countSubtree(node);
-        budget.suitesHidden += sub.suites;
-        budget.casesHidden += sub.cases;
-        continue;
-      }
       budget.suitesLeft -= 1;
       const flag = node.effectiveFlag
         ? ` (${flagWord(node.effectiveFlag, language)})`
         : '';
-      const inner = renderNodes(node.children, budget, language);
-      const label =
-        language === 'hi'
-          ? `suite "${node.name}"${flag}`
-          : `suite "${node.name}"${flag}`;
-      segments.push(
-        inner.length ? `${label}: ${inner.join('; ')}` : `${label}: (empty)`,
-      );
+      stack.push({
+        nodes: node.children,
+        index: 0,
+        segments: [],
+        label: `suite "${node.name}"${flag}`,
+      });
     }
   }
-  return segments;
+  return [];
 }
 
 /** "What tests are in this file" — the nested spoken outline. */
@@ -718,8 +816,8 @@ export function formatTestOutline(
   const counts = countsPhrase(report, language);
   const head =
     language === 'hi'
-      ? `${fileName} में ${report.caseCount} tests हैं, ${report.suiteCount} suites में${counts ? ` (${counts})` : ''}। Outline: ${outline}.`
-      : `${fileName} has ${report.caseCount} ${report.caseCount === 1 ? 'test' : 'tests'} in ${report.suiteCount} ${report.suiteCount === 1 ? 'suite' : 'suites'}${counts ? ` (${counts})` : ''}. Outline: ${outline}.`;
+      ? `${speakableTestFileName(fileName)} में ${report.caseCount} tests हैं, ${report.suiteCount} suites में${counts ? ` (${counts})` : ''}। Outline: ${outline}.`
+      : `${speakableTestFileName(fileName)} has ${report.caseCount} ${report.caseCount === 1 ? 'test' : 'tests'} in ${report.suiteCount} ${report.suiteCount === 1 ? 'suite' : 'suites'}${counts ? ` (${counts})` : ''}. Outline: ${outline}.`;
   let remainder = '';
   if (budget.casesHidden > 0 || budget.suitesHidden > 0) {
     const bits: string[] = [];
@@ -763,8 +861,8 @@ export function formatTestCount(
   const counts = countsPhrase(report, language);
   const base =
     language === 'hi'
-      ? `${fileName} में कुल ${report.caseCount} tests हैं, ${report.suiteCount} suites में${counts ? `: ${counts}` : ', कोई skipped या focused नहीं'}।`
-      : `${fileName} has ${report.caseCount} ${report.caseCount === 1 ? 'test' : 'tests'} in ${report.suiteCount} ${report.suiteCount === 1 ? 'suite' : 'suites'}${counts ? `: ${counts}` : ', none skipped or focused'}.`;
+      ? `${speakableTestFileName(fileName)} में कुल ${report.caseCount} tests हैं, ${report.suiteCount} suites में${counts ? `: ${counts}` : ', कोई skipped या focused नहीं'}।`
+      : `${speakableTestFileName(fileName)} has ${report.caseCount} ${report.caseCount === 1 ? 'test' : 'tests'} in ${report.suiteCount} ${report.suiteCount === 1 ? 'suite' : 'suites'}${counts ? `: ${counts}` : ', none skipped or focused'}.`;
   return (
     base +
     duplicateNote(report, language) +
@@ -773,16 +871,17 @@ export function formatTestCount(
   );
 }
 
-function flaggedCases(
-  nodes: TestNode[],
-  flag: TestFlag,
-  out: TestNode[] = [],
-): TestNode[] {
-  for (const node of nodes) {
+function flaggedCases(nodes: TestNode[], flag: TestFlag): TestNode[] {
+  const out: TestNode[] = [];
+  const stack: TestNode[] = [...nodes].reverse();
+  while (stack.length) {
+    const node = stack.pop() as TestNode;
     if (node.kind === 'case' && node.effectiveFlag === flag) {
       out.push(node);
     }
-    flaggedCases(node.children, flag, out);
+    for (let i = node.children.length - 1; i >= 0; i -= 1) {
+      stack.push(node.children[i]);
+    }
   }
   return out;
 }
@@ -839,14 +938,14 @@ export function formatSkippedFocused(
   if (lists.length === 0) {
     const base =
       language === 'hi'
-        ? `${fileName} के ${report.caseCount} tests में कोई skipped, focused या todo test नहीं है।`
-        : `None of the ${report.caseCount} tests in ${fileName} is skipped, focused or todo.`;
+        ? `${speakableTestFileName(fileName)} के ${report.caseCount} tests में कोई skipped, focused या todo test नहीं है।`
+        : `None of the ${report.caseCount} tests in ${speakableTestFileName(fileName)} is skipped, focused or todo.`;
     return base + partialNote(report, language);
   }
   const head =
     language === 'hi'
-      ? `${fileName} में flagged tests हैं। `
-      : `${fileName} has flagged tests. `;
+      ? `${speakableTestFileName(fileName)} में flagged tests हैं। `
+      : `${speakableTestFileName(fileName)} has flagged tests. `;
   return (
     head +
     lists.join(' ') +

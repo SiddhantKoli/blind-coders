@@ -97,7 +97,7 @@ const TOGETHER_HI = new Set([
 
 /** Hot/churn wording: without it, a phrase is a neighbour's. */
 const KEYWORD =
-  /\b(?:hot files|hot folders|change the most|changes the most|change most often|changed most often|change together|changed together|churn|concentrated|badalti|badalte|badalne)\b|बदलती|बदलते|बदलने/;
+  /\b(?:hot files|hot folders|change the most|changes the most|change most often|changed most often|change together|changed together|co[ -]changing|churn|concentrated|badalti|badalte|badalne)\b|बदलती|बदलते|बदलने/;
 
 function matchSet(text: string): Intent | undefined {
   if (FILES_EN.has(text)) {
