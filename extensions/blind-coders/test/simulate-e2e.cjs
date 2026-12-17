@@ -195,6 +195,11 @@ const STASH_SHOW_FIXTURE = {
 // `mode: 'norepo'` makes check-ignore/ls-files fail like git
 // outside a repository, exercising the estimate fallback.
 const gitignoreStub = { mode: 'repo', tracked: ['src/auth.js'] };
+// Diff risk review stub: when enabled, rev-parse succeeds,
+// `git diff HEAD` returns the fixture, and status reports
+// one untracked file. Disabled, rev-parse fails like git
+// outside a repository (the honest no-repo answer).
+const diffRiskStub = { enabled: false, diff: '', untracked: [] };
 /** Files `git diff --name-only --diff-filter=U` reports; set by the GitHub checks. */
 const conflictedFiles = [];
 function fakeExecFile(file, args, options, callback) {
@@ -213,6 +218,22 @@ function fakeExecFile(file, args, options, callback) {
       options,
       callback,
     );
+  }
+  if (diffRiskStub.enabled && args[0] === 'rev-parse') {
+    return process.nextTick(() =>
+      callback(null, { stdout: 'true\n', stderr: '' }),
+    );
+  }
+  if (diffRiskStub.enabled && args[0] === 'diff' && args.includes('HEAD')) {
+    return process.nextTick(() =>
+      callback(null, { stdout: diffRiskStub.diff, stderr: '' }),
+    );
+  }
+  if (diffRiskStub.enabled && args[0] === 'status') {
+    const stdout = diffRiskStub.untracked
+      .map((name) => `?? ${name}\0`)
+      .join('');
+    return process.nextTick(() => callback(null, { stdout, stderr: '' }));
   }
   if (args[0] === 'diff' && args.includes('--name-only')) {
     const stdout =
@@ -11963,6 +11984,62 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /^No errors are remembered yet\./);
     await dispatch('help with error memory');
     assert.match(spoken.at(-1), /Help with errors and problems/);
+  });
+
+
+  await check('diff risk review: verdict, flags, biggest, hindi, negation, neighbours, no-repo', async () => {
+    // Stub off: rev-parse fails, honest not-a-repo answer.
+    diffRiskStub.enabled = false;
+    await dispatch('is it safe to commit');
+    assert.match(spoken.at(-1), /not a git repository/);
+    // Risky fixture: secret assignment (value never spoken),
+    // debug leftover, one untracked file.
+    diffRiskStub.enabled = true;
+    diffRiskStub.untracked = ['scratch-notes.txt'];
+    diffRiskStub.diff = [
+      'diff --git a/src/config.ts b/src/config.ts',
+      '--- a/src/config.ts',
+      '+++ b/src/config.ts',
+      '@@ -1,1 +1,3 @@',
+      ' const a = 1;',
+      '+const password = "e2esecretvalue123";',
+      '+console.log("debug here");',
+      'diff --git a/src/util.ts b/src/util.ts',
+      '--- a/src/util.ts',
+      '+++ b/src/util.ts',
+      '@@ -1,0 +1,2 @@',
+      '+export const u = 1;',
+      '+export const v = 2;',
+    ].join('\n');
+    await dispatch('review my changes for risks');
+    assert.match(spoken.at(-1), /^Not safe to commit yet/);
+    assert.match(spoken.at(-1), /2 files changed, 4 insertions, 0 deletions/);
+    assert.match(spoken.at(-1), /possible secret added in src\/config\.ts/);
+    assert.match(spoken.at(-1), /untracked file not in the diff/);
+    assert.match(spoken.at(-1), /Review only: I did not commit, stage, or change anything\./);
+    assert.doesNotMatch(spoken.at(-1), /e2esecretvalue123/);
+    await dispatch('what risky things are in my changes');
+    assert.match(spoken.at(-1), /risky things in your changes/);
+    assert.doesNotMatch(spoken.at(-1), /e2esecretvalue123/);
+    await dispatch('which files changed the most');
+    assert.match(spoken.at(-1), /Files that changed the most: 1: src\/config\.ts, 2 added, 0 removed/);
+    // Hindi ask, Devanagari answer, still no secret value.
+    await dispatch('kya commit karna safe hai');
+    assert.match(spoken.at(-1), /अभी commit करना safe नहीं है/);
+    assert.doesNotMatch(spoken.at(-1), /e2esecretvalue123/);
+    // Clean tree once the fixture diff is empty.
+    diffRiskStub.diff = '';
+    diffRiskStub.untracked = [];
+    await dispatch('is it safe to commit');
+    assert.match(spoken.at(-1), /clean: there is no diff/);
+    diffRiskStub.enabled = false;
+    // Negation refused; neighbours keep their intents.
+    await dispatch('do not review my changes for risks');
+    assert.doesNotMatch(spoken.at(-1), /safe to commit|clean: there is no diff/);
+    await dispatch('git status');
+    assert.doesNotMatch(spoken.at(-1), /risky|Not safe to commit/);
+    await dispatch('help with diff risk');
+    assert.match(spoken.at(-1), /Help with git and GitHub/);
   });
 
 

@@ -54,6 +54,7 @@ import { parseListenBudgetPhrase } from './listenBudgetPhrase';
 import { parseWorkflowPlanPhrase } from './workflowPlanPhrase';
 import { parseComplexityPhrase } from './complexityPhrase';
 import { parseErrorMemoryPhrase } from './errorMemoryPhrase';
+import { parseDiffRiskPhrase } from './diffRiskPhrase';
 import { parseNixPhrase } from './nixPhrase';
 import { parseVagrantPhrase } from './vagrantPhrase';
 import { parseDenoPhrase } from './denoPhrase';
@@ -491,6 +492,9 @@ export type Intent =
       language?: 'hi' | 'en';
     }
   | { type: 'errorMemoryFix'; note: string; language?: 'hi' | 'en' }
+  | { type: 'diffRiskReview'; language?: 'hi' | 'en' }
+  | { type: 'diffRiskFlags'; language?: 'hi' | 'en' }
+  | { type: 'diffRiskBiggest'; language?: 'hi' | 'en' }
   | { type: 'nixExplain'; language?: 'hi' | 'en' }
   | { type: 'nixShellPackages'; language?: 'hi' | 'en' }
   | { type: 'nixFlakeInputs'; language?: 'hi' | 'en' }
@@ -3234,6 +3238,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const errorMemoryIntent = parseErrorMemoryPhrase(text, raw);
   if (errorMemoryIntent) {
     return errorMemoryIntent;
+  }
+  // Diff risk review (review my changes for risks / is it
+  // safe to commit / what risky things are in my changes /
+  // which files changed the most) — exact phrases in
+  // diffRiskPhrase.ts, analyser in diffRiskPure.ts. Before
+  // the ask-codebase catch-all, while "git status", "what
+  // changed", "diff summary", "review my changes" (hunk
+  // walkthrough), compare-file, the workflow planner and
+  // commit phrases keep their intents. Review only: never
+  // commits, stages, or modifies anything.
+  const diffRiskIntent = parseDiffRiskPhrase(text, raw);
+  if (diffRiskIntent) {
+    return diffRiskIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------
