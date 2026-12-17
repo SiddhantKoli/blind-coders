@@ -3505,7 +3505,8 @@ async function executeIntentInner(
       );
       return;
     case 'skaffoldExplain':
-      await skaffoldHandlers.explainSkaffoldConfig(
+      await skaffoldHandlers.explainSkaffoldConfig(speak, intent.language ?? 'en');
+      return;
     case 'daggerExplain':
       await daggerHandlers.explainDaggerModule(
         speak,
@@ -3513,7 +3514,8 @@ async function executeIntentInner(
       );
       return;
     case 'skaffoldArtifacts':
-      await skaffoldHandlers.skaffoldArtifacts(
+      await skaffoldHandlers.skaffoldArtifacts(speak, intent.language ?? 'en');
+      return;
     case 'daggerFunctions':
       await daggerHandlers.listDaggerFunctions(
         speak,
@@ -3521,7 +3523,8 @@ async function executeIntentInner(
       );
       return;
     case 'skaffoldProfiles':
-      await skaffoldHandlers.skaffoldProfiles(
+      await skaffoldHandlers.skaffoldProfiles(speak, intent.language ?? 'en');
+      return;
     case 'tiltExplain':
       await tiltHandlers.explainTiltfile(speak, intent.language ?? 'en');
       return;
@@ -3529,7 +3532,8 @@ async function executeIntentInner(
       await tiltHandlers.tiltImages(speak, intent.language ?? 'en');
       return;
     case 'tiltLocalResources':
-      await tiltHandlers.tiltLocalResources(
+      await tiltHandlers.tiltLocalResources(speak, intent.language ?? 'en');
+      return;
     case 'daggerDependencies':
       await daggerHandlers.daggerModuleDependencies(
         speak,
