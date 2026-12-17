@@ -273,3 +273,29 @@ test('verbosity travels in a settings file and bad values are refused', () => {
     assert.equal(old.settings.verbosity, 'normal');
   }
 });
+
+test('export and import strip secret fields nested inside macro args', () => {
+  const dirty = {
+    phrase: 'ship it',
+    actions: [
+      {
+        command: 'blindCoders.gitCommit',
+        args: {
+          message: 'ship',
+          apiKey: 'sk-nested-smuggled',
+          nested: { githubToken: 'ghp-nested-smuggled', keep: 'yes' },
+          list: [{ password: 'hunter2-smuggled' }],
+        },
+      },
+    ],
+  } as unknown as Macro;
+  const text = buildSettingsExport([dirty], SETTINGS);
+  assert.doesNotMatch(text, /smuggled/);
+  assert.doesNotMatch(text, /apiKey|githubToken|password/);
+  assert.match(text, /"keep": "yes"/);
+  // Import is stricter still: a macro step may carry only its one
+  // declared argument, so a file with smuggled args fields is
+  // refused whole rather than persisted.
+  const parsed = parseSettingsExport(validFile({ macros: [dirty] }));
+  assert.equal(parsed.ok, false);
+});

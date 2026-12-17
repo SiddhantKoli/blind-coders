@@ -117,12 +117,24 @@
         "title": "Blind Coders: Go There (Jump to the Last Answer)"
       },
       {
+        "command": "blindCoders.setGradiumApiKey",
+        "title": "Blind Coders: Set Gradium API Key"
+      },
+      {
+        "command": "blindCoders.clearGradiumApiKey",
+        "title": "Blind Coders: Clear Gradium API Key"
+      },
+      {
         "command": "blindCoders.setMuseApiKey",
         "title": "Blind Coders: Set Muse API Key"
       },
       {
         "command": "blindCoders.setGeminiApiKey",
         "title": "Blind Coders: Set Gemini API Key"
+      },
+      {
+        "command": "blindCoders.clearGeminiApiKey",
+        "title": "Blind Coders: Clear Gemini API Key"
       },
       {
         "command": "blindCoders.clearMuseApiKey",
@@ -496,7 +508,8 @@
       "properties": {
         "blindCoders.apiKey": {
           "default": "",
-          "description": "Gradium API key. Leave empty to use the GRADIUM_API_KEY environment variable instead. Never commit a key to the repo. User settings only: a workspace cannot set this.",
+          "deprecationMessage": "Deprecated: run \"Blind Coders: Set Gradium API Key\" instead. The key now lives in VS Code SecretStorage; a value left here is migrated there once on startup and then removed from settings.",
+          "description": "Deprecated plain-text Gradium API key setting. Use the \"Blind Coders: Set Gradium API Key\" command (SecretStorage) or the GRADIUM_API_KEY environment variable. A value here is migrated to SecretStorage once on startup and then cleared. User settings only: a workspace cannot set this.",
           "scope": "application",
           "type": "string"
         },
@@ -690,7 +703,7 @@
     "test": "npm run test:unit && npm run test:e2e",
     "watch": "tsc -watch -p ./",
     "test:vscode": "node ./out/test/runTest.js",
-                "test:unit": "node --test out/test/aiProvider.test.js out/test/parser.test.js out/test/terminal.test.js out/test/codegen.test.js out/test/appTemplates.test.js out/test/voiceSample.test.js out/test/errorExplanations.test.js out/test/understand.test.js out/test/editUtils.test.js out/test/testResults.test.js out/test/diffReview.test.js out/test/earcons.test.js out/test/cues.test.js out/test/macros.test.js out/test/offlineVoice.test.js out/test/museExplain.test.js out/test/museReview.test.js out/test/brailleCells.test.js out/test/brailleDisplay.test.js out/test/testgen.test.js out/test/settingsSync.test.js out/test/codebase.test.js out/test/githubApi.test.js out/test/sonify.test.js out/test/tddLoop.test.js out/test/pendingConfirm.test.js out/test/previewReader.test.js out/test/retrieval.test.js out/test/offlineMatrix.test.js out/test/localModel.test.js out/test/debugPure.test.js out/test/displayPure.test.js out/test/redact.test.js out/test/commandRegistration.test.js out/test/help.test.js out/test/spoken.test.js out/test/onboarding.test.js out/test/indexCache.test.js",
+                "test:unit": "node --test out/test/aiProvider.test.js out/test/gradiumKey.test.js out/test/parser.test.js out/test/terminal.test.js out/test/codegen.test.js out/test/appTemplates.test.js out/test/voiceSample.test.js out/test/errorExplanations.test.js out/test/understand.test.js out/test/editUtils.test.js out/test/testResults.test.js out/test/diffReview.test.js out/test/earcons.test.js out/test/cues.test.js out/test/macros.test.js out/test/offlineVoice.test.js out/test/museExplain.test.js out/test/museReview.test.js out/test/brailleCells.test.js out/test/brailleDisplay.test.js out/test/testgen.test.js out/test/settingsSync.test.js out/test/codebase.test.js out/test/githubApi.test.js out/test/sonify.test.js out/test/tddLoop.test.js out/test/pendingConfirm.test.js out/test/previewReader.test.js out/test/retrieval.test.js out/test/offlineMatrix.test.js out/test/localModel.test.js out/test/debugPure.test.js out/test/displayPure.test.js out/test/redact.test.js out/test/commandRegistration.test.js out/test/help.test.js out/test/spoken.test.js out/test/onboarding.test.js out/test/indexCache.test.js",
     "test:e2e": "node test/simulate-e2e.cjs",
     "verify": "npx tsc --noEmit && npm run compile && npm run test:unit && npm run test:e2e"
   },

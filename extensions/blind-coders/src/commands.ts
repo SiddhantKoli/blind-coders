@@ -30,6 +30,7 @@ import {
   parsePageAccessibility,
   setLastPage,
 } from './previewReader';
+import { redactUrlCredentials } from './githubApi';
 import * as debug from './debug';
 import * as edit from './edit';
 import * as git from './git';
@@ -84,6 +85,10 @@ export interface IntentHooks {
   githubSecrets?: vscode.SecretStorage;
   /** Prompt for a GitHub token (password input box, owned by extension.ts). */
   onSetGitHubToken?: () => Promise<void>;
+  /** Prompt for a Gradium API key (password box, owned by extension.ts). */
+  onSetGradiumApiKey?: () => Promise<void>;
+  /** Clear the Gradium API key from SecretStorage (owned by extension.ts). */
+  onClearGradiumApiKey?: () => Promise<void>;
   /** Fetch override for GitHub calls (tests pass a mock). */
   githubFetch?: typeof fetch;
   /** Start the guided "teach me a command" flow (owned by extension.ts). */
@@ -378,7 +383,10 @@ export function loadPreviewUrl(): string {
   );
 }
 
-function previewFetchErrorMessage(error: PreviewFetchError, url: string): string {
+function previewFetchErrorMessage(error: PreviewFetchError, rawUrl: string): string {
+  // A preview URL may carry credentials (http://user:pass@host) —
+  // never speak them back in an error.
+  const url = redactUrlCredentials(rawUrl);
   switch (error.kind) {
     case 'invalidUrl':
       return 'That doesn\'t look like a web address. Say a full address starting with http, like read this page http://localhost:3000.';
@@ -417,7 +425,7 @@ export async function readPage(
       await speak(previewFetchErrorMessage(error, target));
       return;
     }
-    await speak(`I couldn't read ${target}.`);
+    await speak(`I couldn't read ${redactUrlCredentials(target)}.`);
     return;
   }
   const page = parsePageAccessibility(html, target);
@@ -950,9 +958,9 @@ async function setMacros(macros: Macro[], hooks: IntentHooks): Promise<void> {
   * "import my settings" reads one back. No account, no network — the
   * cloud path is documented in docs/PLAN.md, not built here.
   *
-  * API keys are never in the file: `blindCoders.apiKey` and the
-  * Gemini/Muse keys stay on this machine, and import ignores any key-like field a
-  * hand-edited file claims to carry.
+  * API keys are never in the file: the Gradium, Gemini, Muse and
+  * GitHub secrets (all SecretStorage) stay on this machine, and import
+  * ignores any key-like field a hand-edited file claims to carry.
   */
 
 /** Default name for an exported settings file. */
@@ -1727,6 +1735,27 @@ export async function executeIntent(
         await speak('GitHub token cleared.');
       } else {
         await speak('Could not clear the GitHub token from secure storage.');
+      }
+      return;
+    case 'setGradiumApiKey':
+      // The key itself is typed into a masked box owned by
+      // extension.ts — never spoken, so it cannot land in a
+      // transcript, a log or the sidebar history.
+      if (hooks.onSetGradiumApiKey) {
+        await hooks.onSetGradiumApiKey();
+      } else {
+        await speak(
+          'To set a Gradium API key, run Blind Coders: Set Gradium API Key from the Command Palette.',
+        );
+      }
+      return;
+    case 'clearGradiumApiKey':
+      if (hooks.onClearGradiumApiKey) {
+        await hooks.onClearGradiumApiKey();
+      } else {
+        await speak(
+          'To clear the Gradium API key, run Blind Coders: Clear Gradium API Key from the Command Palette.',
+        );
       }
       return;
     case 'highContrastOn':

@@ -101,7 +101,7 @@ export async function cloneVoiceFlow(
   if (!voice.hasKey()) {
     await speak(
       'To clone your voice I need a Gradium API key first. ' +
-        'Set the blindCoders.apiKey setting or the GRADIUM_API_KEY ' +
+        'Run "Blind Coders: Set Gradium API Key" or set the GRADIUM_API_KEY ' +
         'environment variable, then say clone my voice again.',
     );
     return;
