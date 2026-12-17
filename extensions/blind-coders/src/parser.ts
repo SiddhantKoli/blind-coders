@@ -241,6 +241,15 @@ export type Intent =
   | { type: 'moveLine'; direction: 'up' | 'down' }
   | { type: 'toggleComment' }
   | { type: 'indentLines'; direction: 'indent' | 'outdent' }
+  | { type: 'listOpenTabs' }
+  | { type: 'switchTab'; name?: string; index?: number }
+  | { type: 'nextTab' }
+  | { type: 'prevTab' }
+  | { type: 'closeTab'; name?: string; index?: number }
+  | { type: 'confirmCloseTab' }
+  | { type: 'cancelCloseTab' }
+  | { type: 'splitEditor'; direction: 'right' | 'down' }
+  | { type: 'focusOtherGroup' }
   | { type: 'readForBraille' }
   | { type: 'showBraille' }
   | { type: 'braillePanForward' }
@@ -725,6 +734,29 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'आउटडेंट करो': { type: 'indentLines', direction: 'outdent' },
   'लाइन आउटडेंट करो': { type: 'indentLines', direction: 'outdent' },
   'इंडेंट घटाओ': { type: 'indentLines', direction: 'outdent' },
+  // Tabs / editor windows (parameterized switch/close are regexes)
+  'खुली फ़ाइलें दिखाओ': { type: 'listOpenTabs' },
+  'खुली फाइलें दिखाओ': { type: 'listOpenTabs' },
+  'कौन सी फ़ाइलें खुली हैं': { type: 'listOpenTabs' },
+  'कितने टैब खुले हैं': { type: 'listOpenTabs' },
+  'टैब दिखाओ': { type: 'listOpenTabs' },
+  'टैब की सूची': { type: 'listOpenTabs' },
+  'खुले टैब दिखाओ': { type: 'listOpenTabs' },
+  'अगला टैब': { type: 'nextTab' },
+  'पिछला टैब': { type: 'prevTab' },
+  'टैब बंद करो': { type: 'closeTab' },
+  'यह टैब बंद करो': { type: 'closeTab' },
+  'हाँ टैब बंद करो': { type: 'confirmCloseTab' },
+  'बिना सहेजे बंद करो': { type: 'confirmCloseTab' },
+  'टैब बंद मत करो': { type: 'cancelCloseTab' },
+  'टैब रहने दो': { type: 'cancelCloseTab' },
+  'एडिटर बांटो': { type: 'splitEditor', direction: 'right' },
+  'एडिटर दाएं बांटो': { type: 'splitEditor', direction: 'right' },
+  'एडिटर नीचे बांटो': { type: 'splitEditor', direction: 'down' },
+  'स्क्रीन बांटो': { type: 'splitEditor', direction: 'right' },
+  'दूसरे एडिटर पर जाओ': { type: 'focusOtherGroup' },
+  'दूसरी विंडो पर जाओ': { type: 'focusOtherGroup' },
+  'दूसरे ग्रुप पर जाओ': { type: 'focusOtherGroup' },
   // Bookmarks + clipboard
   'बुकमार्क लगाओ': { type: 'addBookmark' },
   'यहाँ बुकमार्क लगाओ': { type: 'addBookmark' },
@@ -1022,6 +1054,28 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'outdent karo': { type: 'indentLines', direction: 'outdent' },
   'line outdent karo': { type: 'indentLines', direction: 'outdent' },
   'indent ghatao': { type: 'indentLines', direction: 'outdent' },
+  // Tabs / editor windows (parameterized switch/close are regexes)
+  'khuli files dikhao': { type: 'listOpenTabs' },
+  'kaun si files khuli hain': { type: 'listOpenTabs' },
+  'kitne tab khule hain': { type: 'listOpenTabs' },
+  'tab dikhao': { type: 'listOpenTabs' },
+  'tab ki soochi': { type: 'listOpenTabs' },
+  'khule tab dikhao': { type: 'listOpenTabs' },
+  'agla tab': { type: 'nextTab' },
+  'pichla tab': { type: 'prevTab' },
+  'tab band karo': { type: 'closeTab' },
+  'yeh tab band karo': { type: 'closeTab' },
+  'haan tab band karo': { type: 'confirmCloseTab' },
+  'bina saheje band karo': { type: 'confirmCloseTab' },
+  'tab band mat karo': { type: 'cancelCloseTab' },
+  'tab rehne do': { type: 'cancelCloseTab' },
+  'editor baanto': { type: 'splitEditor', direction: 'right' },
+  'editor daayein baanto': { type: 'splitEditor', direction: 'right' },
+  'editor neeche baanto': { type: 'splitEditor', direction: 'down' },
+  'screen baanto': { type: 'splitEditor', direction: 'right' },
+  'dusre editor par jao': { type: 'focusOtherGroup' },
+  'dusri window par jao': { type: 'focusOtherGroup' },
+  'dusre group par jao': { type: 'focusOtherGroup' },
   // Bookmarks + clipboard
   'bookmark lagao': { type: 'addBookmark' },
   'yahan bookmark lagao': { type: 'addBookmark' },
@@ -1460,6 +1514,28 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'outdent karo': { type: 'indentLines', direction: 'outdent' },
   'line outdent karo': { type: 'indentLines', direction: 'outdent' },
   'indent ghatao': { type: 'indentLines', direction: 'outdent' },
+  // Tabs / editor windows (parameterized switch/close are regexes)
+  'khuli files dikhao': { type: 'listOpenTabs' },
+  'kaun si files khuli hain': { type: 'listOpenTabs' },
+  'kitne tab khule hain': { type: 'listOpenTabs' },
+  'tab dikhao': { type: 'listOpenTabs' },
+  'tab ki soochi': { type: 'listOpenTabs' },
+  'khule tab dikhao': { type: 'listOpenTabs' },
+  'agla tab': { type: 'nextTab' },
+  'pichla tab': { type: 'prevTab' },
+  'tab band karo': { type: 'closeTab' },
+  'yeh tab band karo': { type: 'closeTab' },
+  'haan tab band karo': { type: 'confirmCloseTab' },
+  'bina saheje band karo': { type: 'confirmCloseTab' },
+  'tab band mat karo': { type: 'cancelCloseTab' },
+  'tab rehne do': { type: 'cancelCloseTab' },
+  'editor baanto': { type: 'splitEditor', direction: 'right' },
+  'editor daayein baanto': { type: 'splitEditor', direction: 'right' },
+  'editor neeche baanto': { type: 'splitEditor', direction: 'down' },
+  'screen baanto': { type: 'splitEditor', direction: 'right' },
+  'dusre editor par jao': { type: 'focusOtherGroup' },
+  'dusri window par jao': { type: 'focusOtherGroup' },
+  'dusre group par jao': { type: 'focusOtherGroup' },
   // Bookmarks + clipboard
   'bookmark lagao': { type: 'addBookmark' },
   'yahan bookmark lagao': { type: 'addBookmark' },
@@ -1938,6 +2014,43 @@ function isPlaceholderArg(arg: string): boolean {
     'karo', 'करो', 'message', 'branch', 'ब्रांच',
     'file', 'the file', 'the', 'फ़ाइल', 'फाइल',
   ].includes(arg);
+}
+
+/**
+ * A spoken tab target: a number ("2", "two", "दो", "do"), an ordinal
+ * ("second", "दूसरा", "dusra"; "last"/"आखिरी" is index -1, resolved
+ * by the handler against the live tab count), or a name. A target
+ * carrying a negation ("auth mat band karo" reached here as a name)
+ * is refused — acting on it would do the opposite of what was said.
+ */
+const TAB_ORDINALS: Record<string, number> = {
+  first: 1, second: 2, third: 3, fourth: 4, fifth: 5,
+  sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10,
+  last: -1,
+  'पहला': 1, 'पहली': 1, 'दूसरा': 2, 'दूसरी': 2, 'तीसरा': 3,
+  'तीसरी': 3, 'चौथा': 4, 'चौथी': 4, 'पांचवां': 5, 'आखिरी': -1,
+  'अंतिम': -1,
+  pehla: 1, pehli: 1, dusra: 2, dusri: 2, doosra: 2, teesra: 3,
+  teesri: 3, chautha: 4, chauthi: 4, paanchva: 5, aakhiri: -1,
+  antim: -1,
+};
+
+function parseTabTarget(
+  raw: string,
+): { name: string } | { index: number } | undefined {
+  const target = raw.replace(/^[\"']|[\"']$/g, '').trim();
+  if (!target || isPlaceholderArg(target)) {
+    return undefined;
+  }
+  const ordinal = ownValue(TAB_ORDINALS, target);
+  if (ordinal !== undefined) {
+    return { index: ordinal };
+  }
+  const index = parseNumber(target);
+  if (index !== undefined && index >= 1) {
+    return { index };
+  }
+  return { name: target };
 }
 
 export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Intent {
@@ -2586,6 +2699,47 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'cancelDeleteLine' };
     }
   }
+  if (pending === 'closeTab') {
+    // A tab with unsaved changes was named and the loss read out
+    // ("auth.js has unsaved changes. Say yes to close without
+    // saving, or no to keep it open") — bare yes/no, Hindi
+    // included, answers it. Nothing was closed yet.
+    if (
+      isYes ||
+      text === 'yes close it' ||
+      text === 'yes close the tab' ||
+      text === 'close it' ||
+      text === 'close without saving' ||
+      text === 'discard and close' ||
+      text === 'confirm close tab' ||
+      text === 'go ahead' ||
+      text === 'confirm' ||
+      text === 'हाँ टैब बंद करो' ||
+      text === 'बिना सहेजे बंद करो' ||
+      text === 'haan tab band karo' ||
+      text === 'bina saheje band karo'
+    ) {
+      return { type: 'confirmCloseTab' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel close tab' ||
+      text === "don't close it" ||
+      text === 'do not close it' ||
+      text === 'keep it open' ||
+      text === 'टैब बंद मत करो' ||
+      text === 'टैब रहने दो' ||
+      text === 'tab band mat karo' ||
+      text === 'tab rehne do' ||
+      text === 'रद्द करो' ||
+      text === 'radd karo'
+    ) {
+      return { type: 'cancelCloseTab' };
+    }
+  }
   if (
     text === 'confirm fix' ||
     text === 'confirm the fix' ||
@@ -2906,6 +3060,37 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const hinglishHit = ownValue(HINGLISH_COMMANDS, text);
   if (hinglishHit) {
     return hinglishHit;
+  }
+  // Parameterized Hindi tabs: switch by name/number ("टैब 2 पर जाओ",
+  // "auth टैब पर जाओ", "tab do par jao") and close by name/number
+  // ("टैब auth बंद करो", "auth tab band karo"). These run before
+  // the open-by-name patterns below, whose object-first form
+  // ("<name> खोलो") would otherwise claim "टैब auth खोलो" as a file
+  // to open. Exact table entries ("टैब बंद करो") won above; a
+  // negated target ("auth tab mat band karo") is refused outright.
+  const hindiSwitchTabMatch =
+    text.match(
+      /^(?:टैब|tab)\s+(.+?)\s+(?:पर\s+जाओ|par\s+jao|खोलो|kholo)$/,
+    ) ||
+    text.match(/^(.+?)\s+(?:टैब|tab)\s+(?:पर\s+जाओ|par\s+jao)$/);
+  if (hindiSwitchTabMatch) {
+    const target = parseTabTarget(hindiSwitchTabMatch[1]);
+    if (target) {
+      return { type: 'switchTab', ...target };
+    }
+    return { type: 'unknown', raw };
+  }
+  const hindiCloseTabMatch =
+    text.match(
+      /^(?:टैब|tab)\s+(.+?)\s+(?:बंद\s+करो|band\s+karo)$/,
+    ) ||
+    text.match(/^(.+?)\s+(?:टैब|tab)\s+(?:बंद\s+करो|band\s+karo)$/);
+  if (hindiCloseTabMatch) {
+    const target = parseTabTarget(hindiCloseTabMatch[1]);
+    if (target) {
+      return { type: 'closeTab', ...target };
+    }
+    return { type: 'unknown', raw };
   }
   // Parameterized Hindi bookmarks: named add / go to / delete, in
   // Devanagari and Roman spelling. These run before the open-by-name
@@ -4559,6 +4744,143 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'docstring this function'
   ) {
     return { type: 'addDocstring' };
+  }
+
+  // --- Tabs / editor windows ---------------------------------------------
+  // List open tabs, switch by name or number, close (the handler
+  // asks before discarding unsaved changes), split, and focus the
+  // other group. Every switch/close form carries the word "tab":
+  // bare "switch to auth" is a branch checkout and bare "open auth"
+  // opens a file, and neither may be stolen. This block runs before
+  // code generation and dictation so "type close tab" still
+  // dictates. Hindi exact phrases are in the tables above; the
+  // parameterized Hindi forms sit with the Hindi regexes.
+  if (
+    text === 'list open tabs' ||
+    text === 'list tabs' ||
+    text === 'show open tabs' ||
+    text === 'show tabs' ||
+    text === 'what tabs are open' ||
+    text === 'which tabs are open' ||
+    text === 'how many tabs are open' ||
+    text === 'how many tabs' ||
+    text === 'open tabs' ||
+    text === 'list open files' ||
+    text === 'show open files' ||
+    text === 'what files are open' ||
+    text === 'which files are open' ||
+    text === 'how many files are open' ||
+    text === 'open files'
+  ) {
+    return { type: 'listOpenTabs' };
+  }
+  if (
+    text === 'next tab' ||
+    text === 'go to next tab' ||
+    text === 'go to the next tab' ||
+    text === 'switch to next tab' ||
+    text === 'switch to the next tab'
+  ) {
+    return { type: 'nextTab' };
+  }
+  if (
+    text === 'previous tab' ||
+    text === 'prev tab' ||
+    text === 'go to previous tab' ||
+    text === 'go to the previous tab' ||
+    text === 'switch to previous tab' ||
+    text === 'switch to the previous tab'
+  ) {
+    return { type: 'prevTab' };
+  }
+  if (
+    text === 'confirm close tab' ||
+    text === 'close without saving' ||
+    text === 'discard and close' ||
+    text === 'yes close the tab'
+  ) {
+    return { type: 'confirmCloseTab' };
+  }
+  if (
+    text === 'cancel close tab' ||
+    text === "don't close the tab" ||
+    text === 'do not close the tab'
+  ) {
+    return { type: 'cancelCloseTab' };
+  }
+  if (
+    text === 'close tab' ||
+    text === 'close this tab' ||
+    text === 'close the tab' ||
+    text === 'close current tab' ||
+    text === 'close the current tab'
+  ) {
+    return { type: 'closeTab' };
+  }
+  const switchTabMatch =
+    text.match(
+      /^(?:switch to|switch|go to|goto|jump to|focus|show)(?:\s+the)?\s+tab\s+(.+)$/,
+    ) ||
+    text.match(
+      /^(?:switch to|switch|go to|goto|jump to|focus|show)\s+(?:the\s+)?(.+?)\s+tab$/,
+    );
+  if (switchTabMatch) {
+    const target = parseTabTarget(switchTabMatch[1]);
+    if (target) {
+      return { type: 'switchTab', ...target };
+    }
+    return { type: 'unknown', raw };
+  }
+  const closeTabMatch =
+    text.match(/^close(?:\s+the)?\s+tab\s+(.+)$/) ||
+    text.match(/^close\s+(?:the\s+)?(.+?)\s+tab$/);
+  if (closeTabMatch) {
+    const target = parseTabTarget(closeTabMatch[1]);
+    if (target) {
+      return { type: 'closeTab', ...target };
+    }
+    return { type: 'unknown', raw };
+  }
+  if (
+    text === 'split editor' ||
+    text === 'split the editor' ||
+    text === 'split editor right' ||
+    text === 'split the editor right' ||
+    text === 'split right' ||
+    text === 'split screen' ||
+    text === 'split the screen' ||
+    text === 'split this file' ||
+    text === 'split window' ||
+    text === 'split the window'
+  ) {
+    return { type: 'splitEditor', direction: 'right' };
+  }
+  if (
+    text === 'split editor down' ||
+    text === 'split the editor down' ||
+    text === 'split down' ||
+    text === 'split editor below' ||
+    text === 'split below'
+  ) {
+    return { type: 'splitEditor', direction: 'down' };
+  }
+  if (
+    text === 'focus the other editor group' ||
+    text === 'focus other editor group' ||
+    text === 'focus the other group' ||
+    text === 'focus other group' ||
+    text === 'focus next editor group' ||
+    text === 'focus the next editor group' ||
+    text === 'go to the other editor group' ||
+    text === 'go to other editor group' ||
+    text === 'go to the other window' ||
+    text === 'go to other window' ||
+    text === 'switch editor group' ||
+    text === 'next editor group' ||
+    text === 'focus the other split' ||
+    text === 'go to the other split'
+  ) {
+    return { type: 'focusOtherGroup' };
   }
 
   // --- App builder ("build me a login page", "build a dashboard") -----
