@@ -198,6 +198,16 @@ export function numstatPath(raw: string): string {
  * least 24 characters with upper, lower and digit mixed.
  */
 function sanitisePath(path: string): string {
+  // Fast path: short ordinary paths (the overwhelming
+  // majority in a large log) need no redaction pass.
+  if (
+    path.length < 24 &&
+    !/sk-|gh[pousr]_|github_pat_|AIza|Bearer|AKIA|ASIA|xox|api[_-]?key|secret|token|password|passwd|credential|[\0-\x1f\x7f]/i.test(
+      path,
+    )
+  ) {
+    return path;
+  }
   let clean = redactSecrets(path, []);
   clean = clean
     .replace(/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, '[redacted]')
@@ -273,30 +283,33 @@ function rankEntries(entries: HotFileEntry[]): HotFileEntry[] {
 export function analyseHotFiles(log: string): HotFilesReport {
   const eligible = new Map<string, MutableEntry>();
   const setAside = new Map<string, MutableEntry>();
-  const pairs = new Map<string, { a: string; b: string; together: number }>();
   let commitsExamined = 0;
   let secretTouches = 0;
   let binaryTouches = 0;
   let hugeCommitsSkipped = 0;
   let commitId = -1;
+  // Per-commit eligible files, capped at the pairing limit:
+  // past it the commit is huge and its list is dropped, so
+  // a 200k-file commit costs no sort and no pair work.
+  // Pairing itself is a second pass (below) over only the
+  // files touched in at least CO_CHANGE_MIN_SUPPORT
+  // commits — a pair of one-touch files can never reach
+  // the minimum, and pairing them anyway made a 1.1MB log
+  // of distinct files take seconds and millions of pair
+  // entries (audit40 fuzz).
+  const commitLists: string[][] = [];
   let commitFiles: string[] = [];
+  let commitFileSet = new Set<string>();
+  let commitHuge = false;
 
-  const flushPairs = (): void => {
+  const flushCommit = (): void => {
     if (commitId < 0) {
       return;
     }
-    const files = [...new Set(commitFiles)].sort();
-    if (files.length > CO_CHANGE_MAX_FILES_PER_COMMIT) {
+    if (commitHuge) {
       hugeCommitsSkipped += 1;
-      return;
-    }
-    for (let i = 0; i < files.length; i += 1) {
-      for (let j = i + 1; j < files.length; j += 1) {
-        const key = `${files[i]}\x1f${files[j]}`;
-        const pair = pairs.get(key) ?? { a: files[i], b: files[j], together: 0 };
-        pair.together += 1;
-        pairs.set(key, pair);
-      }
+    } else if (commitFiles.length >= 2) {
+      commitLists.push(commitFiles);
     }
   };
 
@@ -306,10 +319,12 @@ export function analyseHotFiles(log: string): HotFilesReport {
     // whole history silently read as empty (audit40).
     const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
     if (line.startsWith(HOT_FILES_COMMIT_MARKER)) {
-      flushPairs();
+      flushCommit();
       commitsExamined += 1;
       commitId += 1;
       commitFiles = [];
+      commitFileSet = new Set<string>();
+      commitHuge = false;
       continue;
     }
     const match = /^(\d+|-)\t(\d+|-)\t(.+)$/.exec(line);
@@ -356,11 +371,40 @@ export function analyseHotFiles(log: string): HotFilesReport {
       );
     }
     target.set(path, entry);
-    if (target === eligible) {
-      commitFiles.push(path);
+    if (target === eligible && !commitHuge && !commitFileSet.has(path)) {
+      if (commitFileSet.size >= CO_CHANGE_MAX_FILES_PER_COMMIT) {
+        commitHuge = true;
+        commitFiles = [];
+        commitFileSet.clear();
+      } else {
+        commitFileSet.add(path);
+        commitFiles.push(path);
+      }
     }
   }
-  flushPairs();
+  flushCommit();
+
+  // Second pass: pair only files that can reach the
+  // minimum support. Pair order is alphabetical, as before.
+  const pairs = new Map<string, { a: string; b: string; together: number }>();
+  for (const files of commitLists) {
+    const repeat = files
+      .filter(
+        (file) =>
+          (eligible.get(file)?.commitIds.size ?? 0) >=
+          CO_CHANGE_MIN_SUPPORT,
+      )
+      .sort();
+    for (let i = 0; i < repeat.length; i += 1) {
+      for (let j = i + 1; j < repeat.length; j += 1) {
+        const key = `${repeat[i]}\x1f${repeat[j]}`;
+        const pair =
+          pairs.get(key) ?? { a: repeat[i], b: repeat[j], together: 0 };
+        pair.together += 1;
+        pairs.set(key, pair);
+      }
+    }
+  }
 
   const hotFiles = rankEntries([...eligible.values()].map(toEntry));
 
