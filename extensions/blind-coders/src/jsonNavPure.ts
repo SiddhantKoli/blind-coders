@@ -1112,6 +1112,25 @@ export function contextObjectAt(
   return undefined;
 }
 
+/**
+ * The object whose keys "list keys in this object" means. Like
+ * contextObjectAt, except standing on an object-valued key itself
+ * ("scripts": { … }) lists that object's keys — that is the object
+ * the user just jumped to — while next/previous key still steps
+ * between its siblings.
+ */
+export function keysContextAt(
+  root: DataNode,
+  line: number,
+  column: number,
+): DataNode | undefined {
+  const deepest = deepestNodeAt(root, line, column);
+  if (deepest.valueKind === 'object') {
+    return deepest;
+  }
+  return contextObjectAt(root, line, column);
+}
+
 /** The entry of the context object the cursor is in, if any. */
 function currentEntryAt(
   root: DataNode,
@@ -1182,7 +1201,13 @@ export function findDataKey(
     );
   });
   if (matches.length === 0) {
-    return undefined;
+    // "value of the version key": the trailing word key is
+    // scaffolding when no key actually ends in it ("api key" above
+    // already matched apiKey, so it never reaches this fallback).
+    const stripped = name.replace(/\s+key$/i, '');
+    return stripped !== name
+      ? findDataKey(root, stripped, line, column)
+      : undefined;
   }
   const context = contextObjectAt(root, line, column);
   const tier = (entry: DataNode): number => {
@@ -1375,12 +1400,13 @@ export function formatDataWhereAmI(
     const size = describeValue(root, language);
     return language === 'hi'
       ? `आप फ़ाइल के सबसे ऊपर के स्तर पर हैं, लाइन ${lineNumber}। यहाँ एक ${size} है।`
-      : `You are at the top level of the file, line ${lineNumber}. It is an ${size}.`;
+      : `You are at the top level of the file, line ${lineNumber}. It is ${/^[aeiou]/.test(size) ? 'an' : 'a'} ${size}.`;
   }
   const size = describeValue(deepest, language);
+  const article = /^[aeiou]/.test(size) ? 'an' : 'a';
   return language === 'hi'
     ? `आप ${pathText(deepest)} पर हैं, लाइन ${lineNumber}। यह एक ${size} है।`
-    : `You are at ${pathText(deepest)}, line ${lineNumber}. It is an ${size}.`;
+    : `You are at ${pathText(deepest)}, line ${lineNumber}. It is ${article} ${size}.`;
 }
 
 /** Landing announcement after jumping to a key. */
@@ -1402,7 +1428,8 @@ export function formatDataJump(
   }
   const lead =
     step === 'next' ? 'Next key' : step === 'previous' ? 'Previous key' : 'Key';
-  return `${lead} ${entry.key}, line ${lineNumber}. It is an ${size}. Path: ${pathText(entry)}.`;
+  const article = /^[aeiou]/.test(size) ? 'an' : 'a';
+  return `${lead} ${entry.key}, line ${lineNumber}. It is ${article} ${size}. Path: ${pathText(entry)}.`;
 }
 
 export type JsonNavFailure =

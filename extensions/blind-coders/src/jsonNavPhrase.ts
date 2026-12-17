@@ -205,9 +205,9 @@ export function parseJsonNavPhrase(
   // value does version have".
   match =
     text.match(
-      /^(?:what is|what's|read|show|tell me)?\s*(?:the )?value of (?:the )?(.+?)(?: key)?$/,
+      /^(?:what is|what's|read|show|tell me)?\s*(?:the )?value of (?:the )?(.+)$/,
     ) ||
-    text.match(/^what value does (?:the )?(.+?)(?: key)? have$/);
+    text.match(/^what value does (?:the )?(.+?) have$/);
   if (match) {
     const name = cleanKeyName(match[1]);
     return name

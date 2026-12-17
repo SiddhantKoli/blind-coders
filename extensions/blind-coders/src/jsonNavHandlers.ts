@@ -16,7 +16,7 @@
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
 import {
-  contextObjectAt,
+  keysContextAt,
   detectDataKind,
   entryAtCursor,
   findDataKey,
@@ -95,7 +95,7 @@ export async function listDataKeys(
   if (!ctx) {
     return;
   }
-  const context = contextObjectAt(ctx.root, ctx.line, ctx.column);
+  const context = keysContextAt(ctx.root, ctx.line, ctx.column);
   if (!context) {
     await speak(jsonNavFailure('notObject', language));
     return;
