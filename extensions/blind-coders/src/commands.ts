@@ -1738,6 +1738,21 @@ async function executeIntentInner(
     case 'openRecentFile':
       await fileExplorerHandlers.openRecentFile(speak, hooks.bookmarkStore);
       return;
+    case 'createFile':
+      await fileExplorerHandlers.createFile(intent.name, speak);
+      return;
+    case 'renameFile':
+      await fileExplorerHandlers.renameFile(intent.name, intent.newName, speak);
+      return;
+    case 'deleteFile':
+      await fileExplorerHandlers.deleteFile(intent.name, intent.folder, speak);
+      return;
+    case 'confirmFileOperation':
+      await fileExplorerHandlers.confirmFileOperation(speak, hooks.bookmarkStore);
+      return;
+    case 'cancelFileOperation':
+      await fileExplorerHandlers.cancelFileOperation(speak);
+      return;
     case 'goToLine':
       await goToLine(intent.line, speak);
       return;
