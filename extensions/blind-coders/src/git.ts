@@ -37,9 +37,11 @@ import {
   formatBranchList,
   parseStashList,
   formatStashList,
+  dirtyCount,
 } from './gitDetailPure';
 import type { GitStatusDetail } from './gitDetailPure';
 import { sessionTracker } from './sessionRecap';
+import { clearPendingConfirm, setPendingConfirm } from './pendingConfirm';
 
 const execFileAsync = promisify(execFile);
 
@@ -565,12 +567,31 @@ export async function gitPush(speak: SpeakFn): Promise<void> {
 }
 
 /**
-  * "switch to branch <name>" — checkout, but only if the branch exists.
-  * Never creates a branch.
+  * A branch switch waiting for a spoken yes: the tree was dirty, so
+  * nothing switched yet. Cleared on confirm, cancel, or a new switch
+  * request; the parser routes bare yes/no here via pendingConfirm.
   */
-export async function gitCheckout(branch: string, speak: SpeakFn): Promise<void> {
+let pendingCheckout: { branch: string; from?: string; dirty: number } | undefined;
+
+function clearPendingCheckout(): void {
+  pendingCheckout = undefined;
+  clearPendingConfirm('branchSwitch');
+}
+
+/**
+  * "switch to branch <name>" — checkout, but only if the branch exists.
+  * Never creates a branch, never forces: with uncommitted changes the
+  * switch waits for a spoken confirmation ("yes switch" / "no, stay
+  * here") because git would carry those changes onto the other branch
+  * or refuse mid-switch. A clean tree switches straight away.
+  */
+export async function gitCheckout(
+  branch: string,
+  speak: SpeakFn,
+  confirmed = false,
+): Promise<void> {
   const name = branch.trim().replace(/\s+branch$/, '');
-  if (!name || !isSafeBranchName(name)) {
+  if (!name || name === 'HEAD' || !isSafeBranchName(name)) {
     await speak(`I cannot switch to a branch named ${branch}.`);
     return;
   }
@@ -581,23 +602,54 @@ export async function gitCheckout(branch: string, speak: SpeakFn): Promise<void>
   }
   const repo = await getRepository();
   if (repo) {
-    let outcome: 'switched' | 'missing' | undefined;
+    let outcome:
+      | { kind: 'missing' }
+      | { kind: 'already' }
+      | { kind: 'dirty'; dirty: number; from?: string }
+      | { kind: 'switched' }
+      | undefined;
     try {
       const branches = await repo.getBranches();
       if (!branches.some((b) => b.name === name)) {
-        outcome = 'missing';
+        outcome = { kind: 'missing' };
+      } else if (repo.state.HEAD?.name === name) {
+        outcome = { kind: 'already' };
       } else {
-        await repo.checkout(name);
-        outcome = 'switched';
+        await repo.status();
+        const dirty = changedPaths(repo).length;
+        if (dirty > 0 && !confirmed) {
+          outcome = { kind: 'dirty', dirty, from: repo.state.HEAD?.name };
+        } else {
+          await repo.checkout(name);
+          outcome = { kind: 'switched' };
+        }
       }
     } catch {
-      // Fall through to the CLI below (speak stays outside the try).
+      // Fall through to the CLI below (speak stays outside the try, so
+      // a speech failure cannot trigger a second checkout).
     }
-    if (outcome === 'missing') {
-      await speak(`No branch named ${name}.`);
+    if (outcome?.kind === 'missing') {
+      clearPendingCheckout();
+      await speak(`No branch named ${name}. Say list branches to hear the branches.`);
       return;
     }
-    if (outcome === 'switched') {
+    if (outcome?.kind === 'already') {
+      clearPendingCheckout();
+      await speak(`You are already on branch ${name}.`);
+      return;
+    }
+    if (outcome?.kind === 'dirty') {
+      pendingCheckout = { branch: name, from: outcome.from, dirty: outcome.dirty };
+      setPendingConfirm('branchSwitch');
+      await speak(
+        `You have ${outcome.dirty} uncommitted changed file${outcome.dirty === 1 ? '' : 's'}. ` +
+          `Switching to ${name} would carry them onto that branch. Nothing switched yet. ` +
+          'Say yes switch to go ahead, or no, stay here.',
+      );
+      return;
+    }
+    if (outcome?.kind === 'switched') {
+      clearPendingCheckout();
       await speak(`Switched to branch ${name}.`);
       return;
     }
@@ -608,15 +660,75 @@ export async function gitCheckout(branch: string, speak: SpeakFn): Promise<void>
       folder.uri.fsPath,
     );
   } catch {
-    await speak(`No branch named ${name}.`);
+    clearPendingCheckout();
+    await speak(`No branch named ${name}. Say list branches to hear the branches.`);
+    return;
+  }
+  let current = '';
+  let dirty = 0;
+  try {
+    const head = await runGit(['branch', '--show-current'], folder.uri.fsPath);
+    current = head.stdout.trim();
+    const status = await runGit(
+      ['status', '--porcelain=v2', '--branch', '-z'],
+      folder.uri.fsPath,
+    );
+    dirty = dirtyCount(parsePorcelainV2(status.stdout));
+  } catch {
+    // Existence is proven; if current/dirty cannot be read, git itself
+    // still refuses a checkout that would overwrite local changes.
+  }
+  if (current === name) {
+    clearPendingCheckout();
+    await speak(`You are already on branch ${name}.`);
+    return;
+  }
+  if (dirty > 0 && !confirmed) {
+    pendingCheckout = { branch: name, from: current || undefined, dirty };
+    setPendingConfirm('branchSwitch');
+    await speak(
+      `You have ${dirty} uncommitted changed file${dirty === 1 ? '' : 's'}. ` +
+        `Switching to ${name} would carry them onto that branch. Nothing switched yet. ` +
+        'Say yes switch to go ahead, or no, stay here.',
+    );
     return;
   }
   try {
     await runGit(['checkout', name], folder.uri.fsPath);
+    clearPendingCheckout();
     await speak(`Switched to branch ${name}.`);
   } catch (err) {
+    clearPendingCheckout();
     await speak(gitFailureMessage(err));
   }
+}
+
+/** "yes switch" — carry out the dirty-tree switch that was offered. */
+export async function gitConfirmCheckout(speak: SpeakFn): Promise<void> {
+  if (!pendingCheckout) {
+    await speak('No branch switch is waiting. Say switch to branch, then a name.');
+    return;
+  }
+  const { branch } = pendingCheckout;
+  clearPendingCheckout();
+  // Re-checked inside: the branch may have vanished, or already be
+  // current, since the offer was spoken.
+  await gitCheckout(branch, speak, true);
+}
+
+/** "no, stay here" — drop the offered switch; nothing changes. */
+export async function gitCancelCheckout(speak: SpeakFn): Promise<void> {
+  if (!pendingCheckout) {
+    await speak('No branch switch is waiting.');
+    return;
+  }
+  const { branch, from } = pendingCheckout;
+  clearPendingCheckout();
+  await speak(
+    from
+      ? `Staying on branch ${from}. Did not switch to ${branch}.`
+      : `Staying here. Did not switch to ${branch}.`,
+  );
 }
 
 // --- Diff review ---------------------------------------------------------
