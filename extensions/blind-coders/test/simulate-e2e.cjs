@@ -1381,6 +1381,94 @@ const translateTargets = [];
     }
   });
 
+  await check('help speaks topics, then examples, and survives a bad topic', async () => {
+    await dispatch('help');
+    assert.match(spoken.at(-1), /I can help with:/);
+    assert.match(spoken.at(-1), /help with git/);
+    await dispatch('help with git');
+    assert.match(spoken.at(-1), /Help with git and GitHub/);
+    assert.match(spoken.at(-1), /"what changed"/);
+    await dispatch('help with banana');
+    assert.match(spoken.at(-1), /I don't have help on "banana"/);
+    assert.match(spoken.at(-1), /Topics are:/);
+    await dispatch('madad');
+    assert.match(spoken.at(-1), /I can help with:/);
+    await dispatch('मदद');
+    assert.match(spoken.at(-1), /I can help with:/);
+  });
+
+  await check('getting started replays the welcome by voice', async () => {
+    await dispatch('getting started');
+    assert.match(spoken.at(-1), /Welcome to Blind Coders/);
+    assert.match(spoken.at(-1), /Control Alt Space/);
+    assert.match(spoken.at(-1), /Say help any time/);
+    assert.match(spoken.at(-1), /free Gemini key/);
+  });
+
+  await check('an unknown prototype word is spoken as unknown, not a crash', async () => {
+    // Regression: "constructor" used to parse to the Object
+    // constructor itself, an intent with no type for the handler.
+    await dispatch('constructor');
+    assert.match(spoken.at(-1), /I heard "constructor" but I don't know that command/);
+    assert.match(spoken.at(-1), /Say help/);
+    await dispatch('build me a constructor');
+    assert.match(spoken.at(-1), /don't know that command/);
+  });
+
+  await check('Gemini 503 falls back to Flash-Lite once and speaks its answer', async () => {
+    const museSecrets = {
+      get: async (name) => (name === 'blindCoders.geminiApiKey' ? 'test-gemini-key' : undefined),
+    };
+    const originalFetch = globalThis.fetch;
+    const urls = [];
+    globalThis.fetch = async (url) => {
+      urls.push(String(url));
+      if (urls.length === 1) {
+        return new Response('busy', { status: 503 });
+      }
+      return new Response(JSON.stringify({
+        candidates: [{
+          content: { parts: [{ text: 'Flash-Lite says login checks a token.' }] },
+          finishReason: 'STOP',
+        }],
+      }));
+    };
+    try {
+      await dispatch('open file auth');
+      currentEditor.selection = new Selection(new Position(0, 9), new Position(0, 14));
+      await dispatch('explain with Muse', { museSecrets });
+      assert.deepEqual(urls, [
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent',
+      ]);
+      assert.equal(spoken.at(-1), 'Flash-Lite says login checks a token.');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  await check('Gemini busy through the fallback speaks the busy message once', async () => {
+    const museSecrets = {
+      get: async (name) => (name === 'blindCoders.geminiApiKey' ? 'test-gemini-key' : undefined),
+    };
+    const originalFetch = globalThis.fetch;
+    let requests = 0;
+    globalThis.fetch = async () => {
+      requests += 1;
+      return new Response('busy', { status: 503 });
+    };
+    try {
+      await dispatch('open file auth');
+      currentEditor.selection = new Selection(new Position(0, 9), new Position(0, 14));
+      await dispatch('explain with Muse', { museSecrets });
+      assert.equal(requests, 2, 'configured model plus exactly one fallback');
+      assert.match(spoken.at(-1), /Gemini is busy right now/);
+      assert.match(spoken.at(-1), /Offline commands still work/);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   await check('aiProvider off explains locally and sends nothing', async () => {
     const museSecrets = {
       get: async (name) => (name === 'blindCoders.geminiApiKey' ? 'test-gemini-key' : undefined),
