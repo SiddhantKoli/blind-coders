@@ -135,6 +135,12 @@ export type Intent =
   | { type: 'suggestFix' }
   | { type: 'confirmFix' }
   | { type: 'cancelFix' }
+  | { type: 'explainSelection' }
+  | { type: 'simplifySelection' }
+  | { type: 'addErrorHandling' }
+  | { type: 'generateTestsPreview' }
+  | { type: 'confirmAiPreview' }
+  | { type: 'cancelAiPreview' }
   | { type: 'askCodebase'; question: string }
   | { type: 'walkRepo' }
   | { type: 'describeFile' }
@@ -672,6 +678,22 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'इस फ़ंक्शन के लिए डॉकस्ट्रिंग जोड़ो': { type: 'addDocstring' },
   'इस फंक्शन के लिए डॉकस्ट्रिंग जोड़ो': { type: 'addDocstring' },
   'फ़ंक्शन का डॉकस्ट्रिंग बनाओ': { type: 'addDocstring' },
+  // AI selection explain / fix preview (confirm applies, cancel drops)
+  'चुना हुआ कोड समझाओ': { type: 'explainSelection' },
+  'सेलेक्शन समझाओ': { type: 'explainSelection' },
+  'चयन समझाओ': { type: 'explainSelection' },
+  'चुना हुआ कोड आसान करो': { type: 'simplifySelection' },
+  'सेलेक्शन आसान करो': { type: 'simplifySelection' },
+  'कोड सरल करो': { type: 'simplifySelection' },
+  'एरर हैंडलिंग जोड़ो': { type: 'addErrorHandling' },
+  'इसमें एरर हैंडलिंग जोड़ो': { type: 'addErrorHandling' },
+  'टेस्ट का प्रीव्यू दिखाओ': { type: 'generateTestsPreview' },
+  'इस फंक्शन के टेस्ट पहले दिखाओ': { type: 'generateTestsPreview' },
+  'इस फ़ंक्शन के टेस्ट पहले दिखाओ': { type: 'generateTestsPreview' },
+  'प्रीव्यू पक्का करो': { type: 'confirmAiPreview' },
+  'हाँ प्रीव्यू लगाओ': { type: 'confirmAiPreview' },
+  'प्रीव्यू रद्द करो': { type: 'cancelAiPreview' },
+  'प्रीव्यू मत लगाओ': { type: 'cancelAiPreview' },
   // Bookmarks + clipboard
   'बुकमार्क लगाओ': { type: 'addBookmark' },
   'यहाँ बुकमार्क लगाओ': { type: 'addBookmark' },
@@ -930,6 +952,22 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'docstring jodo': { type: 'addDocstring' },
   'is function ke liye docstring jodo': { type: 'addDocstring' },
   'function ka docstring banao': { type: 'addDocstring' },
+  // AI selection explain / fix preview (confirm applies, cancel drops)
+  'selection samjhao': { type: 'explainSelection' },
+  'chuna hua code samjhao': { type: 'explainSelection' },
+  'selected code samjhao': { type: 'explainSelection' },
+  'selection aasan karo': { type: 'simplifySelection' },
+  'chuna hua code aasan karo': { type: 'simplifySelection' },
+  'code saral karo': { type: 'simplifySelection' },
+  'selected code simplify karo': { type: 'simplifySelection' },
+  'error handling jodo': { type: 'addErrorHandling' },
+  'isme error handling jodo': { type: 'addErrorHandling' },
+  'test preview dikhao': { type: 'generateTestsPreview' },
+  'is function ke test pehle dikhao': { type: 'generateTestsPreview' },
+  'preview pakka karo': { type: 'confirmAiPreview' },
+  'haan preview lagao': { type: 'confirmAiPreview' },
+  'preview radd karo': { type: 'cancelAiPreview' },
+  'preview mat lagao': { type: 'cancelAiPreview' },
   // Bookmarks + clipboard
   'bookmark lagao': { type: 'addBookmark' },
   'yahan bookmark lagao': { type: 'addBookmark' },
@@ -1329,6 +1367,22 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'docstring jodo': { type: 'addDocstring' },
   'is function ke liye docstring jodo': { type: 'addDocstring' },
   'function ka docstring banao': { type: 'addDocstring' },
+  // AI selection explain / fix preview (confirm applies, cancel drops)
+  'selection samjhao': { type: 'explainSelection' },
+  'chuna hua code samjhao': { type: 'explainSelection' },
+  'selected code samjhao': { type: 'explainSelection' },
+  'selection aasan karo': { type: 'simplifySelection' },
+  'chuna hua code aasan karo': { type: 'simplifySelection' },
+  'code saral karo': { type: 'simplifySelection' },
+  'selected code simplify karo': { type: 'simplifySelection' },
+  'error handling jodo': { type: 'addErrorHandling' },
+  'isme error handling jodo': { type: 'addErrorHandling' },
+  'test preview dikhao': { type: 'generateTestsPreview' },
+  'is function ke test pehle dikhao': { type: 'generateTestsPreview' },
+  'preview pakka karo': { type: 'confirmAiPreview' },
+  'haan preview lagao': { type: 'confirmAiPreview' },
+  'preview radd karo': { type: 'cancelAiPreview' },
+  'preview mat lagao': { type: 'cancelAiPreview' },
   // Bookmarks + clipboard
   'bookmark lagao': { type: 'addBookmark' },
   'yahan bookmark lagao': { type: 'addBookmark' },
@@ -1966,6 +2020,78 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   ) {
     return { type: 'suggestFix' };
   }
+  // --- AI selection explain / fix preview -------------------------------
+  // Selection wording is explicit in every phrase, so these never
+  // steal "explain this function" or "generate tests for this
+  // function" (which write immediately) from their handlers below.
+  // Simplify / error handling / test generation only preview; the
+  // confirm phrases further down (and bare yes/no while a preview is
+  // pending) are what apply or write anything.
+  if (
+    text === 'explain the selection' ||
+    text === 'explain selection' ||
+    text === 'explain this selection' ||
+    text === 'explain the selected code' ||
+    text === 'explain selected code' ||
+    text === 'explain the selection with ai' ||
+    text === 'explain the selection with muse' ||
+    text === 'what does the selected code do'
+  ) {
+    return { type: 'explainSelection' };
+  }
+  if (
+    text === 'simplify the selection' ||
+    text === 'simplify selection' ||
+    text === 'simplify this selection' ||
+    text === 'simplify the selected code' ||
+    text === 'simplify selected code' ||
+    text === 'simplify this code' ||
+    text === 'make this code simpler' ||
+    text === 'make the selected code simpler'
+  ) {
+    return { type: 'simplifySelection' };
+  }
+  if (
+    text === 'add error handling' ||
+    text === 'add error handling to this' ||
+    text === 'add error handling to the selection' ||
+    text === 'add error handling to this selection' ||
+    text === 'add error handling to this function' ||
+    text === 'add error handling to the selected code' ||
+    text === 'wrap this in try catch' ||
+    text === 'wrap the selection in try catch'
+  ) {
+    return { type: 'addErrorHandling' };
+  }
+  if (
+    text === 'preview tests for this function' ||
+    text === 'preview generated tests' ||
+    text === 'preview tests' ||
+    text === 'generate tests for this function with preview' ||
+    text === 'generate tests with preview' ||
+    text === 'show me the tests before writing them'
+  ) {
+    return { type: 'generateTestsPreview' };
+  }
+  if (
+    text === 'confirm preview' ||
+    text === 'confirm the preview' ||
+    text === 'confirm ai preview' ||
+    text === 'apply the preview' ||
+    text === 'yes apply the preview'
+  ) {
+    return { type: 'confirmAiPreview' };
+  }
+  if (
+    text === 'cancel preview' ||
+    text === 'cancel the preview' ||
+    text === 'cancel ai preview' ||
+    text === 'discard the preview' ||
+    text === 'do not apply the preview' ||
+    text === "don't apply the preview"
+  ) {
+    return { type: 'cancelAiPreview' };
+  }
   // --- Pending confirmations (bare yes/no) ------------------------------
   // "yes" / "no" / "apply the fix" / "cancel fix" answer the most
   // recent pending offer: a TDD fix, a Muse fix, or a "go there"
@@ -2408,6 +2534,34 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       text === 'radd karo'
     ) {
       return { type: 'cancelInstallPackage' };
+    }
+  }
+  if (pending === 'aiPreview') {
+    // An AI preview (simplified code, added error handling, or
+    // generated tests) was read back — bare yes/no, Hindi included,
+    // answers it. Nothing was applied or written yet.
+    if (
+      isYes ||
+      text === 'yes apply it' ||
+      text === 'apply it' ||
+      text === 'go ahead' ||
+      text === 'confirm' ||
+      text === 'हाँ प्रीव्यू लगाओ' ||
+      text === 'haan preview lagao' ||
+      text === 'preview pakka karo'
+    ) {
+      return { type: 'confirmAiPreview' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'प्रीव्यू रद्द करो' ||
+      text === 'preview radd karo' ||
+      text === 'preview mat lagao'
+    ) {
+      return { type: 'cancelAiPreview' };
     }
   }
   if (
