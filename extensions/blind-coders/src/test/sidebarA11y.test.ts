@@ -56,7 +56,7 @@ test('transcript announces finals once; partials never go live', () => {
 
 test('controls are labelled toggle buttons in a labelled group', () => {
   assert.match(html, /role="group" aria-label="Voice controls"/);
-  for (const id of ['btn-listen', 'btn-translate', 'btn-clone']) {
+  for (const id of ['btn-listen', 'btn-translate', 'btn-clone', 'btn-where']) {
     assert.match(html, new RegExp(`<button type="button" id="${id}"[^>]*aria-label=`));
   }
   assert.match(html, /id="btn-listen" aria-pressed="false"/);
@@ -137,4 +137,44 @@ test('push-to-talk works while the sidebar has focus, not only editor', () => {
     undefined,
     'editorTextFocus would disable Ctrl+Alt+Space in the sidebar the status text points at',
   );
+});
+
+test('hold Space in the sidebar is push-to-talk, release stops', () => {
+  assert.match(html, /event\.code !== 'Space'/);
+  assert.match(html, /event\.repeat/);
+  assert.match(html, /spaceHeld = true;[\s\S]*command: 'startListening'/);
+  assert.match(html, /addEventListener\('keyup'/);
+  assert.match(html, /spaceHeld = false;[\s\S]*command: 'stopListening'/);
+  assert.match(html, /addEventListener\('blur', releaseSpace\)/);
+  assert.match(html, /isTextEntry\(event\.target\)/);
+  assert.match(html, /Hold <strong>Space<\/strong> in this view to talk, release to stop/);
+  const pkg = JSON.parse(read('package.json'));
+  const space = pkg.contributes.keybindings.find(
+    (b: { key: string }) => b.key === 'space',
+  );
+  assert.ok(space, 'space keybinding declared');
+  assert.equal(space.command, 'blindCoders.startListening');
+  assert.equal(
+    space.when,
+    "focusedView == 'blindCoders.voiceView'",
+    'space only talks in the voice view, never steals editor typing',
+  );
+});
+
+test('Where am I button and Ctrl+Alt+L speak the breadcrumb', () => {
+  assert.match(html, /id="btn-where"[^>]*aria-label="Where am I: speak file, line and function breadcrumb"/);
+  assert.match(html, /btn-where[\s\S]*command: 'whereAmI'/);
+  assert.match(html, /Ctrl\+Alt\+L/);
+  const sidebar = read('src/sidebar.ts');
+  assert.match(sidebar, /'whereAmI'/);
+  const extension = read('src/extension.ts');
+  assert.match(extension, /case 'whereAmI':[\s\S]*cmd\.whereAmI\(speak\)/);
+  const pkg = JSON.parse(read('package.json'));
+  const binding = pkg.contributes.keybindings.find(
+    (b: { command: string }) => b.command === 'blindCoders.whereAmI',
+  );
+  assert.ok(binding, 'whereAmI keybinding declared');
+  assert.equal(binding.key, 'ctrl+alt+l');
+  assert.equal(binding.mac, 'cmd+alt+l');
+  assert.equal(binding.when, undefined, 'works from editor and sidebar');
 });
