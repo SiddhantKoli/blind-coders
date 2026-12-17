@@ -20,7 +20,12 @@
 
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
-import { FONT_SIZE_DEFAULT, nextFontSize } from './displayPure';
+import {
+  FONT_SIZE_DEFAULT,
+  LARGE_TEXT_FONT_SIZE,
+  LARGE_TEXT_LINE_HEIGHT,
+  nextFontSize,
+} from './displayPure';
 import { clampFontSize } from './settingsVoicePure';
 
 export { nextFontSize } from './displayPure';
@@ -35,8 +40,13 @@ export {
 export const HIGH_CONTRAST_THEME = 'Default High Contrast';
 /** Fallback theme when the previous theme is unknown. */
 export const DEFAULT_THEME = 'Default Dark Modern';
-/** VS Code's built-in light theme, for "light theme" by voice. */
-export const LIGHT_THEME = 'Default Light Modern';
+/**
+ * Our own bright light theme (themes/blind-coders-light-color-theme.json):
+ * white base everywhere with dominant saturated accents, for low-vision
+ * users who can see light and shapes. "light mode" by voice picks this,
+ * not VS Code's washed-out stock light theme.
+ */
+export const LIGHT_THEME = 'Blind Coders Light';
 
 /** Theme active before high contrast was turned on, for restore. */
 let previousTheme: string | undefined;
@@ -181,4 +191,41 @@ export async function setScreenReaderMode(
       vscode.ConfigurationTarget.Global,
     );
   await speak(`Screen reader mode ${on ? 'on' : 'off'}.`);
+}
+
+/**
+ * Large text for low-vision users: `blindCoders.largeText` drives the
+ * Voice sidebar size (sidebar.ts watches the setting), and the editor
+ * gets 22px text with 1.6 line height. Turning it off restores the
+ * default editor size and line height. Global scope, confirmed aloud.
+ */
+export async function setLargeText(
+  on: boolean,
+  speak: SpeakFn,
+): Promise<void> {
+  const blindCoders = vscode.workspace.getConfiguration('blindCoders');
+  const editor = vscode.workspace.getConfiguration('editor');
+  const current = blindCoders.get<boolean>('largeText', false);
+  await blindCoders.update(
+    'largeText',
+    on,
+    vscode.ConfigurationTarget.Global,
+  );
+  await editor.update(
+    'fontSize',
+    on ? LARGE_TEXT_FONT_SIZE : FONT_SIZE_DEFAULT,
+    vscode.ConfigurationTarget.Global,
+  );
+  await editor.update(
+    'lineHeight',
+    on ? LARGE_TEXT_LINE_HEIGHT : 0,
+    vscode.ConfigurationTarget.Global,
+  );
+  await speak(
+    current === on
+      ? `Large text is already ${on ? 'on' : 'off'}.`
+      : on
+        ? `Large text on. Editor text size is ${LARGE_TEXT_FONT_SIZE}.`
+        : `Large text off. Editor text size is ${FONT_SIZE_DEFAULT}.`,
+  );
 }
