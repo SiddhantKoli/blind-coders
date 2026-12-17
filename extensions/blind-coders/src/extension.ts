@@ -241,6 +241,9 @@ const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
 const vagrantHandlers = lazyNamespace<
   typeof import('./vagrantHandlers')
 >(() => require('./vagrantHandlers'));
+const denoHandlers = lazyNamespace<typeof import('./denoHandlers')>(() =>
+  require('./denoHandlers'),
+);
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -3003,6 +3006,13 @@ export function activate(context: vscode.ExtensionContext): void {
   register('vagrantProvisionersAloud', () =>
     void vagrantHandlers.vagrantProvisioners(speak),
   );
+  register('explainDenoConfigAloud', () =>
+    void denoHandlers.explainDenoConfig(speak),
+  );
+  register('listDenoTasksAloud', () =>
+    void denoHandlers.listDenoTasks(speak),
+  );
+  register('denoImportsAloud', () => void denoHandlers.denoImports(speak));
   register('checkLinksInThisFileAloud', () =>
     void mdLinksHandlers.checkLinksInThisFile(speak),
   );

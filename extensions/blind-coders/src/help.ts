@@ -489,6 +489,10 @@ export const HELP_TOPICS: HelpTopic[] = [
       // only; this topic stays at 479 spoken chars).
       'vagrant',
       'vagrantfile',
+      // Deno config reader aliases (same: no example, aliases
+      // only; this topic stays at 479 spoken chars).
+      'deno',
+      'import map',
     ],
     examples: [
       'list dependencies',
