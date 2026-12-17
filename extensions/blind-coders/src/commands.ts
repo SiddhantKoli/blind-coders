@@ -187,6 +187,9 @@ const actionsHandlers = lazyNamespace<
 const coverageHandlers = lazyNamespace<
   typeof import('./coverageHandlers')
 >(() => require('./coverageHandlers'));
+const stashHandlers = lazyNamespace<typeof import('./stashHandlers')>(() =>
+  require('./stashHandlers'),
+);
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2546,7 +2549,25 @@ async function executeIntentInner(
       await git.gitListBranches(speak);
       return;
     case 'gitStashList':
-      await git.gitStashList(speak);
+      await stashHandlers.listStashes(
+        speak,
+        intent.language ?? 'en',
+        intent.countOnly ?? false,
+      );
+      return;
+    case 'gitStashShow':
+      await stashHandlers.showStash(
+        speak,
+        intent.index,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'gitStashRefused':
+      await stashHandlers.refuseStashMutation(
+        speak,
+        intent.action,
+        intent.language ?? 'en',
+      );
       return;
     case 'gitBlame':
       if (intent.scope === 'function') {

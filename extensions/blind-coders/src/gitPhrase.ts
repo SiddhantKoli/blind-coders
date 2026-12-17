@@ -50,17 +50,8 @@ export function parseGitPhrase(text: string): Intent | undefined {
   ) {
     return { type: 'gitListBranches' };
   }
-  if (
-    text === 'list stashes' ||
-    text === 'show stashes' ||
-    text === 'stash list' ||
-    text === 'show stash' ||
-    text === 'list stash' ||
-    text === 'what is stashed' ||
-    text === "what's stashed"
-  ) {
-    return { type: 'gitStashList' };
-  }
+  // Stash phrases live in stashPhrase.ts (claimed earlier in
+  // the parser, with count/show/refusal forms).
   // "last commits" / "last 3 commits" / "show the last five commits".
   // The count goes through parseNumber (digits, English and Hindi
   // number words); the handler clamps it to a speakable range.
