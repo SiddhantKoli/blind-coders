@@ -3,8 +3,9 @@
  * dependency. Kept out of parser.ts's parseVoiceCommand body
  * (TS2563 size limit, same reason dockerPhrase.ts exists). The
  * parser calls this before the ask-codebase catch-all and the AI
- * explain phrases, so "explain this terraform" is the static
- * reader while "explain this terraform with ai" still reaches AI.
+ * explain phrases, so "explain this terraform" and "what does
+ * this terraform do" are the static reader, never a codebase
+ * question.
  *
  * Exact phrases only. Every phrase carries "terraform" (or the
  * exact variables ask), so neighbours keep their intents:
