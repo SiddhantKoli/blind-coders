@@ -65,8 +65,6 @@ export const WHISPER_MODEL_URL =
 export const WHISPER_BASE_MODEL_FILE = 'ggml-base.bin';
 export const WHISPER_BASE_MODEL_URL =
   'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin';
-/** Approximate one-time download: ~10 MB binary + ~74 MB model. */
-export const WHISPER_DOWNLOAD_MB = 85;
 /** Same, including the optional base model (~142 MB): binary + tiny + base. */
 export const WHISPER_FULL_DOWNLOAD_MB = 227;
 /** Streaming windows: transcribe in 4 s windows with 1 s of overlap. */

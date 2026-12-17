@@ -299,7 +299,9 @@ export class AudioPlayer {
   private panel: vscode.WebviewPanel | undefined;
   private disposed = false;
 
-  constructor(private readonly context: vscode.ExtensionContext) {}
+  constructor(context: vscode.ExtensionContext) {
+    void context; // kept for API symmetry; panel needs no context
+  }
 
   /** Play one 48 kHz PCM chunk. Safe to call before any panel exists. */
   play(chunk: Uint8Array): void {
