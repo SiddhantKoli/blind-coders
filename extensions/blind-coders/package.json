@@ -1276,6 +1276,30 @@
       {
         "command": "blindCoders.blameThisFunction",
         "title": "Blind Coders: Who Wrote This Function (Git Blame Summary Aloud)"
+      },
+      {
+        "command": "blindCoders.listDataKeys",
+        "title": "Blind Coders: List Keys Here Aloud (JSON/YAML)"
+      },
+      {
+        "command": "blindCoders.goToDataKey",
+        "title": "Blind Coders: Go to Key Aloud (JSON/YAML)"
+      },
+      {
+        "command": "blindCoders.dataKeyValue",
+        "title": "Blind Coders: Read Key Value Aloud (JSON/YAML)"
+      },
+      {
+        "command": "blindCoders.dataWhereAmI",
+        "title": "Blind Coders: Where Am I in This JSON/YAML (Key Path Aloud)"
+      },
+      {
+        "command": "blindCoders.nextDataKey",
+        "title": "Blind Coders: Next Key Aloud (JSON/YAML)"
+      },
+      {
+        "command": "blindCoders.previousDataKey",
+        "title": "Blind Coders: Previous Key Aloud (JSON/YAML)"
       }
     ],
     "configuration": {
