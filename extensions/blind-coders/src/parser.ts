@@ -34,6 +34,7 @@ import { parseStashPhrase } from './stashPhrase';
 import type { StashMutation } from './stashPure';
 import { parseLicensePhrase } from './licensePhrase';
 import { parseGitignorePhrase } from './gitignorePhrase';
+import { parseGitattributesPhrase } from './gitattributesPhrase';
 import { parseCodeownersPhrase } from './codeownersPhrase';
 import { parseIssueTemplatePhrase } from './issueTemplatePhrase';
 import { parseMdLinksPhrase } from './mdLinksPhrase';
@@ -332,6 +333,9 @@ export type Intent =
   | { type: 'gitignoreCheck'; target?: string; language?: 'hi' | 'en' }
   | { type: 'gitignoreSummary'; language?: 'hi' | 'en' }
   | { type: 'gitignoreTrackedSecrets'; language?: 'hi' | 'en' }
+  | { type: 'gitattributesFile'; language?: 'hi' | 'en' }
+  | { type: 'gitattributesExplain'; language?: 'hi' | 'en' }
+  | { type: 'gitattributesLfs'; language?: 'hi' | 'en' }
   | { type: 'codeownersWhoOwns'; language?: 'hi' | 'en' }
   | { type: 'codeownersListOwners'; language?: 'hi' | 'en' }
   | { type: 'codeownersExplain'; language?: 'hi' | 'en' }
@@ -2784,6 +2788,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const gitignoreIntent = parseGitignorePhrase(text, raw);
   if (gitignoreIntent) {
     return gitignoreIntent;
+  }
+  // .gitattributes reader (how does git treat this file / explain
+  // the gitattributes file / which files use git lfs) — exact
+  // phrases carrying "attributes", "gitattributes", "lfs" or
+  // "git treat", right after gitignore and well before the
+  // ask-codebase catch-all, so "is this file ignored", "explain
+  // this file" and "is this file binary" keep their intents;
+  // phrases in gitattributesPhrase.ts, matcher in
+  // gitattributesPure.ts. Read-only: git is never run.
+  const gitattributesIntent = parseGitattributesPhrase(text, raw);
+  if (gitattributesIntent) {
+    return gitattributesIntent;
   }
   // CODEOWNERS reader (who owns this file / list code owners /
   // explain the codeowners file) — exact phrases carrying "own",
