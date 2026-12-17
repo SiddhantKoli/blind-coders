@@ -1241,6 +1241,38 @@ messages lose their original capitalisation.
   **What Variables Does This Terraform Need Aloud**; 498 commands
   in total), and "help with terraform" (or "help with packages")
   lists the phrases.
+- **Packer template reader by voice** — "explain this packer
+  template" reads the `.pkr.hcl` files beside the open file as
+  one template (a Packer template is the folder; at most 20
+  files, each at most 1 MB, any refusal named) and speaks the
+  required plugins with their versions and source host, the
+  sources as `type.name` with key attributes only (region,
+  instance type, image name patterns — credentials are never
+  kept), the build blocks with the sources they use, their
+  provisioners by type and any post-processors. "List packer
+  provisioners" speaks them in order: a shell provisioner is
+  summarised as an inline command count plus the first program
+  (the commands themselves are never read out), scripts and
+  ansible playbooks are named, and a file provisioner is
+  spoken as source to destination. "What variables does this
+  packer template need" lists the variables with no default
+  first, sensitive ones marked; a default is spoken only for a
+  plain scalar or short list, and the default of a variable
+  marked `sensitive` or named like a secret is hidden.
+  `.pkrvars` files contribute their variable names only —
+  values are never read — and a legacy JSON template is named
+  as seen but never opened. Strings, heredocs and comments
+  are handled properly, interpolations are spoken as
+  "expression", and malformed or unbalanced HCL gets a
+  warning rather than a silent half-read. Read-only: packer
+  is never run and no image is built. Hindi too: "packer
+  template samjhao", "यह packer समझाओ", "packer provisioners
+  batao". The same three commands are in the Command Palette
+  (**Blind Coders: Explain This Packer Template Aloud**,
+  **List Packer Provisioners Aloud**, **What Variables Does
+  This Packer Template Need Aloud**; 498 commands in total),
+  and "help with packer" (or "help with image template" /
+  "help with packages") lists the phrases.
 - **Nix flake / shell reader by voice** — "explain this flake"
   reads the `flake.nix` beside the open file, walking up to the
   workspace root (the open file itself when it is a `.nix`
