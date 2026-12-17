@@ -3758,7 +3758,8 @@ async function executeIntentInner(
       await whereWasIHandlers.whereWasIAloud(speak, intent.language ?? 'en');
       return;
     case 'openRightNow':
-      await whereWasIHandlers.openRightNowAloud(
+      await whereWasIHandlers.openRightNowAloud(speak, intent.language ?? 'en');
+      return;
     case 'releaseNotesDraft':
       await releaseNotesHandlers.draftReleaseNotes(
         speak,
@@ -3766,7 +3767,8 @@ async function executeIntentInner(
       );
       return;
     case 'needsAttention':
-      await whereWasIHandlers.needsAttentionAloud(
+      await whereWasIHandlers.needsAttentionAloud(speak, intent.language ?? 'en');
+      return;
     case 'releaseNotesFeatures':
       await releaseNotesHandlers.newFeaturesSinceRelease(
         speak,
