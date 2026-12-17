@@ -56,6 +56,7 @@ import { parseComplexityPhrase } from './complexityPhrase';
 import { parseLockHealthPhrase } from './lockHealthPhrase';
 import { parseErrorMemoryPhrase } from './errorMemoryPhrase';
 import { parseDiffRiskPhrase } from './diffRiskPhrase';
+import { parseWhereWasIPhrase } from './whereWasIPhrase';
 import { parseNixPhrase } from './nixPhrase';
 import { parseVagrantPhrase } from './vagrantPhrase';
 import { parseDenoPhrase } from './denoPhrase';
@@ -499,6 +500,9 @@ export type Intent =
   | { type: 'diffRiskReview'; language?: 'hi' | 'en' }
   | { type: 'diffRiskFlags'; language?: 'hi' | 'en' }
   | { type: 'diffRiskBiggest'; language?: 'hi' | 'en' }
+  | { type: 'whereWasI'; language?: 'hi' | 'en' }
+  | { type: 'openRightNow'; language?: 'hi' | 'en' }
+  | { type: 'needsAttention'; language?: 'hi' | 'en' }
   | { type: 'nixExplain'; language?: 'hi' | 'en' }
   | { type: 'nixShellPackages'; language?: 'hi' | 'en' }
   | { type: 'nixFlakeInputs'; language?: 'hi' | 'en' }
@@ -3268,6 +3272,17 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const diffRiskIntent = parseDiffRiskPhrase(text, raw);
   if (diffRiskIntent) {
     return diffRiskIntent;
+  }
+  // Where-was-I reorientation (where was i / catch me up /
+  // what is open right now / what needs attention) — exact
+  // phrases in whereWasIPhrase.ts, briefing in
+  // whereWasIPure.ts. Before the ask-codebase catch-all, while
+  // "where am i" (cursor), "session recap" / "what did i do",
+  // "workspace summary", "git status" and "list tabs" keep
+  // their intents. Read-only: changes nothing.
+  const whereWasIIntent = parseWhereWasIPhrase(text, raw);
+  if (whereWasIIntent) {
+    return whereWasIIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------
