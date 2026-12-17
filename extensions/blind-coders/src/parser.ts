@@ -11,6 +11,8 @@ import { parseMultiCursorPhrase } from './multiCursorPhrase';
 import { parseHoverPhrase } from './hoverPhrase';
 import { parseStructuralPhrase } from './structuralPhrase';
 import type { RequestedPair } from './structuralPure';
+import { parseDocReadPhrase } from './docReadPhrase';
+import type { DocDirection } from './docReadPure';
 import { parseBlamePhrase } from './blamePhrase';
 import { isUsableNoteText } from './notes';
 import { parsePackagePhrase } from './packagePhrase';
@@ -168,6 +170,9 @@ export type Intent =
   | { type: 'selectIncludingPair'; pair: RequestedPair; language?: 'hi' | 'en' }
   | { type: 'expandSelection'; language?: 'hi' | 'en' }
   | { type: 'shrinkSelection'; language?: 'hi' | 'en' }
+  | { type: 'readParagraph'; direction: DocDirection; language?: 'hi' | 'en' }
+  | { type: 'readSentence'; direction: DocDirection; language?: 'hi' | 'en' }
+  | { type: 'documentStats'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -2886,6 +2891,17 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const structuralIntent = parseStructuralPhrase(text, raw);
   if (structuralIntent) {
     return structuralIntent;
+  }
+  // Document reading granularity (this / next / previous
+  // paragraph or sentence, paragraph/heading counts) — exact
+  // phrases in docReadPhrase.ts. Before "go to symbol", voice
+  // search and the reading phrases below, so "next paragraph"
+  // is never a search; neighbours ("read this line / file",
+  // "next error / function", "continue reading", the preview
+  // page's "list headings") match nothing there.
+  const docReadIntent = parseDocReadPhrase(text, raw);
+  if (docReadIntent) {
+    return docReadIntent;
   }
   // Git blame ("who wrote this line / this function", "when was
   // this line last changed") — exact phrases in blamePhrase.ts,
