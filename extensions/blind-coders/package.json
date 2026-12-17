@@ -1148,6 +1148,27 @@
         "command": "blindCoders.workspaceSummary",
         "title": "Blind Coders: Project Summary Aloud (Languages, Lines, TODOs, Errors, Branch, Tests, Dependencies)"
       }
+,
+      {
+        "command": "blindCoders.addCursorAbove",
+        "title": "Blind Coders: Add Cursor Above (Speaks the New Line and Count)"
+      },
+      {
+        "command": "blindCoders.addCursorBelow",
+        "title": "Blind Coders: Add Cursor Below (Speaks the New Line and Count)"
+      },
+      {
+        "command": "blindCoders.selectAllOccurrencesAtCursor",
+        "title": "Blind Coders: Select All Occurrences of Word at Cursor"
+      },
+      {
+        "command": "blindCoders.cursorCount",
+        "title": "Blind Coders: How Many Cursors (Count and Lines Aloud)"
+      },
+      {
+        "command": "blindCoders.collapseCursors",
+        "title": "Blind Coders: Collapse Cursors to One"
+      }
     ],
     "configuration": {
       "properties": {
