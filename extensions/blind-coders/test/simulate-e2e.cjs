@@ -5220,6 +5220,71 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /Undid the last change in auth\.js/);
   });
 
+  await check('comments, TODOs and docstrings by voice (english + hindi)', async () => {
+    await dispatch('open file auth');
+    currentEditor.selection = new Selection(new Position(1, 2), new Position(1, 2));
+    await dispatch('add a comment above this line saying fix this later');
+    assert.match(spoken.at(-1), /Comment added above, on line 2: fix this later/);
+    assert.ok(
+      currentEditor.document._lines.join('\n').includes('  // fix this later'),
+      'comment landed at the line indent, in JS syntax',
+    );
+    await dispatch('add a todo fix the token check');
+    assert.match(spoken.at(-1), /TODO added above, on line 3: fix the token check/);
+    assert.ok(
+      currentEditor.document._lines.join('\n').includes('// TODO: fix the token check'),
+    );
+    const flatAuth = currentEditor.document._lines.join('\n').split('\n');
+    currentEditor.document._lines.splice(0, currentEditor.document._lines.length, ...flatAuth);
+    currentEditor.document.lineCount = flatAuth.length;
+    await dispatch('list todos');
+    assert.match(spoken.at(-1), /TODOs? in auth\.js/);
+    assert.match(spoken.at(-1), /TODO: fix the token check/);
+    // Workspace scope reads the files on disk, with file and line.
+    FAKE_FILES['/workspace/src/math.js'].push('// TODO: handle negatives');
+    await dispatch('list todos in the workspace');
+    assert.match(spoken.at(-1), /TODOs in the workspace/);
+    assert.match(spoken.at(-1), /src\/math\.js, line 4: TODO: handle negatives/);
+    // JSDoc skeleton for the function under the cursor, real params.
+    await dispatch('open file math');
+    currentEditor.selection = new Selection(new Position(1, 2), new Position(1, 2));
+    await dispatch('add a docstring for this function');
+    assert.match(spoken.at(-1), /Docstring skeleton added for add on line 1/);
+    assert.match(spoken.at(-1), /2 parameters: a, b/);
+    const mathText = currentEditor.document._lines.join('\n');
+    assert.ok(mathText.includes('@param a TODO.'));
+    assert.ok(mathText.includes('@returns TODO.'));
+    // Python docstring goes inside the function; a second is refused.
+    await dispatch('open file script');
+    currentEditor.document._lines.splice(
+      0,
+      currentEditor.document._lines.length,
+      'def login(user):',
+      '    return user',
+    );
+    currentEditor.document.lineCount = 2;
+    currentEditor.selection = new Selection(new Position(1, 4), new Position(1, 4));
+    await dispatch('इस फ़ंक्शन के लिए डॉकस्ट्रिंग जोड़ो');
+    assert.match(spoken.at(-1), /Docstring skeleton added for login on line 2/);
+    const pyText = currentEditor.document._lines.join('\n');
+    assert.ok(pyText.includes('"""TODO: describe login.'));
+    assert.ok(pyText.includes('user: TODO.'));
+    await dispatch('docstring jodo');
+    assert.match(spoken.at(-1), /login already has a docstring/);
+    // Hindi TODO add + list drive the same handlers.
+    await dispatch('टूडू जोड़ो टोकन जाँच ठीक करो');
+    assert.match(spoken.at(-1), /TODO added above/);
+    assert.ok(
+      currentEditor.document._lines.join('\n').includes('# TODO: टोकन जाँच ठीक करो'),
+      'python TODO uses # syntax',
+    );
+    const flatPy = currentEditor.document._lines.join('\n').split('\n');
+    currentEditor.document._lines.splice(0, currentEditor.document._lines.length, ...flatPy);
+    currentEditor.document.lineCount = flatPy.length;
+    await dispatch('mere todo padho');
+    assert.match(spoken.at(-1), /TODOs? in script\.py/);
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {
