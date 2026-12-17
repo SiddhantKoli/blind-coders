@@ -2318,14 +2318,14 @@ async function executeIntentInner(
     case 'dataKeyValue': {
       // "What is the value of count" is the debugger's phrase in a
       // code file and a key ask in JSON/YAML; the open file decides,
-      // so neither family hijacks the other. Hindi value asks and
-      // "value of this key" are always key asks.
+      // so neither family hijacks the other. Only "value of this
+      // key" (no name) is always a key ask.
       const editor = vscode.window.activeTextEditor;
       const inDataFile =
         editor !== undefined &&
         detectDataKind(editor.document.fileName, editor.document.languageId) !==
           undefined;
-      if (intent.name && intent.language !== 'hi' && !inDataFile) {
+      if (intent.name && !inDataFile) {
         await debug.debugValue(intent.name, speak);
       } else {
         await jsonNavHandlers.dataKeyValue(
