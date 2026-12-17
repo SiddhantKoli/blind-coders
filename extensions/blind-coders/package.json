@@ -1444,6 +1444,22 @@
       {
         "command": "blindCoders.listColoursInFile",
         "title": "Blind Coders: List Colours in This File Aloud"
+      },
+      {
+        "command": "blindCoders.listEnvKeys",
+        "title": "Blind Coders: List Env Keys Aloud (Names Only)"
+      },
+      {
+        "command": "blindCoders.checkEnvKey",
+        "title": "Blind Coders: Check Env Key Is Set Aloud (Never the Value)"
+      },
+      {
+        "command": "blindCoders.compareEnvExample",
+        "title": "Blind Coders: Compare Env With Env Example Aloud"
+      },
+      {
+        "command": "blindCoders.listEnvFiles",
+        "title": "Blind Coders: List Env Files in This Project Aloud"
       }
     ],
     "configuration": {
