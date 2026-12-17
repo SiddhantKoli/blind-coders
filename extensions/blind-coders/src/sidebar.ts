@@ -48,7 +48,8 @@ export type VoiceSidebarAction =
   | 'startTranslation'
   | 'stopTranslation'
   | 'cloneVoice'
-  | 'whereAmI';
+  | 'whereAmI'
+  | 'replayWelcome';
 
 const MAX_HISTORY = 10;
 
@@ -96,6 +97,7 @@ export class VoiceSidebarProvider implements vscode.WebviewViewProvider {
         'stopTranslation',
         'cloneVoice',
         'whereAmI',
+        'replayWelcome',
       ];
       if (msg.command && allowed.includes(msg.command as VoiceSidebarAction)) {
         this.onAction?.(msg.command as VoiceSidebarAction);

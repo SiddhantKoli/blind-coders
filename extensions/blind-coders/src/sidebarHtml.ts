@@ -99,7 +99,7 @@ export function voiceSidebarHtml(): string {
   <h1>Voice status</h1>
   <div class="status" id="status" data-status="idle" role="status" aria-live="polite" aria-atomic="true">${VOICE_STATUS_TEXT.idle}</div>
   <p class="pair" id="pair" hidden></p>
-  <p class="hint">Hold <strong>Space</strong> in this view to talk, release to stop. Double-tap <strong>Space</strong> to hear where you are.</p>
+  <p class="hint">Hold <strong>Space</strong> in this view to talk, release to stop. Double-tap <strong>Space</strong> to hear where you are. Press <strong>1</strong> and <strong>2</strong> together to hear the welcome again.</p>
   <h2 id="transcript-heading">Transcript</h2>
   <div class="transcript" id="transcript" role="region" aria-labelledby="transcript-heading">Nothing heard yet.</div>
   <div class="visually-hidden" id="announcer" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -206,6 +206,44 @@ export function voiceSidebarHtml(): string {
       lastTapAt = 0;
       pressIsSecondTap = false;
       releaseSpace();
+    });
+    // Press 1 and 2 together (either order, top row or numpad) to
+    // replay the welcome introduction. VS Code keybindings cannot
+    // express two plain keys held at once, so this webview tracks
+    // both keys itself; the scoped "1 2" / "2 1" keybindings in
+    // package.json are the fallback if the host intercepts a key,
+    // and the extension de-duplicates the two routes. The latch
+    // fires once per chord, not on every key repeat, and only
+    // re-arms after both keys are released.
+    const digitKeysDown = new Set();
+    let welcomeChordFired = false;
+    function digitOf(event) {
+      if (event.code === 'Digit1' || event.code === 'Numpad1') { return '1'; }
+      if (event.code === 'Digit2' || event.code === 'Numpad2') { return '2'; }
+      return null;
+    }
+    window.addEventListener('keydown', (event) => {
+      const digit = digitOf(event);
+      if (!digit || event.repeat || event.ctrlKey || event.altKey ||
+          event.metaKey || isTextEntry(event.target)) { return; }
+      event.preventDefault();
+      digitKeysDown.add(digit);
+      if (digitKeysDown.has('1') && digitKeysDown.has('2') &&
+          !welcomeChordFired) {
+        welcomeChordFired = true;
+        vscode.postMessage({ command: 'replayWelcome' });
+      }
+    });
+    window.addEventListener('keyup', (event) => {
+      const digit = digitOf(event);
+      if (!digit) { return; }
+      event.preventDefault();
+      digitKeysDown.delete(digit);
+      if (digitKeysDown.size === 0) { welcomeChordFired = false; }
+    });
+    window.addEventListener('blur', () => {
+      digitKeysDown.clear();
+      welcomeChordFired = false;
     });
     listenBtn.addEventListener('click', () => {
       vscode.postMessage({ command: state && (state.status === 'listening' || state.status === 'hearing') ? 'stopListening' : 'startListening' });
