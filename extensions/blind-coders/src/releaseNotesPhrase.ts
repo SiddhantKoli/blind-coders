@@ -87,7 +87,7 @@ function isOurPhrase(text: string): boolean {
 }
 
 const KEYWORD =
-  /release notes|since the last release|since last release|breaking change|pichl|रिलीज़|पिछल/;
+  /release notes|since the last release|since last release|breaking change|last release ke baad|pichl|रिलीज़|पिछल/;
 
 export function parseReleaseNotesPhrase(
   text: string,
