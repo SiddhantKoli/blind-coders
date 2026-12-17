@@ -1157,6 +1157,19 @@ export function activate(context: vscode.ExtensionContext): void {
   register('readSelection', () => void cmd.readSelection(speak));
   register('whereAmI', () => void cmd.whereAmI(speak));
   register('spellWord', () => void cmd.spellCurrentWord(speak));
+  register('toggleDictationSpellMode', () =>
+    void cmd.toggleDictationSpellMode(speak),
+  );
+  register('dictateCodeSpeak', async () => {
+    const phrase = await vscode.window.showInputBox({
+      prompt:
+        'Type what you would say, e.g. "camel case user name equals double quote x double quote"',
+      placeHolder: 'camel case user name …',
+    });
+    if (phrase?.trim()) {
+      await cmd.dictateText(phrase, speak);
+    }
+  });
   register('readCharacters', () => void cmd.readCharacters(speak));
   register('whatIsSelected', () => void cmd.whatIsSelected(speak));
   register('readErrors', () => void cmd.readProblems(speak));
