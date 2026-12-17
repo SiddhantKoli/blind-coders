@@ -220,6 +220,9 @@ const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
 const tokenHandlers = lazyNamespace<typeof import('./tokenHandlers')>(() =>
   require('./tokenHandlers'),
 );
+const pyprojectHandlers = lazyNamespace<
+  typeof import('./pyprojectHandlers')
+>(() => require('./pyprojectHandlers'));
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2515,6 +2518,15 @@ export function activate(context: vscode.ExtensionContext): void {
   });
   register('latestAllowedVersion', () =>
     void semverHandlers.latestAllowedVersion(speak),
+  );
+  register('explainPyproject', () =>
+    void pyprojectHandlers.explainPyproject(speak),
+  );
+  register('pythonVersionNeeded', () =>
+    void pyprojectHandlers.pythonVersionNeeded(speak),
+  );
+  register('listPythonDependencies', () =>
+    void pyprojectHandlers.listPythonDependencies(speak),
   );
   register('explainCron', () => void cronHandlers.explainCron(speak));
   register('cronNextRuns', () => void cronHandlers.cronNextRuns(speak));
