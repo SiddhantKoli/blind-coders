@@ -198,3 +198,57 @@ test('validateVoiceSettings accepts a full object and defaults a partial one', (
   assert.equal(validateVoiceSettings('nope').ok, false);
   assert.equal(validateVoiceSettings([]).ok, false);
 });
+
+test('export strips smuggled extra fields from macros and settings', () => {
+  const dirtyMacro = {
+    ...SHIP_IT,
+    apiKey: 'sk-smuggled',
+    actions: SHIP_IT.actions.map((a) => ({ ...a, token: 'sk-smuggled' })),
+  } as unknown as Macro;
+  const dirtySettings = {
+    ...SETTINGS,
+    apiKey: 'sk-smuggled',
+  } as unknown as VoiceSettings;
+  const text = buildSettingsExport([dirtyMacro], dirtySettings);
+  assert.doesNotMatch(text, /sk-smuggled/);
+  assert.doesNotMatch(text, /apiKey|token/);
+});
+
+test('import strips extra macro fields instead of persisting them', () => {
+  const parsed = parseSettingsExport(
+    validFile({
+      macros: [{ ...SHIP_IT, apiKey: 'sk-smuggled' }],
+    }),
+  );
+  assert.equal(parsed.ok, true);
+  if (parsed.ok) {
+    assert.doesNotMatch(JSON.stringify(parsed.data), /sk-smuggled/);
+    assert.deepEqual(parsed.data.macros, [SHIP_IT]);
+  }
+});
+
+test('import refuses duplicate phrases, huge timeouts and over-long text', () => {
+  const dup = parseSettingsExport(validFile({ macros: [SHIP_IT, SHIP_IT] }));
+  assert.equal(dup.ok, false);
+  if (!dup.ok) {
+    assert.match(dup.error, /repeats the phrase/);
+  }
+  const huge = parseSettingsExport(
+    validFile({ settings: { ...SETTINGS, silenceTimeoutMs: 10 ** 12 } }),
+  );
+  assert.equal(huge.ok, false);
+  const longText = parseSettingsExport(
+    validFile({ settings: { ...SETTINGS, voiceId: 'v'.repeat(201) } }),
+  );
+  assert.equal(longText.ok, false);
+  const blank = parseSettingsExport(
+    validFile({ settings: { ...SETTINGS, sourceLanguage: '  ' } }),
+  );
+  assert.equal(blank.ok, true);
+  if (blank.ok) {
+    assert.equal(
+      blank.data.settings.sourceLanguage,
+      DEFAULT_VOICE_SETTINGS.sourceLanguage,
+    );
+  }
+});

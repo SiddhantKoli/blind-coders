@@ -42,6 +42,9 @@ export function createPcmChunker(
   onChunk: (chunk: Uint8Array) => void,
   frameBytes: number = INPUT_FRAME_BYTES,
 ): { push(data: Uint8Array): void; flush(): void } {
+  if (!Number.isInteger(frameBytes) || frameBytes <= 0) {
+    throw new Error('frameBytes must be a positive integer');
+  }
   let pending = new Uint8Array(0);
   return {
     push(data: Uint8Array): void {
@@ -66,13 +69,53 @@ export function createPcmChunker(
   };
 }
 
-const RECORDER_BINARIES = ['sox', 'arecord', 'rec'] as const;
+/**
+ * Recorder binaries worth probing per platform. Windows (the target
+ * platform) has only SoX — arecord is ALSA/Linux and rec is a SoX
+ * alias that Windows SoX builds do not ship. macOS ships neither
+ * arecord nor rec by default.
+ */
+export function recorderCandidates(
+  platform: NodeJS.Platform,
+): readonly string[] {
+  if (platform === 'win32' || platform === 'darwin') {
+    return ['sox'];
+  }
+  return ['sox', 'arecord', 'rec'];
+}
+
+/** Platform-correct install guidance when no recorder is found. */
+export function recorderInstallMessage(platform: NodeJS.Platform): string {
+  const tail = ' Typed voice commands still work in the meantime.';
+  if (platform === 'win32') {
+    return (
+      'Blind Coders: microphone capture needs SoX installed and on your PATH ' +
+      '(sox.exe). Install it with: winget install ChrisBagwell.SoX — then ' +
+      'restart Blind Coders and try again.' + tail
+    );
+  }
+  if (platform === 'darwin') {
+    return (
+      'Blind Coders: microphone capture needs SoX installed. ' +
+      'Install it with: brew install sox — then try again.' + tail
+    );
+  }
+  return (
+    'Blind Coders: microphone capture needs sox, arecord, or rec installed. ' +
+    'Install sox (for example: sudo apt install sox), then try again.' + tail
+  );
+}
 
 /** Find a usable recorder binary, or undefined when none is installed. */
-export function findRecorderBinary(): string | undefined {
-  for (const bin of RECORDER_BINARIES) {
+export function findRecorderBinary(
+  platform: NodeJS.Platform = process.platform,
+): string | undefined {
+  for (const bin of recorderCandidates(platform)) {
     try {
-      const result = spawnSync(bin, ['--version'], { timeout: 3000 });
+      const result = spawnSync(bin, ['--version'], {
+        timeout: 3000,
+        windowsHide: true,
+      });
       if (!result.error && result.status === 0) {
         return bin;
       }
@@ -97,11 +140,7 @@ export function startMicCapture(
   };
   const recorder = findRecorderBinary();
   if (!recorder) {
-    report(
-      'Blind Coders: microphone capture needs sox, arecord, or rec installed. ' +
-        'Install sox (for example: sudo apt install sox), then try again. ' +
-        'Typed voice commands still work in the meantime.',
-    );
+    report(recorderInstallMessage(process.platform));
     return { stop: () => undefined };
   }
   const chunker = createPcmChunker(onChunk);
@@ -150,7 +189,7 @@ export function startMicCapture(
 function audioPanelHtml(): string {
   return `<!DOCTYPE html>
 <html>
-<head><meta charset="utf-8"></head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'"></head>
 <body>
 <script>
   // Queues 48 kHz 16-bit mono PCM chunks from the extension host and plays
@@ -166,7 +205,8 @@ function audioPanelHtml(): string {
       void ctx.resume();
     }
     const bytes = Uint8Array.from(atob(msg.pcm), (c) => c.charCodeAt(0));
-    const samples = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2);
+    const samples = new Int16Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 2));
+    if (samples.length === 0) { return; }
     const buffer = ctx.createBuffer(1, samples.length, 48000);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < samples.length; i++) {
@@ -199,8 +239,13 @@ export class AudioPlayer {
 
   /** Play one 48 kHz PCM chunk. Safe to call before any panel exists. */
   play(chunk: Uint8Array): void {
-    if (this.disposed || chunk.length === 0) {
+    if (this.disposed || chunk.length < 2) {
       return;
+    }
+    // 16-bit PCM: a trailing odd byte is half a sample — drop it
+    // rather than letting the webview misalign every later chunk.
+    if (chunk.length % 2 !== 0) {
+      chunk = chunk.subarray(0, chunk.length - 1);
     }
     if (!this.panel) {
       this.panel = vscode.window.createWebviewPanel(
