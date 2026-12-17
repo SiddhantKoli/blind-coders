@@ -367,6 +367,10 @@ const CONFLICTED_LINES = [
   '/workspace/src/script.py': Array.from({ length: 8 }, () => ''),
 };
 
+// Explicitly created folders (empty ones FAKE_FILES cannot imply).
+const FAKE_DIRS = new Set();
+const fileDeleteCalls = [];
+
 function makeEditor(doc) {
   return {
     document: doc,
@@ -497,6 +501,7 @@ const configDefaults = {
 
 const vscodeStub = {
   Uri,
+  FileType: { Unknown: 0, File: 1, Directory: 2, SymbolicLink: 64 },
   Position,
   Range,
   Selection,
@@ -585,14 +590,75 @@ const vscodeStub = {
         if (uri.fsPath in FAKE_FILES) {
           return { type: 1, size: 0, ctime: 0, mtime: 0 };
         }
+        const prefix = `${uri.fsPath}/`;
+        if (
+          FAKE_DIRS.has(uri.fsPath) ||
+          Object.keys(FAKE_FILES).some((p) => p.startsWith(prefix))
+        ) {
+          return { type: 2, size: 0, ctime: 0, mtime: 0 };
+        }
         const err = new Error(`File not found: ${uri.fsPath}`);
         err.code = 'FileNotFound';
         throw err;
+      },
+      // Directory listing derived from FAKE_FILES paths, the same
+      // store the editor stub reads from: [name, FileType] pairs.
+      async readDirectory(uri) {
+        const prefix = `${uri.fsPath}/`;
+        const entries = new Map();
+        for (const filePath of Object.keys(FAKE_FILES)) {
+          if (!filePath.startsWith(prefix)) continue;
+          const rest = filePath.slice(prefix.length);
+          const [head, ...tail] = rest.split('/');
+          entries.set(head, tail.length > 0 ? 2 : 1);
+        }
+        for (const dir of FAKE_DIRS) {
+          if (dir.startsWith(prefix)) {
+            entries.set(dir.slice(prefix.length).split('/')[0], 2);
+          }
+        }
+        if (
+          entries.size === 0 &&
+          uri.fsPath !== '/workspace' &&
+          !FAKE_DIRS.has(uri.fsPath)
+        ) {
+          const err = new Error(`File not found: ${uri.fsPath}`);
+          err.code = 'FileNotFound';
+          throw err;
+        }
+        return [...entries.entries()];
       },
       async readFile(uri) {
         return new TextEncoder().encode(
           (FAKE_FILES[uri.fsPath] ?? ['']).join('\n'),
         );
+      },
+      async createDirectory(uri) {
+        FAKE_DIRS.add(uri.fsPath);
+        fireWorkspaceChange();
+      },
+      async rename(source, target, options) {
+        if (!options?.overwrite && target.fsPath in FAKE_FILES) {
+          throw new Error(`File exists: ${target.fsPath}`);
+        }
+        if (!(source.fsPath in FAKE_FILES)) {
+          const err = new Error(`File not found: ${source.fsPath}`);
+          err.code = 'FileNotFound';
+          throw err;
+        }
+        FAKE_FILES[target.fsPath] = FAKE_FILES[source.fsPath];
+        delete FAKE_FILES[source.fsPath];
+        fireWorkspaceChange();
+      },
+      async delete(uri, options) {
+        fileDeleteCalls.push({ fsPath: uri.fsPath, options });
+        if (!(uri.fsPath in FAKE_FILES)) {
+          const err = new Error(`File not found: ${uri.fsPath}`);
+          err.code = 'FileNotFound';
+          throw err;
+        }
+        delete FAKE_FILES[uri.fsPath];
+        fireWorkspaceChange();
       },
       async writeFile(uri, content) {
         // Callers pass either a string or a Uint8Array/Buffer.
@@ -696,14 +762,24 @@ const vscodeStub = {
   },
   languages: {
     getDiagnostics(uri) {
-      if (uri.fsPath !== '/workspace/src/auth.js') {
-        return [];
+      const byFile = {
+        '/workspace/src/auth.js': [
+          { range: new Range(new Position(4, 2), new Position(4, 10)), message: 'Missing semicolon', severity: DiagnosticSeverity.Error },
+          { range: new Range(new Position(11, 0), new Position(11, 5)), message: "'user' is not defined", severity: DiagnosticSeverity.Error },
+          { range: new Range(new Position(20, 4), new Position(20, 9)), message: 'Unused variable', severity: DiagnosticSeverity.Warning },
+        ],
+        '/workspace/src/math.js': [
+          { range: new Range(new Position(2, 0), new Position(2, 6)), message: 'Division by zero', severity: DiagnosticSeverity.Error, source: 'lint', code: 'no-div-zero' },
+        ],
+      };
+      if (!uri) {
+        // Workspace form: [uri, diagnostics] pairs.
+        return Object.entries(byFile).map(([fsPath, diagnostics]) => [
+          Uri.file(fsPath),
+          diagnostics,
+        ]);
       }
-      return [
-        { range: new Range(new Position(4, 2), new Position(4, 10)), message: 'Missing semicolon', severity: DiagnosticSeverity.Error },
-        { range: new Range(new Position(11, 0), new Position(11, 5)), message: "'user' is not defined", severity: DiagnosticSeverity.Error },
-        { range: new Range(new Position(20, 4), new Position(20, 9)), message: 'Unused variable', severity: DiagnosticSeverity.Warning },
-      ];
+      return byFile[uri.fsPath] ?? [];
     },
   },
   commands: {
@@ -984,7 +1060,7 @@ let stopSpeakingCancelled = 0;
   await check('open file picks the best match and speaks it', async () => {
     await dispatch('open file auth');
     assert.equal(calls.showTextDocument.at(-1).fileName, '/workspace/src/auth.js');
-    assert.match(spoken.at(-1), /Opened auth\.js/);
+    assert.match(spoken.at(-1), /Opened src\/auth\.js\./);
   });
 
   await check('go to line understands number words', async () => {
@@ -995,10 +1071,22 @@ let stopSpeakingCancelled = 0;
 
   await check('read errors summarizes diagnostics', async () => {
     await dispatch('read errors');
-    assert.match(spoken.at(-1), /3 problems: 2 errors, 1 warnings/);
+    assert.match(spoken.at(-1), /3 problems in auth\.js: 2 errors, 1 warning/);
+  });
+
+  await check('list errors in file and workspace', async () => {
+    await dispatch('list errors');
+    assert.match(spoken.at(-1), /Problem 1 of 3\. Error, line 5, column 3: Missing semicolon/);
+    assert.match(spoken.at(-1), /Problem 3 of 3\. Warning, line 21, column 5: Unused variable/);
+    await dispatch('list errors in the workspace');
+    assert.match(spoken.at(-1), /4 problems in the workspace: 3 errors, 1 warning, across 2 files/);
+    assert.match(spoken.at(-1), /src\/math\.js, line 3, column 1, from lint, code no-div-zero: Division by zero/);
+    await dispatch('पूरे प्रोजेक्ट की गलतियाँ बताओ');
+    assert.match(spoken.at(-1), /4 problems in the workspace/);
   });
 
   await check('next / previous error walks diagnostics', async () => {
+    currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
     await dispatch('next error');
     assert.equal(currentEditor.selection.active.line, 4);
     assert.match(spoken.at(-1), /Problem 1 of 3/);
@@ -1008,6 +1096,33 @@ let stopSpeakingCancelled = 0;
     await dispatch('previous error');
     assert.equal(currentEditor.selection.active.line, 4);
     assert.match(spoken.at(-1), /Problem 1 of 3/);
+  });
+
+  await check('error stepping is cursor-relative and wraps aloud', async () => {
+    // Hand-move below problem 2: next must be problem 3, not wherever
+    // the last jump left an index.
+    currentEditor.selection = new Selection(new Position(15, 0), new Position(15, 0));
+    await dispatch('next error');
+    assert.equal(currentEditor.selection.active.line, 20);
+    assert.match(spoken.at(-1), /Problem 3 of 3\. Warning, line 21/);
+    await dispatch('next error');
+    assert.equal(currentEditor.selection.active.line, 4);
+    assert.match(spoken.at(-1), /^Wrapped back to the first problem\. Problem 1 of 3/);
+    await dispatch('previous error');
+    assert.equal(currentEditor.selection.active.line, 20);
+    assert.match(spoken.at(-1), /^Wrapped to the last problem\. Problem 3 of 3/);
+    await dispatch('first error');
+    assert.equal(currentEditor.selection.active.line, 4);
+    await dispatch('आखिरी गलती');
+    assert.equal(currentEditor.selection.active.line, 20);
+    assert.match(spoken.at(-1), /Problem 3 of 3/);
+  });
+
+  await check('explain this error off a diagnostic labels the nearest', async () => {
+    currentEditor.selection = new Selection(new Position(7, 0), new Position(7, 0));
+    await dispatch('explain this error');
+    assert.match(spoken.at(-1), /^No problem at the cursor\. The nearest one is error, line 5\./);
+    assert.match(spoken.at(-1), /Missing semicolon/);
   });
 
   await check('go to function jumps to the symbol', async () => {
@@ -1027,11 +1142,32 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /function login, line 1/);
   });
 
-  await check('next function with no sonified map asks to play the structure first', async () => {
+  await check('symbol navigation: list, step and go-to without a sonified map', async () => {
     await dispatch('open file auth');
+    await dispatch('list functions');
+    assert.match(spoken.at(-1), /auth\.js has 2 functions/);
+    assert.match(spoken.at(-1), /function login, line 1; function logout, line 9/);
+    await dispatch('list classes');
+    assert.match(spoken.at(-1), /No classes found in auth\.js/);
+    // Cursor is on login (line 1): next steps to logout, then stops.
     await dispatch('next function');
-    assert.match(spoken.at(-1), /No sonified map yet/);
-    assert.match(spoken.at(-1), /play the structure of this file first/);
+    assert.equal(currentEditor.selection.active.line, 8);
+    assert.match(spoken.at(-1), /Function 2 of 2: logout, line 9/);
+    await dispatch('next function');
+    assert.match(spoken.at(-1), /Already at the last function: logout, line 9/);
+    await dispatch('previous function');
+    assert.equal(currentEditor.selection.active.line, 0);
+    assert.match(spoken.at(-1), /Function 1 of 2: login, line 1/);
+    await dispatch('previous function');
+    assert.match(spoken.at(-1), /Already at the first function: login, line 1/);
+    // Wrong kind: login exists, but not as a class.
+    await dispatch('go to class login');
+    assert.match(spoken.at(-1), /No class named login in auth\.js/);
+    assert.match(spoken.at(-1), /function login, line 1/);
+    // Hindi stepping works the same way.
+    await dispatch('अगला फंक्शन');
+    assert.equal(currentEditor.selection.active.line, 8);
+    assert.match(spoken.at(-1), /Function 2 of 2: logout, line 9/);
     assert.equal(playedTones.length, 0, 'no tones without a map');
   });
 
@@ -3282,9 +3418,9 @@ let stopSpeakingCancelled = 0;
     assert.ok(currentEditor.document._lines[0].startsWith('hello hindi'));
     assert.match(spoken.at(-1), /Inserted: hello hindi/);
     await dispatch('गलतियाँ पढ़ो');
-    assert.match(spoken.at(-1), /3 problems: 2 errors, 1 warnings/);
+    assert.match(spoken.at(-1), /3 problems in auth\.js: 2 errors, 1 warning/);
     await dispatch('galtiyan padho');
-    assert.match(spoken.at(-1), /3 problems: 2 errors, 1 warnings/);
+    assert.match(spoken.at(-1), /3 problems in auth\.js: 2 errors, 1 warning/);
   });
 
   await check('earcons play through the audio panel with distinct PCM', async () => {
@@ -4014,6 +4150,166 @@ let stopSpeakingCancelled = 0;
     assert.equal(currentEditor.document._lines[0], '  const token = authenticate(user);');
     await dispatch('बुकमार्क login हटाओ');
     assert.match(spoken.at(-1), /Deleted bookmark "login"/);
+  });
+
+  await check('file explorer: list files and folders by voice', async () => {
+    await dispatch('list files');
+    assert.match(spoken.at(-1), /the project root has 1 folder and \d+ files: folder src, .*package\.json, README\.md/);
+    await dispatch('list folders');
+    assert.match(spoken.at(-1), /the project root has 1 folder: folder src/);
+    await dispatch('list files in src');
+    assert.match(spoken.at(-1), /src has 0 folders and \d+ files: auth\.js, auth\.test\.js/);
+    await dispatch('list files in nowhere');
+    assert.match(spoken.at(-1), /No folder matching "nowhere"/);
+    await dispatch('open file auth');
+    await dispatch('list files here');
+    assert.match(spoken.at(-1), /^src has /);
+    // Hindi and Hinglish list the same way.
+    await dispatch('फ़ाइलें दिखाओ');
+    assert.match(spoken.at(-1), /the project root has/);
+    await dispatch('src folder mein files dikhao');
+    assert.match(spoken.at(-1), /^src has /);
+  });
+
+  await check('file explorer: fuzzy open, ambiguity refused, recent files', async () => {
+    resetBookmarks();
+    await dispatch('open file read me');
+    assert.equal(currentEditor.document.fileName, '/workspace/README.md');
+    assert.match(spoken.at(-1), /Opened README\.md/);
+    await dispatch('open file auht');
+    assert.equal(currentEditor.document.fileName, '/workspace/src/auth.js');
+    await dispatch('open file math');
+    assert.equal(currentEditor.document.fileName, '/workspace/src/math.js');
+    await dispatch('recent files');
+    assert.match(spoken.at(-1), /Recent files, most recent first: 1\. src\/math\.js; 2\. src\/auth\.js; 3\. README\.md/);
+    await dispatch('open most recent file');
+    assert.equal(currentEditor.document.fileName, '/workspace/src/auth.js');
+    await dispatch('haal ki files dikhao');
+    assert.match(spoken.at(-1), /Recent files/);
+    // Two files with the same name: candidates spoken, nothing opened.
+    FAKE_FILES['/workspace/lib/index.ts'] = ['export {};'];
+    try {
+      await dispatch('open file index');
+      assert.match(spoken.at(-1), /More than one file matches "index": lib\/index\.ts, src\/index\.ts/);
+      assert.equal(currentEditor.document.fileName, '/workspace/src/auth.js');
+      await dispatch('open file lib slash index');
+      assert.equal(currentEditor.document.fileName, '/workspace/lib/index.ts');
+    } finally {
+      delete FAKE_FILES['/workspace/lib/index.ts'];
+    }
+    await dispatch('open file zzzzzz');
+    assert.match(spoken.at(-1), /No file matching "zzzzzz"/);
+  });
+
+  await check('file explorer: create proposes first, yes creates, no cancels', async () => {
+    await dispatch('open file read me');
+    await dispatch('create file notes dot md');
+    assert.match(spoken.at(-1), /Create notes\.md\? Say yes to create it/);
+    assert.equal(FAKE_FILES['/workspace/notes.md'], undefined);
+    await dispatch('no');
+    assert.match(spoken.at(-1), /Cancelled — creating notes\.md will not happen/);
+    assert.equal(FAKE_FILES['/workspace/notes.md'], undefined);
+    await dispatch('create file notes dot md');
+    await dispatch('yes');
+    assert.deepEqual(FAKE_FILES['/workspace/notes.md'], ['']);
+    assert.equal(currentEditor.document.fileName, '/workspace/notes.md');
+    assert.match(spoken.at(-1), /Opened notes\.md/);
+    // Existing files are never overwritten, and no proposal is left.
+    await dispatch('create file notes dot md');
+    assert.match(spoken.at(-1), /notes\.md already exists, so nothing was created/);
+    await dispatch('confirm delete');
+    assert.match(spoken.at(-1), /Nothing is waiting for a yes/);
+    // A bare name lands beside the active file; the path is read back.
+    await dispatch('open file auth');
+    await dispatch('create file beside dot md');
+    assert.match(spoken.at(-1), /Create src\/beside\.md\?/);
+    await dispatch('cancel delete');
+    assert.equal(FAKE_FILES['/workspace/src/beside.md'], undefined);
+    // Nested create makes its folder too, confirmed in Hindi.
+    await dispatch('create file src slash utils slash helper dot ts');
+    assert.match(spoken.at(-1), /Create src\/utils\/helper\.ts and its folder src\/utils\?/);
+    await dispatch('हाँ');
+    assert.ok(FAKE_FILES['/workspace/src/utils/helper.ts']);
+    // Escapes are refused before any proposal.
+    await dispatch('create file .. slash secret dot txt');
+    assert.match(spoken.at(-1), /could leave this project/);
+    await dispatch('confirm delete');
+    assert.match(spoken.at(-1), /Nothing is waiting/);
+    delete FAKE_FILES['/workspace/src/utils/helper.ts'];
+  });
+
+  await check('file explorer: rename proposes, keeps extension, refuses clashes', async () => {
+    await dispatch('open file math');
+    await dispatch('rename this file to arithmetic');
+    assert.match(spoken.at(-1), /Rename src\/math\.js to src\/arithmetic\.js\?/);
+    assert.ok(FAKE_FILES['/workspace/src/math.js']);
+    await dispatch('no');
+    assert.ok(FAKE_FILES['/workspace/src/math.js']);
+    assert.equal(FAKE_FILES['/workspace/src/arithmetic.js'], undefined);
+    await dispatch('rename file math to arithmetic');
+    await dispatch('yes');
+    assert.equal(FAKE_FILES['/workspace/src/math.js'], undefined);
+    assert.ok(FAKE_FILES['/workspace/src/arithmetic.js']);
+    assert.equal(currentEditor.document.fileName, '/workspace/src/arithmetic.js');
+    // Renaming onto an existing file is refused, nothing moves.
+    await dispatch('rename file arithmetic to auth');
+    assert.match(spoken.at(-1), /src\/auth\.js already exists, so src\/arithmetic\.js was not renamed/);
+    assert.ok(FAKE_FILES['/workspace/src/arithmetic.js']);
+    // Restore the fixture name for later checks.
+    await dispatch('rename file arithmetic to math');
+    await dispatch('yes');
+    assert.ok(FAKE_FILES['/workspace/src/math.js']);
+  });
+
+  await check('file explorer: delete goes to trash only after yes, folders refused', async () => {
+    fileDeleteCalls.length = 0;
+    await dispatch('delete folder src');
+    assert.match(spoken.at(-1), /will not delete the folder src by voice/);
+    await dispatch('delete file notes');
+    assert.match(spoken.at(-1), /Delete notes\.md\? It will move to the trash/);
+    assert.ok(FAKE_FILES['/workspace/notes.md']);
+    await dispatch('mat hatao');
+    assert.match(spoken.at(-1), /Cancelled — deleting notes\.md/);
+    assert.ok(FAKE_FILES['/workspace/notes.md']);
+    await dispatch('delete file notes');
+    await dispatch('haan hatao');
+    assert.equal(FAKE_FILES['/workspace/notes.md'], undefined);
+    assert.match(spoken.at(-1), /Deleted notes\.md\. It is in the trash/);
+    assert.equal(fileDeleteCalls.at(-1).options.useTrash, true);
+    assert.equal(fileDeleteCalls.at(-1).options.recursive, false);
+    // Ambiguous delete targets are never guessed.
+    FAKE_FILES['/workspace/lib/index.ts'] = ['export {};'];
+    try {
+      await dispatch('delete file index');
+      assert.match(spoken.at(-1), /More than one file matches "index"/);
+      await dispatch('confirm delete');
+      assert.match(spoken.at(-1), /Nothing is waiting/);
+      assert.ok(FAKE_FILES['/workspace/src/index.ts']);
+      assert.ok(FAKE_FILES['/workspace/lib/index.ts']);
+    } finally {
+      delete FAKE_FILES['/workspace/lib/index.ts'];
+    }
+    // Unsaved changes block a delete proposal.
+    await dispatch('open file auth');
+    currentEditor.document.isDirty = true;
+    await dispatch('delete this file');
+    assert.match(spoken.at(-1), /has unsaved changes/);
+    delete currentEditor.document.isDirty;
+    assert.ok(FAKE_FILES['/workspace/src/auth.js']);
+  });
+
+  await check('file explorer: create and delete in hindi and hinglish', async () => {
+    await dispatch('open file read me');
+    await dispatch('file banao hindi-notes dot md');
+    assert.match(spoken.at(-1), /Create hindi-notes\.md\?/);
+    await dispatch('haan banao');
+    assert.ok(FAKE_FILES['/workspace/hindi-notes.md']);
+    assert.equal(currentEditor.document.fileName, '/workspace/hindi-notes.md');
+    await dispatch('yeh file hatao');
+    assert.match(spoken.at(-1), /Delete hindi-notes\.md\?/);
+    await dispatch('हाँ हटाओ');
+    assert.equal(FAKE_FILES['/workspace/hindi-notes.md'], undefined);
+    assert.match(spoken.at(-1), /Deleted hindi-notes\.md/);
   });
 
   await check('session recap: what did i do speaks commands, edits, tests, commits', async () => {

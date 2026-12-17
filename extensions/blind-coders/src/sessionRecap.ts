@@ -204,6 +204,12 @@ export function commandLabel(intent: {
   switch (intent.type) {
     case 'openFile':
       return `open file ${String(intent.name ?? '')}`.trim();
+    case 'createFile':
+      return `create file ${String(intent.name ?? '')}`.trim();
+    case 'renameFile':
+      return `rename file to ${String(intent.newName ?? '')}`.trim();
+    case 'deleteFile':
+      return `delete file ${String(intent.name ?? '')}`.trim();
     case 'goToLine':
       return `go to line ${String(intent.line ?? '')}`.trim();
     case 'goToSymbol':

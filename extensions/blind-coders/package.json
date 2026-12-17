@@ -49,8 +49,60 @@
         "title": "Blind Coders: Read Problems Aloud"
       },
       {
+        "command": "blindCoders.listErrorsInFile",
+        "title": "Blind Coders: List Errors in This File"
+      },
+      {
+        "command": "blindCoders.listErrorsInWorkspace",
+        "title": "Blind Coders: List Errors in Workspace"
+      },
+      {
+        "command": "blindCoders.nextError",
+        "title": "Blind Coders: Go to Next Error"
+      },
+      {
+        "command": "blindCoders.prevError",
+        "title": "Blind Coders: Go to Previous Error"
+      },
+      {
+        "command": "blindCoders.firstError",
+        "title": "Blind Coders: Go to First Error"
+      },
+      {
+        "command": "blindCoders.lastError",
+        "title": "Blind Coders: Go to Last Error"
+      },
+      {
         "command": "blindCoders.fileOutline",
         "title": "Blind Coders: What's in This File (Outline)"
+      },
+      {
+        "command": "blindCoders.listFunctions",
+        "title": "Blind Coders: List Functions in This File"
+      },
+      {
+        "command": "blindCoders.listClasses",
+        "title": "Blind Coders: List Classes in This File"
+      },
+      {
+        "command": "blindCoders.goToFunction",
+        "title": "Blind Coders: Go to Function by Name"
+      },
+      {
+        "command": "blindCoders.nextFunction",
+        "title": "Blind Coders: Next Function"
+      },
+      {
+        "command": "blindCoders.previousFunction",
+        "title": "Blind Coders: Previous Function"
+      },
+      {
+        "command": "blindCoders.nextClass",
+        "title": "Blind Coders: Next Class"
+      },
+      {
+        "command": "blindCoders.previousClass",
+        "title": "Blind Coders: Previous Class"
       },
       {
         "command": "blindCoders.explainFunction",
@@ -583,6 +635,42 @@
       {
         "command": "blindCoders.cancelPaste",
         "title": "Blind Coders: Cancel Paste"
+      },
+      {
+        "command": "blindCoders.listFiles",
+        "title": "Blind Coders: List Files in This Project"
+      },
+      {
+        "command": "blindCoders.listFolders",
+        "title": "Blind Coders: List Folders in This Project"
+      },
+      {
+        "command": "blindCoders.recentFiles",
+        "title": "Blind Coders: Recent Files"
+      },
+      {
+        "command": "blindCoders.openRecentFile",
+        "title": "Blind Coders: Open Most Recent File"
+      },
+      {
+        "command": "blindCoders.createFile",
+        "title": "Blind Coders: Create File (Asks Before Creating)"
+      },
+      {
+        "command": "blindCoders.renameFile",
+        "title": "Blind Coders: Rename This File (Asks Before Renaming)"
+      },
+      {
+        "command": "blindCoders.deleteFile",
+        "title": "Blind Coders: Delete File to Trash (Asks Before Deleting)"
+      },
+      {
+        "command": "blindCoders.confirmFileOperation",
+        "title": "Blind Coders: Confirm File Create, Rename or Delete"
+      },
+      {
+        "command": "blindCoders.cancelFileOperation",
+        "title": "Blind Coders: Cancel File Create, Rename or Delete"
       }
     ],
     "configuration": {
@@ -784,7 +872,7 @@
     "test": "npm run test:unit && npm run test:e2e",
     "watch": "tsc -watch -p ./",
     "test:vscode": "node ./out/test/runTest.js",
-                "test:unit": "node --test out/test/aiProvider.test.js out/test/gradiumKey.test.js out/test/parser.test.js out/test/terminal.test.js out/test/codegen.test.js out/test/appTemplates.test.js out/test/voiceSample.test.js out/test/errorExplanations.test.js out/test/understand.test.js out/test/editUtils.test.js out/test/testResults.test.js out/test/diffReview.test.js out/test/earcons.test.js out/test/cues.test.js out/test/macros.test.js out/test/offlineVoice.test.js out/test/museExplain.test.js out/test/museReview.test.js out/test/brailleCells.test.js out/test/brailleDisplay.test.js out/test/testgen.test.js out/test/settingsSync.test.js out/test/codebase.test.js out/test/githubApi.test.js out/test/sonify.test.js out/test/tddLoop.test.js out/test/pendingConfirm.test.js out/test/previewReader.test.js out/test/retrieval.test.js out/test/offlineMatrix.test.js out/test/localModel.test.js out/test/debugPure.test.js out/test/displayPure.test.js out/test/redact.test.js out/test/commandRegistration.test.js out/test/help.test.js out/test/spoken.test.js out/test/onboarding.test.js out/test/indexCache.test.js out/test/speechQueue.test.js out/test/fuzz.test.js out/test/contextPure.test.js out/test/bookmarks.test.js out/test/clipboardPure.test.js out/test/sessionRecap.test.js",
+                "test:unit": "node --test out/test/aiProvider.test.js out/test/gradiumKey.test.js out/test/parser.test.js out/test/terminal.test.js out/test/codegen.test.js out/test/appTemplates.test.js out/test/voiceSample.test.js out/test/errorExplanations.test.js out/test/understand.test.js out/test/editUtils.test.js out/test/testResults.test.js out/test/diffReview.test.js out/test/earcons.test.js out/test/cues.test.js out/test/macros.test.js out/test/offlineVoice.test.js out/test/museExplain.test.js out/test/museReview.test.js out/test/brailleCells.test.js out/test/brailleDisplay.test.js out/test/testgen.test.js out/test/settingsSync.test.js out/test/codebase.test.js out/test/githubApi.test.js out/test/sonify.test.js out/test/tddLoop.test.js out/test/pendingConfirm.test.js out/test/previewReader.test.js out/test/retrieval.test.js out/test/offlineMatrix.test.js out/test/localModel.test.js out/test/debugPure.test.js out/test/displayPure.test.js out/test/redact.test.js out/test/commandRegistration.test.js out/test/help.test.js out/test/spoken.test.js out/test/onboarding.test.js out/test/indexCache.test.js out/test/speechQueue.test.js out/test/fuzz.test.js out/test/contextPure.test.js out/test/bookmarks.test.js out/test/clipboardPure.test.js out/test/sessionRecap.test.js out/test/errorNavPure.test.js out/test/symbolNav.test.js out/test/fileExplorer.test.js",
     "test:e2e": "node test/simulate-e2e.cjs",
     "verify": "npx tsc --noEmit && npm run compile && npm run test:unit && npm run test:e2e"
   },

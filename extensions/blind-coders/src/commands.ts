@@ -43,7 +43,9 @@ import * as pairProgrammer from './pairProgrammer';
 import * as display from './display';
 import * as braille from './braille';
 import * as sonify from './sonifyHandlers';
+import * as symbolHandlers from './symbolHandlers';
 import * as bookmarkHandlers from './bookmarkHandlers';
+import * as fileExplorerHandlers from './fileExplorerHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
 import {
@@ -56,6 +58,15 @@ import {
 } from './contextPure';
 import type { BreadcrumbSymbol } from './contextPure';
 import { formatHelp } from './help';
+import {
+  edgeError,
+  formatErrorList,
+  formatErrorStep,
+  sortErrors,
+  stepError,
+} from './errorNavPure';
+import { severityFromVscode } from './errorNavPure';
+import type { ErrorItem, ErrorStep } from './errorNavPure';
 import {
   commandLabel,
   formatSessionRecap,
@@ -153,53 +164,19 @@ const READ_FILE_CHUNK_LINES = 40;
   */
 const readingPositions = new Map<string, number>();
 
-/** Score a candidate file path against the spoken query (higher is better). */
-function scoreFileCandidate(uri: vscode.Uri, query: string): number {
-  const path = uri.fsPath.replace(/\\/g, '/');
-  const base = path.split('/').pop() ?? path;
-  const q = query.toLowerCase();
-  const b = base.toLowerCase();
-  if (b === q) {
-    return 100;
-  }
-  if (b.startsWith(q)) {
-    return 80;
-  }
-  if (b.includes(q)) {
-    return 60;
-  }
-  if (path.toLowerCase().includes(q)) {
-    return 40;
-  }
-  return 0;
-}
-
-/** Open the best-matching file by (partial) name and read its name aloud. */
+/**
+ * Open the best-matching file by (partial, spoken) name and read its
+ * path aloud. Matching is fuzzy (see fileExplorer.ts): exact stem
+ * first, then prefix/substring/partial/typo matches, with near-equal
+ * matches read back as candidates instead of guessed. The opened
+ * file is remembered in recent files when a store is supplied.
+ */
 export async function openFileByName(
   query: string,
   speak: SpeakFn,
+  store?: fileExplorerHandlers.FileExplorerStore,
 ): Promise<void> {
-  const trimmed = query.trim();
-  if (!trimmed) {
-    await speak('Which file? Say a file name.');
-    return;
-  }
-  const files = await vscode.workspace.findFiles(
-    `**/*${trimmed}*`,
-    '**/node_modules/**',
-    20,
-  );
-  if (files.length === 0) {
-    await speak(`No file matching ${trimmed} found.`);
-    return;
-  }
-  const best = files
-    .map((uri) => ({ uri, score: scoreFileCandidate(uri, trimmed) }))
-    .sort((a, b) => b.score - a.score || a.uri.fsPath.length - b.uri.fsPath.length)[0];
-  const doc = await vscode.workspace.openTextDocument(best.uri);
-  await vscode.window.showTextDocument(doc);
-  const shown = files.length > 1 ? ` (${files.length} matches, opened the best one)` : '';
-  await speak(`Opened ${doc.fileName.split(/[\\/]/).pop()}${shown}.`);
+  await fileExplorerHandlers.openFileByFuzzyName(query, speak, store);
 }
 
 /** Go to a 1-based line number in the active editor and read that line. */
@@ -688,46 +665,100 @@ export function clearPreviewPage(): void {
   clearLastPage();
 }
 
+function toErrorItem(d: vscode.Diagnostic, file?: string): ErrorItem {
+  const code =
+    typeof d.code === 'object' && d.code !== null
+      ? String(d.code.value)
+      : d.code !== undefined
+        ? String(d.code)
+        : undefined;
+  return {
+    file,
+    line: d.range.start.line,
+    character: d.range.start.character,
+    endLine: d.range.end.line,
+    endCharacter: d.range.end.character,
+    severity: severityFromVscode(d.severity),
+    message: d.message,
+    source: d.source,
+    code,
+  };
+}
+
+function fileErrorItems(uri: vscode.Uri): ErrorItem[] {
+  return vscode.languages.getDiagnostics(uri).map((d) => toErrorItem(d));
+}
+
 /** Read the problems (errors/warnings) in the active file aloud. */
 export async function readProblems(speak: SpeakFn): Promise<void> {
+  await listErrors('file', speak);
+}
+
+/**
+ * List problems in the active file, or across the whole workspace
+ * (every file VS Code currently has diagnostics for — files never
+ * opened or checked by a language server report nothing, which the
+ * spoken header does not pretend otherwise about).
+ */
+export async function listErrors(
+  scope: 'file' | 'workspace',
+  speak: SpeakFn,
+): Promise<void> {
+  if (scope === 'workspace') {
+    const items: ErrorItem[] = [];
+    for (const [uri, diagnostics] of vscode.languages.getDiagnostics()) {
+      if (diagnostics.length === 0) {
+        continue;
+      }
+      const file = vscode.workspace.asRelativePath(uri, false);
+      for (const d of diagnostics) {
+        items.push(toErrorItem(d, file));
+      }
+    }
+    await speak(formatErrorList(items, { scope: 'workspace' }));
+    return;
+  }
   const editor = vscode.window.activeTextEditor;
   if (!editor) {
     await speak('No file is open.');
     return;
   }
-  const diagnostics = vscode.languages.getDiagnostics(editor.document.uri);
-  if (diagnostics.length === 0) {
-    await speak('No problems in this file.');
-    return;
-  }
-  const errors = diagnostics.filter(
-    (d) => d.severity === vscode.DiagnosticSeverity.Error,
-  ).length;
-  const warnings = diagnostics.length - errors;
-  const first = diagnostics
-    .slice(0, 3)
-    .map((d) => `line ${d.range.start.line + 1}: ${d.message}`)
-    .join('. ');
   await speak(
-    `${diagnostics.length} problems: ${errors} errors, ${warnings} warnings. ${first}`,
+    formatErrorList(fileErrorItems(editor.document.uri), {
+      scope: 'file',
+      fileName: displayPath(editor.document.fileName),
+    }),
   );
 }
 
-/** Error-navigation state: which diagnostic we are on, per file. */
+/**
+ * Last index landed on per file, only to disambiguate several
+ * diagnostics sharing one start position; stepping itself is
+ * cursor-relative (see stepError), so hand-moving the cursor and
+ * then saying "next error" goes from where you actually are.
+ */
 const errorNav = new Map<string, number>();
 
-function sortedDiagnostics(
-  uri: vscode.Uri,
-): vscode.Diagnostic[] {
-  return [...vscode.languages.getDiagnostics(uri)].sort(
-    (a, b) =>
-      a.range.start.line - b.range.start.line ||
-      a.range.start.character - b.range.start.character,
+async function landOnError(
+  editor: vscode.TextEditor,
+  step: ErrorStep,
+  direction: 1 | -1 | 0,
+  speak: SpeakFn,
+): Promise<void> {
+  const pos = new vscode.Position(step.item.line, step.item.character);
+  editor.selection = new vscode.Selection(pos, pos);
+  editor.revealRange(
+    new vscode.Range(
+      pos,
+      new vscode.Position(step.item.endLine, step.item.endCharacter),
+    ),
   );
+  errorNav.set(editor.document.uri.toString(), step.index);
+  await speak(formatErrorStep(step, direction));
 }
 
 async function moveToDiagnostic(
-  step: 1 | -1,
+  direction: 1 | -1 | 'first' | 'last',
   speak: SpeakFn,
 ): Promise<void> {
   const editor = vscode.window.activeTextEditor;
@@ -735,105 +766,65 @@ async function moveToDiagnostic(
     await speak('No file is open.');
     return;
   }
-  const diagnostics = sortedDiagnostics(editor.document.uri);
-  if (diagnostics.length === 0) {
+  const items = sortErrors(fileErrorItems(editor.document.uri));
+  if (items.length === 0) {
+    await speak(
+      `No problems in ${displayPath(editor.document.fileName)}. Nothing to jump to.`,
+    );
+    return;
+  }
+  const cursor = {
+    line: editor.selection.active.line,
+    character: editor.selection.active.character,
+  };
+  const step =
+    direction === 'first' || direction === 'last'
+      ? edgeError(items, direction)
+      : stepError(
+          items,
+          cursor,
+          direction,
+          errorNav.get(editor.document.uri.toString()),
+        );
+  if (!step) {
     await speak('No problems in this file.');
     return;
   }
-  const key = editor.document.uri.toString();
-  const current = errorNav.get(key) ?? (step === 1 ? -1 : 0);
-  const next =
-    step === 1
-      ? (current + 1) % diagnostics.length
-      : (current - 1 + diagnostics.length) % diagnostics.length;
-  errorNav.set(key, next);
-  const d = diagnostics[next];
-  const pos = d.range.start;
-  editor.selection = new vscode.Selection(pos, pos);
-  editor.revealRange(d.range);
-  const kind =
-    d.severity === vscode.DiagnosticSeverity.Error ? 'Error' : 'Warning';
-  await speak(
-    `Problem ${next + 1} of ${diagnostics.length}. ${kind}, line ${pos.line + 1}: ${d.message}`,
+  await landOnError(
+    editor,
+    step,
+    direction === 'first' || direction === 'last' ? 0 : direction,
+    speak,
   );
 }
 
-/** Jump to the next problem in the active file and read it aloud. */
+/** Jump to the next problem after the cursor and read it aloud. */
 export async function nextError(speak: SpeakFn): Promise<void> {
   await moveToDiagnostic(1, speak);
 }
 
-/** Jump to the previous problem in the active file and read it aloud. */
+/** Jump to the previous problem before the cursor and read it aloud. */
 export async function prevError(speak: SpeakFn): Promise<void> {
   await moveToDiagnostic(-1, speak);
 }
 
-interface FlatSymbol {
-  name: string;
-  line: number;
-  detail: string;
+/** Jump to the first problem in the active file and read it aloud. */
+export async function firstError(speak: SpeakFn): Promise<void> {
+  await moveToDiagnostic('first', speak);
 }
 
-function flattenSymbols(
-  symbols: (vscode.DocumentSymbol | vscode.SymbolInformation)[],
-  out: FlatSymbol[],
-): void {
-  for (const s of symbols) {
-    if ('children' in s) {
-      out.push({
-        name: s.name,
-        line: s.range.start.line,
-        detail: s.detail || s.kind.toString(),
-      });
-      flattenSymbols(s.children, out);
-    } else {
-      out.push({
-        name: s.name,
-        line: s.location.range.start.line,
-        detail: s.containerName || '',
-      });
-    }
-  }
+/** Jump to the last problem in the active file and read it aloud. */
+export async function lastError(speak: SpeakFn): Promise<void> {
+  await moveToDiagnostic('last', speak);
 }
 
-/** Jump to a function / symbol by name and read where you landed. */
+/** Jump to a function / class / symbol by spoken name. */
 export async function goToSymbol(
   name: string,
   speak: SpeakFn,
+  kind?: 'function' | 'class',
 ): Promise<void> {
-  const editor = vscode.window.activeTextEditor;
-  if (!editor) {
-    await speak('No file is open.');
-    return;
-  }
-  const symbols = await vscode.commands.executeCommand<
-    (vscode.DocumentSymbol | vscode.SymbolInformation)[]
-  >('vscode.executeDocumentSymbolProvider', editor.document.uri);
-  if (!symbols || symbols.length === 0) {
-    await speak('No symbols found in this file.');
-    return;
-  }
-  const flat: FlatSymbol[] = [];
-  flattenSymbols(symbols, flat);
-  const q = name.toLowerCase();
-  const scored = flat
-    .map((s) => {
-      const n = s.name.toLowerCase();
-      const score =
-        n === q ? 100 : n.startsWith(q) ? 80 : n.includes(q) ? 60 : -1;
-      return { s, score };
-    })
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score);
-  if (scored.length === 0) {
-    await speak(`No symbol named ${name} found.`);
-    return;
-  }
-  const target = scored[0].s;
-  const pos = new vscode.Position(target.line, 0);
-  editor.selection = new vscode.Selection(pos, pos);
-  editor.revealRange(new vscode.Range(pos, pos));
-  await speak(`Jumped to ${target.name}, line ${target.line + 1}.`);
+  await symbolHandlers.goToNamedSymbol(name, kind, speak);
 }
 
 /** Save the active file. */
@@ -1359,7 +1350,7 @@ export async function runMacroAction(
       await git.gitCheckout(arg('branch'), speak);
       return;
     case 'blindCoders.openFile':
-      await openFileByName(arg('name'), speak);
+      await openFileByName(arg('name'), speak, hooks.bookmarkStore);
       return;
     case 'blindCoders.runTests':
       await runTask('test', speak);
@@ -1747,13 +1738,50 @@ async function executeIntentInner(
 ): Promise<void> {
   switch (intent.type) {
     case 'openFile':
-      await openFileByName(intent.name, speak);
+      await openFileByName(intent.name, speak, hooks.bookmarkStore);
+      return;
+    case 'listFiles':
+      // "List files" is the explorer view: folders and files, so
+      // the user hears where they can go next. "List folders"
+      // narrows to folders only.
+      await fileExplorerHandlers.listEntries(speak, {
+        folder: intent.folder,
+        here: intent.here,
+      });
+      return;
+    case 'listFolders':
+      await fileExplorerHandlers.listEntries(speak, {
+        folder: intent.folder,
+        here: intent.here,
+        only: 'folders',
+      });
+      return;
+    case 'recentFiles':
+      await fileExplorerHandlers.listRecentFiles(speak, hooks.bookmarkStore);
+      return;
+    case 'openRecentFile':
+      await fileExplorerHandlers.openRecentFile(speak, hooks.bookmarkStore);
+      return;
+    case 'createFile':
+      await fileExplorerHandlers.createFile(intent.name, speak);
+      return;
+    case 'renameFile':
+      await fileExplorerHandlers.renameFile(intent.name, intent.newName, speak);
+      return;
+    case 'deleteFile':
+      await fileExplorerHandlers.deleteFile(intent.name, intent.folder, speak);
+      return;
+    case 'confirmFileOperation':
+      await fileExplorerHandlers.confirmFileOperation(speak, hooks.bookmarkStore);
+      return;
+    case 'cancelFileOperation':
+      await fileExplorerHandlers.cancelFileOperation(speak);
       return;
     case 'goToLine':
       await goToLine(intent.line, speak);
       return;
     case 'goToSymbol':
-      await goToSymbol(intent.name, speak);
+      await goToSymbol(intent.name, speak, intent.kind);
       return;
     case 'readLine':
       await readCurrentLine(speak);
@@ -1806,11 +1834,20 @@ async function executeIntentInner(
     case 'readProblems':
       await readProblems(speak);
       return;
+    case 'listErrors':
+      await listErrors(intent.scope, speak);
+      return;
     case 'nextError':
       await nextError(speak);
       return;
     case 'prevError':
       await prevError(speak);
+      return;
+    case 'firstError':
+      await firstError(speak);
+      return;
+    case 'lastError':
+      await lastError(speak);
       return;
     case 'run':
       await runTask('run', speak);
@@ -1949,7 +1986,25 @@ async function executeIntentInner(
       await git.gitBranch(speak);
       return;
     case 'fileOutline':
-      await understand.fileOutline(speak);
+      await symbolHandlers.spokenFileOutline(speak);
+      return;
+    case 'listFunctions':
+      await symbolHandlers.listSymbols('function', speak);
+      return;
+    case 'listClasses':
+      await symbolHandlers.listSymbols('class', speak);
+      return;
+    case 'nextFunction':
+      await symbolHandlers.stepSymbol('function', 1, speak);
+      return;
+    case 'prevFunction':
+      await symbolHandlers.stepSymbol('function', -1, speak);
+      return;
+    case 'nextClass':
+      await symbolHandlers.stepSymbol('class', 1, speak);
+      return;
+    case 'prevClass':
+      await symbolHandlers.stepSymbol('class', -1, speak);
       return;
     case 'explainFunction':
       await understand.explainFunction(speak);

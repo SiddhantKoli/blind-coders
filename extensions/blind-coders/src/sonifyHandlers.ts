@@ -52,6 +52,11 @@ export function resetSonifyMap(): void {
   activeMap = undefined;
 }
 
+/** True when a sonified map is active for exactly this document. */
+export function hasActiveMapFor(uri: string): boolean {
+  return activeMap !== undefined && activeMap.uri === uri;
+}
+
 /**
  * "What does this file look like?" — speak the structural summary
  * only, no tones.
