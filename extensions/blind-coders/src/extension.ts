@@ -43,6 +43,7 @@ import * as display from './display';
 import * as braille from './braille';
 import * as sonify from './sonifyHandlers';
 import { parseVoiceCommand } from './parser';
+import { sessionTracker } from './sessionRecap';
 import { formatHelp } from './help';
 import {
   WELCOME_SEEN_KEY,
@@ -151,6 +152,11 @@ function updateStatus(speaking = false): void {
   * fallback after it fails.
   */
 async function speak(text: string): Promise<void> {
+  // Remember announcements (palette, terminal auto-announce, welcome)
+  // so "repeat that" can say the last one again. The voice path also
+  // records through commands.ts; consecutive duplicates collapse, and
+  // listening prompts are skipped inside the tracker.
+  sessionTracker.recordAnnouncement(text);
   // One utterance per chunk: both TTS paths cap a single utterance at
   // 30 s, so a long readback spoken whole is killed mid-sentence and
   // then re-spoken from the start by the fallback (see spoken.ts).
@@ -830,6 +836,29 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
   );
 
+  // Session tracking for "what did I do": edits and saves from any
+  // source (typing, voice, other extensions), in memory only. Only
+  // real documents count — output channels and other schemes do not.
+  const trackDocument = (doc: vscode.TextDocument, saved: boolean): void => {
+    if (doc.uri.scheme !== 'file' && doc.uri.scheme !== 'untitled') {
+      return;
+    }
+    const name = doc.fileName.split(/[\\/]/).pop() ?? doc.fileName;
+    if (saved) {
+      sessionTracker.recordFileSaved(name);
+    } else {
+      sessionTracker.recordFileEdited(name);
+    }
+  };
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeTextDocument((event) => {
+      if (event.contentChanges.length > 0) {
+        trackDocument(event.document, false);
+      }
+    }),
+    vscode.workspace.onDidSaveTextDocument((doc) => trackDocument(doc, true)),
+  );
+
   const register = (
     id: string,
     handler: (...args: unknown[]) => unknown,
@@ -1278,6 +1307,13 @@ export function activate(context: vscode.ExtensionContext): void {
   register('teachCommand', () => void startTeachSession());
   register('listCommands', () => void cmd.listMacros(speak, {}));
   register('help', () => void speak(formatHelp()));
+  register('sessionRecap', () => void cmd.sessionRecap(speak));
+  register('undoHistory', () => void cmd.undoHistory(speak));
+  register('undo', () => void cmd.undoEdit(speak));
+  register('redo', () => void cmd.redoEdit(speak));
+  register('repeatLastAnnouncement', () =>
+    void cmd.repeatLastAnnouncement(speak),
+  );
   register('welcome', () =>
     void speak(
       formatWelcome({
