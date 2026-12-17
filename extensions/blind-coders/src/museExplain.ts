@@ -13,14 +13,27 @@ import { redactSecrets } from './redact';
 
 export const DEFAULT_MUSE_MODEL = 'muse-spark-1.3';
 export const DEFAULT_MUSE_BASE_URL = 'https://api.meta.ai/v1';
-export const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
+export const GEMINI_FLASH_MODEL = 'gemini-flash-latest';
+export const GEMINI_FLASH_LITE_MODEL = 'gemini-flash-lite-latest';
 /**
- * Tried once when the configured Gemini model is busy, unreachable or
- * too slow: Flash-Lite sits in a different capacity pool and answers
- * faster, so a 503 from Flash does not have to mean silence. When the
- * configured model already is Flash-Lite, the one retry reuses it.
+ * Flash-Lite is the default brain: it answers faster and its free-tier
+ * limits are far more generous, which matters more for spoken answers
+ * than Flash's extra depth. Setting blindCoders.geminiModel to
+ * gemini-flash-latest overrides it back to Flash.
  */
-export const GEMINI_FALLBACK_MODEL = 'gemini-flash-lite-latest';
+export const DEFAULT_GEMINI_MODEL = GEMINI_FLASH_LITE_MODEL;
+
+/**
+ * The one fallback try when the configured model is busy, unreachable
+ * or too slow: the other model of the Flash / Flash-Lite pair, which
+ * sits in a different capacity pool, so a 503 from one does not have
+ * to mean silence. A custom model name falls back to Flash-Lite.
+ */
+export function geminiFallbackModel(model: string): string {
+  return model === GEMINI_FLASH_LITE_MODEL
+    ? GEMINI_FLASH_MODEL
+    : GEMINI_FLASH_LITE_MODEL;
+}
 export const GEMINI_API_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
 /**
  * Spoken when Gemini stays busy (HTTP 5xx) through the fallback try.
@@ -54,10 +67,10 @@ const DIAGNOSTIC_LIMIT = 1000;
 const TIMEOUT_MS = 30_000;
 /**
  * Gemini time budget. A voice user cannot watch a spinner, and the
- * live Flash endpoint can stall or 503 for a minute, so one spoken
+ * live endpoint can stall or 503 for a minute, so one spoken
  * request never waits longer than this in total — first try, pause
  * and fallback try included. The first try is capped lower so a
- * stalled Flash still leaves room for Flash-Lite to answer.
+ * stalled first model still leaves room for the fallback to answer.
  */
 export const GEMINI_TOTAL_TIMEOUT_MS = 18_000;
 export const GEMINI_FIRST_TRY_TIMEOUT_MS = 10_000;
@@ -211,8 +224,8 @@ async function postToAi(
  * One Gemini request, with exactly one fallback try. The configured
  * model goes first; a transient failure — busy (HTTP 500/502/503/504),
  * a missing model (404), a stall, or an unreachable network — retries
- * once on Flash-Lite (or the same model, when that already is the
- * configured one) after a short fixed pause. Quota (429), a rejected
+ * once on the other Flash model (see geminiFallbackModel) after a
+ * short fixed pause. Quota (429), a rejected
  * key (400/401/403), a blocked or empty answer and an unreadable body
  * are never retried: asking again cannot change them and would only
  * burn free-tier quota. Both tries share one deadline, so the spoken
@@ -230,7 +243,7 @@ async function postToGemini(
     return { ok: false, message: GEMINI_KEY_NEEDED };
   }
   const model = settings.model?.trim() || DEFAULT_GEMINI_MODEL;
-  const models = [model, GEMINI_FALLBACK_MODEL];
+  const models = [model, geminiFallbackModel(model)];
   const deadline = Date.now() + GEMINI_TOTAL_TIMEOUT_MS;
 
   let last: GeminiAttempt = { ok: false, message: GEMINI_BUSY_MESSAGE, retryable: false };
