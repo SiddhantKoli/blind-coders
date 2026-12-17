@@ -1,3 +1,5 @@
+import { redactSecrets } from './redact';
+
 export const DEFAULT_MUSE_MODEL = 'muse-spark-1.3';
 export const DEFAULT_MUSE_BASE_URL = 'https://api.meta.ai/v1';
 export const MUSE_KEY_NEEDED = 'A Muse API key is needed for AI explanations. Use Set Muse API Key.';
@@ -123,7 +125,7 @@ function diagnosticInput(code: string, diagnostic?: string): string {
   if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password) {
     return { ok: false, message: 'The Muse base URL must use HTTPS and contain no credentials.' };
   }
-  endpoint.pathname = `${endpoint.pathname.replace(/\/+$/, '')}/responses`;
+  finishResponsesUrl(endpoint);
 
 
   const controller = new AbortController();
@@ -162,7 +164,7 @@ function diagnosticInput(code: string, diagnostic?: string): string {
     if (!answer) {
       return { ok: false, message: 'Muse returned no explanation.' };
     }
-    return { ok: true, answer: answer.replaceAll(key, () => '[redacted]') };
+    return { ok: true, answer: redactSecrets(answer, [key]) };
   } catch {
     return {
       ok: false,
@@ -176,6 +178,19 @@ function diagnosticInput(code: string, diagnostic?: string): string {
 }
 
 
+/**
+ * Finish a base URL into the /responses endpoint: drop any query or
+ * fragment a hand-edited setting carries (a key must never ride in a
+ * query string) and do not double-append /responses when the user
+ * pasted the full endpoint as the base URL.
+ */
+function finishResponsesUrl(endpoint: URL): void {
+  endpoint.search = '';
+  endpoint.hash = '';
+  const path = endpoint.pathname.replace(/\/+$/, '');
+  endpoint.pathname = path.endsWith('/responses') ? path : `${path}/responses`;
+}
+
 /** Build the /responses endpoint URL, or undefined when the base URL is unusable. */
 function buildResponsesUrl(settings: MuseSettings): URL | undefined {
   let endpoint: URL;
@@ -187,7 +202,7 @@ function buildResponsesUrl(settings: MuseSettings): URL | undefined {
   if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password) {
     return undefined;
   }
-  endpoint.pathname = `${endpoint.pathname.replace(/\/+$/, '')}/responses`;
+  finishResponsesUrl(endpoint);
   return endpoint;
 }
 
@@ -251,7 +266,7 @@ export async function requestMuseAppBuild(
     if (!answer) {
       return undefined;
     }
-    return answer.replaceAll(key, () => '[redacted]');
+    return redactSecrets(answer, [key]);
   } catch {
     return undefined;
   } finally {
@@ -318,7 +333,7 @@ export async function requestMuseFollowUp(
   if (context.code !== undefined) {
     parts.push(`Code:\n${context.code}`);
   }
-  parts.push(`Follow-up question: ${question}`);
+  parts.push(`Follow-up question: ${question.slice(0, DIAGNOSTIC_LIMIT)}`);
 
   const result = await postToMuse(
     settings,
@@ -423,7 +438,8 @@ export function parseFixSuggestion(text: string): MuseFixSuggestion | undefined 
     if (
       typeof summary !== 'string' || !summary.trim() ||
       typeof oldText !== 'string' || !oldText.trim() ||
-      typeof newText !== 'string' || !newText.trim() ||
+      // newText may be empty: deleting the old lines is a real fix.
+      typeof newText !== 'string' ||
       oldText === newText
     ) {
       continue;
