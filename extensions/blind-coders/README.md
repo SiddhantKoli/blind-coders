@@ -8,13 +8,13 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 232 commands in the Command
+Welcome / Getting Started**. There are 237 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
 2. Say **"help"** to hear the topics (reading, errors, editing, finding and replacing text, files and folders, bookmarks, running, git
    and GitHub, debugging, AI explanations, building apps, display and
-   braille, packages and scripts, settings, voice), then **"help with git"** (or any topic) for example
+   braille, packages and scripts, settings, comments and TODOs, voice), then **"help with git"** (or any topic) for example
    phrases. Every phrase help advertises is a phrase the parser really
    understands. An unrecognised command also points you at help, and
    **Blind Coders: Help — What Can I Say?** in the Command Palette
@@ -345,7 +345,7 @@ wire in your real server request where the code says so.
    "इंपोर्ट ठीक करो" / "import theek karo", "क्विक फिक्स बताओ" /
    "quick fix batao", "दूसरा क्विक फिक्स लगाओ" / "dusra quick fix
    lagao", "हाँ फिक्स लगाओ". The same nine commands are in the
-   Command Palette (232 commands in total), and "help with
+   Command Palette (237 commands in total), and "help with
    refactoring" lists the phrases.
 
 - **Sonified code map** — hear a file's structure before reading it.
@@ -530,8 +530,36 @@ messages lose their original capitalisation.
    seven commands are in the Command Palette (**Blind Coders: List
    Dependencies Aloud**, **Install Package (Reads the Command Back
    First)**, **Check for Outdated Packages Aloud** and friends;
-   232 commands in total), and "help with packages" speaks the
+   237 commands in total), and "help with packages" speaks the
    phrases.
+- **Comments, TODOs and docstrings by voice** — "add a comment above
+   this line saying fix this later" inserts the comment on its own
+   line above the cursor, in the file's own syntax (`//`, `#`, `--`,
+   `<!-- -->`, `/* */`), at that line's indent, and leaves the cursor
+   on the line it was on; the older "add a comment saying …" still
+   inserts at the cursor. "Add a TODO fix the token check" does the
+   same with a `TODO:` marker (a bare "add a TODO" leaves the marker
+   to fill in). "List TODOs" reads this file's TODO/FIXME/XXX markers
+   with line numbers; "list TODOs in the workspace" searches the
+   workspace (dependency and build folders, binary and very large
+   files skipped; the scan caps at 200 files and says so when it
+   stops there), naming file and line for each, ten read out and the
+   rest counted. It is a text scan, so a TODO inside a string is
+   listed too. "Add a docstring for this function" drops a skeleton
+   for the function under the cursor — JSDoc above a
+   JavaScript/TypeScript function, a triple-quoted docstring inside a
+   Python one — with the real parameter names and TODO placeholders
+   to dictate over, never invented prose; if a docstring is already
+   there it says so and adds nothing. Hindi too: "इस लाइन के ऊपर
+   टिप्पणी जोड़ो …" / "is line ke upar comment jodo …", "टूडू जोड़ो …"
+   / "todo jodo …", "मेरे टूडू पढ़ो" / "mere todo padho", "पूरे
+   प्रोजेक्ट के टूडू पढ़ो" / "poore project ke todo padho", "इस
+   फ़ंक्शन के लिए डॉकस्ट्रिंग जोड़ो" / "is function ke liye docstring
+   jodo". The same five commands are in the Command Palette (**Blind
+   Coders: Add a Comment Above This Line**, **Add a TODO Above This
+   Line**, **List TODOs in This File Aloud**, **List TODOs in the
+   Workspace Aloud**, **Add a Docstring Skeleton for This
+   Function**), and "help with comments" lists the phrases.
 - **Audio cues (earcons)** — short tones generated locally, no key or
    network: an ascending chime when a build task passes, a descending
    tone when a test task fails, a double beep when new errors appear in

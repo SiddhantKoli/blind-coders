@@ -57,6 +57,7 @@ import * as refactorHandlers from './refactorHandlers';
 import * as testRunnerHandlers from './testRunnerHandlers';
 import * as settingsVoiceHandlers from './settingsVoiceHandlers';
 import * as packageVoiceHandlers from './packageVoiceHandlers';
+import * as docsVoiceHandlers from './docsVoiceHandlers';
 import { parseVoiceCommand } from './parser';
 import { sessionTracker } from './sessionRecap';
 import { formatHelp } from './help';
@@ -1757,6 +1758,35 @@ export function activate(context: vscode.ExtensionContext): void {
   register('checkOutdatedPackages', () =>
     void packageVoiceHandlers.checkOutdatedPackages(speak),
   );
+  register('addCommentAbove', async (...args: unknown[]) => {
+    const text =
+      typeof args[0] === 'string' && args[0].trim()
+        ? args[0]
+        : await vscode.window.showInputBox({
+            prompt: 'Comment to add above this line',
+            placeHolder: 'fix this later',
+          });
+    if (text?.trim()) {
+      await docsVoiceHandlers.addCommentAbove(text.trim(), speak);
+    }
+  });
+  register('addTodo', async (...args: unknown[]) => {
+    const text =
+      typeof args[0] === 'string'
+        ? args[0]
+        : await vscode.window.showInputBox({
+            prompt: 'TODO to add above this line (leave empty for a bare TODO)',
+            placeHolder: 'fix the token check',
+          });
+    if (text !== undefined) {
+      await docsVoiceHandlers.addTodo(text.trim() || undefined, speak);
+    }
+  });
+  register('listTodos', () => void docsVoiceHandlers.listTodos('file', speak));
+  register('listTodosInWorkspace', () =>
+    void docsVoiceHandlers.listTodos('workspace', speak),
+  );
+  register('addDocstring', () => void docsVoiceHandlers.addDocstring(speak));
   register('readForBraille', () => void braille.readForBraille(speak));
   register('showBraille', () => void braille.showBraille(speak));
   register('braillePanForward', () => void braille.panBraille('forward', speak));

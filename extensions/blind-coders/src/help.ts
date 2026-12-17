@@ -258,6 +258,18 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: 'comments',
+    label: 'comments and TODOs',
+    aliases: ['comments', 'comment', 'todos', 'todo', 'docstring', 'docstrings', 'documentation'],
+    examples: [
+      'add a comment above this line saying fix this later',
+      'add a todo fix the token check',
+      'list todos',
+      'list todos in the workspace',
+      'add a docstring for this function',
+    ],
+  },
+  {
     id: 'voice',
     label: 'voice and your own commands',
     aliases: ['voice', 'custom commands', 'macros', 'translation', 'offline'],
@@ -307,7 +319,7 @@ export function formatHelp(rawTopic?: string): string {
   }
   return (
     `I can help with: ${topicList}. ` +
-    'Say, for example, help with reading, or help with git. ' +
+    'Say help with reading, or help with git. ' +
     'To start, try "read this line", "open file" plus a name, or "what changed".'
   );
 }
