@@ -1664,6 +1664,18 @@
       {
         "command": "blindCoders.listPythonDependencies",
         "title": "Blind Coders: List Python Dependencies Aloud"
+      },
+      {
+        "command": "blindCoders.explainMakefile",
+        "title": "Blind Coders: Explain This Makefile Aloud"
+      },
+      {
+        "command": "blindCoders.listMakefileTargets",
+        "title": "Blind Coders: List Makefile Targets Aloud"
+      },
+      {
+        "command": "blindCoders.explainMakefileTarget",
+        "title": "Blind Coders: Explain a Makefile Target Aloud"
       }
     ],
     "configuration": {
