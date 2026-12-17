@@ -1903,6 +1903,21 @@ async function executeIntentInner(
     case 'findAll':
       await edit.findAll(intent.text, intent.scope, speak);
       return;
+    case 'nextMatch':
+      await edit.nextMatch(speak);
+      return;
+    case 'prevMatch':
+      await edit.prevMatch(speak);
+      return;
+    case 'firstMatch':
+      await edit.firstMatch(speak);
+      return;
+    case 'lastMatch':
+      await edit.lastMatch(speak);
+      return;
+    case 'countMatches':
+      await edit.countMatches(intent.text, intent.scope, speak);
+      return;
     case 'replace':
       if (intent.scope === 'workspace') {
         await edit.replaceInWorkspace(intent.from, intent.to, speak);

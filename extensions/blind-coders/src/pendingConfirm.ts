@@ -5,7 +5,8 @@
  * a fix ("say yes if that sounds right"), Muse review proposes a fix
  * ("say confirm fix"), the pair programmer offers a jump target
  * ("want me to go there?"), and paste proposes inserting the clipboard
- * ("say yes to paste"). The parser is stateless, so without this
+ * ("say yes to paste"), and a previewed find/replace asks for
+ * "confirm replace, or yes". The parser is stateless, so without this
  * registry a bare "yes" could only ever mean one of them — whichever
  * phrase block comes first in the parser wins, and the other flows'
  * documented confirm phrases silently stop working.
@@ -25,7 +26,8 @@ export type PendingConfirmKind =
   | 'tddFix'
   | 'museFix'
   | 'pairTarget'
-  | 'pasteClipboard';
+  | 'pasteClipboard'
+  | 'replace';
 
 let current: PendingConfirmKind | undefined;
 
