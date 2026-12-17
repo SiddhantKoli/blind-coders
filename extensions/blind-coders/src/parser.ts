@@ -13,6 +13,8 @@ import { parseStructuralPhrase } from './structuralPhrase';
 import type { RequestedPair } from './structuralPure';
 import { parseDocReadPhrase } from './docReadPhrase';
 import type { DocDirection } from './docReadPure';
+import { parseCsvTablePhrase } from './csvTablePhrase';
+import type { CsvDirection } from './csvTablePure';
 import { parseBlamePhrase } from './blamePhrase';
 import { parseImportPhrase } from './importPhrase';
 import { isUsableNoteText } from './notes';
@@ -175,6 +177,16 @@ export type Intent =
   | { type: 'readParagraph'; direction: DocDirection; language?: 'hi' | 'en' }
   | { type: 'readSentence'; direction: DocDirection; language?: 'hi' | 'en' }
   | { type: 'documentStats'; language?: 'hi' | 'en' }
+  | { type: 'csvStats'; language?: 'hi' | 'en' }
+  | { type: 'readCsvRow'; direction: CsvDirection; language?: 'hi' | 'en' }
+  | { type: 'goToCsvRow'; row: number; language?: 'hi' | 'en' }
+  | { type: 'readCsvColumn'; name: string; language?: 'hi' | 'en' }
+  | {
+      type: 'findCsvRow';
+      column: string;
+      value: string;
+      language?: 'hi' | 'en';
+    }
   | { type: 'listImports'; language?: 'hi' | 'en' }
   | { type: 'goToImport'; name?: string; language?: 'hi' | 'en' }
   | { type: 'checkUnusedImports'; language?: 'hi' | 'en' }
@@ -2913,6 +2925,17 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const docReadIntent = parseDocReadPhrase(text, raw);
   if (docReadIntent) {
     return docReadIntent;
+  }
+  // CSV/TSV table reading (rows and columns, this / next /
+  // previous row, go to row 5, read column age, find row where
+  // city is Mumbai) — exact phrases in csvTablePhrase.ts. Before
+  // "go to symbol", voice search and the reading phrases below,
+  // so "next row" is never a search; neighbours ("read this
+  // line", "next error", "go to line 5", "find login in this
+  // file") match nothing there.
+  const csvTableIntent = parseCsvTablePhrase(text, raw);
+  if (csvTableIntent) {
+    return csvTableIntent;
   }
   // Git blame ("who wrote this line / this function", "when was
   // this line last changed") — exact phrases in blamePhrase.ts,
