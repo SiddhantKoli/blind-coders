@@ -56,6 +56,7 @@ import { parseComplexityPhrase } from './complexityPhrase';
 import { parseLockHealthPhrase } from './lockHealthPhrase';
 import { parseErrorMemoryPhrase } from './errorMemoryPhrase';
 import { parseDiffRiskPhrase } from './diffRiskPhrase';
+import { parseReleaseNotesPhrase } from './releaseNotesPhrase';
 import { parseNixPhrase } from './nixPhrase';
 import { parseVagrantPhrase } from './vagrantPhrase';
 import { parseDenoPhrase } from './denoPhrase';
@@ -499,6 +500,9 @@ export type Intent =
   | { type: 'diffRiskReview'; language?: 'hi' | 'en' }
   | { type: 'diffRiskFlags'; language?: 'hi' | 'en' }
   | { type: 'diffRiskBiggest'; language?: 'hi' | 'en' }
+  | { type: 'releaseNotesDraft'; language?: 'hi' | 'en' }
+  | { type: 'releaseNotesFeatures'; language?: 'hi' | 'en' }
+  | { type: 'releaseNotesBreaking'; language?: 'hi' | 'en' }
   | { type: 'nixExplain'; language?: 'hi' | 'en' }
   | { type: 'nixShellPackages'; language?: 'hi' | 'en' }
   | { type: 'nixFlakeInputs'; language?: 'hi' | 'en' }
@@ -3268,6 +3272,21 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const diffRiskIntent = parseDiffRiskPhrase(text, raw);
   if (diffRiskIntent) {
     return diffRiskIntent;
+  }
+  // Release-notes drafter (draft release notes / what
+  // changed since the last release / what new features
+  // since the last release / any breaking changes since
+  // the last release) — exact phrases in
+  // releaseNotesPhrase.ts, analyser in
+  // releaseNotesPure.ts. Before the ask-codebase
+  // catch-all, while the changelog reader ("read release
+  // notes", "what changed in the latest version"), git
+  // history ("last commits", "commit history") and the
+  // workflow planner's ship-a-release goal keep their
+  // intents. Draft only: never writes, tags, or pushes.
+  const releaseNotesIntent = parseReleaseNotesPhrase(text, raw);
+  if (releaseNotesIntent) {
+    return releaseNotesIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------
