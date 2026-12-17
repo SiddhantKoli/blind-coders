@@ -196,9 +196,26 @@ function audioPanelHtml(): string {
   // them gaplessly through the Web Audio API.
   const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
   let nextTime = 0;
+  // Every scheduled source, so 'stop' can recall audio that was
+  // handed over but has not sounded yet — chunks are scheduled
+  // gaplessly ahead of the playhead, so without this a cancelled
+  // utterance would keep speaking from the schedule.
+  const sources = new Set();
   window.addEventListener('message', (event) => {
     const msg = event.data;
-    if (!msg || msg.type !== 'play' || typeof msg.pcm !== 'string') {
+    if (!msg) {
+      return;
+    }
+    if (msg.type === 'stop') {
+      for (const src of sources) {
+        try { src.stop(); } catch (e) { /* already ended */ }
+        try { src.disconnect(); } catch (e) { /* already gone */ }
+      }
+      sources.clear();
+      nextTime = 0;
+      return;
+    }
+    if (msg.type !== 'play' || typeof msg.pcm !== 'string') {
       return;
     }
     if (ctx.state === 'suspended') {
@@ -215,6 +232,8 @@ function audioPanelHtml(): string {
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     src.connect(ctx.destination);
+    sources.add(src);
+    src.onended = () => { sources.delete(src); };
     const startAt = Math.max(ctx.currentTime, nextTime);
     src.start(startAt);
     nextTime = startAt + buffer.duration;
@@ -263,6 +282,21 @@ export class AudioPlayer {
       type: 'play',
       pcm: Buffer.from(chunk).toString('base64'),
     });
+  }
+
+  /**
+    * Silence everything already handed to the speakers: the speaking
+    * chunk and every chunk scheduled behind it. This is the recall
+    * half of cancellation (see speechQueue.ts) — aborting a TTS
+    * stream stops new audio arriving, but PCM already posted here
+    * would otherwise play out to the end of the utterance. Safe to
+    * call when no panel exists yet; later play() calls work normally.
+    */
+  stop(): void {
+    if (this.disposed || !this.panel) {
+      return;
+    }
+    void this.panel.webview.postMessage({ type: 'stop' });
   }
 
   dispose(): void {

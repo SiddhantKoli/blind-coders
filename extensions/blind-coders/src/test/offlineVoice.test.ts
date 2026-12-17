@@ -212,6 +212,41 @@ test('OfflineVoice speak plays resampled PCM from a stub TTS binary', async () =
   }
 });
 
+test('OfflineVoice speak aborts: kills the TTS process, plays nothing', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-offline-'));
+  try {
+    // Stub TTS that would "speak" for 30 s (the speak() cap) unless
+    // killed — aborting must return 'cancelled' long before that.
+    const wrapper = path.join(dir, 'slow-tts.sh');
+    fs.writeFileSync(wrapper, '#!/bin/sh\nexec sleep 30\n');
+    fs.chmodSync(wrapper, 0o755);
+    const played: Uint8Array[] = [];
+    const voice = new OfflineVoice({
+      storageDir: path.join(dir, 'storage'),
+      play: (chunk) => played.push(chunk),
+      ttsBinaryOverride: wrapper,
+    });
+    const controller = new AbortController();
+    const startedAt = Date.now();
+    const speaking = voice.speak('a very long readback', 'en', controller.signal);
+    setTimeout(() => controller.abort(), 100);
+    assert.equal(await speaking, 'cancelled');
+    assert.ok(
+      Date.now() - startedAt < 5000,
+      'abort kills the process instead of waiting it out',
+    );
+    assert.deepEqual(played, [], 'no audio from a cancelled utterance');
+
+    // Already-aborted signal: cancelled without spawning anything.
+    assert.equal(
+      await voice.speak('never spoken', 'en', controller.signal),
+      'cancelled',
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('OfflineVoice transcribeWav uses a stub whisper binary and parses output', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-offline-'));
   try {
