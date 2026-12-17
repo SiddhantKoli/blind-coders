@@ -93,6 +93,74 @@ test('read intents', () => {
   assert.deepEqual(parseVoiceCommand('prev error'), { type: 'prevError' });
 });
 
+test('where am i, spell and selection intents', () => {
+  for (const phrase of [
+    'where am i',
+    'Where am I?',
+    'where am i in this file',
+    'what function am i in',
+    'which class am i in',
+    'which file am i in',
+    // Hindi: Devanagari, Romanised and Hinglish.
+    'मैं कहाँ हूँ',
+    'मैं किस फंक्शन में हूँ',
+    'main kahan hoon',
+    'main kis file mein hoon',
+  ]) {
+    assert.deepEqual(parseVoiceCommand(phrase), { type: 'whereAmI' }, phrase);
+  }
+  for (const phrase of [
+    'spell this word',
+    'spell the current word',
+    'how is this word spelled',
+    'इस शब्द की वर्तनी बताओ',
+    'is shabd ki vartani batao',
+    'yeh shabd kaise likha hai',
+  ]) {
+    assert.deepEqual(parseVoiceCommand(phrase), { type: 'spellWord' }, phrase);
+  }
+  for (const phrase of [
+    'read character by character',
+    'read this character by character',
+    'character by character',
+    'spell it out',
+    'spell the selection',
+    'अक्षर अक्षर पढ़ो',
+    'एक एक अक्षर पढ़ो',
+    'akshar akshar padho',
+  ]) {
+    assert.deepEqual(
+      parseVoiceCommand(phrase),
+      { type: 'readCharacters' },
+      phrase,
+    );
+  }
+  for (const phrase of [
+    'what is selected',
+    "what's selected",
+    'what have i selected',
+    'describe the selection',
+    'क्या चुना है',
+    'चयन क्या है',
+    'kya chuna hai',
+    'chayan kya hai',
+  ]) {
+    assert.deepEqual(
+      parseVoiceCommand(phrase),
+      { type: 'whatIsSelected' },
+      phrase,
+    );
+  }
+  // Neighbours must not be hijacked: usages, plain reads, dictation.
+  assert.deepEqual(parseVoiceCommand('where is this used'), {
+    type: 'findUsages',
+  });
+  assert.deepEqual(parseVoiceCommand('read selection'), {
+    type: 'readSelection',
+  });
+  assert.equal(parseVoiceCommand('spell checker').type, 'unknown');
+});
+
 test('terminal and continue-reading intents', () => {
   assert.deepEqual(parseVoiceCommand('read terminal'), { type: 'readTerminal' });
   assert.deepEqual(parseVoiceCommand('read the terminal output'), {

@@ -26,8 +26,12 @@ export const HELP_TOPICS: HelpTopic[] = [
     label: 'reading code',
     aliases: ['reading', 'read', 'readback', 'listening to code'],
     examples: [
+      'where am i',
       'read this line',
       'read selection',
+      'what is selected',
+      'spell this word',
+      'read character by character',
       'read file',
       'continue reading',
       'read problems',
