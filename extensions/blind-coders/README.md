@@ -319,7 +319,8 @@ messages lose their original capitalisation.
    "सहेजो" / "save karo", "चलाओ", "रुको", "अगली गलती" / "agli
    galti", "टेस्ट चलाओ", "लिखो …" / "likho …" to dictate, "मैं कहाँ
    हूँ" / "main kahan hoon" (where am I), plus git,
-   debugging, diff review, test results, and the display commands
+   debugging, diff review, test results, the file explorer
+   ("फ़ाइलें दिखाओ", "फ़ाइल हटाओ" — see below), and the display commands
    ("हाई कंट्रास्ट चालू करो", "टेक्स्ट बड़ा करो"). Devanagari digits
    and Hindi number words (बयालीस = 42) work for line numbers, and so
    do their Roman spellings (bayalees / bayaalees / bayalis = 42).
@@ -341,6 +342,45 @@ messages lose their original capitalisation.
    screen reader (Narrator/NVDA/JAWS) is what sends the view to the
    display; a live display has not been tested yet — that still needs a
    real Windows PC and a real display.
+
+## Voice file explorer
+
+Browse, open, create, rename and delete files entirely by ear:
+
+| Say | Does |
+|---|---|
+| list files | Speak the project root: folder/file counts first, then names (folders first). `.git` and `node_modules` are skipped and the skip is announced |
+| list files in src | Speak one folder the same way (a fuzzy folder name works; an ambiguous one names the candidates) |
+| list files here | Speak the folder holding the open file |
+| list folders | Speak only the folders |
+| recent files | Speak the files you opened most recently, numbered, most recent first (remembered per project across restarts; deleted files drop off) |
+| open most recent file | Reopen the last file before this one |
+| open file auth | Fuzzy open: exact name first, then partial names, spoken forms ("read me", "auth js", "usercard") and typos. Two near-equal matches are read back as candidates instead of guessed — say the fuller name, e.g. "open file lib slash index" |
+| create file notes dot md | Propose creating the file and read back the exact path — **nothing is created until you say yes**. A bare name lands beside the open file; "create file src slash helper dot ts" is project-relative and creates missing folders too. Existing files are never overwritten |
+| rename file auth to login / rename this file to login | Propose the rename with both full paths read back; a bare new name keeps the folder and extension (`src/auth.js` → `src/login.js`). Nothing moves until you say yes, and renaming onto an existing file is refused |
+| delete file auth / delete this file | Propose the delete; on yes the file moves to the **trash / recycle bin**, never permanent deletion. Folders are never deleted by voice |
+| yes / no | Confirm or cancel a proposed create, rename or delete (also "confirm delete" / "cancel delete", and the Command Palette equivalents) |
+
+Safety rules: a proposal expires after two minutes; confirming
+re-checks the disk first, so a stale yes cannot overwrite a file
+that appeared, rename a file that vanished, or delete a file that
+gained unsaved changes (rename/delete of a file with unsaved
+changes is refused until you save). Paths that leave the project
+(`..`, absolute paths), Windows reserved names (`CON`, `NUL`, …)
+and anything inside `.git` or `node_modules` are refused with a
+spoken reason. The same commands are in the Command Palette (Blind
+Coders: List Files in This Project, List Folders in This Project,
+Recent Files, Open Most Recent File, Create File, Rename This File,
+Delete File to Trash, Confirm/Cancel File Create, Rename or
+Delete), "help with files" speaks the phrases, and they work in
+Hindi too: "फ़ाइलें दिखाओ" / "files dikhao", "src फ़ोल्डर में फ़ाइलें
+दिखाओ" / "src folder mein files dikhao", "हाल की फ़ाइलें" / "haal ki
+files", "पिछली फ़ाइल खोलो" / "pichhli file kholo", "फ़ाइल बनाओ
+notes.md" / "file banao notes dot md", "फ़ाइल auth का नाम login रखो"
+/ "file auth ka naam login rakho", "फ़ाइल auth हटाओ" / "auth file
+hatao" — then "हाँ" / "haan" to confirm, "नहीं" / "mat hatao" to
+cancel. "File auth mat hatao" (do *not* delete auth) is never read
+as a delete.
 
 ## Voice bookmarks and clipboard
 
