@@ -244,6 +244,9 @@ const helmHandlers = lazyNamespace<typeof import('./helmHandlers')>(() =>
 const kustomizeHandlers = lazyNamespace<
   typeof import('./kustomizeHandlers')
 >(() => require('./kustomizeHandlers'));
+const skaffoldHandlers = lazyNamespace<
+  typeof import('./skaffoldHandlers')
+>(() => require('./skaffoldHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3091,6 +3094,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('kustomizationPatchesAloud', () =>
     void kustomizeHandlers.kustomizationPatches(speak),
+  );
+  register('explainSkaffoldConfigAloud', () =>
+    void skaffoldHandlers.explainSkaffoldConfig(speak),
+  );
+  register('skaffoldArtifactsAloud', () =>
+    void skaffoldHandlers.skaffoldArtifacts(speak),
+  );
+  register('skaffoldProfilesAloud', () =>
+    void skaffoldHandlers.skaffoldProfiles(speak),
   );
   register('explainNixFlakeAloud', () =>
     void nixHandlers.explainNixFlake(speak),
