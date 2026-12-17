@@ -241,6 +241,9 @@ const daggerHandlers = lazyNamespace<
 const intentRepairHandlers = lazyNamespace<
   typeof import('./intentRepairHandlers')
 >(() => require('./intentRepairHandlers'));
+const listenBudgetHandlers = lazyNamespace<
+  typeof import('./listenBudgetHandlers')
+>(() => require('./listenBudgetHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3554,6 +3557,16 @@ async function executeIntentInner(
       return;
     case 'intentRepairMishearings':
       await intentRepairHandlers.listKnownMishearings(
+    case 'listenBudgetSummary':
+      await listenBudgetHandlers.summariseFileWithinBudget(
+        speak,
+        intent.budgetSeconds,
+        intent.language ?? 'en',
+        intent.defaulted ?? false,
+      );
+      return;
+    case 'listenBudgetContinue':
+      await listenBudgetHandlers.continueListenSummary(
         speak,
         intent.language ?? 'en',
       );
@@ -3561,6 +3574,12 @@ async function executeIntentInner(
     case 'intentRepairExplain':
       await intentRepairHandlers.explainCommandRepair(
         speak,
+      );
+      return;
+    case 'listenBudgetTime':
+      await listenBudgetHandlers.listeningTimeAloud(
+        speak,
+        intent.scope,
         intent.language ?? 'en',
       );
       return;
