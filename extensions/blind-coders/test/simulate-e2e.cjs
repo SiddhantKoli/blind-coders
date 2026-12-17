@@ -6412,6 +6412,91 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /login is used in 1 place/);
   });
 
+
+  await check('structural selection: matching bracket, inside/including, expand/shrink (english + hindi)', async () => {
+    FAKE_FILES['/workspace/src/auth.js'] = [...AUTH_LINES];
+    await dispatch('open file auth');
+    // Inside the authenticate(user) parentheses on line 2.
+    currentEditor.selection = new Selection(new Position(1, 30), new Position(1, 30));
+    await dispatch('select inside parentheses');
+    assert.match(spoken.at(-1), /^Selected inside the parentheses, line 2, 4 characters: user\.$/);
+    assert.equal(currentEditor.selection.start.character, 29);
+    assert.equal(currentEditor.selection.end.character, 33);
+    await dispatch('select including brackets');
+    assert.match(spoken.at(-1), /^Selected including the parentheses, line 2, 6 characters: \(user\)\.$/);
+    // The enclosing braces are the function body.
+    await dispatch('select inside braces');
+    assert.match(spoken.at(-1), /^Selected inside the braces, lines 1 to 6, \d+ characters:/);
+    // Quotes are a pair of their own; parentheses around them still answer.
+    currentEditor.selection = new Selection(new Position(3, 23), new Position(3, 23));
+    await dispatch('select inside quotes');
+    assert.match(spoken.at(-1), /^Selected inside the quotes, line 4, 8 characters: no token\.$/);
+    await dispatch('select inside parentheses');
+    assert.match(spoken.at(-1), /^Selected inside the parentheses, line 4, 10 characters: "no token"\.$/);
+    // Matching bracket jumps both ways and speaks the landing.
+    currentEditor.selection = new Selection(new Position(0, 14), new Position(0, 14));
+    await dispatch('go to matching bracket');
+    assert.match(spoken.at(-1), /^Matching closing parenthesis, line 1, column 20: function login\(user\) \{$/);
+    assert.equal(currentEditor.selection.active.character, 19);
+    await dispatch('go to matching bracket');
+    assert.match(spoken.at(-1), /^Matching opening parenthesis, line 1, column 15:/);
+    assert.equal(currentEditor.selection.active.character, 14);
+    // Honest refusals: not on a bracket, and no pair around the cursor.
+    currentEditor.selection = new Selection(new Position(0, 10), new Position(0, 10));
+    await dispatch('go to matching bracket');
+    assert.match(spoken.at(-1), /not on a bracket/);
+    assert.equal(currentEditor.selection.active.character, 10);
+    currentEditor.selection = new Selection(new Position(7, 3), new Position(7, 3));
+    await dispatch('select inside brackets');
+    assert.match(spoken.at(-1), /no brackets or quotes around the cursor/);
+    // Expand walks the ladder rung by rung, each spoken; shrink retraces.
+    currentEditor.selection = new Selection(new Position(1, 30), new Position(1, 30));
+    const rungs = [
+      /Expanded selection to inside the parentheses, line 2, 4 characters: user\./,
+      /Expanded selection to including the parentheses, line 2, 6 characters: \(user\)\./,
+      /Expanded selection to this line, line 2, \d+ characters:/,
+      /Expanded selection to inside the braces, lines 1 to 6,/,
+      /Expanded selection to including the braces, lines 1 to 7,/,
+      /Expanded selection to function login, lines 1 to 7,/,
+    ];
+    for (const rung of rungs) {
+      await dispatch('expand selection');
+      assert.match(spoken.at(-1), rung);
+    }
+    await dispatch('expand selection');
+    assert.match(spoken.at(-1), /Nothing larger to expand to/);
+    await dispatch('shrink selection');
+    assert.match(spoken.at(-1), /Shrank selection to including the braces, lines 1 to 7,/);
+    for (let i = 0; i < 5; i++) {
+      await dispatch('shrink selection');
+    }
+    assert.match(spoken.at(-1), /Shrank selection to the cursor, line 2, 0 characters/);
+    assert.equal(currentEditor.selection.active.line, 1);
+    assert.equal(currentEditor.selection.active.character, 30);
+    await dispatch('shrink selection');
+    assert.match(spoken.at(-1), /Nothing smaller to shrink to/);
+    // Hindi asks get Hindi answers.
+    await dispatch('brackets ke andar select karo');
+    assert.match(spoken.at(-1), /^चुना: parentheses के अंदर, लाइन 2, 4 characters: user।$/);
+    await dispatch('selection badhao');
+    assert.match(spoken.at(-1), /^Selection बढ़ाया: parentheses समेत, लाइन 2, 6 characters: \(user\)।$/);
+    await dispatch('सिलेक्शन घटाओ');
+    assert.match(spoken.at(-1), /^Selection घटाया: parentheses के अंदर, लाइन 2, 4 characters: user।$/);
+    await dispatch('मैचिंग ब्रैकेट पर जाओ');
+    assert.match(spoken.at(-1), /^मिलता हुआ खुला parenthesis, लाइन 2, column 29:/);
+    // A negated ask never expands; neighbours keep their intents.
+    const beforeNegation = currentEditor.selection.start.character;
+    await dispatch('do not expand selection');
+    assert.doesNotMatch(spoken.at(-1), /Expanded selection/);
+    assert.equal(currentEditor.selection.start.character, beforeNegation);
+    await dispatch('select this function');
+    assert.match(spoken.at(-1), /^Selected function login, lines 1 to 7, 7 lines\.$/);
+    await dispatch('go to line 2');
+    assert.equal(currentEditor.selection.active.line, 1);
+    await dispatch('help with brackets');
+    assert.match(spoken.at(-1), /expand selection/);
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {

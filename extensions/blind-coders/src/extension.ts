@@ -142,6 +142,9 @@ const foldHandlers = lazyNamespace<typeof import('./foldHandlers')>(() =>
 const hoverHandlers = lazyNamespace<typeof import('./hoverHandlers')>(() =>
   require('./hoverHandlers'),
 );
+const structuralHandlers = lazyNamespace<
+  typeof import('./structuralHandlers')
+>(() => require('./structuralHandlers'));
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2185,6 +2188,30 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('findReferences', () =>
     void hoverHandlers.findReferences(undefined, speak),
+  );
+  register('goToMatchingBracket', () =>
+    void structuralHandlers.goToMatchingBracket(speak),
+  );
+  register('selectInsideBrackets', () =>
+    void structuralHandlers.selectInsidePair('any', speak),
+  );
+  register('selectInsideParentheses', () =>
+    void structuralHandlers.selectInsidePair('parentheses', speak),
+  );
+  register('selectInsideBraces', () =>
+    void structuralHandlers.selectInsidePair('braces', speak),
+  );
+  register('selectInsideQuotes', () =>
+    void structuralHandlers.selectInsidePair('quotes', speak),
+  );
+  register('selectIncludingBrackets', () =>
+    void structuralHandlers.selectIncludingPair('any', speak),
+  );
+  register('expandSelection', () =>
+    void structuralHandlers.expandSelection(speak),
+  );
+  register('shrinkSelection', () =>
+    void structuralHandlers.shrinkSelection(speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
