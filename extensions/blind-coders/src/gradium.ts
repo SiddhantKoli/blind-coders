@@ -28,6 +28,7 @@
 import * as vscode from 'vscode';
 import { GradiumClient } from '@gradium/sdk';
 import type { S2SSetup, VadPrediction } from '@gradium/sdk';
+import { redactErrorMessage, redactSecrets } from './redact';
 
 export class NoApiKeyError extends Error {
   constructor() {
@@ -65,7 +66,7 @@ export function readVoiceSettings(): VoiceSettings {
   return {
     apiKey: (cfg.get<string>('apiKey') ?? '').trim(),
     sourceLanguage: (cfg.get<string>('sourceLanguage') ?? 'auto').trim().toLowerCase() || 'auto',
-    targetLanguage: (cfg.get<string>('targetLanguage') ?? 'en').trim() || 'en',
+    targetLanguage: (cfg.get<string>('targetLanguage') ?? 'en').trim().toLowerCase() || 'en',
     voiceId: (cfg.get<string>('voiceId') ?? '').trim(),
   };
 }
@@ -81,6 +82,8 @@ export function resolveApiKey(settings: VoiceSettings): string | undefined {
 
 export class GradiumVoice {
   private client: GradiumClient | undefined;
+  /** The key the cached client was built with (never logged). */
+  private clientKey: string | undefined;
 
   /** True when a key is available from settings or env. */
   hasKey(): boolean {
@@ -89,15 +92,27 @@ export class GradiumVoice {
 
   /** Lazily build the client; throws NoApiKeyError (caught by callers). */
   private getClient(): GradiumClient {
-    if (this.client) {
-      return this.client;
-    }
     const apiKey = resolveApiKey(readVoiceSettings());
     if (!apiKey) {
+      // Key removed from settings/env: drop the cached client too,
+      // so a cleared key can never keep speaking.
+      this.client = undefined;
+      this.clientKey = undefined;
       throw new NoApiKeyError();
     }
+    if (this.client && this.clientKey === apiKey) {
+      return this.client;
+    }
+    // First use, or the key changed: rebuild so rotation takes
+    // effect without a window reload.
     this.client = new GradiumClient({ apiKey });
+    this.clientKey = apiKey;
     return this.client;
+  }
+
+  /** Wrap an SDK/server error so its message can be logged/shown safely. */
+  private safeError(err: unknown): Error {
+    return new Error(redactErrorMessage(err, [this.clientKey]));
   }
 
   /**
@@ -109,8 +124,15 @@ export class GradiumVoice {
     const tts = this.getClient().ttsRealtime({
       voice_id: voiceId || undefined,
     });
-    await tts.connect();
+    // Hard cap: closing the stream ends a stalled iteration, so a
+    // hung TTS cannot block every later spoken confirmation.
+    let timedOut = false;
+    const cap = setTimeout(() => {
+      timedOut = true;
+      tts.close();
+    }, 30000);
     try {
+      await tts.connect();
       await tts.sendText(text);
       await tts.sendEos();
       for await (const msg of tts) {
@@ -119,10 +141,21 @@ export class GradiumVoice {
         } else if (msg.type === 'end_of_stream') {
           break;
         } else if (msg.type === 'error') {
-          throw new Error(`Gradium TTS error: ${msg.message}`);
+          throw new Error(
+            `Gradium TTS error: ${redactSecrets(msg.message ?? 'unknown error', [this.clientKey])}`,
+          );
         }
       }
+      if (timedOut) {
+        throw new Error('Gradium TTS timed out after 30 seconds');
+      }
+    } catch (err) {
+      if (timedOut) {
+        throw new Error('Gradium TTS timed out after 30 seconds');
+      }
+      throw err instanceof NoApiKeyError ? err : this.safeError(err);
     } finally {
+      clearTimeout(cap);
       tts.close();
     }
   }
@@ -164,12 +197,14 @@ export class GradiumVoice {
               onText(lastText, true);
               lastText = '';
             }
+          } else if (msg.type === 'error') {
+            throw new Error(msg.message ?? 'unknown error');
           }
         }
       } catch (err) {
         // Socket closed / network error: surface once, don't crash.
         void vscode.window.showWarningMessage(
-          `Blind Coders: listening stopped (${err instanceof Error ? err.message : String(err)})`,
+          `Blind Coders: listening stopped (${redactErrorMessage(err, [this.clientKey])})`,
         );
       }
     })();
@@ -214,11 +249,13 @@ export class GradiumVoice {
             onText(msg.text);
           } else if (msg.type === 'end_of_stream') {
             break;
+          } else if (msg.type === 'error') {
+            throw new Error(msg.message ?? 'unknown error');
           }
         }
       } catch (err) {
         void vscode.window.showWarningMessage(
-          `Blind Coders: speech-to-speech stopped (${err instanceof Error ? err.message : String(err)})`,
+          `Blind Coders: speech-to-speech stopped (${redactErrorMessage(err, [this.clientKey])})`,
         );
       }
     })();
@@ -239,12 +276,17 @@ export class GradiumVoice {
     audio: Uint8Array,
     options: { language?: string; name?: string; filename?: string; inputFormat?: string },
   ): Promise<{ uid: string; name?: string }> {
-    const voice = await this.getClient().voiceCreate(audio, {
+    let voice;
+    try {
+      voice = await this.getClient().voiceCreate(audio, {
       language: options.language,
       name: options.name,
       filename: options.filename ?? 'voice.wav',
-      inputFormat: options.inputFormat,
-    });
+        inputFormat: options.inputFormat,
+      });
+    } catch (err) {
+      throw err instanceof NoApiKeyError ? err : this.safeError(err);
+    }
     return { uid: voice.uid, name: voice.name };
   }
 }
