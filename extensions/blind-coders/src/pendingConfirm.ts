@@ -12,7 +12,9 @@
  * everywhere, a listed quick fix waits for a number, then for
  * a yes on the read-back preview, test-runner voice proposes
  * a test command whose runner it could not identify, package
- * voice proposes an install command read back exactly, line
+ * voice proposes an install command read back exactly, task
+ * voice proposes the closest task to an unknown name (or the
+ * npm build fallback when no build task exists), line
  * editing reads a line back before deleting it, tab voice asks
  * before discarding a tab's unsaved changes, and an AI selection
  * preview (simplified code, added error handling, or generated
@@ -47,6 +49,7 @@ export type PendingConfirmKind =
   | 'quickFix'
   | 'testCommand'
   | 'packageInstall'
+  | 'runTask'
   | 'deleteLine'
   | 'closeTab'
   | 'aiPreview';
