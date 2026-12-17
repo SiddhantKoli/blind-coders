@@ -8,20 +8,39 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 265 commands in the Command
+Welcome / Getting Started**. There are 272 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
 2. Say **"help"** to hear the topics (reading, errors, editing, finding and replacing text, files and folders, bookmarks, running, git
    and GitHub, debugging, AI explanations, building apps, display and
    braille, packages and scripts, settings, comments and TODOs,
-   tabs and splits, voice), then **"help with git"** (or any topic) for example
+   tabs and splits, voice, guided tutorial), then **"help with git"** (or any topic) for example
    phrases. Every phrase help advertises is a phrase the parser really
    understands. An unrecognised command also points you at help, and
    **Blind Coders: Help — What Can I Say?** in the Command Palette
    speaks the same overview.
 3. Try **"read this line"**, **"open file"** plus a name, or
    **"what changed"**.
+4. New to voice coding? Say **"start tutorial"** for the guided
+   tutorial: five short spoken lessons — getting help, where am i,
+   bookmarks, errors, and git — each ending in a practice prompt, one
+   real phrase to say out loud. Saying that phrase (in English or
+   Hindi) marks the practice done; **"next lesson"** and **"previous
+   lesson"** move at your pace, **"repeat lesson"** replays the
+   current lesson, **"tutorial practice"** repeats just the practice
+   prompt, and **"tutorial progress"** says where you are. Progress
+   is saved per user (not per workspace), so closing the editor
+   mid-way and saying **"start tutorial"** again resumes the lesson
+   you were on; **"restart tutorial"** clears it and starts over.
+   Hindi works too: "ट्यूटोरियल शुरू करो", "अगला पाठ", "पिछला लेसन",
+   "अभ्यास बताओ", "ट्यूटोरियल की प्रगति" (or Hinglish: "tutorial shuru
+   karo", "agla lesson", "practice batao"). The same seven commands
+   are in the Command Palette (**Blind Coders: Start Guided
+   Tutorial**, **Next/Previous/Repeat Tutorial Lesson**, **Tutorial
+   Practice Prompt**, **Tutorial Progress**, **Restart Guided
+   Tutorial**; 272 commands in total), and "help with tutorial"
+   speaks the phrases.
 
 No key is needed to start: with no Gradium key, readback uses the
 built-in OS voice and commands run on-device after the one-time
@@ -346,7 +365,7 @@ wire in your real server request where the code says so.
    "इंपोर्ट ठीक करो" / "import theek karo", "क्विक फिक्स बताओ" /
    "quick fix batao", "दूसरा क्विक फिक्स लगाओ" / "dusra quick fix
    lagao", "हाँ फिक्स लगाओ". The same nine commands are in the
-   Command Palette (265 commands in total), and "help with
+   Command Palette (272 commands in total), and "help with
    refactoring" lists the phrases.
 
 - **Sonified code map** — hear a file's structure before reading it.
@@ -425,7 +444,7 @@ at all, every feature falls back to its deterministic offline answer.
   "एरर हैंडलिंग जोड़ो" / "error handling jodo", "इस फंक्शन के टेस्ट पहले
   दिखाओ" / "test preview dikhao", "प्रीव्यू पक्का करो" / "preview pakka
   karo", "प्रीव्यू रद्द करो". The same six commands are in the Command
-  Palette (265 commands in total), and "help with AI" lists the phrases.
+  Palette (272 commands in total), and "help with AI" lists the phrases.
 
 ## Voice commands (debugging and git)
 
@@ -553,7 +572,7 @@ messages lose their original capitalisation.
    seven commands are in the Command Palette (**Blind Coders: List
    Dependencies Aloud**, **Install Package (Reads the Command Back
    First)**, **Check for Outdated Packages Aloud** and friends;
-   265 commands in total), and "help with packages" speaks the
+   272 commands in total), and "help with packages" speaks the
    phrases.
 - **Comments, TODOs and docstrings by voice** — "add a comment above
    this line saying fix this later" inserts the comment on its own
@@ -643,7 +662,7 @@ messages lose their original capitalisation.
   par jao". The same ten commands are in the Command Palette
   (**Blind Coders: List Open Tabs Aloud**, **Switch to Tab by
   Name or Number**, **Close Tab (Asks Before Discarding Unsaved
-  Changes)**, **Split Editor Right** and friends; 265 commands
+  Changes)**, **Split Editor Right** and friends; 272 commands
   in total), and "help with tabs" speaks the phrases.
 - **Audio cues (earcons)** — short tones generated locally, no key or
    network: an ascending chime when a build task passes, a descending
