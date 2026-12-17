@@ -11805,6 +11805,54 @@ let stopSpeakingCancelled = 0;
   });
 
 
+  await check('error memory: seen before, fix note, recurring, forget, hindi, negation, neighbours', async () => {
+    // Clean slate, then the current diagnostic in auth.js
+    // (nearest to the cursor) is new the first time and
+    // recognised the second.
+    await dispatch('forget remembered errors');
+    await dispatch('open file auth');
+    currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+    await dispatch('have i seen this error before');
+    assert.match(spoken.at(-1), /^No, this error is new to me: Missing semicolon\./);
+    assert.match(spoken.at(-1), /resets when the editor reloads/);
+    await dispatch('have i seen this error before');
+    assert.match(spoken.at(-1), /^Yes, you have seen this error 1 time before, last just now: Missing semicolon\./);
+    // Fix note recorded, then spoken back on the next sighting.
+    await dispatch('remember the fix was add the missing semicolon');
+    assert.match(spoken.at(-1), /Fix note remembered for this error: Missing semicolon/);
+    await dispatch('have i seen this error before');
+    assert.match(spoken.at(-1), /seen this error 2 times before/);
+    assert.match(spoken.at(-1), /the fix was: add the missing semicolon/);
+    // Spoken-text recording; secrets redacted before storing.
+    await dispatch('remember this error division by zero password=hunter2secret');
+    assert.match(spoken.at(-1), /^Remembered: division by zero password=\[redacted\]\./);
+    assert.doesNotMatch(spoken.at(-1), /hunter2secret/);
+    await dispatch('what errors keep coming back');
+    assert.match(spoken.at(-1), /^Errors that keep coming back: 1: Missing semicolon, 3 times, last just now\. 2: division by zero/);
+    assert.doesNotMatch(spoken.at(-1), /hunter2secret/);
+    // Hindi ask, Devanagari answer.
+    await dispatch('kya ye error pehle dekha hai');
+    assert.match(spoken.at(-1), /हाँ, यह error पहले/);
+    // Negated forget forgets nothing.
+    await dispatch('do not forget remembered errors');
+    assert.doesNotMatch(spoken.at(-1), /I forgot/);
+    await dispatch('what errors keep coming back');
+    assert.match(spoken.at(-1), /Missing semicolon/);
+    // Neighbours keep their intents.
+    await dispatch('list errors');
+    assert.match(spoken.at(-1), /Problem 1 of 3/);
+    await dispatch('explain this error');
+    assert.doesNotMatch(spoken.at(-1), /seen this error .* before/);
+    // Exact-phrase forget clears and confirms.
+    await dispatch('forget remembered errors');
+    assert.match(spoken.at(-1), /^Done\. I forgot 2 remembered errors\. Error memory is now empty\./);
+    await dispatch('what errors keep coming back');
+    assert.match(spoken.at(-1), /^No errors are remembered yet\./);
+    await dispatch('help with error memory');
+    assert.match(spoken.at(-1), /Help with errors and problems/);
+  });
+
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {
