@@ -3697,7 +3697,8 @@ async function executeIntentInner(
       );
       return;
     case 'testGapList':
-      await testGapHandlers.whichFilesHaveNoTests(
+      await testGapHandlers.whichFilesHaveNoTests(speak, intent.language ?? 'en');
+      return;
     case 'envUsageUsed':
       await envUsageHandlers.envVarsUsed(speak, intent.language ?? 'en');
       return;
@@ -3714,7 +3715,8 @@ async function executeIntentInner(
       );
       return;
     case 'testGapOrphans':
-      await testGapHandlers.areThereOrphanTests(
+      await testGapHandlers.areThereOrphanTests(speak, intent.language ?? 'en');
+      return;
     case 'envUsageUnused':
       await envUsageHandlers.documentedEnvVarsUnused(
         speak,
