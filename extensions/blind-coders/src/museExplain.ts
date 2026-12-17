@@ -14,7 +14,27 @@ import { redactSecrets } from './redact';
 export const DEFAULT_MUSE_MODEL = 'muse-spark-1.3';
 export const DEFAULT_MUSE_BASE_URL = 'https://api.meta.ai/v1';
 export const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
+/**
+ * Tried once when the configured Gemini model is busy, unreachable or
+ * too slow: Flash-Lite sits in a different capacity pool and answers
+ * faster, so a 503 from Flash does not have to mean silence. When the
+ * configured model already is Flash-Lite, the one retry reuses it.
+ */
+export const GEMINI_FALLBACK_MODEL = 'gemini-flash-lite-latest';
 export const GEMINI_API_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
+/**
+ * Spoken when Gemini stays busy (HTTP 5xx) through the fallback try.
+ * One fixed sentence for every busy status, so the user hears the same
+ * predictable message and callers can recognise it as an AI error.
+ */
+export const GEMINI_BUSY_MESSAGE =
+  'Gemini is busy right now and did not answer. Try again in a moment. Offline commands still work.';
+/** Spoken when Gemini does not answer inside the total time budget. */
+export const GEMINI_TIMEOUT_MESSAGE =
+  'Gemini did not answer in time. Try again in a moment. Offline commands still work.';
+/** Spoken when neither the configured nor the fallback model exists. */
+export const GEMINI_MODEL_NOT_FOUND_MESSAGE =
+  'Gemini could not find that model. Check the Gemini Model setting.';
 export const MUSE_KEY_NEEDED = 'A Muse API key is needed for AI explanations. Use Set Muse API Key.';
 export const GEMINI_KEY_NEEDED =
   'A Gemini API key is needed for AI explanations. Use Set Gemini API Key.';
@@ -32,6 +52,17 @@ export const FOLLOW_UP_NEEDS_QUESTION =
 const CODE_LIMIT = 4000;
 const DIAGNOSTIC_LIMIT = 1000;
 const TIMEOUT_MS = 30_000;
+/**
+ * Gemini time budget. A voice user cannot watch a spinner, and the
+ * live Flash endpoint can stall or 503 for a minute, so one spoken
+ * request never waits longer than this in total — first try, pause
+ * and fallback try included. The first try is capped lower so a
+ * stalled Flash still leaves room for Flash-Lite to answer.
+ */
+export const GEMINI_TOTAL_TIMEOUT_MS = 18_000;
+export const GEMINI_FIRST_TRY_TIMEOUT_MS = 10_000;
+/** Fixed pause before the one fallback try; part of the budget. */
+export const GEMINI_RETRY_PAUSE_MS = 400;
 
 export type AiProviderName = 'gemini' | 'muse';
 
@@ -177,10 +208,16 @@ async function postToAi(
 }
 
 /**
- * One POST to Gemini's generateContent endpoint. The free tier is
- * rate limited, so 429 gets its own spoken message; a rejected key
- * (400/401/403) points at the set-key command. Error bodies are never
- * spoken — they can echo request details.
+ * One Gemini request, with exactly one fallback try. The configured
+ * model goes first; a transient failure — busy (HTTP 500/502/503/504),
+ * a missing model (404), a stall, or an unreachable network — retries
+ * once on Flash-Lite (or the same model, when that already is the
+ * configured one) after a short fixed pause. Quota (429), a rejected
+ * key (400/401/403), a blocked or empty answer and an unreadable body
+ * are never retried: asking again cannot change them and would only
+ * burn free-tier quota. Both tries share one deadline, so the spoken
+ * answer or error always arrives within GEMINI_TOTAL_TIMEOUT_MS.
+ * Error bodies are never spoken — they can echo request details.
  */
 async function postToGemini(
   settings: AiSettings,
@@ -193,11 +230,46 @@ async function postToGemini(
     return { ok: false, message: GEMINI_KEY_NEEDED };
   }
   const model = settings.model?.trim() || DEFAULT_GEMINI_MODEL;
+  const models = [model, GEMINI_FALLBACK_MODEL];
+  const deadline = Date.now() + GEMINI_TOTAL_TIMEOUT_MS;
+
+  let last: GeminiAttempt = { ok: false, message: GEMINI_BUSY_MESSAGE, retryable: false };
+  for (let attempt = 0; attempt < models.length; attempt++) {
+    if (attempt > 0) {
+      await sleep(GEMINI_RETRY_PAUSE_MS);
+    }
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      return { ok: false, message: GEMINI_TIMEOUT_MESSAGE };
+    }
+    const cap = attempt === 0 ? GEMINI_FIRST_TRY_TIMEOUT_MS : remaining;
+    last = await attemptGemini(
+      key, models[attempt], instructions, input, options, Math.min(cap, remaining),
+    );
+    if (last.ok || !last.retryable) {
+      return last;
+    }
+  }
+  return { ok: false, message: last.message };
+}
+
+/** One Gemini try; `retryable` marks failures a fallback may fix. */
+type GeminiAttempt =
+  | { ok: true; answer: string }
+  | { ok: false; message: string; retryable: boolean };
+
+async function attemptGemini(
+  key: string,
+  model: string,
+  instructions: string,
+  input: string,
+  options: PostOptions,
+  timeoutMs: number,
+): Promise<GeminiAttempt> {
   const endpoint =
     `${GEMINI_API_BASE_URL}/models/${encodeURIComponent(model)}:generateContent`;
-
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(endpoint, {
       method: 'POST',
@@ -212,17 +284,10 @@ async function postToGemini(
           : {}),
       }),
     });
-    if (response.status === 429) {
-      return {
-        ok: false,
-        message: 'Gemini free-tier limit reached. Wait a little and try again.',
-      };
-    }
-    if (response.status === 400 || response.status === 401 || response.status === 403) {
-      return { ok: false, message: 'Gemini rejected the API key. Use Set Gemini API Key to replace it.' };
-    }
     if (!response.ok) {
-      return { ok: false, message: `Gemini could not complete the request. HTTP status ${response.status}.` };
+      // Free the connection without reading a body we never speak.
+      void response.body?.cancel().catch(() => undefined);
+      return geminiHttpFailure(response.status);
     }
 
     let payload: GeminiPayload;
@@ -232,7 +297,7 @@ async function postToGemini(
       if (controller.signal.aborted) {
         throw err;
       }
-      return { ok: false, message: 'Gemini returned an unreadable response.' };
+      return { ok: false, message: 'Gemini returned an unreadable response.', retryable: false };
     }
     const candidate = payload.candidates?.[0];
     const answer = candidate?.content?.parts
@@ -248,19 +313,54 @@ async function postToGemini(
         message: blocked
           ? 'Gemini declined to answer that. Try asking about a smaller piece of code.'
           : 'Gemini returned no explanation.',
+        retryable: false,
       };
     }
     return { ok: true, answer: redactSecrets(answer, [key]) };
   } catch {
-    return {
-      ok: false,
-      message: controller.signal.aborted
-        ? 'Gemini timed out after 30 seconds. Try again.'
-        : 'Could not reach Gemini. Check your network connection.',
-    };
+    return controller.signal.aborted
+      ? { ok: false, message: GEMINI_TIMEOUT_MESSAGE, retryable: true }
+      : {
+          ok: false,
+          message: 'Could not reach Gemini. Check your network connection.',
+          retryable: true,
+        };
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Map a Gemini HTTP status to its one spoken message and retry rule. */
+function geminiHttpFailure(status: number): GeminiAttempt {
+  if (status === 429) {
+    return {
+      ok: false,
+      message: 'Gemini free-tier limit reached. Wait a little and try again.',
+      retryable: false,
+    };
+  }
+  if (status === 400 || status === 401 || status === 403) {
+    return {
+      ok: false,
+      message: 'Gemini rejected the API key. Use Set Gemini API Key to replace it.',
+      retryable: false,
+    };
+  }
+  if (status === 404) {
+    return { ok: false, message: GEMINI_MODEL_NOT_FOUND_MESSAGE, retryable: true };
+  }
+  if (status === 500 || status === 502 || status === 503 || status === 504) {
+    return { ok: false, message: GEMINI_BUSY_MESSAGE, retryable: true };
+  }
+  return {
+    ok: false,
+    message: `Gemini could not complete the request. HTTP status ${status}.`,
+    retryable: false,
+  };
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /**
