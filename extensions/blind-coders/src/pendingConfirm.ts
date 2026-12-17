@@ -11,8 +11,9 @@
  * killing a terminal, a previewed rename asks before renaming
  * everywhere, a listed quick fix waits for a number, then for
  * a yes on the read-back preview, test-runner voice proposes
- * a test command whose runner it could not identify, and package
- * voice proposes an install command read back exactly. The parser
+ * a test command whose runner it could not identify, package
+ * voice proposes an install command read back exactly, and
+ * line editing reads a line back before deleting it. The parser
  * is stateless, so without this
  * registry a bare "yes" could only ever mean one of them — whichever
  * phrase block comes first in the parser wins, and the other flows'
@@ -42,7 +43,8 @@ export type PendingConfirmKind =
   | 'quickFixChoice'
   | 'quickFix'
   | 'testCommand'
-  | 'packageInstall';
+  | 'packageInstall'
+  | 'deleteLine';
 
 let current: PendingConfirmKind | undefined;
 
