@@ -961,6 +961,29 @@ export function extractSpokenUrl(text: string): string | undefined {
   return undefined;
 }
 
+/**
+  * A captured argument that is really just the command's own scaffolding
+  * ("commit karo" -> message "karo", "checkout branch" -> branch
+  * "branch", "open file" -> file "file") or carries a Hindi negation
+  * ("auth mat kholo" = do NOT open auth). Acting on either would do
+  * the opposite of, or something other than, what was said, so callers
+  * treat these as no match and the transcript falls through to unknown.
+  */
+function isPlaceholderArg(arg: string): boolean {
+  const tokens = arg.split(' ');
+  if (
+    tokens.some(
+      (t) => t === 'mat' || t === 'मत' || t === 'nahi' || t === 'nahin' || t === 'नहीं',
+    )
+  ) {
+    return true;
+  }
+  return [
+    'karo', 'करो', 'message', 'branch', 'ब्रांच',
+    'file', 'the file', 'the', 'फ़ाइल', 'फाइल',
+  ].includes(arg);
+}
+
 export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Intent {
   const raw = input.trim();
   const text = normalizeTranscript(raw);
@@ -1383,7 +1406,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text.match(/^(?:kholo|khol)\s+(.+)$/);
   if (hindiOpenMatch) {
     const name = hindiOpenMatch[1].replace(/^["']|["']$/g, '').trim();
-    if (name) {
+    if (name && !isPlaceholderArg(name)) {
       return { type: 'openFile', name };
     }
   }
@@ -1423,7 +1446,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text.match(/^khol\s+(.+)$/);
   if (romanOpenMatch) {
     const name = romanOpenMatch[1].replace(/^["']|["']$/g, '').trim();
-    if (name) {
+    if (name && !isPlaceholderArg(name)) {
       return { type: 'openFile', name };
     }
   }
@@ -1434,7 +1457,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const romanOpenObjectMatch = text.match(/^(.+?)\s+(?:file\s+)?(?:kholo|kolo)$/);
   if (romanOpenObjectMatch) {
     const name = romanOpenObjectMatch[1].replace(/^["']|["']$/g, '').trim();
-    if (name) {
+    if (name && !isPlaceholderArg(name)) {
       return { type: 'openFile', name };
     }
   }
@@ -1484,7 +1507,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     );
   if (hindiCheckoutMatch) {
     const branch = hindiCheckoutMatch[1].replace(/^["']|["']$/g, '').trim();
-    if (branch) {
+    if (branch && !isPlaceholderArg(branch)) {
       return { type: 'gitCheckout', branch };
     }
   }
@@ -2111,7 +2134,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const openMatch = text.match(/^open\s+(?:file\s+)?(.+)$/);
   if (openMatch) {
     const name = openMatch[1].replace(/^["']|["']$/g, '').trim();
-    if (name) {
+    if (name && !isPlaceholderArg(name)) {
       return { type: 'openFile', name };
     }
   }
@@ -2417,7 +2440,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   );
   if (commitMatch) {
     const message = commitMatch[1].replace(/^["']|["']$/g, '').trim();
-    if (message) {
+    if (message && !isPlaceholderArg(message)) {
       return { type: 'gitCommit', message };
     }
   }
@@ -2429,7 +2452,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       .replace(/^["']|["']$/g, '')
       .replace(/\s+branch$/, '')
       .trim();
-    if (branch) {
+    if (branch && !isPlaceholderArg(branch)) {
       return { type: 'gitCheckout', branch };
     }
   }
