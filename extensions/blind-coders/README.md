@@ -302,6 +302,39 @@ messages lose their original capitalisation.
    display; a live display has not been tested yet — that still needs a
    real Windows PC and a real display.
 
+## Voice bookmarks and clipboard
+
+Named places you can return to without remembering a file and line,
+plus copy/read/paste that works entirely by ear:
+
+| Say | Does |
+|---|---|
+| bookmark this line named login start | Bookmark the cursor line as "login start" (re-using a name moves that bookmark) |
+| bookmark this line | Bookmark it with a generated name like "auth line 9" |
+| go to bookmark login | Open the file, land on the line, read it (a unique part of the name works; an ambiguous part names the candidates instead of guessing) |
+| list bookmarks | Speak every bookmark with its file and line |
+| delete bookmark login / delete this bookmark | Delete by name, or the bookmark on the cursor line |
+| copy this line | Copy the whole cursor line (a blank line copies nothing, so your clipboard is never wiped by accident) |
+| copy selection | Copy the selected text (nothing selected: copies the current line and says so) |
+| read clipboard / what did i copy | Speak the clipboard's size and contents (long content is previewed and counted, not read in full) |
+| paste clipboard | Read the clipboard back and ask first — nothing is inserted until you say **yes** (or "confirm paste"); **no** cancels |
+| confirm paste / cancel paste | Apply or drop a proposed paste |
+
+Bookmarks are stored per workspace (VS Code workspaceState), so they
+survive restarts and belong to the project, not the machine. A paste
+is only applied if the file and the clipboard are unchanged since it
+was proposed — a stale yes pastes nothing and says so. If a
+bookmarked file has moved or been deleted, "go to bookmark" says so
+and tells you how to delete the bookmark. The same commands are in
+the Command Palette (Blind Coders: Bookmark This Line, Go to
+Bookmark, List Bookmarks, Delete Bookmark, Copy This Line, Copy
+Selection, Read Clipboard Aloud, Paste Clipboard, Confirm Paste,
+Cancel Paste), and they work in Hindi too: "इस लाइन पर बुकमार्क
+लगाओ नाम login" / "bookmark lagao naam login", "बुकमार्क login पर
+जाओ" / "bookmark login par jao", "यह लाइन कॉपी करो" / "yeh line
+copy karo", "क्लिपबोर्ड में क्या है" / "clipboard mein kya hai",
+"पेस्ट करो" / "paste karo", then "हाँ" to confirm.
+
 ## Ask the codebase (AI pair programmer)
 
 Ask the workspace a question out loud and get a short, navigable answer:
