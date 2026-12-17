@@ -300,7 +300,11 @@ export function analyseHotFiles(log: string): HotFilesReport {
     }
   };
 
-  for (const line of log.split('\n')) {
+  for (const rawLine of log.split('\n')) {
+    // CRLF output (Windows git): a trailing \r defeats the
+    // numstat row regex, whose dot cannot match it, and the
+    // whole history silently read as empty (audit40).
+    const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
     if (line.startsWith(HOT_FILES_COMMIT_MARKER)) {
       flushPairs();
       commitsExamined += 1;

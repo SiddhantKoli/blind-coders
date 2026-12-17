@@ -238,3 +238,12 @@ test('audit40: brace renames parse in linear time, forms preserved', () => {
     );
   }
 });
+
+test('audit40: CRLF git log output is read, not silently empty', () => {
+  const report = analyseHotFiles(
+    `${MARKER}abc\r\n3\t1\tsrc/a.ts\r\n-\t-\tassets/logo.png\r\n`,
+  );
+  assert.equal(report.commitsExamined, 1);
+  assert.equal(report.filesTouched, 2);
+  assert.match(formatHotFiles(report), /src\/a\.ts/);
+});
