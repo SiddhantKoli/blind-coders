@@ -18,6 +18,7 @@ import type { CsvDirection } from './csvTablePure';
 import { parseBlamePhrase } from './blamePhrase';
 import { parseImportPhrase } from './importPhrase';
 import { parseFileFormatPhrase } from './fileFormatPhrase';
+import { parseComparePhrase } from './comparePhrase';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
 import { parsePackagePhrase } from './packagePhrase';
@@ -202,6 +203,13 @@ export type Intent =
     }
   | { type: 'confirmFileFormatConversion'; language?: 'hi' | 'en' }
   | { type: 'cancelFileFormatConversion'; language?: 'hi' | 'en' }
+  | { type: 'compareWithClipboard'; language?: 'hi' | 'en' }
+  | { type: 'compareWithOpenFile'; name: string; language?: 'hi' | 'en' }
+  | {
+      type: 'stepDifference';
+      direction: 'next' | 'previous';
+      language?: 'hi' | 'en';
+    }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -2977,6 +2985,17 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const fileFormatIntent = parseFileFormatPhrase(text, raw);
   if (fileFormatIntent) {
     return fileFormatIntent;
+  }
+  // Compare files by voice (with clipboard / with an open file,
+  // next/previous difference) — phrases in comparePhrase.ts. Before
+  // the Hindi tables, "go to symbol" and voice search; the git
+  // diff-review phrases far below ("review changes", "next change",
+  // "next diff", "diff summary", "what changed") and the clipboard
+  // phrases ("read clipboard", "paste clipboard") match nothing
+  // there and keep their intents.
+  const compareIntent = parseComparePhrase(text, raw);
+  if (compareIntent) {
+    return compareIntent;
   }
   // Workspace-wide search and result navigation — phrases in
   // workspaceSearchPhrase.ts. Before the Hindi tables, the repo

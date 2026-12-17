@@ -223,3 +223,124 @@ test('open-file resolution: basename, stem, substring, ambiguous, none', () => {
   assert.equal(looksBinary('a\0b'), true);
   assert.equal(looksBinary('plain'), false);
 });
+
+test('phrases: clipboard, open file by name, next/previous difference', () => {
+  assert.deepEqual(parseVoiceCommand('compare this file with clipboard'), {
+    type: 'compareWithClipboard',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('compare with the clipboard'), {
+    type: 'compareWithClipboard',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('diff this file with clipboard'), {
+    type: 'compareWithClipboard',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('compare with auth'), {
+    type: 'compareWithOpenFile',
+    name: 'auth',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('diff this file with auth.js'), {
+    type: 'compareWithOpenFile',
+    name: 'auth.js',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('compare this file with login page'), {
+    type: 'compareWithOpenFile',
+    name: 'login page',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('next difference'), {
+    type: 'stepDifference',
+    direction: 'next',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('previous difference'), {
+    type: 'stepDifference',
+    direction: 'previous',
+    language: 'en',
+  });
+});
+
+test('phrases: hindi and hinglish ask, hindi answer', () => {
+  for (const phrase of [
+    'clipboard se compare karo',
+    'is file ko clipboard se compare karo',
+    'क्लिपबोर्ड से तुलना करो',
+    'इस फाइल की क्लिपबोर्ड से तुलना करो',
+  ]) {
+    assert.deepEqual(
+      parseVoiceCommand(phrase),
+      { type: 'compareWithClipboard', language: 'hi' },
+      phrase,
+    );
+  }
+  assert.deepEqual(parseVoiceCommand('auth se compare karo'), {
+    type: 'compareWithOpenFile',
+    name: 'auth',
+    language: 'hi',
+  });
+  assert.deepEqual(parseVoiceCommand('auth से तुलना करो'), {
+    type: 'compareWithOpenFile',
+    name: 'auth',
+    language: 'hi',
+  });
+  assert.deepEqual(parseVoiceCommand('अगला अंतर'), {
+    type: 'stepDifference',
+    direction: 'next',
+    language: 'hi',
+  });
+  assert.deepEqual(parseVoiceCommand('pichhla farak'), {
+    type: 'stepDifference',
+    direction: 'previous',
+    language: 'hi',
+  });
+});
+
+test('negations compare nothing and step nowhere', () => {
+  for (const phrase of [
+    'do not compare this file with clipboard',
+    "don't compare with auth",
+    'never compare with auth',
+    'compare with auth mat karo',
+    'clipboard se compare mat karo',
+    'auth से तुलना मत करो',
+    'do not go to next difference',
+    'next difference mat karo',
+  ]) {
+    assert.equal(parseVoiceCommand(phrase).type, 'unknown', phrase);
+  }
+});
+
+test('git diff-review and clipboard neighbours keep their intents', () => {
+  const neighbours: Array<[string, string]> = [
+    ['review changes', 'reviewDiff'],
+    ['review diff', 'reviewDiff'],
+    ['show diff', 'reviewDiff'],
+    ['read diff', 'reviewDiff'],
+    ['next change', 'nextDiffHunk'],
+    ['next hunk', 'nextDiffHunk'],
+    ['next diff', 'nextDiffHunk'],
+    ['previous change', 'prevDiffHunk'],
+    ['previous diff', 'prevDiffHunk'],
+    ['approve this change', 'approveDiffHunk'],
+    ['undo this change', 'undoDiffHunk'],
+    ['diff summary', 'gitDiffSummary'],
+    ['what changed', 'gitStatus'],
+    ['read clipboard', 'readClipboard'],
+    ['paste clipboard', 'pasteClipboard'],
+    ['next error', 'nextError'],
+    ['open file auth', 'openFile'],
+  ];
+  for (const [phrase, type] of neighbours) {
+    assert.equal(parseVoiceCommand(phrase).type, type, phrase);
+  }
+  // A git ref is not an open file name.
+  assert.notEqual(parseVoiceCommand('compare with git').type, 'compareWithOpenFile');
+  assert.notEqual(
+    parseVoiceCommand('compare with the previous version').type,
+    'compareWithOpenFile',
+  );
+});
