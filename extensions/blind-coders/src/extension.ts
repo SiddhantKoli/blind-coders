@@ -271,6 +271,9 @@ const complexityHandlers = lazyNamespace<
 const apiSurfaceHandlers = lazyNamespace<
   typeof import('./apiSurfaceHandlers')
 >(() => require('./apiSurfaceHandlers'));
+const envUsageHandlers = lazyNamespace<
+  typeof import('./envUsageHandlers')
+>(() => require('./envUsageHandlers'));
 const lockHealthHandlers = lazyNamespace<
   typeof import('./lockHealthHandlers')
 >(() => require('./lockHealthHandlers'));
@@ -3212,6 +3215,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('whatIsDefaultExportAloud', () =>
     void apiSurfaceHandlers.whatIsDefaultExport(speak),
+  );
+  register('envVarsUsedAloud', () =>
+    void envUsageHandlers.envVarsUsed(speak),
+  );
+  register('envVarsMissingFromExampleAloud', () =>
+    void envUsageHandlers.envVarsMissingFromExample(speak),
+  );
+  register('documentedEnvVarsUnusedAloud', () =>
+    void envUsageHandlers.documentedEnvVarsUnused(speak),
   );
   register('explainLockfileHealthAloud', () =>
     void lockHealthHandlers.explainLockfileHealth(speak),
