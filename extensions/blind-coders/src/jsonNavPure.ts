@@ -142,6 +142,15 @@ function makeNode(partial: Partial<DataNode> & { path: string[] }): DataNode {
   };
 }
 
+/**
+ * Nesting cap for every scanner. Real config files nest a handful of
+ * levels; a generated/minified file can nest thousands, and the
+ * recursive scanners used to die with an uncaught RangeError (stack
+ * overflow) instead of refusing the file honestly. 200 is far past
+ * any hand-written structure and far below the stack limit.
+ */
+const MAX_DATA_DEPTH = 200;
+
 class DataParseError extends Error {
   constructor(
     message: string,
@@ -247,6 +256,9 @@ class JsonScanner {
 
   /** Fill node's value fields from the value at the cursor. */
   private parseValue(node: DataNode): void {
+    if (node.path.length > MAX_DATA_DEPTH) {
+      this.fail(`nested more than ${MAX_DATA_DEPTH} levels deep`);
+    }
     this.skipSpace();
     const start = this.pos;
     const ch = this.peek();
@@ -343,9 +355,12 @@ class JsonScanner {
       node.valueKind = 'string';
       node.scalar = this.parseString().value;
     } else if (ch === '-' || /[0-9]/.test(ch)) {
-      const match = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(
-        this.text.slice(this.pos),
-      );
+      // Sticky match at the cursor: slicing the rest of the file
+      // for every number made a large JSON file quadratic (a copy
+      // of the remaining megabytes per number token).
+      const numberRe = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
+      numberRe.lastIndex = this.pos;
+      const match = numberRe.exec(this.text);
       if (!match) {
         this.fail('invalid number', start);
       }
@@ -574,6 +589,9 @@ function parseYamlFlow(
     }
   };
   const parseFlow = (target: DataNode): void => {
+    if (target.path.length > MAX_DATA_DEPTH) {
+      fail(`nested more than ${MAX_DATA_DEPTH} levels deep`);
+    }
     skip();
     const startColumn = column + pos;
     const ch = text[pos] ?? '';
@@ -775,6 +793,12 @@ class YamlScanner {
 
   /** Fill node from the block starting at the current line. */
   private parseBlock(node: DataNode, indent: number): void {
+    if (node.path.length > MAX_DATA_DEPTH) {
+      throw new DataParseError(
+        `nested more than ${MAX_DATA_DEPTH} levels deep`,
+        node.line,
+      );
+    }
     const line = this.peek();
     if (!line || line.indent < indent) {
       node.valueKind = 'null';
@@ -810,6 +834,12 @@ class YamlScanner {
     indent: number,
     firstEntry?: { line: YamlLine; content: string; column: number },
   ): void {
+    if (node.path.length > MAX_DATA_DEPTH) {
+      throw new DataParseError(
+        `nested more than ${MAX_DATA_DEPTH} levels deep`,
+        node.line,
+      );
+    }
     node.valueKind = 'object';
     let pending = firstEntry;
     for (;;) {
@@ -850,6 +880,12 @@ class YamlScanner {
   }
 
   private parseSequence(node: DataNode, indent: number): void {
+    if (node.path.length > MAX_DATA_DEPTH) {
+      throw new DataParseError(
+        `nested more than ${MAX_DATA_DEPTH} levels deep`,
+        node.line,
+      );
+    }
     node.valueKind = 'array';
     for (let index = 0; ; index++) {
       const line = this.peek();
@@ -1041,6 +1077,16 @@ export function parseDataDocument(text: string, kind: DataKind): ParsedData {
   } catch (err) {
     if (err instanceof DataParseError) {
       return { ok: false, kind, error: err.message, line: err.line };
+    }
+    if (err instanceof RangeError) {
+      // Belt and braces behind MAX_DATA_DEPTH: a stack overflow on
+      // hostile nesting is a refusal, never a crash in the handler.
+      return {
+        ok: false,
+        kind,
+        error: `nested more than ${MAX_DATA_DEPTH} levels deep`,
+        line: 0,
+      };
     }
     throw err;
   }
