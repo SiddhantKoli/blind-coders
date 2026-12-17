@@ -1238,6 +1238,39 @@ back in Hindi: "इंडेंटेशन बताओ" / "indentation batao",
 batao") never converts or reports anything, and "format
 document" still means the formatter.
 
+## Regex explainer by voice
+
+A regular expression is the densest line in most files. This reads
+it back in plain language — deterministically, offline, no AI call:
+
+| Say | Does |
+|---|---|
+| explain this regex / what does this regex match | The regex at or nearest the cursor on this line (a `/literal/flags`, a Python `r"..."` string, a `new RegExp("...", "flags")` call, or a string plainly holding a pattern), or the selection, broken down piece by piece: anchors, character classes, ranges and negation, greedy/lazy and `{n,m}` quantifiers, capturing, non-capturing and named groups, alternation, escapes (`\d`, `\w`, `\s`, `\b`, `\.`), lookahead and lookbehind, backreferences, and every flag |
+| explain regex ^[a-z]+$ | The same breakdown for a dictated pattern; case is kept exactly as spoken |
+| test this regex against abc123 | Runs the regex at the cursor against the sample and speaks the match, its position, and each captured group — or that there is no match |
+
+Safety rules: an invalid pattern is refused with the reason (an
+unclosed group, a backwards range, a quantifier with nothing to
+repeat), and a pattern over 500 characters is refused rather than
+half-read. Testing refuses up front the shapes that can hang a
+backtracking engine — a quantified group that itself contains a
+quantifier (`(a+)+`), or a quantified alternation whose branches can
+start the same way (`(a|aa)+`) — because a running regex cannot be
+interrupted, so there is no honest timeout; samples are capped at
+200 characters too. Testing uses the JavaScript engine: Python named
+groups are translated exactly, other Python-only syntax is refused
+for testing (explaining still works), and Unicode-set class
+operations (`[[a-z]&&[^e]]`) are named as not unpacked rather than
+misread. The same two commands are in the Command Palette
+(**Blind Coders: Explain This Regex Aloud**, **Test This Regex
+Against a Sample Aloud**; 350 commands in total), "help with regex"
+lists the phrases, and they work in Hindi too — asked in Hindi, the
+answer is spoken back in Hindi (regex terms stay English, the way
+they are actually spoken): "regex samjhao" / "रेगेक्स समझाओ",
+"is regex ko abc123 par test karo". A negated ask ("do not explain
+this regex", "regex mat samjhao") explains nothing, and "explain
+this function / error / code" still mean what they always meant.
+
 ## Voice find and replace
 
 Search by ear, walk the matches one at a time, and replace only
