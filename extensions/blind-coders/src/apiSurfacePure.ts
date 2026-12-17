@@ -22,6 +22,8 @@
  * string or fragment stripped.
  */
 
+import { redactSecrets } from './redact';
+
 export type ApiSurfaceLanguage = 'en' | 'hi';
 
 export type ApiExportKind =
@@ -513,7 +515,19 @@ function analyseTypeScript(text: string): ApiSurface {
   const locals = localDeclarations(masked, deprecatedEnds);
   const entries: ApiExport[] = [];
   const seen = new Set<string>();
-  const push = (entry: ApiExport) => {
+  const push = (rawEntry: ApiExport) => {
+    // Export names and re-export sources are spoken: a
+    // credential-shaped one is redacted (audit39 fuzz).
+    const entry: ApiExport = {
+      ...rawEntry,
+      name: redactSecrets(rawEntry.name, []),
+      localName: rawEntry.localName
+        ? redactSecrets(rawEntry.localName, [])
+        : undefined,
+      source: rawEntry.source
+        ? redactSecrets(rawEntry.source, [])
+        : undefined,
+    };
     const key = [
       entry.name,
       entry.kind,
@@ -1029,9 +1043,14 @@ function analysePython(text: string): ApiSurface {
     entries.sort((a, b) => a.line - b.line);
   }
 
+  const safeEntries = entries.map((entry) => ({
+    ...entry,
+    name: redactSecrets(entry.name, []),
+    source: entry.source ? redactSecrets(entry.source, []) : undefined,
+  }));
   return {
-    entries,
-    total: entries.length,
+    entries: safeEntries,
+    total: safeEntries.length,
     isPython: true,
     fromAll: allNames.length > 0,
   };
@@ -1158,6 +1177,7 @@ export function formatApiSurface(
   fileName: string,
   language: ApiSurfaceLanguage = 'en',
 ): string {
+  fileName = redactSecrets(fileName, []);
   if (surface.total === 0) {
     return formatEmpty(surface, fileName, language);
   }
@@ -1199,6 +1219,7 @@ export function formatExportedFunctions(
   fileName: string,
   language: ApiSurfaceLanguage = 'en',
 ): string {
+  fileName = redactSecrets(fileName, []);
   const functions = surface.entries.filter(
     (entry) => entry.kind === 'function',
   );
@@ -1238,6 +1259,7 @@ export function formatDefaultExport(
   fileName: string,
   language: ApiSurfaceLanguage = 'en',
 ): string {
+  fileName = redactSecrets(fileName, []);
   const fallback = surface.defaultExport;
   if (!fallback) {
     if (language === 'hi') {

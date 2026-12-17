@@ -514,3 +514,12 @@ test('audit39: export lines are the declaration lines, across blank lines', () =
   assert.equal(byName.get('bar')?.line, 5);
   assert.equal(surface.defaultExport?.line, 6);
 });
+
+test('audit39: credential-shaped export names and sources are never spoken', () => {
+  const token = 'sk-live-ABCDEFGHIJKLMNOP1234567890';
+  const ts = analyseApiSurface(`export { a } from './${token}';\n`, false);
+  assert.ok(!JSON.stringify(ts).includes(token));
+  const py = analyseApiSurface(`__all__ = ["${token}"]\n`, true);
+  assert.ok(!JSON.stringify(py).includes(token));
+  assert.ok(!formatApiSurface(ts, `${token}.ts`).includes(token));
+});
