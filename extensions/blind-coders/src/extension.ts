@@ -226,6 +226,9 @@ const changelogHandlers = lazyNamespace<
 const terraformHandlers = lazyNamespace<
   typeof import('./terraformHandlers')
 >(() => require('./terraformHandlers'));
+const k8sHandlers = lazyNamespace<typeof import('./k8sHandlers')>(() =>
+  require('./k8sHandlers'),
+);
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -2782,6 +2785,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('terraformVariablesAloud', () =>
     void terraformHandlers.readTerraformVariables(speak),
+  );
+  register('explainKubernetesManifestAloud', () =>
+    void k8sHandlers.explainKubernetesManifest(speak),
+  );
+  register('kubernetesContainersAloud', () =>
+    void k8sHandlers.kubernetesContainers(speak),
+  );
+  register('listKubernetesResourcesAloud', () =>
+    void k8sHandlers.listKubernetesResources(speak),
   );
   register('checkLinksInThisFileAloud', () =>
     void mdLinksHandlers.checkLinksInThisFile(speak),
