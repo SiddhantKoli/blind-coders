@@ -171,8 +171,14 @@ const TIME_AUTO_HI = new Set([
   'इसे सुनने में कितना समय लगेगा',
 ]);
 
+// The how-long alternatives must be here too: TIME_FILE_EN
+// advertises "how long will this file take to read aloud"
+// and "how long will reading this file take", which the
+// narrower gate made dead phrases (audit36). Kept anchored
+// to "how long" so plain "read this file aloud" and its
+// negation keep their existing path.
 const KEYWORD =
-  /summary|summarise|summarize|सारांश|sunne mein|सुनने में|take to hear|to hear this/;
+  /summary|summarise|summarize|सारांश|sunne mein|सुनने में|take to hear|to hear this|how long.*(?:read aloud|reading)/;
 
 export function parseListenBudgetPhrase(
   text: string,
