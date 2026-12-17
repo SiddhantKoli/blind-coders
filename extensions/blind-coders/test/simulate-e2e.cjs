@@ -8913,6 +8913,75 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('editorconfig reader: walk-up chain, effective rules, root stop, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/.editorconfig'] = [
+      'root = false', '', '[*]', 'indent_style = space',
+      'indent_size = 4', 'end_of_line = lf', 'charset = utf-8',
+    ];
+    FAKE_FILES['/workspace/src/.editorconfig'] = [
+      '[*.js]', 'indent_size = 2', 'max_line_length = 100',
+    ];
+    try {
+      await dispatch('open file scratch.js');
+      // Walk-up collects both files; the nearer src/ file wins for
+      // indent_size, the root file still supplies end_of_line, and
+      // a property nobody sets is said unset, never guessed.
+      await dispatch('what formatting rules apply to this file');
+      assert.match(spoken.at(-1), /^Formatting rules for src\/scratch\.js:/);
+      assert.match(spoken.at(-1), /indent_size = 2 \(from \[\*\.js\] in src\/\.editorconfig\)/);
+      assert.match(spoken.at(-1), /end_of_line = lf \(from \[\*\] in \.editorconfig\)/);
+      assert.match(spoken.at(-1), /tab_width is unset/);
+      assert.match(spoken.at(-1), /Read-only/);
+      await dispatch('what indent does this project use');
+      assert.match(spoken.at(-1), /^Indent for src\/scratch\.js: indent_style = space/);
+      assert.match(spoken.at(-1), /indent_size = 2/);
+      // Explain names the nearest file and the whole chain.
+      await dispatch('explain this editorconfig');
+      assert.match(spoken.at(-1), /^src\/\.editorconfig: root is not set/);
+      assert.match(spoken.at(-1), /2 \.editorconfig files apply to this file in total; this is the nearest/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('is file par kaun se formatting rules lagenge');
+      assert.match(spoken.at(-1), /src\/scratch\.js पर लागू formatting नियम/);
+      await dispatch('यह editorconfig समझाओ');
+      assert.match(spoken.at(-1), /section हैं/);
+      // root = true in the nearer file stops the walk-up: the
+      // workspace file is no longer read at all.
+      FAKE_FILES['/workspace/src/.editorconfig'] = [
+        'root = true', '', '[*.js]', 'indent_size = 2',
+      ];
+      await dispatch('what formatting rules apply to this file');
+      assert.match(spoken.at(-1), /indent_size = 2/);
+      assert.match(spoken.at(-1), /end_of_line is unset/);
+      await dispatch('explain this editorconfig');
+      assert.match(spoken.at(-1), /root = true, so no \.editorconfig above it is read/);
+      // Negations refused; neighbours keep their intents.
+      await dispatch('do not explain this editorconfig');
+      assert.doesNotMatch(spoken.at(-1), /root = true/);
+      await dispatch('editorconfig mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /root = true|section हैं/);
+      await dispatch('format this document');
+      assert.doesNotMatch(spoken.at(-1), /Formatting rules for/);
+      await dispatch('read my settings');
+      assert.doesNotMatch(spoken.at(-1), /Formatting rules for/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /root = true/);
+      await dispatch('explain this editorconfig with ai');
+      assert.doesNotMatch(spoken.at(-1), /root = true, so no/);
+      await dispatch('what is the tab size');
+      assert.doesNotMatch(spoken.at(-1), /Indent for/);
+      await dispatch('help with editorconfig');
+      assert.match(spoken.at(-1), /what formatting rules apply to this file/);
+      // No config anywhere: said plainly.
+      delete FAKE_FILES['/workspace/.editorconfig'];
+      delete FAKE_FILES['/workspace/src/.editorconfig'];
+      await dispatch('explain this editorconfig');
+      assert.match(spoken.at(-1), /^No \.editorconfig found beside scratch\.js/);
+    } finally {
+      delete FAKE_FILES['/workspace/.editorconfig'];
+      delete FAKE_FILES['/workspace/src/.editorconfig'];
+    }
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {
