@@ -52,6 +52,7 @@ import * as testRunnerHandlers from './testRunnerHandlers';
 import * as settingsVoiceHandlers from './settingsVoiceHandlers';
 import * as packageVoiceHandlers from './packageVoiceHandlers';
 import * as docsVoiceHandlers from './docsVoiceHandlers';
+import * as aiSelectionHandlers from './aiSelectionHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
 import {
@@ -1755,6 +1756,7 @@ const EDITING_INTENTS = new Set([
   'confirmReplace',
   'insertSnippet',
   'confirmFix',
+  'confirmAiPreview',
   'tddConfirmFix',
   'undoEdit',
   'redoEdit',
@@ -2295,6 +2297,24 @@ async function executeIntentInner(
       return;
     case 'cancelFix':
       await museReview.cancelFix(speak);
+      return;
+    case 'explainSelection':
+      await aiSelectionHandlers.explainSelection(speak, hooks.museSecrets);
+      return;
+    case 'simplifySelection':
+      await aiSelectionHandlers.proposeSimplifySelection(speak, hooks.museSecrets);
+      return;
+    case 'addErrorHandling':
+      await aiSelectionHandlers.proposeAddErrorHandling(speak, hooks.museSecrets);
+      return;
+    case 'generateTestsPreview':
+      await aiSelectionHandlers.proposeGenerateTestsPreview(speak, hooks.museSecrets);
+      return;
+    case 'confirmAiPreview':
+      await aiSelectionHandlers.confirmAiPreview(speak);
+      return;
+    case 'cancelAiPreview':
+      await aiSelectionHandlers.cancelAiPreview(speak);
       return;
     case 'askCodebase':
       await pairProgrammer.askCodebase(intent.question, speak, hooks.museSecrets);
