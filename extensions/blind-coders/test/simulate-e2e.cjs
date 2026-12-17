@@ -5285,6 +5285,153 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /TODOs? in script\.py/);
   });
 
+  await check('AI selection explain and preview-confirm flows (mocked provider, english + hindi)', async () => {
+    // Fresh copies: earlier checks edited these files in place.
+    FAKE_FILES['/workspace/src/auth.js'] = [
+      'function login(user) {',
+      '  const token = authenticate(user);',
+      '  if (!token) {',
+      '    throw new Error("no token");',
+      '  }',
+      '  return token;',
+      '}',
+    ];
+    FAKE_FILES['/workspace/src/math.js'] = [
+      'function add(a, b) {',
+      '  return a + b;',
+      '}',
+    ];
+    delete FAKE_FILES['/workspace/src/math.test.js'];
+    const museSecrets = { get: async (name) => (name === 'blindCoders.museApiKey' ? 'test-muse-key' : undefined) };
+    const originalFetch = globalThis.fetch;
+    let requests = 0;
+    globalThis.fetch = async (_url, init) => {
+      requests += 1;
+      const body = JSON.parse(init.body);
+      if (/^Explain what this code does/.test(body.instructions)) {
+        assert.equal(body.input, 'const token = authenticate(user);');
+        return new Response(JSON.stringify({
+          output_text: 'It asks authenticate for a token and saves it.',
+        }));
+      }
+      if (/^Simplify this code/.test(body.instructions)) {
+        return new Response(JSON.stringify({
+          output_text: JSON.stringify({
+            summary: 'Throws in one line when there is no token.',
+            newText: '  if (!token) throw new Error("no token");',
+          }),
+        }));
+      }
+      if (/^Add error handling/.test(body.instructions)) {
+        return new Response(JSON.stringify({
+          output_text: JSON.stringify({
+            summary: 'Wrapped login in try catch and rethrows.',
+            newText: [
+              'function login(user) {',
+              '  try {',
+              '    const token = authenticate(user);',
+              '    if (!token) {',
+              '      throw new Error("no token");',
+              '    }',
+              '    return token;',
+              '  } catch (err) {',
+              '    console.error(err);',
+              '    throw err;',
+              '  }',
+              '}',
+            ].join('\n'),
+          }),
+        }));
+      }
+      if (/^Generate tests for the function add/.test(body.instructions)) {
+        return new Response(JSON.stringify({
+          output_text: "import test from 'node:test';\ntest('add adds', () => {});\ntest('add handles zero', () => {});",
+        }));
+      }
+      throw new Error(`Unexpected mocked request: ${body.instructions}`);
+    };
+    try {
+      await dispatch('open file auth');
+      // Explain needs a selection; without one nothing is sent.
+      currentEditor.selection = new Selection(new Position(1, 2), new Position(1, 2));
+      await dispatch('explain the selection', { museSecrets });
+      assert.match(spoken.at(-1), /Nothing is selected/);
+      assert.equal(requests, 0);
+      // Explain the selection, named by line.
+      currentEditor.selection = new Selection(new Position(1, 2), new Position(1, 37));
+      await dispatch('explain the selection', { museSecrets });
+      assert.match(spoken.at(-1), /Selected code, line 2\. It asks authenticate/);
+
+      // Simplify previews only; a bare yes applies it.
+      currentEditor.selection = new Selection(new Position(2, 0), new Position(4, 3));
+      await dispatch('simplify the selection', { museSecrets });
+      assert.match(spoken.at(-1), /Preview, simplified code: Throws in one line/);
+      assert.match(spoken.at(-1), /3 lines become 1 line/);
+      assert.match(spoken.at(-1), /Nothing is changed yet/);
+      assert.equal(currentEditor.document._lines[2], '  if (!token) {');
+      await dispatch('yes', { museSecrets });
+      assert.match(spoken.at(-1), /Applied the simplified code preview/);
+      assert.equal(
+        currentEditor.document._lines[2],
+        '  if (!token) throw new Error("no token");',
+      );
+
+      // Hindi simplify previews the same way; Hindi no cancels it.
+      currentEditor.selection = new Selection(new Position(2, 0), new Position(2, 41));
+      await dispatch('सेलेक्शन आसान करो', { museSecrets });
+      assert.match(spoken.at(-1), /Preview, simplified code/);
+      await dispatch('नहीं', { museSecrets });
+      assert.match(spoken.at(-1), /AI preview cancelled \(simplified code\)/);
+      assert.equal(
+        currentEditor.document._lines[2],
+        '  if (!token) throw new Error("no token");',
+      );
+
+      // Error handling targets the function at the cursor; cancel
+      // changes nothing, a fresh preview plus confirm applies.
+      await dispatch('open file auth');
+      currentEditor.selection = new Selection(new Position(1, 2), new Position(1, 2));
+      await dispatch('add error handling', { museSecrets });
+      assert.match(spoken.at(-1), /Preview, error handling: Wrapped login/);
+      assert.equal(currentEditor.document._lines[1], '  const token = authenticate(user);');
+      await dispatch('cancel preview', { museSecrets });
+      assert.match(spoken.at(-1), /AI preview cancelled \(error handling\)/);
+      await dispatch('add error handling', { museSecrets });
+      assert.match(spoken.at(-1), /Preview, error handling/);
+      // Editing the previewed code drops the preview at confirm.
+      currentEditor.document._lines[1] = '  const token = authenticate(other);';
+      await dispatch('confirm preview', { museSecrets });
+      assert.match(spoken.at(-1), /has changed since it was made/);
+      assert.match(spoken.at(-1), /dropped without changing anything/);
+      currentEditor.document._lines[1] = '  const token = authenticate(user);';
+      await dispatch('add error handling', { museSecrets });
+      await dispatch('confirm preview', { museSecrets });
+      assert.match(spoken.at(-1), /Applied the error handling preview/);
+      assert.ok(currentEditor.document._lines.join('\n').includes('} catch (err) {'));
+
+      // Generated tests preview writes nothing until confirm.
+      await dispatch('open file math');
+      currentEditor.selection = new Selection(new Position(1, 2), new Position(1, 2));
+      await dispatch('preview tests for this function', { museSecrets });
+      assert.match(spoken.at(-1), /Preview, generated tests: Muse wrote tests for add, 2 test cases/);
+      assert.match(spoken.at(-1), /Nothing is written yet/);
+      assert.equal(FAKE_FILES['/workspace/src/math.test.js'], undefined);
+      await dispatch('confirm preview', { museSecrets });
+      assert.match(spoken.at(-1), /Tests for add written to math\.test\.js/);
+      assert.match(FAKE_FILES['/workspace/src/math.test.js'].join('\n'), /add handles zero/);
+      // An existing test file is never previewed over or overwritten.
+      await dispatch('open file math');
+      currentEditor.selection = new Selection(new Position(1, 2), new Position(1, 2));
+      await dispatch('preview tests for this function', { museSecrets });
+      assert.match(spoken.at(-1), /already exist in math\.test\.js, so there is nothing to preview/);
+      await dispatch('confirm preview', { museSecrets });
+      assert.match(spoken.at(-1), /Nothing to confirm — no AI preview is waiting/);
+      delete FAKE_FILES['/workspace/src/math.test.js'];
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {
