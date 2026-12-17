@@ -136,6 +136,9 @@ const blameHandlers = lazyNamespace<typeof import('./blameHandlers')>(() =>
 const workspaceSearchHandlers = lazyNamespace<
   typeof import('./workspaceSearchHandlers')
 >(() => require('./workspaceSearchHandlers'));
+const jsonNavHandlers = lazyNamespace<
+  typeof import('./jsonNavHandlers')
+>(() => require('./jsonNavHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2297,6 +2300,40 @@ async function executeIntentInner(
       return;
     case 'prevSearchResult':
       await workspaceSearchHandlers.prevSearchResult(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'listDataKeys':
+      await jsonNavHandlers.listDataKeys(speak, intent.language ?? 'en');
+      return;
+    case 'goToDataKey':
+      await jsonNavHandlers.goToDataKey(
+        intent.name,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'dataKeyValue':
+      await jsonNavHandlers.dataKeyValue(
+        intent.name,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'dataWhereAmI':
+      await jsonNavHandlers.dataWhereAmI(speak, intent.language ?? 'en');
+      return;
+    case 'nextDataKey':
+      await jsonNavHandlers.stepToDataKey(
+        'next',
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'prevDataKey':
+      await jsonNavHandlers.stepToDataKey(
+        'previous',
         speak,
         intent.language ?? 'en',
       );
