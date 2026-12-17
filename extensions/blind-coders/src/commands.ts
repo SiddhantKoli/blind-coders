@@ -160,6 +160,9 @@ const regexHandlers = lazyNamespace<typeof import('./regexHandlers')>(() =>
 const colourHandlers = lazyNamespace<typeof import('./colourHandlers')>(
   () => require('./colourHandlers'),
 );
+const cronHandlers = lazyNamespace<typeof import('./cronHandlers')>(() =>
+  require('./cronHandlers'),
+);
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2740,6 +2743,20 @@ async function executeIntentInner(
       return;
     case 'listColoursInFile':
       await colourHandlers.listColoursInFile(speak, intent.language ?? 'en');
+      return;
+    case 'explainCron':
+      await cronHandlers.explainCron(
+        speak,
+        intent.language ?? 'en',
+        intent.expression,
+      );
+      return;
+    case 'cronNextRuns':
+      await cronHandlers.cronNextRuns(
+        speak,
+        intent.language ?? 'en',
+        intent.expression,
+      );
       return;
     case 'documentStats':
       await docReadHandlers.documentStats(speak, intent.language ?? 'en');

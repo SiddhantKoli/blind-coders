@@ -7328,6 +7328,73 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('cron explainer: explain, next runs, dictated (english + hindi)', async () => {
+    FAKE_FILES['/workspace/.github/workflows/nightly.yml'] = [
+      'name: Nightly',
+      'on:',
+      '  schedule:',
+      "    - cron: '0 9 * * 1-5'",
+      'jobs: {}',
+    ];
+    FAKE_FILES['/workspace/crontab.txt'] = [
+      '0 9 * * 1-5 /usr/bin/backup.sh --full',
+      'const total = a + b;',
+      "    - cron: '99 9 * * *'",
+      'const other = c + d;',
+      'const last = e + f;',
+    ];
+    try {
+      await dispatch('open file nightly.yml');
+      // Cursor on "schedule:" finds the cron line below, UTC noted.
+      currentEditor.selection = new Selection(new Position(2, 3), new Position(2, 3));
+      await dispatch('explain this cron');
+      assert.match(spoken.at(-1), /runs at 9:00 AM, on Monday to Friday/);
+      assert.match(spoken.at(-1), /GitHub Actions this time is UTC/);
+      // Next three runs spoken in local time, converted from UTC.
+      await dispatch('when does this cron run next');
+      assert.match(spoken.at(-1), /next runs, in your local time \(converted from the GitHub Actions UTC schedule\): (Monday|Tuesday|Wednesday|Thursday|Friday) \d+ \w+ \d{4} at/);
+      // Dictated expression needs no cursor; words work too.
+      await dispatch('explain cron */15 * * * *');
+      assert.match(spoken.at(-1), /every 15 minutes, every day/);
+      await dispatch('explain cron zero nine star star monday to friday');
+      assert.match(spoken.at(-1), /Monday to Friday/);
+      // Invalid dictated field refused by name.
+      await dispatch('explain cron 99 9 * * *');
+      assert.match(spoken.at(-1), /not valid: the minute field has 99/);
+      // Crontab line: schedule plus its command.
+      await dispatch('open file crontab.txt');
+      currentEditor.selection = new Selection(new Position(0, 2), new Position(0, 2));
+      await dispatch('explain this cron');
+      assert.match(spoken.at(-1), /Command: \/usr\/bin\/backup\.sh --full/);
+      await dispatch('when does this cron run next');
+      assert.match(spoken.at(-1), /next runs, in your local time: (Monday|Tuesday|Wednesday|Thursday|Friday)/);
+      // No cron on the line says so; invalid line cron refused by field.
+      currentEditor.selection = new Selection(new Position(4, 2), new Position(4, 2));
+      await dispatch('explain this cron');
+      assert.match(spoken.at(-1), /found no cron near the cursor/);
+      currentEditor.selection = new Selection(new Position(2, 12), new Position(2, 12));
+      await dispatch('explain this cron');
+      assert.match(spoken.at(-1), /minute field has 99/);
+      // Hindi ask, Hindi answer; negation explains nothing.
+      currentEditor.selection = new Selection(new Position(0, 2), new Position(0, 2));
+      await dispatch('cron samjhao');
+      assert.match(spoken.at(-1), /सोमवार से शुक्रवार तक/);
+      await dispatch('yeh cron agli baar kab chalega');
+      assert.match(spoken.at(-1), /अगले run/);
+      await dispatch('do not explain this cron');
+      assert.doesNotMatch(spoken.at(-1), /runs at/);
+      // Neighbours and help.
+      await dispatch('explain this function');
+      assert.doesNotMatch(spoken.at(-1), /Cron "/);
+      await dispatch('help with cron');
+      assert.match(spoken.at(-1), /explain this cron/);
+      assert.match(spoken.at(-1), /when does this cron run next/);
+    } finally {
+      delete FAKE_FILES['/workspace/.github/workflows/nightly.yml'];
+      delete FAKE_FILES['/workspace/crontab.txt'];
+    }
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {
