@@ -335,7 +335,7 @@ test('README: every stated command total matches package.json', () => {
     fs.readFileSync(path.join(root, 'package.json'), 'utf8'),
   );
   const count = pkg.contributes.commands.length;
-  assert.equal(count, 546);
+  assert.equal(count, 549);
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const flat = readme.replace(/\s+/g, ' ');
   const stated = [

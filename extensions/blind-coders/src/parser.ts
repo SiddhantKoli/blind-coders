@@ -54,6 +54,7 @@ import { parseListenBudgetPhrase } from './listenBudgetPhrase';
 import { parseWorkflowPlanPhrase } from './workflowPlanPhrase';
 import { parseComplexityPhrase } from './complexityPhrase';
 import { parseApiSurfacePhrase } from './apiSurfacePhrase';
+import { parseTestGapPhrase } from './testGapPhrase';
 import { parseLockHealthPhrase } from './lockHealthPhrase';
 import { parseErrorMemoryPhrase } from './errorMemoryPhrase';
 import { parseDiffRiskPhrase } from './diffRiskPhrase';
@@ -481,6 +482,9 @@ export type Intent =
   | { type: 'apiSurface'; language?: 'hi' | 'en' }
   | { type: 'apiExportedFunctions'; language?: 'hi' | 'en' }
   | { type: 'apiDefaultExport'; language?: 'hi' | 'en' }
+  | { type: 'testGapList'; language?: 'hi' | 'en' }
+  | { type: 'testGapShare'; language?: 'hi' | 'en' }
+  | { type: 'testGapOrphans'; language?: 'hi' | 'en' }
   | { type: 'lockHealthExplain'; language?: 'hi' | 'en' }
   | { type: 'lockHealthDuplicates'; language?: 'hi' | 'en' }
   | { type: 'lockHealthScripts'; language?: 'hi' | 'en' }
@@ -3255,6 +3259,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const apiSurfaceIntent = parseApiSurfacePhrase(text, raw);
   if (apiSurfaceIntent) {
     return apiSurfaceIntent;
+  }
+  // Test-gap finder (which files have no tests / how much
+  // of this project has tests / are there orphan tests) —
+  // exact phrases in testGapPhrase.ts, name-matching
+  // analyser in testGapPure.ts. Before the ask-codebase
+  // catch-all, while "what is the test coverage" and
+  // "which files have no coverage" (coverage reader),
+  // "run tests", "which tests failed" and the complexity
+  // phrases keep their intents. Read-only: file names
+  // only, nothing is run or read.
+  const testGapIntent = parseTestGapPhrase(text, raw);
+  if (testGapIntent) {
+    return testGapIntent;
   }
   // Dependency lockfile health reader (explain this
   // lockfile / what duplicate packages are there / which
