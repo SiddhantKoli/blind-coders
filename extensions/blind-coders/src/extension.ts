@@ -175,6 +175,9 @@ const regexHandlers = lazyNamespace<typeof import('./regexHandlers')>(() =>
 const colourHandlers = lazyNamespace<typeof import('./colourHandlers')>(
   () => require('./colourHandlers'),
 );
+const envHandlers = lazyNamespace<typeof import('./envHandlers')>(() =>
+  require('./envHandlers'),
+);
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2454,6 +2457,22 @@ export function activate(context: vscode.ExtensionContext): void {
   register('listColoursInFile', () =>
     void colourHandlers.listColoursInFile(speak),
   );
+  register('listEnvKeys', () => void envHandlers.listEnvKeys(speak));
+  register('checkEnvKey', async () => {
+    const key = await vscode.window.showInputBox({
+      prompt: 'Env key name to check (the value is never read aloud)',
+      placeHolder: 'DATABASE_URL',
+    });
+    if (key?.trim()) {
+      await envHandlers.checkEnvKey(key.trim(), speak);
+    } else {
+      await speak('Type a key name, like DATABASE_URL.');
+    }
+  });
+  register('compareEnvExample', () =>
+    void envHandlers.compareEnvExample(speak),
+  );
+  register('listEnvFiles', () => void envHandlers.listEnvFiles(speak));
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
   register('forgetCommand', async () => {

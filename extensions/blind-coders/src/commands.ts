@@ -160,6 +160,9 @@ const regexHandlers = lazyNamespace<typeof import('./regexHandlers')>(() =>
 const colourHandlers = lazyNamespace<typeof import('./colourHandlers')>(
   () => require('./colourHandlers'),
 );
+const envHandlers = lazyNamespace<typeof import('./envHandlers')>(() =>
+  require('./envHandlers'),
+);
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2740,6 +2743,25 @@ async function executeIntentInner(
       return;
     case 'listColoursInFile':
       await colourHandlers.listColoursInFile(speak, intent.language ?? 'en');
+      return;
+    case 'listEnvKeys':
+      await envHandlers.listEnvKeys(speak, intent.language ?? 'en');
+      return;
+    case 'checkEnvKey':
+      await envHandlers.checkEnvKey(
+        intent.key,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'compareEnvExample':
+      await envHandlers.compareEnvExample(speak, intent.language ?? 'en');
+      return;
+    case 'listEnvFiles':
+      await envHandlers.listEnvFiles(speak, intent.language ?? 'en');
+      return;
+    case 'envValuesRefused':
+      await envHandlers.refuseEnvValues(speak, intent.language ?? 'en');
       return;
     case 'documentStats':
       await docReadHandlers.documentStats(speak, intent.language ?? 'en');
