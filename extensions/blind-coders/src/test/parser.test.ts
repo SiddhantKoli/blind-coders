@@ -68,6 +68,7 @@ test('go to symbol intents', () => {
   assert.deepEqual(parseVoiceCommand('go to function login'), {
     type: 'goToSymbol',
     name: 'login',
+    kind: 'function',
   });
   assert.deepEqual(parseVoiceCommand('find symbol parseNumber'), {
     type: 'goToSymbol',
@@ -76,6 +77,7 @@ test('go to symbol intents', () => {
   assert.deepEqual(parseVoiceCommand('go to class user service'), {
     type: 'goToSymbol',
     name: 'user service',
+    kind: 'class',
   });
 });
 
@@ -399,16 +401,24 @@ test('sonify intents: play structure, describe file, step through functions', ()
   assert.deepEqual(parseVoiceCommand('describe this file'), {
     type: 'describeFileStructure',
   });
+  // Plain next/previous function steps directly (or walks the map
+  // when one is active); "in the map" pins the sonified walk.
   assert.deepEqual(parseVoiceCommand('next function'), {
-    type: 'nextSonifiedFunction',
+    type: 'nextFunction',
   });
   assert.deepEqual(parseVoiceCommand('go to next function'), {
-    type: 'nextSonifiedFunction',
+    type: 'nextFunction',
   });
   assert.deepEqual(parseVoiceCommand('previous function'), {
-    type: 'prevSonifiedFunction',
+    type: 'prevFunction',
   });
   assert.deepEqual(parseVoiceCommand('go to previous function'), {
+    type: 'prevFunction',
+  });
+  assert.deepEqual(parseVoiceCommand('next function in the map'), {
+    type: 'nextSonifiedFunction',
+  });
+  assert.deepEqual(parseVoiceCommand('previous function in the map'), {
     type: 'prevSonifiedFunction',
   });
 });
@@ -421,7 +431,17 @@ test('understand intents: outline, explain, usages, error', () => {
     type: 'fileOutline',
   });
   assert.deepEqual(parseVoiceCommand('list functions'), {
-    type: 'fileOutline',
+    type: 'listFunctions',
+  });
+  assert.deepEqual(parseVoiceCommand('list classes'), {
+    type: 'listClasses',
+  });
+  assert.deepEqual(parseVoiceCommand('what classes are in this file'), {
+    type: 'listClasses',
+  });
+  assert.deepEqual(parseVoiceCommand('next class'), { type: 'nextClass' });
+  assert.deepEqual(parseVoiceCommand('previous class'), {
+    type: 'prevClass',
   });
   assert.deepEqual(parseVoiceCommand('file outline'), {
     type: 'fileOutline',
@@ -539,6 +559,7 @@ test('understand intents never swallow neighbouring commands', () => {
   assert.deepEqual(parseVoiceCommand('go to function login'), {
     type: 'goToSymbol',
     name: 'login',
+    kind: 'function',
   });
   // "read errors" is still the problems summary, not an explanation.
   assert.deepEqual(parseVoiceCommand('read errors'), { type: 'readProblems' });
@@ -695,6 +716,7 @@ test('codegen routing never swallows dictate or other commands', () => {
   assert.deepEqual(parseVoiceCommand('go to class user service'), {
     type: 'goToSymbol',
     name: 'user service',
+    kind: 'class',
   });
   // Bare "return" with no value is not code generation.
   assert.equal(parseVoiceCommand('return').type, 'unknown');
@@ -835,10 +857,33 @@ test('hinglish parameterized commands route like their english equivalents', () 
   assert.deepEqual(parseVoiceCommand('jao function auth'), {
     type: 'goToSymbol',
     name: 'auth',
+    kind: 'function',
   });
   assert.deepEqual(parseVoiceCommand('जाओ फंक्शन auth पर'), {
     type: 'goToSymbol',
     name: 'auth',
+    kind: 'function',
+  });
+  // Symbol navigation, object-first Hindi word order.
+  assert.deepEqual(parseVoiceCommand('login function par jao'), {
+    type: 'goToSymbol',
+    name: 'login',
+    kind: 'function',
+  });
+  assert.deepEqual(parseVoiceCommand('function login par jao'), {
+    type: 'goToSymbol',
+    name: 'login',
+    kind: 'function',
+  });
+  assert.deepEqual(parseVoiceCommand('user class par jao'), {
+    type: 'goToSymbol',
+    name: 'user',
+    kind: 'class',
+  });
+  assert.deepEqual(parseVoiceCommand('jao class user'), {
+    type: 'goToSymbol',
+    name: 'user',
+    kind: 'class',
   });
   // Dictate: "type karo …" must not dictate "karo …".
   assert.deepEqual(parseVoiceCommand('likho const x equals 5'), {
