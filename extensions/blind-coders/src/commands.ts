@@ -208,6 +208,9 @@ const tokenHandlers = lazyNamespace<typeof import('./tokenHandlers')>(() =>
 const manifestHandlers = lazyNamespace<
   typeof import('./manifestHandlers')
 >(() => require('./manifestHandlers'));
+const pyprojectHandlers = lazyNamespace<
+  typeof import('./pyprojectHandlers')
+>(() => require('./pyprojectHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2837,6 +2840,8 @@ async function executeIntentInner(
       return;
     case 'listGoDependencies':
       await manifestHandlers.listGoDependencies(
+    case 'explainPyproject':
+      await pyprojectHandlers.explainPyproject(
         speak,
         intent.language ?? 'en',
       );
@@ -2846,12 +2851,16 @@ async function executeIntentInner(
       return;
     case 'cargoVersionNeeded':
       await manifestHandlers.cargoVersionNeeded(
+    case 'pythonVersionNeeded':
+      await pyprojectHandlers.pythonVersionNeeded(
         speak,
         intent.language ?? 'en',
       );
       return;
     case 'listRustDependencies':
       await manifestHandlers.listRustDependencies(
+    case 'listPythonDependencies':
+      await pyprojectHandlers.listPythonDependencies(
         speak,
         intent.language ?? 'en',
       );

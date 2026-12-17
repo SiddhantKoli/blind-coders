@@ -37,6 +37,7 @@ import { parseGitignorePhrase } from './gitignorePhrase';
 import { parseMdLinksPhrase } from './mdLinksPhrase';
 import { parseSemverPhrase } from './semverPhrase';
 import { parseManifestPhrase } from './manifestPhrase';
+import { parsePyprojectPhrase } from './pyprojectPhrase';
 import { parseTokenPhrase } from './tokenPhrase';
 import type { NumberBase } from './convertPure';
 import type { FileFormatConversionKind } from './fileFormatPure';
@@ -266,6 +267,9 @@ export type Intent =
   | { type: 'explainCargoFile'; language?: 'hi' | 'en' }
   | { type: 'cargoVersionNeeded'; language?: 'hi' | 'en' }
   | { type: 'listRustDependencies'; language?: 'hi' | 'en' }
+  | { type: 'explainPyproject'; language?: 'hi' | 'en' }
+  | { type: 'pythonVersionNeeded'; language?: 'hi' | 'en' }
+  | { type: 'listPythonDependencies'; language?: 'hi' | 'en' }
   | { type: 'explainCron'; expression?: string; language?: 'hi' | 'en' }
   | { type: 'cronNextRuns'; expression?: string; language?: 'hi' | 'en' }
   | { type: 'explainSql'; language?: 'hi' | 'en' }
@@ -3224,6 +3228,17 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const manifestIntent = parseManifestPhrase(text, raw);
   if (manifestIntent) {
     return manifestIntent;
+  }
+  // Pyproject reader (explain this pyproject / what python
+  // version does this need / list python dependencies) —
+  // deterministic, no network, never installs, phrases in
+  // pyprojectPhrase.ts. Before the Hindi tables, package phrases
+  // and the AI explain phrases; neighbours ("list dependencies",
+  // "list scripts", "project summary", "explain this pyproject
+  // with ai") match nothing there and keep their intents.
+  const pyprojectIntent = parsePyprojectPhrase(text, raw);
+  if (pyprojectIntent) {
+    return pyprojectIntent;
   }
   // SQL query reader (explain this query / what tables does this
   // query use / is this query destructive) — deterministic, no AI,

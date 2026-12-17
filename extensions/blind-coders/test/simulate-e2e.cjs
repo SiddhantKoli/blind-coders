@@ -7628,6 +7628,86 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/Cargo.toml'];
     }
   });
+  await check('pyproject reader: explain, python version, dependencies (english + hindi)', async () => {
+    FAKE_FILES['/workspace/pyproject.toml'] = [
+      '[build-system]',
+      'requires = ["hatchling"]',
+      'build-backend = "hatchling.build"',
+      '',
+      '[project]',
+      'name = "demo-app"',
+      'version = "1.2.3"',
+      'description = "A demo app"',
+      'requires-python = ">=3.11"',
+      'dependencies = [',
+      '  "requests>=2.31", # http',
+      '  "click~=8.1",',
+      ']',
+      '',
+      '[project.optional-dependencies]',
+      'dev = ["pytest>=8"]',
+      '',
+      '[project.scripts]',
+      'demo = "demo.cli:main"',
+      '',
+      '[tool.pytest.ini_options]',
+      'testpaths = ["tests"]',
+      '',
+      '[tool.ruff]',
+      'line-length = 88',
+    ];
+    try {
+      // Found from a Python file in a subfolder, walking up.
+      await dispatch('open file script.py');
+      await dispatch('explain this pyproject');
+      assert.match(spoken.at(-1), /project demo-app, version 1\.2\.3/);
+      assert.match(spoken.at(-1), /Requires Python >=3\.11/);
+      assert.match(spoken.at(-1), /2 dependencies: requests>=2\.31, click~=8\.1/);
+      assert.match(spoken.at(-1), /optional group.*dev \(1: pytest>=8\)/);
+      assert.match(spoken.at(-1), /Scripts: demo/);
+      assert.match(spoken.at(-1), /Build backend hatchling\.build/);
+      assert.match(spoken.at(-1), /Tool sections: pytest, ruff/);
+      assert.match(spoken.at(-1), /Nothing was installed/);
+      await dispatch('what python version does this need');
+      assert.match(spoken.at(-1), /requires Python >=3\.11/);
+      await dispatch('list python dependencies');
+      assert.match(spoken.at(-1), /2 Python dependencies for demo-app/);
+      // The open pyproject itself is read too.
+      await dispatch('open file pyproject.toml');
+      await dispatch('explain this pyproject');
+      assert.match(spoken.at(-1), /project demo-app/);
+      // Hindi ask, Hindi answer; negation explains nothing.
+      await dispatch('pyproject samjhao');
+      assert.match(spoken.at(-1), /में project demo-app है/);
+      await dispatch('python ka kaunsa version chahiye');
+      assert.match(spoken.at(-1), /Python >=3\.11 चाहिए/);
+      await dispatch('do not explain this pyproject');
+      assert.doesNotMatch(spoken.at(-1), /project demo-app, version/);
+      // Neighbours keep their intents: bare list dependencies is
+      // still package.json, project summary is still the workspace.
+      await dispatch('list dependencies');
+      assert.doesNotMatch(spoken.at(-1), /Python dependencies for demo-app/);
+      await dispatch('help with pyproject');
+      assert.match(spoken.at(-1), /explain this pyproject/);
+      assert.match(spoken.at(-1), /list python dependencies/);
+      // requirements.txt fallback when there is no pyproject.
+      delete FAKE_FILES['/workspace/pyproject.toml'];
+      FAKE_FILES['/workspace/requirements.txt'] = [
+        'requests>=2.31',
+        '-r base.txt',
+        'click',
+      ];
+      await dispatch('open file script.py');
+      await dispatch('list python dependencies');
+      assert.match(spoken.at(-1), /2 Python dependencies.*requirements\.txt/);
+      assert.match(spoken.at(-1), /1 option line was not followed/);
+      await dispatch('what python version does this need');
+      assert.match(spoken.at(-1), /does not declare a Python version/);
+    } finally {
+      delete FAKE_FILES['/workspace/pyproject.toml'];
+      delete FAKE_FILES['/workspace/requirements.txt'];
+    }
+  });
   await check('safe env reader: names only, values never spoken (english + hindi)', async () => {
     const secret = 'e2e-fake-secret-abc123';
     FAKE_FILES['/workspace/.env'] = [
