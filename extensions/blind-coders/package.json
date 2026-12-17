@@ -1400,6 +1400,22 @@
       {
         "command": "blindCoders.trimTrailingWhitespace",
         "title": "Blind Coders: Trim Trailing Whitespace (Preview, Then Confirm by Voice)"
+      },
+      {
+        "command": "blindCoders.compareWithClipboard",
+        "title": "Blind Coders: Compare This File With Clipboard Aloud"
+      },
+      {
+        "command": "blindCoders.compareWithOpenFile",
+        "title": "Blind Coders: Compare With Open File Aloud (Name It)"
+      },
+      {
+        "command": "blindCoders.nextDifference",
+        "title": "Blind Coders: Next Difference Aloud (Compare)"
+      },
+      {
+        "command": "blindCoders.previousDifference",
+        "title": "Blind Coders: Previous Difference Aloud (Compare)"
       }
     ],
     "configuration": {
