@@ -35,6 +35,7 @@ import type { StashMutation } from './stashPure';
 import { parseLicensePhrase } from './licensePhrase';
 import { parseGitignorePhrase } from './gitignorePhrase';
 import { parseMdLinksPhrase } from './mdLinksPhrase';
+import { parseChangelogPhrase } from './changelogPhrase';
 import { parseSemverPhrase } from './semverPhrase';
 import { parseManifestPhrase } from './manifestPhrase';
 import { parsePyprojectPhrase } from './pyprojectPhrase';
@@ -316,6 +317,9 @@ export type Intent =
   | { type: 'gitignoreTrackedSecrets'; language?: 'hi' | 'en' }
   | { type: 'mdCheckLinks'; language?: 'hi' | 'en' }
   | { type: 'mdNextBrokenLink'; language?: 'hi' | 'en' }
+  | { type: 'changelogLatest'; language?: 'hi' | 'en' }
+  | { type: 'changelogVersion'; version: string; language?: 'hi' | 'en' }
+  | { type: 'changelogVersions'; language?: 'hi' | 'en' }
   | { type: 'identifyToken'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
@@ -2759,6 +2763,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const mdLinksIntent = parseMdLinksPhrase(text, raw);
   if (mdLinksIntent) {
     return mdLinksIntent;
+  }
+  // Changelog reader (read the changelog / what changed in the
+  // latest version / what changed in version 1.2.0 / list
+  // versions in the changelog) — exact phrases in
+  // changelogPhrase.ts, parser in changelogPure.ts. Every phrase
+  // names the changelog, the release notes, or a version whose
+  // changes are asked for, so "read this file", "what changed"
+  // and "what changed in this file" (git), "recent commits" and
+  // "what version is this package" keep their intents.
+  // Read-only and offline: it only reads a local changelog file.
+  const changelogIntent = parseChangelogPhrase(text, raw);
+  if (changelogIntent) {
+    return changelogIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------
