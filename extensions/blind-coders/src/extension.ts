@@ -1298,6 +1298,7 @@ export function activate(context: vscode.ExtensionContext): void {
     return tts;
   });
   output = vscode.window.createOutputChannel('Blind Coders');
+  context.subscriptions.push(output);
   sidebar = new VoiceSidebarProvider((action) => {
     switch (action) {
       case 'startListening':
@@ -1353,22 +1354,34 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   statusBar.name = 'Blind Coders voice';
   statusBar.command = 'blindCoders.toggleVoice';
+  // Own the status bar immediately: if anything below throws, VS Code
+  // must dispose it instead of leaving an orphan that points at a
+  // command that never registered (the real-Windows failure).
+  context.subscriptions.push(statusBar, audioPlayer);
   statusBar.show();
   updateStatus();
   // Terminal capture runs with or without an API key: output is local
   // text, and its auto-announce speaks through the same keyless fallback.
-  terminalReader = new TerminalReader((text, priority) => {
-    // A failed command preempts readback; a successful one queues.
-    void speak(text, priority);
-  });
-  terminalReader.start(context);
-  context.subscriptions.push(statusBar, output, audioPlayer, terminalReader);
+  // Optional subsystem: a failure here must never kill activation
+  // before the view provider and commands exist.
+  try {
+    terminalReader = new TerminalReader((text, priority) => {
+      // A failed command preempts readback; a successful one queues.
+      void speak(text, priority);
+    });
+    terminalReader.start(context);
+    context.subscriptions.push(terminalReader);
+  } catch (err) {
+    terminalReader = undefined;
+    log(`Terminal reader unavailable, continuing without it: ${String(err)}`);
+  }
 
   // Earcon wiring (see cues.ts for the rules): a build task that ends
   // with exit code 0 chimes, a test task that fails buzzes, and new
   // errors in the active file blip. Nothing else plays a cue.
-  cueTracker = new CueTracker();
-  context.subscriptions.push(
+  try {
+    cueTracker = new CueTracker();
+    context.subscriptions.push(
     vscode.tasks.onDidEndTaskProcess((event) => {
       const group = event.execution.task.group;
       const kind =
@@ -1399,7 +1412,11 @@ export function activate(context: vscode.ExtensionContext): void {
         playCue(cue);
       }
     }),
-  );
+    );
+  } catch (err) {
+    cueTracker = undefined;
+    log(`Earcon cues unavailable, continuing without them: ${String(err)}`);
+  }
 
   // Session tracking for "what did I do": edits and saves from any
   // source (typing, voice, other extensions), in memory only. Only
@@ -3619,6 +3636,11 @@ export function activate(context: vscode.ExtensionContext): void {
     // never speak it again — "getting started" replays it on demand.
     if (shouldSpeakWelcome(context.globalState.get(WELCOME_SEEN_KEY))) {
       void context.globalState.update(WELCOME_SEEN_KEY, true);
+      // First launch must not look like plain VS Code: open the voice
+      // sidebar so the panel (and hold-Space) is discoverable at once.
+      void vscode.commands.executeCommand(
+        'workbench.view.extension.blindCodersVoice',
+      );
       void speak(
         formatWelcome({
           hasGradiumKey: voice!.hasKey(),
