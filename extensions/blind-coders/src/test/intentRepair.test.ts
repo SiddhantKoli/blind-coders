@@ -300,3 +300,20 @@ test('help: aliases only, caps and uniqueness hold', () => {
     }
   }
 });
+
+test('robustness: huge garbled input is bounded, never hangs', () => {
+  // Audit36 fuzz: decideRepair on a 2 MB transcript took
+  // ~13 s (quadratic edit distance per catalogue token).
+  const huge = 'reed this fail '.repeat(150000);
+  const start = Date.now();
+  const decision = decideRepair(huge);
+  assert.ok(Date.now() - start < 2000, 'decideRepair stays fast');
+  assert.ok(decision.ranked.length > 0);
+  assert.ok(normalizeForRepair(huge).length <= 400);
+  assert.ok(normalizeForRepair('x'.repeat(1000000)).length <= 400);
+  // The spoken answer echoes only a bounded slice.
+  assert.ok(formatRepairAnswer(huge).length < 700);
+  assert.ok(formatRepairAnswer(huge, 'hi').length < 700);
+  // A normal garbled command still repairs exactly as before.
+  assert.equal(decideRepair('reed this fail').kind, 'clear');
+});
