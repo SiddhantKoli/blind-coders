@@ -121,13 +121,15 @@ export function redactFailureText(text: string): string {
     /\b([a-z][a-z0-9+.-]*):\/\/[^\s/@:]+(?::[^\s/@]*)?@/gi,
     '$1://[redacted]@',
   );
+  // Bearer tokens redact.ts missed (shorter / odd characters).
+  out = out.replace(/\bBearer\s+(?!\[redacted\])[^\s,;]+/g, 'Bearer [redacted]');
   // password=…, token: …, "api_key": "…", secret = '…' and kin.
+  // The value may not be "Bearer"/"[redacted]" itself, so
+  // "Authorization: Bearer [redacted]" stays readable.
   out = out.replace(
-    /\b(password|passwd|pwd|token|api[_-]?key|secret|authorization|auth|credential|private[_-]?key|access[_-]?key)\b(\s*["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;}\]]+)/gi,
+    /\b(password|passwd|pwd|token|api[_-]?key|secret|authorization|auth|credential|private[_-]?key|access[_-]?key)\b(\s*["']?\s*[:=]\s*)(?!(?:Bearer|\[redacted\])\b)(?:"[^"]*"|'[^']*'|[^\s,;}\]]+)/gi,
     '$1$2[redacted]',
   );
-  // Bearer tokens redact.ts missed (shorter / odd characters).
-  out = out.replace(/\bBearer\s+[^\s,;]+/g, 'Bearer [redacted]');
   // Long opaque blobs: JWTs and 32+ char letter+digit tokens.
   out = out.replace(
     /\beyJ[A-Za-z0-9_-]{10,}(?:\.[A-Za-z0-9_-]+){1,2}\b/g,
@@ -279,9 +281,16 @@ function innerTag(
     return undefined;
   }
   const attrs = parseAttrs(match[1]);
+  // CDATA content is literal text (angle brackets and all);
+  // tags outside CDATA are markup and are stripped.
+  const cdata: string[] = [];
   const body = (match[2] ?? '')
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/<[^>]+>/g, ' ');
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, inner: string) => {
+      cdata.push(inner);
+      return `\u0000${cdata.length - 1}\u0000`;
+    })
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\u0000(\d+)\u0000/g, (_, index: string) => cdata[Number(index)]);
   return {
     message: attrs.get('message') || decodeEntities(body).trim() || undefined,
   };
