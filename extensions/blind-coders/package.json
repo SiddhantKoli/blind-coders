@@ -1762,6 +1762,18 @@
         "title": "Blind Coders: Explain a Makefile Target Aloud"
       },
       {
+        "command": "blindCoders.explainBazel",
+        "title": "Blind Coders: Explain This Bazel Build Aloud"
+      },
+      {
+        "command": "blindCoders.listBazelTargets",
+        "title": "Blind Coders: List Bazel Targets Aloud"
+      },
+      {
+        "command": "blindCoders.bazelTargetDeps",
+        "title": "Blind Coders: What a Bazel Target Depends On Aloud"
+      },
+      {
         "command": "blindCoders.explainCMake",
         "title": "Blind Coders: Explain This CMake Aloud"
       },
