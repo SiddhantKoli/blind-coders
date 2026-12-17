@@ -163,6 +163,9 @@ const colourHandlers = lazyNamespace<typeof import('./colourHandlers')>(
 const cronHandlers = lazyNamespace<typeof import('./cronHandlers')>(() =>
   require('./cronHandlers'),
 );
+const sqlHandlers = lazyNamespace<typeof import('./sqlHandlers')>(() =>
+  require('./sqlHandlers'),
+);
 const envHandlers = lazyNamespace<typeof import('./envHandlers')>(() =>
   require('./envHandlers'),
 );
@@ -2763,6 +2766,15 @@ async function executeIntentInner(
         intent.language ?? 'en',
         intent.expression,
       );
+      return;
+    case 'explainSql':
+      await sqlHandlers.explainSql(speak, intent.language ?? 'en');
+      return;
+    case 'sqlTables':
+      await sqlHandlers.sqlTables(speak, intent.language ?? 'en');
+      return;
+    case 'sqlDestructive':
+      await sqlHandlers.sqlDestructive(speak, intent.language ?? 'en');
       return;
     case 'listEnvKeys':
       await envHandlers.listEnvKeys(speak, intent.language ?? 'en');
