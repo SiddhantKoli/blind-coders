@@ -280,6 +280,9 @@ const whereWasIHandlers = lazyNamespace<
 const releaseNotesHandlers = lazyNamespace<
   typeof import('./releaseNotesHandlers')
 >(() => require('./releaseNotesHandlers'));
+const hotFilesHandlers = lazyNamespace<
+  typeof import('./hotFilesHandlers')
+>(() => require('./hotFilesHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3719,6 +3722,18 @@ async function executeIntentInner(
       return;
     case 'envUsageUnused':
       await envUsageHandlers.documentedEnvVarsUnused(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'hotFiles':
+      await hotFilesHandlers.hotFilesAloud(speak, intent.language ?? 'en');
+      return;
+    case 'hotFolders':
+      await hotFilesHandlers.hotFoldersAloud(speak, intent.language ?? 'en');
+      return;
+    case 'coChangeFiles':
+      await hotFilesHandlers.coChangeFilesAloud(
         speak,
         intent.language ?? 'en',
       );
