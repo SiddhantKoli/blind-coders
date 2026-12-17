@@ -1025,6 +1025,24 @@ function readSourceBlock(
     if (nested.type !== 'source_ami_filter') {
       continue;
     }
+    // The common form is a map: filters = { name = "..." }.
+    const filtersMap = nested.attrs.get('filters');
+    if (filtersMap) {
+      for (let i = 0; i + 2 < filtersMap.length; i += 1) {
+        if (
+          filtersMap[i].kind === 'ident' &&
+          filtersMap[i].value === 'name' &&
+          filtersMap[i + 1].kind === 'symbol' &&
+          filtersMap[i + 1].value === '=' &&
+          filtersMap[i + 2].kind === 'string'
+        ) {
+          attributes.push({
+            key: 'source image pattern',
+            value: spokenPackerString(filtersMap[i + 2].value),
+          });
+        }
+      }
+    }
     for (const inner of nested.nested) {
       if (inner.type !== 'filters') {
         continue;
