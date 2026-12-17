@@ -86,7 +86,24 @@ fi
 echo "bundle-extension: pruning dev dependencies"
 npm prune --omit=dev
 
-# Sanity: the manifest the build will read must identify our extension.
-node -e "const p=require('./package.json'); if (p.publisher!=='SiddhantKoli'||p.name!=='blind-coders') { console.error('bundle-extension: unexpected publisher/name in package.json'); process.exit(1); } console.log('bundle-extension: bundled ' + p.publisher + '.' + p.name + '@' + p.version)"
+# Sanity: the manifest the build will read must identify our extension,
+# declare the Gemini key command, and activate on startup; the compiled
+# entry point must contain that command's registration, and the runtime
+# dependencies must survive the dev prune. A bundle missing any of these
+# would install fine and then fail silently for a blind user.
+node -e "
+const fs=require('fs');
+const p=require('./package.json');
+const fail=(m)=>{console.error('bundle-extension: '+m);process.exit(1);};
+if(p.publisher!=='SiddhantKoli'||p.name!=='blind-coders')fail('unexpected publisher/name in package.json');
+const cmds=(p.contributes&&p.contributes.commands||[]).map(c=>c.command);
+if(!cmds.includes('blindCoders.setGeminiApiKey'))fail('blindCoders.setGeminiApiKey not declared in package.json');
+if(!(p.activationEvents||[]).includes('onStartupFinished'))fail('onStartupFinished activation missing');
+if(!fs.readFileSync('out/extension.js','utf8').includes('setGeminiApiKey'))fail('out/extension.js has no setGeminiApiKey registration');
+for(const dep of Object.keys(p.dependencies||{})){
+  if(!fs.existsSync('node_modules/'+dep+'/package.json'))fail('runtime dependency missing after prune: '+dep);
+}
+console.log('bundle-extension: bundled '+p.publisher+'.'+p.name+'@'+p.version+' ('+cmds.length+' commands)');
+"
 
 echo "bundle-extension: done"
