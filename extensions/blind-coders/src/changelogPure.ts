@@ -385,13 +385,14 @@ function speakSections(
   for (const section of release.sections) {
     const shown = section.entries
       .slice(0, CHANGELOG_ENTRIES_PER_SECTION_CAP)
-      .map((entry) => entry.replace(/[.;]+$/, ''));
+      .map((entry) => entry.replace(/[,.;]+$/, ''));
     const rest = section.entries.length - shown.length;
     const label = sectionLabel(section.name, language);
     if (language === 'hi') {
       const more = rest > 0 ? `; और ${rest} और` : '';
+      const nounHi = section.entries.length === 1 ? 'प्रविष्टि' : 'प्रविष्टियाँ';
       parts.push(
-        `${label}: ${section.entries.length} प्रविष्टियाँ: ${shown.join('; ')}${more}।`,
+        `${label}: ${section.entries.length} ${nounHi}: ${shown.join('; ')}${more}।`,
       );
     } else {
       const noun = section.entries.length === 1 ? 'entry' : 'entries';
@@ -468,7 +469,7 @@ export function formatLatestChangelog(
   if (unreleased && entryCount(unreleased) > 0) {
     parts.push(
       language === 'hi'
-        ? `${fileName} में जारी नहीं हुआ खंड (Unreleased) भी है, जिसमें ${entryCount(unreleased)} प्रविष्टियाँ हैं; वह कोई जारी संस्करण नहीं है।`
+        ? `${fileName} में जारी नहीं हुआ खंड (Unreleased) भी है, जिसमें ${entryCount(unreleased)} ${entryCount(unreleased) === 1 ? 'प्रविष्टि है' : 'प्रविष्टियाँ हैं'}; वह कोई जारी संस्करण नहीं है।`
         : `${fileName} also has an Unreleased section with ${entryCount(unreleased)} ${entryCount(unreleased) === 1 ? 'entry' : 'entries'}; that is not a release.`,
     );
   }
