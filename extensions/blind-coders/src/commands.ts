@@ -127,6 +127,9 @@ const foldHandlers = lazyNamespace<typeof import('./foldHandlers')>(() =>
 const hoverHandlers = lazyNamespace<typeof import('./hoverHandlers')>(() =>
   require('./hoverHandlers'),
 );
+const structuralHandlers = lazyNamespace<
+  typeof import('./structuralHandlers')
+>(() => require('./structuralHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2493,6 +2496,32 @@ async function executeIntentInner(
         speak,
         intent.language ?? 'en',
       );
+      return;
+    case 'goToMatchingBracket':
+      await structuralHandlers.goToMatchingBracket(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'selectInsidePair':
+      await structuralHandlers.selectInsidePair(
+        intent.pair,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'selectIncludingPair':
+      await structuralHandlers.selectIncludingPair(
+        intent.pair,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'expandSelection':
+      await structuralHandlers.expandSelection(speak, intent.language ?? 'en');
+      return;
+    case 'shrinkSelection':
+      await structuralHandlers.shrinkSelection(speak, intent.language ?? 'en');
       return;
     case 'explainError':
       await understand.explainError(speak);
