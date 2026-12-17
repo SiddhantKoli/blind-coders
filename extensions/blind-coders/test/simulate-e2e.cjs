@@ -10544,6 +10544,114 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('kustomize reader: walk-up discovery, images, patches, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/overlays/prod/kustomization.yaml'] = [
+      'apiVersion: kustomize.config.k8s.io/v1beta1',
+      'kind: Kustomization',
+      'namespace: prod',
+      'namePrefix: prod-',
+      'resources:',
+      '  - ../../base',
+      '  - https://user:remote-pass@github.com/org/base?ref=v1.0.0',
+      'images:',
+      '  - name: nginx',
+      '    newName: registry.example.com/nginx',
+      '    newTag: "1.25"',
+      'patches:',
+      '  - patch: |-',
+      '      apiVersion: apps/v1',
+      '      kind: Deployment',
+      '      metadata:',
+      '        name: web',
+      '      spec:',
+      '        replicas: 5',
+      '    target:',
+      '      kind: Deployment',
+      '      name: web',
+      '  - path: patch-svc.yaml',
+      '    target:',
+      '      kind: Service',
+      '      name: api',
+      'secretGenerator:',
+      '  - name: app-secret',
+      '    literals:',
+      '      - password=e2e-kustomize-secret',
+      '    envs:',
+      '      - secret.env',
+    ];
+    FAKE_FILES['/workspace/overlays/prod/patch-svc.yaml'] = [
+      'apiVersion: v1',
+      'kind: Service',
+      'metadata:',
+      '  name: api',
+    ];
+    FAKE_FILES['/workspace/overlays/prod/nested/overlay-notes.txt'] = [
+      'notes',
+    ];
+    try {
+      // Open a nested file: discovery walks up to the overlay.
+      await dispatch('open file overlay-notes.txt');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/overlays/prod/nested/overlay-notes.txt',
+      );
+      await dispatch('explain this kustomization');
+      assert.match(spoken.at(-1), /^Kustomization at overlays\/prod\/kustomization\.yaml: namespace prod, name prefix prod-\./);
+      assert.match(spoken.at(-1), /2 resources \(1 local, 1 remote\): \.\.\/\.\.\/base \(local\), remote from github\.com \(never fetched\)\./);
+      assert.match(spoken.at(-1), /1 image override: nginx becomes registry\.example\.com\/nginx, tag 1\.25\./);
+      assert.match(spoken.at(-1), /It generates 1 Secret: app-secret \(env file secret\.env; 1 literal, values not read\)\./);
+      assert.match(spoken.at(-1), /kustomize and kubectl were not run, nothing was rendered — the rendered output is not produced here/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-kustomize-secret|remote-pass/);
+      await dispatch('what images does this kustomization override');
+      assert.match(spoken.at(-1), /overrides 1 image: nginx becomes registry\.example\.com\/nginx, tag 1\.25\./);
+      await dispatch('what patches does this kustomization apply');
+      assert.match(spoken.at(-1), /applies 2 patches: inline patch targeting Deployment web, patch file patch-svc\.yaml targeting Service api\./);
+      assert.match(spoken.at(-1), /Patch content is never read out/);
+      // The open kustomization file itself is read too.
+      await dispatch('open file kustomization.yaml');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/overlays/prod/kustomization.yaml',
+      );
+      await dispatch('explain this kustomization');
+      assert.match(spoken.at(-1), /^Kustomization at overlays\/prod\/kustomization\.yaml:/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('kustomization samjhao');
+      assert.match(spoken.at(-1), /में kustomization: namespace prod/);
+      assert.match(spoken.at(-1), /kustomize या kubectl नहीं चलाया गया/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-kustomize-secret/);
+      await dispatch('यह kustomize समझाओ');
+      assert.match(spoken.at(-1), /में kustomization: namespace prod/);
+      await dispatch('kustomize ke patches batao');
+      assert.match(spoken.at(-1), /2 patches लगाती है:/);
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this kustomization');
+      assert.doesNotMatch(spoken.at(-1), /Kustomization at overlays/);
+      await dispatch('kustomization mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /में kustomization:/);
+      await dispatch('open file patch-svc.yaml');
+      await dispatch('explain this manifest');
+      assert.match(spoken.at(-1), /Kubernetes manifest/);
+      assert.doesNotMatch(spoken.at(-1), /Kustomization at overlays/);
+      await dispatch('explain this helm chart');
+      assert.doesNotMatch(spoken.at(-1), /Kustomization at overlays/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /Kustomization at overlays/);
+      await dispatch('what keys are here');
+      assert.doesNotMatch(spoken.at(-1), /Kustomization at overlays/);
+      await dispatch('help with kustomize');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+      // Outside any overlay: honest no.
+      await dispatch('open file scratch.js');
+      await dispatch('explain this kustomization');
+      assert.match(spoken.at(-1), /^No kustomization\.yaml, kustomization\.yml or Kustomization file found beside the open file/);
+    } finally {
+      delete FAKE_FILES['/workspace/overlays/prod/kustomization.yaml'];
+      delete FAKE_FILES['/workspace/overlays/prod/patch-svc.yaml'];
+      delete FAKE_FILES['/workspace/overlays/prod/nested/overlay-notes.txt'];
+    }
+  });
+
   await check('jenkinsfile reader: explain, stages, stage (english + hindi)', async () => {
     FAKE_FILES['/workspace/Jenkinsfile'] = [
       "@Library('my-lib@v1.2') _",
