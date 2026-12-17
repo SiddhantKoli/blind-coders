@@ -8,7 +8,7 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 144 commands in the Command
+Welcome / Getting Started**. There are 151 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
@@ -207,6 +207,23 @@ wire in your real server request where the code says so.
    VS Code SecretStorage only) or sign in to GitHub in VS Code. No
    token, no live call — without one the extension says so and sends
    nothing.
+
+- **Symbol navigation by voice** — "what's in this file" / "file
+   outline" speaks the whole outline with kinds and line numbers;
+   "list functions" and "list classes" speak just that group (methods
+   count as functions, with their class named). "Go to function fetch
+   user" jumps to `fetchUser` — spoken names match camelCase and
+   snake_case, and the kind word restricts the search, so "go to
+   function user" never lands on the `User` class (if the name only
+   exists as the other kind, it says so). "Next / previous function"
+   and "next / previous class" step from the cursor and announce
+   "Function 2 of 5: name, line 40" (while a sonified map is playing
+   for the file, next/previous function walks that map instead).
+   Hindi works too: "फंक्शन्स की सूची", "क्लासेस की सूची", "अगला
+   फंक्शन", "पिछला फंक्शन", "रूपरेखा सुनाओ", "login function par
+   jao". Symbols come from the editor's language server; a language
+   with no symbol provider falls back to a small declaration scan, so
+   navigation still works offline.
 
 - **Sonified code map** — hear a file's structure before reading it.
    "What does this file look like" speaks the summary ("2 functions,
