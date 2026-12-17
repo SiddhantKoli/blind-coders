@@ -302,7 +302,9 @@ export const HELP_TOPICS: HelpTopic[] = [
     // Test-results triage aliases only (no example: the help
     // overview is 492/500 chars, so no new topic label, and
     // this topic's spoken help stays unchanged).
-    aliases: ['running', 'run', 'testing', 'tests', 'tasks', 'task', 'coverage', 'test results file', 'results file', 'junit', 'slowest tests', 'makefile', 'make', 'targets', 'cmake', 'cmakelists', 'gradle', 'android build', 'bazel', 'starlark', 'sbt', 'scala build'],
+    // Test-gap aliases only, same reason: no new label, no
+    // example, overview stays 492/500.
+    aliases: ['running', 'run', 'testing', 'tests', 'tasks', 'task', 'coverage', 'test gaps', 'untested files', 'orphan tests', 'files with no tests', 'test results file', 'results file', 'junit', 'slowest tests', 'makefile', 'make', 'targets', 'cmake', 'cmakelists', 'gradle', 'android build', 'bazel', 'starlark', 'sbt', 'scala build'],
     examples: [
       'run tests',
       'run tests in this file',
