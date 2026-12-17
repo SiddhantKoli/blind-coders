@@ -1920,6 +1920,21 @@ const translateTargets = [];
     assert.match(spoken.at(-1), /No terminal output captured yet/);
   });
 
+  await check('read test results watermark: output arriving during speech stays unread', async () => {
+    const reader = new TerminalReader(() => {});
+    reader.feedForTest('Tests:       1 failed, 1 passed, 2 total\n');
+    const heard = [];
+    await commands.readTestResults(async (text) => {
+      heard.push(text);
+      // A new run finishes while the summary is being spoken.
+      reader.feedForTest('Tests:       0 failed, 3 passed, 3 total\n');
+    }, reader);
+    assert.match(heard.at(-1), /1 failed, 1 passed, 2 total/);
+    await dispatch('which tests failed', { terminalReader: reader });
+    assert.match(spoken.at(-1), /0 failed, 3 passed, 3 total/);
+    assert.doesNotMatch(spoken.at(-1), /1 failed/);
+  });
+
   // --- Spoken TDD loop -----------------------------------------------------
   // The loop is turn-based (a test run is async): "test this function"
   // generates + starts the run, "fix this failure" reads the failure
