@@ -167,7 +167,10 @@ TDD fix proposals — can use either of two AI providers:
   Flash models (`blindCoders.geminiModel`, default
   `gemini-flash-latest`) with per-minute and daily request limits —
   plenty for voice-driven coding; if you hit the limit the editor says
-  so and the offline answers still work.
+  so and the offline answers still work. When Flash is busy (the
+  service answers 503) or stalls, the editor retries once on
+  `gemini-flash-lite-latest` and never waits more than 18 seconds in
+  total before speaking an answer or a fixed "Gemini is busy" message.
 - **Muse** — run **Blind Coders: Set Muse API Key** and enter your
   Meta Model API key. **Blind Coders: Clear Muse API Key** removes it.
 
