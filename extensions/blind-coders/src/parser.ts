@@ -53,6 +53,12 @@ export type Intent =
   | { type: 'lastError' }
   | { type: 'run' }
   | { type: 'runTests' }
+  | { type: 'runTestsInFile'; file?: string }
+  | { type: 'runSingleTest'; name: string; file?: string }
+  | { type: 'rerunFailedTests' }
+  | { type: 'testSummaryHistory' }
+  | { type: 'confirmTestCommand' }
+  | { type: 'cancelTestCommand' }
   | { type: 'tddTestFunction' }
   | { type: 'tddRunAndFix' }
   | { type: 'tddFixFailure' }
@@ -446,6 +452,21 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'टेस्ट रिजल्ट पढ़ो': { type: 'readTestResults' },
   'टेस्ट का नतीजा बताओ': { type: 'readTestResults' },
   'कौन से टेस्ट फेल हुए': { type: 'readTestResults' },
+  // Test runner: this file / rerun failed / summary history / confirm.
+  // Parameterized forms (a named file or test) are regexes below.
+  'इस फ़ाइल में टेस्ट चलाओ': { type: 'runTestsInFile' },
+  'इस फाइल में टेस्ट चलाओ': { type: 'runTestsInFile' },
+  'इस फ़ाइल के टेस्ट चलाओ': { type: 'runTestsInFile' },
+  'इस फाइल के टेस्ट चलाओ': { type: 'runTestsInFile' },
+  'फेल हुए टेस्ट फिर चलाओ': { type: 'rerunFailedTests' },
+  'फेल टेस्ट फिर चलाओ': { type: 'rerunFailedTests' },
+  'असफल टेस्ट फिर चलाओ': { type: 'rerunFailedTests' },
+  'टेस्ट इतिहास बताओ': { type: 'testSummaryHistory' },
+  'टेस्ट का इतिहास': { type: 'testSummaryHistory' },
+  'टेस्ट सारांश इतिहास': { type: 'testSummaryHistory' },
+  'पिछले टेस्ट रिजल्ट बताओ': { type: 'testSummaryHistory' },
+  'हाँ टेस्ट चलाओ': { type: 'confirmTestCommand' },
+  'टेस्ट मत चलाओ': { type: 'cancelTestCommand' },
   // Git
   'गिट स्टेटस': { type: 'gitStatus' },
   'क्या बदला है': { type: 'gitStatus' },
@@ -742,6 +763,16 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'mat chalao': { type: 'cancelTerminalCommand' },
   'haan band karo': { type: 'confirmKillTerminal' },
   'band mat karo': { type: 'cancelKillTerminal' },
+  // Test runner: this file / rerun failed / history / confirm
+  'is file mein test chalao': { type: 'runTestsInFile' },
+  'is file ke test chalao': { type: 'runTestsInFile' },
+  'fail hue test phir chalao': { type: 'rerunFailedTests' },
+  'failed test phir chalao': { type: 'rerunFailedTests' },
+  'test history batao': { type: 'testSummaryHistory' },
+  'test ka itihaas batao': { type: 'testSummaryHistory' },
+  'pichhle test result batao': { type: 'testSummaryHistory' },
+  'haan test chalao': { type: 'confirmTestCommand' },
+  'test mat chalao': { type: 'cancelTestCommand' },
   // Display / accessibility
   'high contrast chalu karo': { type: 'highContrastOn' },
   'high contrast band karo': { type: 'highContrastOff' },
@@ -988,6 +1019,17 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'test result padho': { type: 'readTestResults' },
   'test ka nateeja batao': { type: 'readTestResults' },
   'kaun se test fail hue': { type: 'readTestResults' },
+  // Test runner: this file / rerun failed / summary history / confirm.
+  // Parameterized forms (a named file or test) are regexes below.
+  'is file mein test chalao': { type: 'runTestsInFile' },
+  'is file ke test chalao': { type: 'runTestsInFile' },
+  'fail hue test phir chalao': { type: 'rerunFailedTests' },
+  'failed test phir chalao': { type: 'rerunFailedTests' },
+  'test history batao': { type: 'testSummaryHistory' },
+  'test ka itihaas batao': { type: 'testSummaryHistory' },
+  'pichhle test result batao': { type: 'testSummaryHistory' },
+  'haan test chalao': { type: 'confirmTestCommand' },
+  'test mat chalao': { type: 'cancelTestCommand' },
   // Git
   'git status': { type: 'gitStatus' },
   'kya badla hai': { type: 'gitStatus' },
@@ -2089,6 +2131,41 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'cancelQuickFix' };
     }
   }
+  if (pending === 'testCommand') {
+    // An unknown-runner test command was read back ("I could not tell
+    // which runner… The command is: npm test -- './auth.test.js'.
+    // Say yes to run it") — bare yes/no, Hindi included, answers it.
+    // Nothing was typed into the terminal yet.
+    if (
+      isYes ||
+      text === 'yes run it' ||
+      text === 'yes run the tests' ||
+      text === 'yes do it' ||
+      text === 'go ahead' ||
+      text === 'confirm' ||
+      text === 'confirm test command' ||
+      text === 'run it' ||
+      text === 'हाँ टेस्ट चलाओ' ||
+      text === 'haan test chalao'
+    ) {
+      return { type: 'confirmTestCommand' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel test command' ||
+      text === "don't run it" ||
+      text === 'do not run it' ||
+      text === 'टेस्ट मत चलाओ' ||
+      text === 'test mat chalao' ||
+      text === 'रद्द करो' ||
+      text === 'radd karo'
+    ) {
+      return { type: 'cancelTestCommand' };
+    }
+  }
   if (
     text === 'confirm fix' ||
     text === 'confirm the fix' ||
@@ -2563,6 +2640,42 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     }
     if (target && !isPlaceholderArg(target)) {
       return { type: 'killTerminal', name: target };
+    }
+    return { type: 'unknown', raw };
+  }
+  // Parameterized Hindi test runner: tests in a named file
+  // ("auth फ़ाइल में टेस्ट चलाओ", "file auth mein test chalao") and one
+  // test by name ("login नाम का टेस्ट चलाओ", "test chalao naam
+  // login"). Exact table entries ("इस फ़ाइल में टेस्ट चलाओ") won
+  // above; a negation inside the capture ("auth file mein test mat
+  // chalao" = do NOT run) is refused, never run.
+  const hindiSingleTestMatch =
+    text.match(/^(.+?)\s+नाम\s+का\s+टेस्ट\s+चलाओ$/) ||
+    text.match(/^टेस्ट\s+चलाओ\s+नाम\s+(.+)$/) ||
+    text.match(/^(.+?)\s+naam\s+ka\s+test\s+chalao$/) ||
+    text.match(/^test\s+chalao\s+naam\s+(.+)$/);
+  if (hindiSingleTestMatch) {
+    const name = hindiSingleTestMatch[1]
+      .replace(/^[\"']|[\"']$/g, '')
+      .trim();
+    if (name && !isPlaceholderArg(name)) {
+      return { type: 'runSingleTest', name };
+    }
+    return { type: 'unknown', raw };
+  }
+  const hindiTestsInFileMatch =
+    text.match(
+      /^(?:फ़ाइल|फाइल|file)\s+(.+?)\s+(?:में|mein)\s+(?:टेस्ट|test)\s+(?:चलाओ|chalao)$/,
+    ) ||
+    text.match(
+      /^(.+?)\s+(?:फ़ाइल|फाइल|file)\s+(?:में|mein)\s+(?:टेस्ट|test)\s+(?:चलाओ|chalao)$/,
+    );
+  if (hindiTestsInFileMatch) {
+    const file = hindiTestsInFileMatch[1]
+      .replace(/^[\"']|[\"']$/g, '')
+      .trim();
+    if (file && !isPlaceholderArg(file)) {
+      return { type: 'runTestsInFile', file };
     }
     return { type: 'unknown', raw };
   }
@@ -4489,6 +4602,101 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'read images missing alt text'
   ) {
     return { type: 'readPageMissingAlt' };
+  }
+  // --- Test runner: scoped runs, rerun failed, summary history --------
+  // "Run tests in this file", "run the test named …", "rerun the
+  // failed tests", "test summary history". A known runner's command
+  // runs at once; a command whose runner could not be identified is
+  // only proposed by the handler and waits for a spoken yes (bare
+  // yes/no route through the pending block above).
+  if (
+    text === 'test summary history' ||
+    text === 'test history' ||
+    text === 'show test history' ||
+    text === 'show the test history' ||
+    text === 'previous test results' ||
+    text === 'past test results' ||
+    text === 'test run history'
+  ) {
+    return { type: 'testSummaryHistory' };
+  }
+  if (
+    text === 'rerun failed tests' ||
+    text === 'rerun the failed tests' ||
+    text === 're-run failed tests' ||
+    text === 're-run the failed tests' ||
+    text === 'run failed tests again' ||
+    text === 'run the failed tests again' ||
+    text === 'rerun the failures' ||
+    text === 'rerun failures'
+  ) {
+    return { type: 'rerunFailedTests' };
+  }
+  if (
+    text === 'confirm test command' ||
+    text === 'confirm the test command'
+  ) {
+    return { type: 'confirmTestCommand' };
+  }
+  if (
+    text === 'cancel test command' ||
+    text === 'cancel the test command'
+  ) {
+    return { type: 'cancelTestCommand' };
+  }
+  if (
+    text === 'run tests in this file' ||
+    text === 'run the tests in this file' ||
+    text === 'run tests in the current file' ||
+    text === 'run the tests in the current file' ||
+    text === 'run tests in current file' ||
+    text === 'test this file'
+  ) {
+    return { type: 'runTestsInFile' };
+  }
+  // One test by name, optionally in a named file. "Named/called" (or
+  // "single/only") is required so "run test auth" is never guessed to
+  // be a name when it might be a file.
+  const singleTestInFileMatch = text.match(
+    /^run\s+(?:only\s+)?(?:the\s+)?(?:single\s+|one\s+)?test\s+(?:named|called)\s+(.+?)\s+in\s+(?:the\s+)?file\s+(.+)$/,
+  );
+  if (singleTestInFileMatch) {
+    const name = singleTestInFileMatch[1]
+      .replace(/^[\"']|[\"']$/g, '')
+      .trim();
+    const file = singleTestInFileMatch[2]
+      .replace(/^[\"']|[\"']$/g, '')
+      .trim();
+    if (name && file && !isPlaceholderArg(name) && !isPlaceholderArg(file)) {
+      return { type: 'runSingleTest', name, file };
+    }
+    return { type: 'unknown', raw };
+  }
+  const singleTestMatch =
+    text.match(
+      /^run\s+(?:only\s+)?(?:the\s+)?(?:single\s+|one\s+)?test\s+(?:named|called)\s+(.+)$/,
+    ) ||
+    text.match(/^run\s+(?:only\s+)?(?:the\s+)?single\s+test\s+(.+)$/);
+  if (singleTestMatch) {
+    const name = singleTestMatch[1].replace(/^[\"']|[\"']$/g, '').trim();
+    if (name && !isPlaceholderArg(name)) {
+      return { type: 'runSingleTest', name };
+    }
+    return { type: 'unknown', raw };
+  }
+  const testsInFileMatch =
+    text.match(/^run\s+(?:the\s+)?tests?\s+in\s+(?:the\s+)?file\s+(.+)$/) ||
+    text.match(/^run\s+(?:the\s+)?tests?\s+in\s+(.+)$/);
+  if (testsInFileMatch) {
+    const file = testsInFileMatch[1].replace(/^[\"']|[\"']$/g, '').trim();
+    // "Run tests in the terminal" is the plain run, not a file.
+    if (file === 'terminal' || file === 'the terminal') {
+      return { type: 'runTests' };
+    }
+    if (file && !isPlaceholderArg(file)) {
+      return { type: 'runTestsInFile', file };
+    }
+    return { type: 'unknown', raw };
   }
   if (
     text === 'run tests' ||

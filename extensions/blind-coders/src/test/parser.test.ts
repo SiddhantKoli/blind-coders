@@ -2888,6 +2888,145 @@ test('terminal voice: Hindi and Hinglish run/list/kill parse', () => {
   });
 });
 
+test('test runner: scoped runs, rerun and history parse in English', () => {
+  clearAllPendingConfirms();
+  assert.deepEqual(parseVoiceCommand('run tests in this file'), {
+    type: 'runTestsInFile',
+  });
+  assert.deepEqual(parseVoiceCommand('run the tests in the current file'), {
+    type: 'runTestsInFile',
+  });
+  assert.deepEqual(parseVoiceCommand('run tests in src/auth.test.js'), {
+    type: 'runTestsInFile',
+    file: 'src/auth.test.js',
+  });
+  assert.deepEqual(parseVoiceCommand('run tests in file auth'), {
+    type: 'runTestsInFile',
+    file: 'auth',
+  });
+  // "In the terminal" is the plain whole-suite run, not a file.
+  assert.deepEqual(parseVoiceCommand('run tests in the terminal'), {
+    type: 'runTests',
+  });
+  assert.deepEqual(
+    parseVoiceCommand('run the test named login rejects a bad password'),
+    { type: 'runSingleTest', name: 'login rejects a bad password' },
+  );
+  assert.deepEqual(parseVoiceCommand('run single test adds numbers'), {
+    type: 'runSingleTest',
+    name: 'adds numbers',
+  });
+  assert.deepEqual(
+    parseVoiceCommand(
+      'run test named rejects a bad password in file src/auth.test.js',
+    ),
+    {
+      type: 'runSingleTest',
+      name: 'rejects a bad password',
+      file: 'src/auth.test.js',
+    },
+  );
+  assert.deepEqual(parseVoiceCommand('rerun the failed tests'), {
+    type: 'rerunFailedTests',
+  });
+  assert.deepEqual(parseVoiceCommand('run failed tests again'), {
+    type: 'rerunFailedTests',
+  });
+  assert.deepEqual(parseVoiceCommand('test summary history'), {
+    type: 'testSummaryHistory',
+  });
+  assert.deepEqual(parseVoiceCommand('previous test results'), {
+    type: 'testSummaryHistory',
+  });
+  assert.deepEqual(parseVoiceCommand('confirm test command'), {
+    type: 'confirmTestCommand',
+  });
+  assert.deepEqual(parseVoiceCommand('cancel test command'), {
+    type: 'cancelTestCommand',
+  });
+  // Plain phrases keep their old meanings.
+  assert.deepEqual(parseVoiceCommand('run tests'), { type: 'runTests' });
+  assert.deepEqual(parseVoiceCommand('test this function'), {
+    type: 'tddTestFunction',
+  });
+  assert.deepEqual(parseVoiceCommand('which tests failed'), {
+    type: 'readTestResults',
+  });
+});
+
+test('test runner: Hindi and Hinglish scoped runs parse', () => {
+  clearAllPendingConfirms();
+  assert.deepEqual(parseVoiceCommand('इस फ़ाइल में टेस्ट चलाओ'), {
+    type: 'runTestsInFile',
+  });
+  assert.deepEqual(parseVoiceCommand('is file mein test chalao'), {
+    type: 'runTestsInFile',
+  });
+  assert.deepEqual(parseVoiceCommand('auth फ़ाइल में टेस्ट चलाओ'), {
+    type: 'runTestsInFile',
+    file: 'auth',
+  });
+  assert.deepEqual(parseVoiceCommand('file auth mein test chalao'), {
+    type: 'runTestsInFile',
+    file: 'auth',
+  });
+  assert.deepEqual(parseVoiceCommand('login नाम का टेस्ट चलाओ'), {
+    type: 'runSingleTest',
+    name: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('test chalao naam login rejects'), {
+    type: 'runSingleTest',
+    name: 'login rejects',
+  });
+  assert.deepEqual(parseVoiceCommand('फेल हुए टेस्ट फिर चलाओ'), {
+    type: 'rerunFailedTests',
+  });
+  assert.deepEqual(parseVoiceCommand('fail hue test phir chalao'), {
+    type: 'rerunFailedTests',
+  });
+  assert.deepEqual(parseVoiceCommand('टेस्ट इतिहास बताओ'), {
+    type: 'testSummaryHistory',
+  });
+  assert.deepEqual(parseVoiceCommand('test history batao'), {
+    type: 'testSummaryHistory',
+  });
+  assert.deepEqual(parseVoiceCommand('हाँ टेस्ट चलाओ'), {
+    type: 'confirmTestCommand',
+  });
+  assert.deepEqual(parseVoiceCommand('test mat chalao'), {
+    type: 'cancelTestCommand',
+  });
+  // A negation must never parse as a run.
+  assert.notEqual(
+    parseVoiceCommand('auth file mein test mat chalao').type,
+    'runTestsInFile',
+  );
+});
+
+test('test runner: bare yes/no answers an unknown-command proposal', () => {
+  clearAllPendingConfirms();
+  setPendingConfirm('testCommand');
+  assert.deepEqual(parseVoiceCommand('yes'), {
+    type: 'confirmTestCommand',
+  });
+  assert.deepEqual(parseVoiceCommand('हाँ'), {
+    type: 'confirmTestCommand',
+  });
+  assert.deepEqual(parseVoiceCommand('haan test chalao'), {
+    type: 'confirmTestCommand',
+  });
+  assert.deepEqual(parseVoiceCommand('no'), {
+    type: 'cancelTestCommand',
+  });
+  assert.deepEqual(parseVoiceCommand('nahi'), {
+    type: 'cancelTestCommand',
+  });
+  assert.deepEqual(parseVoiceCommand('test mat chalao'), {
+    type: 'cancelTestCommand',
+  });
+  clearAllPendingConfirms();
+});
+
 test('terminal voice: bare yes/no answers the pending proposal', () => {
   clearAllPendingConfirms();
   setPendingConfirm('terminalCommand');

@@ -9,8 +9,10 @@
  * "confirm replace, or yes", a dirty-tree branch switch asks before
  * switching, terminal voice proposes a destructive command or
  * killing a terminal, a previewed rename asks before renaming
- * everywhere, and a listed quick fix waits for a number, then for
- * a yes on the read-back preview. The parser is stateless, so without this
+ * everywhere, a listed quick fix waits for a number, then for
+ * a yes on the read-back preview, and test-runner voice proposes
+ * a test command whose runner it could not identify. The parser
+ * is stateless, so without this
  * registry a bare "yes" could only ever mean one of them — whichever
  * phrase block comes first in the parser wins, and the other flows'
  * documented confirm phrases silently stop working.
@@ -37,7 +39,8 @@ export type PendingConfirmKind =
   | 'branchSwitch'
   | 'renameSymbol'
   | 'quickFixChoice'
-  | 'quickFix';
+  | 'quickFix'
+  | 'testCommand';
 
 let current: PendingConfirmKind | undefined;
 
