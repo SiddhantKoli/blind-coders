@@ -45,7 +45,8 @@ export type VoiceSidebarAction =
   | 'stopListening'
   | 'startTranslation'
   | 'stopTranslation'
-  | 'cloneVoice';
+  | 'cloneVoice'
+  | 'whereAmI';
 
 const MAX_HISTORY = 10;
 
@@ -83,7 +84,7 @@ export class VoiceSidebarProvider implements vscode.WebviewViewProvider {
     view.title = 'Voice';
     view.description = VOICE_STATUS_TEXT[this.state.status];
     view.webview.onDidReceiveMessage((msg: { command?: string }) => {
-      // Only the five known actions may cross from the webview;
+      // Only the known actions may cross from the webview;
       // anything else a compromised/buggy page posts is dropped.
       const allowed: VoiceSidebarAction[] = [
         'startListening',
@@ -91,6 +92,7 @@ export class VoiceSidebarProvider implements vscode.WebviewViewProvider {
         'startTranslation',
         'stopTranslation',
         'cloneVoice',
+        'whereAmI',
       ];
       if (msg.command && allowed.includes(msg.command as VoiceSidebarAction)) {
         this.onAction?.(msg.command as VoiceSidebarAction);

@@ -1294,6 +1294,9 @@ export function activate(context: vscode.ExtensionContext): void {
       case 'cloneVoice':
         void cloneVoiceCommand();
         return;
+      case 'whereAmI':
+        void cmd.whereAmI(speak);
+        return;
     }
   });
   context.subscriptions.push(
