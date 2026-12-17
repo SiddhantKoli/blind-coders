@@ -20,25 +20,20 @@
 
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
+import { FONT_SIZE_DEFAULT, nextFontSize } from './displayPure';
+
+export { nextFontSize } from './displayPure';
+export {
+  FONT_SIZE_STEP,
+  FONT_SIZE_MIN,
+  FONT_SIZE_MAX,
+  FONT_SIZE_DEFAULT,
+} from './displayPure';
 
 /** VS Code's built-in high-contrast theme. */
 export const HIGH_CONTRAST_THEME = 'Default High Contrast';
 /** Fallback theme when the previous theme is unknown. */
 export const DEFAULT_THEME = 'Default Dark Modern';
-export const FONT_SIZE_STEP = 2;
-export const FONT_SIZE_MIN = 6;
-export const FONT_SIZE_MAX = 72;
-export const FONT_SIZE_DEFAULT = 14;
-
-/** Pure: the font size after one step in `direction`, clamped to 6–72. */
-export function nextFontSize(
-  current: number,
-  direction: 'bigger' | 'smaller',
-): number {
-  const next =
-    current + (direction === 'bigger' ? FONT_SIZE_STEP : -FONT_SIZE_STEP);
-  return Math.max(FONT_SIZE_MIN, Math.min(FONT_SIZE_MAX, next));
-}
 
 /** Theme active before high contrast was turned on, for restore. */
 let previousTheme: string | undefined;
@@ -49,11 +44,13 @@ export async function setHighContrast(
   speak: SpeakFn,
 ): Promise<void> {
   const config = vscode.workspace.getConfiguration('workbench');
+  const current = config.get<string>('colorTheme', DEFAULT_THEME);
   if (on) {
-    const current = config.get<string>('colorTheme', DEFAULT_THEME);
-    if (current !== HIGH_CONTRAST_THEME) {
-      previousTheme = current;
+    if (current === HIGH_CONTRAST_THEME) {
+      await speak('High contrast is already on.');
+      return;
     }
+    previousTheme = current;
     await config.update(
       'colorTheme',
       HIGH_CONTRAST_THEME,
@@ -62,7 +59,14 @@ export async function setHighContrast(
     await speak('High contrast on.');
     return;
   }
+  if (current !== HIGH_CONTRAST_THEME) {
+    // Not on: restoring a remembered theme here would override a theme
+    // the user picked themselves since high contrast was last used.
+    await speak('High contrast is already off.');
+    return;
+  }
   const restore = previousTheme ?? DEFAULT_THEME;
+  previousTheme = undefined;
   await config.update(
     'colorTheme',
     restore,
