@@ -221,8 +221,8 @@ export function formatQuickFixList(
     .map((title, index) => `${index + 1}: ${cleanActionTitle(title)}`)
     .join('. ');
   return (
-    `${plural(titles.length, 'quick fix')} ${where}. ${numbered}.` +
-    (extra > 0 ? ` And ${plural(extra, 'more')}, not read out.` : '') +
+    `${titles.length} quick fix${titles.length === 1 ? '' : 'es'} ${where}. ${numbered}.` +
+    (extra > 0 ? ` And ${extra} more, not read out.` : '') +
     ' Say apply quick fix, then the number, and I will read it back ' +
     'before applying anything.'
   );
