@@ -41,9 +41,13 @@ Host with Blind Coders loaded.
 
 1. Get a key from [gradium.ai](https://gradium.ai).
 2. Set it one of two ways — **never commit it**:
+   - Command Palette: **Blind Coders: Set Gradium API Key** (stored in
+     VS Code SecretStorage; **Clear Gradium API Key** removes it)
    - Environment variable: `GRADIUM_API_KEY`
-   - VS Code setting: `blindCoders.apiKey`
-3. Reload the window.
+
+   The old plain `blindCoders.apiKey` setting is deprecated: a value
+   left there is migrated into SecretStorage once on startup and then
+   removed from your settings.
 
 With no key set, voice commands show one clear message and do nothing
 else. The extension never crashes and never logs your key.

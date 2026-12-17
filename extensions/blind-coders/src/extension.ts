@@ -990,6 +990,19 @@ export function activate(context: vscode.ExtensionContext): void {
     }
     await speak('Gemini API key saved. AI explanations will use Gemini.');
   });
+  register('clearGeminiApiKey', async () => {
+    try {
+      await context.secrets.delete(GEMINI_API_KEY_SECRET);
+    } catch {
+      await speak('Could not clear the Gemini API key from secure storage.');
+      return;
+    }
+    await speak(
+      process.env.GEMINI_API_KEY?.trim()
+        ? 'Gemini API key cleared from secure storage. The GEMINI_API_KEY environment variable is still set, so AI explanations still have a key.'
+        : 'Gemini API key cleared.',
+    );
+  });
   register('clearMuseApiKey', async () => {
     try {
       await context.secrets.delete(understand.MUSE_API_KEY_SECRET);

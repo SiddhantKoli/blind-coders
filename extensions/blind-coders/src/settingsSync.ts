@@ -94,9 +94,34 @@ export const MAX_IMPORTED_MACROS = 200;
 /**
  * Strip a macro to exactly { phrase, actions: [{ command, args? }] }.
  * Extra fields a hand-edited settings file (or a settings.json macro)
- * carries — an apiKey field, say — must never travel into an export
- * or be persisted on import.
+ * carries — an apiKey field, say, including one nested inside an
+ * action's args — must never travel into an export or be persisted
+ * on import.
  */
+/**
+ * Field names that must never travel in a settings file, at any
+ * nesting depth inside a macro action's args.
+ */
+const SECRET_FIELD_NAME =
+  /api[-_]?key|access[-_]?token|auth|credential|password|secret|token/i;
+
+/** Deep-copy args, dropping secret-named fields at every depth. */
+function sanitizeMacroArgs(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(sanitizeMacroArgs);
+  }
+  if (typeof value === 'object' && value !== null) {
+    const clean: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value)) {
+      if (!SECRET_FIELD_NAME.test(key)) {
+        clean[key] = sanitizeMacroArgs(entry);
+      }
+    }
+    return clean;
+  }
+  return value;
+}
+
 export function sanitizeMacro(macro: Macro): Macro {
   return {
     phrase: macro.phrase,
@@ -108,7 +133,10 @@ export function sanitizeMacro(macro: Macro): Macro {
             args:
               typeof action.args === 'string'
                 ? action.args
-                : { ...action.args },
+                : (sanitizeMacroArgs(action.args) as Record<
+                    string,
+                    unknown
+                  >),
           },
     ),
   };

@@ -133,6 +133,10 @@
         "title": "Blind Coders: Set Gemini API Key"
       },
       {
+        "command": "blindCoders.clearGeminiApiKey",
+        "title": "Blind Coders: Clear Gemini API Key"
+      },
+      {
         "command": "blindCoders.clearMuseApiKey",
         "title": "Blind Coders: Clear Muse API Key"
       },

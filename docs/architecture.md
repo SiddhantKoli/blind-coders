@@ -32,8 +32,11 @@ it needs no changes to the VSCodium tree until then.
 ## Gradium integration
 
 - SDK: `@gradium/sdk` (TypeScript, WebSocket). Client is created from the
-  `blindCoders.apiKey` setting or the `GRADIUM_API_KEY` env var — **never
-  from a file in the repo, never logged, never committed**.
+  key in VS Code SecretStorage (**Blind Coders: Set Gradium API Key**) or
+  the `GRADIUM_API_KEY` env var — **never from a file in the repo, never
+  logged, never committed**. The legacy plain `blindCoders.apiKey` setting
+  is migrated into SecretStorage once on activation and then cleared
+  (`extensions/blind-coders/src/gradiumKey.ts`).
 - S2S endpoint: `wss://api.gradium.ai/api/speech/s2s` (SDK default route
   `speech/s2s`).
 - S2S setup used: `model_name: "s2s-translate"`,

@@ -43,3 +43,20 @@ test('redactErrorMessage handles Errors and non-Errors', () => {
   assert.equal(redactErrorMessage('plain string'), 'plain string');
   assert.equal(redactErrorMessage(undefined), 'undefined');
 });
+
+test('redactSecrets removes known credential shapes it was not handed', () => {
+  const shapes = [
+    'ghp_' + 'A'.repeat(36),
+    'github_pat_' + 'B'.repeat(30),
+    'AIza' + 'C'.repeat(35),
+    'sk-' + 'D'.repeat(24),
+  ];
+  for (const shape of shapes) {
+    const out = redactSecrets(`leaked ${shape} in an error`, []);
+    assert.ok(!out.includes(shape), shape.slice(0, 8));
+    assert.match(out, /\[redacted\]/);
+  }
+  // Short lookalikes in ordinary code/text survive.
+  assert.equal(redactSecrets('the sk-test helper', []), 'the sk-test helper');
+  assert.equal(redactSecrets('AIza is a prefix', []), 'AIza is a prefix');
+});

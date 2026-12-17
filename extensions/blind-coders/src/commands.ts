@@ -30,6 +30,7 @@ import {
   parsePageAccessibility,
   setLastPage,
 } from './previewReader';
+import { redactUrlCredentials } from './githubApi';
 import * as debug from './debug';
 import * as edit from './edit';
 import * as git from './git';
@@ -382,7 +383,10 @@ export function loadPreviewUrl(): string {
   );
 }
 
-function previewFetchErrorMessage(error: PreviewFetchError, url: string): string {
+function previewFetchErrorMessage(error: PreviewFetchError, rawUrl: string): string {
+  // A preview URL may carry credentials (http://user:pass@host) —
+  // never speak them back in an error.
+  const url = redactUrlCredentials(rawUrl);
   switch (error.kind) {
     case 'invalidUrl':
       return 'That doesn\'t look like a web address. Say a full address starting with http, like read this page http://localhost:3000.';
@@ -421,7 +425,7 @@ export async function readPage(
       await speak(previewFetchErrorMessage(error, target));
       return;
     }
-    await speak(`I couldn't read ${target}.`);
+    await speak(`I couldn't read ${redactUrlCredentials(target)}.`);
     return;
   }
   const page = parsePageAccessibility(html, target);
