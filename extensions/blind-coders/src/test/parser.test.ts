@@ -3057,3 +3057,152 @@ test('terminal voice: bare yes/no answers the pending proposal', () => {
   });
   clearAllPendingConfirms();
 });
+
+test('expanded debugging: breakpoints by line, toggle, remove all', () => {
+  assert.deepEqual(parseVoiceCommand('set breakpoint on line 12'), {
+    type: 'setBreakpointAtLine',
+    line: 12,
+  });
+  assert.deepEqual(parseVoiceCommand('add a breakpoint at line twelve'), {
+    type: 'setBreakpointAtLine',
+    line: 12,
+  });
+  assert.deepEqual(parseVoiceCommand('remove breakpoint on line 3'), {
+    type: 'removeBreakpointAtLine',
+    line: 3,
+  });
+  assert.deepEqual(parseVoiceCommand('toggle breakpoint'), {
+    type: 'toggleBreakpoint',
+  });
+  assert.deepEqual(parseVoiceCommand('enable breakpoint'), {
+    type: 'enableBreakpoint',
+  });
+  assert.deepEqual(parseVoiceCommand('disable the breakpoint'), {
+    type: 'disableBreakpoint',
+  });
+  assert.deepEqual(parseVoiceCommand('remove all breakpoints'), {
+    type: 'removeAllBreakpoints',
+  });
+  assert.deepEqual(parseVoiceCommand('clear all breakpoints'), {
+    type: 'removeAllBreakpoints',
+  });
+  // Cursor-line forms keep their original meaning.
+  assert.deepEqual(parseVoiceCommand('set a breakpoint on this line'), {
+    type: 'setBreakpoint',
+  });
+  assert.deepEqual(parseVoiceCommand('remove breakpoint'), {
+    type: 'removeBreakpoint',
+  });
+  assert.equal(
+    parseVoiceCommand('set breakpoint on line banana').type,
+    'unknown',
+  );
+  assert.equal(
+    parseVoiceCommand('do not remove all breakpoints').type,
+    'unknown',
+  );
+});
+
+test('expanded debugging: pause, restart, call stack, variables, watch', () => {
+  assert.deepEqual(parseVoiceCommand('pause debugging'), {
+    type: 'debugPause',
+  });
+  assert.deepEqual(parseVoiceCommand('restart debugging'), {
+    type: 'debugRestart',
+  });
+  assert.deepEqual(parseVoiceCommand('step over'), {
+    type: 'debugStep',
+    step: 'over',
+  });
+  assert.deepEqual(parseVoiceCommand('continue'), { type: 'debugContinue' });
+  assert.deepEqual(parseVoiceCommand('show the call stack'), {
+    type: 'debugCallStack',
+  });
+  assert.deepEqual(parseVoiceCommand('where am i paused'), {
+    type: 'debugCallStack',
+  });
+  assert.deepEqual(parseVoiceCommand('list variables'), {
+    type: 'debugVariables',
+  });
+  assert.deepEqual(parseVoiceCommand('local variables'), {
+    type: 'debugVariables',
+  });
+  assert.deepEqual(parseVoiceCommand('watch count'), {
+    type: 'addWatch',
+    expression: 'count',
+  });
+  assert.deepEqual(parseVoiceCommand('add user.name to my watch list'), {
+    type: 'addWatch',
+    expression: 'user.name',
+  });
+  assert.deepEqual(parseVoiceCommand('read my watch list'), {
+    type: 'listWatch',
+  });
+  assert.deepEqual(parseVoiceCommand('watch list'), { type: 'listWatch' });
+  assert.deepEqual(parseVoiceCommand('remove watch 2'), {
+    type: 'removeWatch',
+    target: '2',
+  });
+  assert.deepEqual(parseVoiceCommand('stop watching count'), {
+    type: 'removeWatch',
+    target: 'count',
+  });
+  assert.deepEqual(parseVoiceCommand('clear watch list'), {
+    type: 'clearWatch',
+  });
+  assert.equal(parseVoiceCommand('watch').type, 'unknown');
+});
+
+test('expanded debugging in Hindi and Hinglish', () => {
+  assert.deepEqual(parseVoiceCommand('लाइन 12 पर ब्रेकपॉइंट लगाओ'), {
+    type: 'setBreakpointAtLine',
+    line: 12,
+  });
+  assert.deepEqual(parseVoiceCommand('line 5 par breakpoint hatao'), {
+    type: 'removeBreakpointAtLine',
+    line: 5,
+  });
+  assert.deepEqual(parseVoiceCommand('सारे ब्रेकपॉइंट हटाओ'), {
+    type: 'removeAllBreakpoints',
+  });
+  assert.deepEqual(parseVoiceCommand('saare breakpoint hatao'), {
+    type: 'removeAllBreakpoints',
+  });
+  assert.deepEqual(parseVoiceCommand('कॉल स्टैक दिखाओ'), {
+    type: 'debugCallStack',
+  });
+  assert.deepEqual(parseVoiceCommand('call stack dikhao'), {
+    type: 'debugCallStack',
+  });
+  assert.deepEqual(parseVoiceCommand('वैरिएबल्स की सूची'), {
+    type: 'debugVariables',
+  });
+  assert.deepEqual(parseVoiceCommand('variables ki soochi'), {
+    type: 'debugVariables',
+  });
+  assert.deepEqual(parseVoiceCommand('डीबगिंग पॉज़ करो'), {
+    type: 'debugPause',
+  });
+  assert.deepEqual(parseVoiceCommand('debugging phir se shuru karo'), {
+    type: 'debugRestart',
+  });
+  assert.deepEqual(parseVoiceCommand('count वॉच करो'), {
+    type: 'addWatch',
+    expression: 'count',
+  });
+  assert.deepEqual(parseVoiceCommand('count watch karo'), {
+    type: 'addWatch',
+    expression: 'count',
+  });
+  assert.deepEqual(parseVoiceCommand('count को वॉच से हटाओ'), {
+    type: 'removeWatch',
+    target: 'count',
+  });
+  assert.deepEqual(parseVoiceCommand('वॉच लिस्ट दिखाओ'), {
+    type: 'listWatch',
+  });
+  assert.deepEqual(parseVoiceCommand('फंक्शन के अंदर जाओ'), {
+    type: 'debugStep',
+    step: 'into',
+  });
+});

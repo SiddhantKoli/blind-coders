@@ -85,6 +85,20 @@ export type Intent =
   | { type: 'debugContinue' }
   | { type: 'debugValue'; name: string }
   | { type: 'stopDebugging' }
+  | { type: 'setBreakpointAtLine'; line: number }
+  | { type: 'removeBreakpointAtLine'; line: number }
+  | { type: 'toggleBreakpoint' }
+  | { type: 'enableBreakpoint' }
+  | { type: 'disableBreakpoint' }
+  | { type: 'removeAllBreakpoints' }
+  | { type: 'debugPause' }
+  | { type: 'debugRestart' }
+  | { type: 'debugCallStack' }
+  | { type: 'debugVariables' }
+  | { type: 'addWatch'; expression: string }
+  | { type: 'listWatch' }
+  | { type: 'removeWatch'; target: string }
+  | { type: 'clearWatch' }
   | { type: 'gitStatus' }
   | { type: 'gitCommit'; message: string }
   | { type: 'gitPush' }
@@ -525,6 +539,25 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'स्टेप आउट': { type: 'debugStep', step: 'out' },
   'जारी रखो': { type: 'debugContinue' },
   'डीबगिंग जारी रखो': { type: 'debugContinue' },
+  'ब्रेकपॉइंट टॉगल करो': { type: 'toggleBreakpoint' },
+  'ब्रेकपॉइंट चालू करो': { type: 'enableBreakpoint' },
+  'ब्रेकपॉइंट बंद करो': { type: 'disableBreakpoint' },
+  'सारे ब्रेकपॉइंट हटाओ': { type: 'removeAllBreakpoints' },
+  'सभी ब्रेकपॉइंट हटाओ': { type: 'removeAllBreakpoints' },
+  'डीबगिंग पॉज़ करो': { type: 'debugPause' },
+  'प्रोग्राम रोको': { type: 'debugPause' },
+  'डीबगिंग फिर से शुरू करो': { type: 'debugRestart' },
+  'कॉल स्टैक दिखाओ': { type: 'debugCallStack' },
+  'कॉल स्टैक सुनाओ': { type: 'debugCallStack' },
+  'मैं कहाँ रुका हूँ': { type: 'debugCallStack' },
+  'वैरिएबल दिखाओ': { type: 'debugVariables' },
+  'वैरिएबल्स की सूची': { type: 'debugVariables' },
+  'वैरिएबल सुनाओ': { type: 'debugVariables' },
+  'वॉच लिस्ट दिखाओ': { type: 'listWatch' },
+  'वॉच लिस्ट सुनाओ': { type: 'listWatch' },
+  'वॉच लिस्ट साफ़ करो': { type: 'clearWatch' },
+  'फंक्शन के अंदर जाओ': { type: 'debugStep', step: 'into' },
+  'फंक्शन से बाहर आओ': { type: 'debugStep', step: 'out' },
   // Understand: outline, explain, usages, errors
   'इस फ़ाइल में क्या है': { type: 'fileOutline' },
   'इस फाइल में क्या है': { type: 'fileOutline' },
@@ -1123,6 +1156,25 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'step out': { type: 'debugStep', step: 'out' },
   'jaari rakho': { type: 'debugContinue' },
   'debugging jaari rakho': { type: 'debugContinue' },
+  'breakpoint toggle karo': { type: 'toggleBreakpoint' },
+  'breakpoint chalu karo': { type: 'enableBreakpoint' },
+  'breakpoint band karo': { type: 'disableBreakpoint' },
+  'saare breakpoint hatao': { type: 'removeAllBreakpoints' },
+  'sabhi breakpoint hatao': { type: 'removeAllBreakpoints' },
+  'debugging pause karo': { type: 'debugPause' },
+  'program roko': { type: 'debugPause' },
+  'debugging phir se shuru karo': { type: 'debugRestart' },
+  'call stack dikhao': { type: 'debugCallStack' },
+  'call stack sunao': { type: 'debugCallStack' },
+  'main kahan ruka hoon': { type: 'debugCallStack' },
+  'variable dikhao': { type: 'debugVariables' },
+  'variables ki soochi': { type: 'debugVariables' },
+  'variable sunao': { type: 'debugVariables' },
+  'watch list dikhao': { type: 'listWatch' },
+  'watch list sunao': { type: 'listWatch' },
+  'watch list saaf karo': { type: 'clearWatch' },
+  'function ke andar jao': { type: 'debugStep', step: 'into' },
+  'function se bahar aao': { type: 'debugStep', step: 'out' },
   // Understand: outline, explain, usages, errors
   'is file mein kya hai': { type: 'fileOutline' },
   'functions ki soochi': { type: 'listFunctions' },
@@ -2942,6 +2994,40 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'debugValue', name };
     }
   }
+  // Parameterized Hindi debugging: "लाइन 12 पर ब्रेकपॉइंट लगाओ" /
+  // "line 12 par breakpoint hatao", "<expr> वॉच करो" / "<expr> watch
+  // karo", "<expr> को वॉच से हटाओ" / "<expr> ko watch se hatao".
+  const hindiBreakpointLineMatch =
+    text.match(/^(?:लाइन|line)\s+(.+?)\s+(?:पर|par)\s+(?:ब्रेकपॉइंट|breakpoint)\s+(लगाओ|हटाओ|lagao|hatao)$/) ||
+    text.match(/^(?:ब्रेकपॉइंट|breakpoint)\s+(?:लाइन|line)\s+(.+?)\s+(?:पर\s+)?(लगाओ|हटाओ|lagao|hatao)$/);
+  if (hindiBreakpointLineMatch) {
+    const line = parseNumber(hindiBreakpointLineMatch[1]);
+    if (line !== undefined && line >= 1) {
+      return hindiBreakpointLineMatch[2] === 'लगाओ' ||
+        hindiBreakpointLineMatch[2] === 'lagao'
+        ? { type: 'setBreakpointAtLine', line }
+        : { type: 'removeBreakpointAtLine', line };
+    }
+    return { type: 'unknown', raw };
+  }
+  const hindiWatchRemoveMatch = text.match(
+    /^(.+?)\s+(?:को\s+वॉच\s+से\s+हटाओ|ko\s+watch\s+se\s+hatao)$/,
+  );
+  if (hindiWatchRemoveMatch) {
+    const target = hindiWatchRemoveMatch[1].trim();
+    if (target && !isPlaceholderArg(target)) {
+      return { type: 'removeWatch', target };
+    }
+    return { type: 'unknown', raw };
+  }
+  const hindiWatchMatch = text.match(/^(.+?)\s+(?:वॉच\s+करो|watch\s+karo)$/);
+  if (hindiWatchMatch) {
+    const expression = hindiWatchMatch[1].trim();
+    if (expression && !isPlaceholderArg(expression)) {
+      return { type: 'addWatch', expression };
+    }
+    return { type: 'unknown', raw };
+  }
   // Parameterized Hindi voice search. Scope words may lead or trail
   // the query ("इस फ़ाइल में login ढूंढो", "login is file mein
   // dhoondho", "poore project mein login dhoondho"); a negation
@@ -3118,6 +3204,129 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'run and debug'
   ) {
     return { type: 'startDebugging' };
+  }
+  // Expanded debugging — line-targeted breakpoints first, so "set
+  // breakpoint on line 12" is never read as the cursor-line form, and
+  // remove-all before the single remove.
+  const breakpointLineMatch = text.match(
+    /^(?:set|add|remove|clear|delete)(?: a)? breakpoint (?:on|at) line (.+)$/,
+  );
+  if (breakpointLineMatch) {
+    const line = parseNumber(breakpointLineMatch[1]);
+    if (line !== undefined && line >= 1) {
+      return /^(?:remove|clear|delete)/.test(text)
+        ? { type: 'removeBreakpointAtLine', line }
+        : { type: 'setBreakpointAtLine', line };
+    }
+    return { type: 'unknown', raw };
+  }
+  if (
+    text === 'remove all breakpoints' ||
+    text === 'clear all breakpoints' ||
+    text === 'delete all breakpoints' ||
+    text === 'remove every breakpoint'
+  ) {
+    return { type: 'removeAllBreakpoints' };
+  }
+  if (
+    text === 'toggle breakpoint' ||
+    text === 'toggle the breakpoint' ||
+    text === 'toggle breakpoint here' ||
+    text === 'toggle breakpoint on this line'
+  ) {
+    return { type: 'toggleBreakpoint' };
+  }
+  if (
+    text === 'enable breakpoint' ||
+    text === 'enable the breakpoint' ||
+    text === 'enable breakpoint on this line'
+  ) {
+    return { type: 'enableBreakpoint' };
+  }
+  if (
+    text === 'disable breakpoint' ||
+    text === 'disable the breakpoint' ||
+    text === 'disable breakpoint on this line'
+  ) {
+    return { type: 'disableBreakpoint' };
+  }
+  if (
+    text === 'pause debugging' ||
+    text === 'pause execution' ||
+    text === 'pause the program' ||
+    text === 'pause debug'
+  ) {
+    return { type: 'debugPause' };
+  }
+  if (
+    text === 'restart debugging' ||
+    text === 'restart debug' ||
+    text === 'restart the debugger'
+  ) {
+    return { type: 'debugRestart' };
+  }
+  if (
+    text === 'call stack' ||
+    text === 'show call stack' ||
+    text === 'show the call stack' ||
+    text === 'read the call stack' ||
+    text === 'list call stack' ||
+    text === 'where am i paused' ||
+    text === 'where is it paused'
+  ) {
+    return { type: 'debugCallStack' };
+  }
+  if (
+    text === 'list variables' ||
+    text === 'show variables' ||
+    text === 'read variables' ||
+    text === 'read the variables' ||
+    text === 'local variables' ||
+    text === 'show local variables' ||
+    text === 'what are the variables'
+  ) {
+    return { type: 'debugVariables' };
+  }
+  if (
+    text === 'watch list' ||
+    text === 'list watch' ||
+    text === 'list watches' ||
+    text === 'show watch list' ||
+    text === 'read my watch list' ||
+    text === 'read the watch list' ||
+    text === 'what am i watching'
+  ) {
+    return { type: 'listWatch' };
+  }
+  if (
+    text === 'clear watch list' ||
+    text === 'clear my watch list' ||
+    text === 'remove all watches'
+  ) {
+    return { type: 'clearWatch' };
+  }
+  const watchRemoveMatch = text.match(
+    /^(?:remove|delete) watch(?: expression)? (.+)$/,
+  ) ?? text.match(/^stop watching (.+)$/);
+  if (watchRemoveMatch) {
+    const target = watchRemoveMatch[1].replace(/^[\"']|[\"']$/g, '').trim();
+    if (target && !isPlaceholderArg(target)) {
+      return { type: 'removeWatch', target };
+    }
+    return { type: 'unknown', raw };
+  }
+  const watchAddMatch =
+    text.match(/^watch (.+)$/) ??
+    text.match(/^add watch(?: expression)? (.+)$/) ??
+    text.match(/^add (.+) to (?:my |the )?watch list$/);
+  if (watchAddMatch) {
+    const expression = watchAddMatch[1]
+      .replace(/^[\"']|[\"']$/g, '')
+      .trim();
+    if (expression && !isPlaceholderArg(expression)) {
+      return { type: 'addWatch', expression };
+    }
+    return { type: 'unknown', raw };
   }
   if (
     /^(?:set|add)(?: a)? breakpoint(?: (?:on|at) this line| here| on this line)?$/.test(
