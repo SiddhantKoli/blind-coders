@@ -90,7 +90,7 @@ function isOurPhrase(text: string): boolean {
 }
 
 const KEYWORD =
-  /risk|safe to commit|safe hai|changed the most|biggest changed|risky|badli|बदली|safe है/;
+  /risk|safe to commit|safe hai|changed the most|biggest changed|biggest changes|risky|badli|बदली|safe है/;
 
 export function parseDiffRiskPhrase(
   text: string,

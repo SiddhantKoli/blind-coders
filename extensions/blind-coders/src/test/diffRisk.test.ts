@@ -348,3 +348,14 @@ test('README: every stated command total matches package.json', () => {
   }
   assert.match(readme, /Diff risk review by voice/);
 });
+
+test('audit39: biggest-changes phrase is not dead behind the keyword gate', () => {
+  assert.equal(
+    parseVoiceCommand('which files have the biggest changes').type,
+    'diffRiskBiggest',
+  );
+  assert.notEqual(
+    parseVoiceCommand('do not which files have the biggest changes').type,
+    'diffRiskBiggest',
+  );
+});
