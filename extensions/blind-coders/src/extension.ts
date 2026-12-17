@@ -268,6 +268,9 @@ const workflowPlanHandlers = lazyNamespace<
 const complexityHandlers = lazyNamespace<
   typeof import('./complexityHandlers')
 >(() => require('./complexityHandlers'));
+const apiSurfaceHandlers = lazyNamespace<
+  typeof import('./apiSurfaceHandlers')
+>(() => require('./apiSurfaceHandlers'));
 const lockHealthHandlers = lazyNamespace<
   typeof import('./lockHealthHandlers')
 >(() => require('./lockHealthHandlers'));
@@ -3194,6 +3197,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('listComplexFunctionsAloud', () =>
     void complexityHandlers.listComplexFunctions(speak),
+  );
+  register('explainPublicApiAloud', () =>
+    void apiSurfaceHandlers.explainPublicApi(speak),
+  );
+  register('listExportedFunctionsAloud', () =>
+    void apiSurfaceHandlers.listExportedFunctions(speak),
+  );
+  register('whatIsDefaultExportAloud', () =>
+    void apiSurfaceHandlers.whatIsDefaultExport(speak),
   );
   register('explainLockfileHealthAloud', () =>
     void lockHealthHandlers.explainLockfileHealth(speak),

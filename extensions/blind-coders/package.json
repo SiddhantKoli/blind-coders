@@ -1810,6 +1810,18 @@
         "title": "Blind Coders: List Complex Functions Aloud"
       },
       {
+        "command": "blindCoders.explainPublicApiAloud",
+        "title": "Blind Coders: What Does This Module Export Aloud"
+      },
+      {
+        "command": "blindCoders.listExportedFunctionsAloud",
+        "title": "Blind Coders: List Exported Functions Aloud"
+      },
+      {
+        "command": "blindCoders.whatIsDefaultExportAloud",
+        "title": "Blind Coders: What Is the Default Export Aloud"
+      },
+      {
         "command": "blindCoders.explainLockfileHealthAloud",
         "title": "Blind Coders: Explain This Lockfile Aloud"
       },
