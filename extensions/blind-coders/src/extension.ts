@@ -151,6 +151,9 @@ const blameHandlers = lazyNamespace<typeof import('./blameHandlers')>(() =>
 const workspaceSearchHandlers = lazyNamespace<
   typeof import('./workspaceSearchHandlers')
 >(() => require('./workspaceSearchHandlers'));
+const importVoiceHandlers = lazyNamespace<
+  typeof import('./importVoiceHandlers')
+>(() => require('./importVoiceHandlers'));
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2256,6 +2259,13 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('blameThisFunction', () =>
     void blameHandlers.blameThisFunction(speak),
+  );
+  register('listImports', () => void importVoiceHandlers.listImports(speak));
+  register('goToImport', () =>
+    void importVoiceHandlers.goToImport(undefined, speak),
+  );
+  register('checkUnusedImports', () =>
+    void importVoiceHandlers.checkUnusedImports(speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));

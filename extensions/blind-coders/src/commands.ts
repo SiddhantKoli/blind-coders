@@ -136,6 +136,9 @@ const blameHandlers = lazyNamespace<typeof import('./blameHandlers')>(() =>
 const workspaceSearchHandlers = lazyNamespace<
   typeof import('./workspaceSearchHandlers')
 >(() => require('./workspaceSearchHandlers'));
+const importVoiceHandlers = lazyNamespace<
+  typeof import('./importVoiceHandlers')
+>(() => require('./importVoiceHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2567,6 +2570,22 @@ async function executeIntentInner(
       return;
     case 'shrinkSelection':
       await structuralHandlers.shrinkSelection(speak, intent.language ?? 'en');
+      return;
+    case 'listImports':
+      await importVoiceHandlers.listImports(speak, intent.language ?? 'en');
+      return;
+    case 'goToImport':
+      await importVoiceHandlers.goToImport(
+        intent.name,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'checkUnusedImports':
+      await importVoiceHandlers.checkUnusedImports(
+        speak,
+        intent.language ?? 'en',
+      );
       return;
     case 'explainError':
       await understand.explainError(speak);
