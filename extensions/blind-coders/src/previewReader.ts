@@ -357,8 +357,13 @@ function cleanText(raw: string): string {
 
 /** Read one attribute value out of a tag's attribute string. */
 function getAttr(attrs: string, name: string): string | undefined {
+  // The (?:^|\s) boundary stops `data-href` matching a lookup for
+  // `href` (and `data-aria-label` matching `aria-label`).
   const match = attrs.match(
-    new RegExp(`${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>\\\`]+))`, 'i'),
+    new RegExp(
+      `(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>\\\`]+))`,
+      'i',
+    ),
   );
   if (!match) {
     return undefined;
@@ -431,7 +436,7 @@ export function parsePageAccessibility(html: string, url: string): PageSummary {
     for (let i = contexts.length - 1; i >= 0; i--) {
       if (contexts[i].kind === kind) {
         const ctx = contexts.splice(i, 1)[0];
-        const text = cleanText(ctx.ariaLabel ?? ctx.text);
+        const text = (ctx.ariaLabel ?? ctx.text).replace(/\s+/g, ' ').trim();
         if (kind === 'heading' && text) {
           summary.headings.push({ level: ctx.level ?? 1, text });
         } else if (kind === 'button' && text) {
@@ -542,7 +547,7 @@ export function parsePageAccessibility(html: string, url: string): PageSummary {
   // Unclosed tags at end of document still count.
   while (contexts.length > 0) {
     const ctx = contexts.shift()!;
-    const text = cleanText(ctx.ariaLabel ?? ctx.text);
+    const text = (ctx.ariaLabel ?? ctx.text).replace(/\s+/g, ' ').trim();
     if (ctx.kind === 'heading' && text) {
       summary.headings.push({ level: ctx.level ?? 1, text });
     } else if (ctx.kind === 'button' && text) {
