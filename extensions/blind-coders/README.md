@@ -457,6 +457,46 @@ Cancel Paste), and they work in Hindi too: "इस लाइन पर बुक
 copy karo", "क्लिपबोर्ड में क्या है" / "clipboard mein kya hai",
 "पेस्ट करो" / "paste karo", then "हाँ" to confirm.
 
+## Voice find and replace
+
+Search by ear, walk the matches one at a time, and replace only
+after hearing exactly what will change:
+
+| Say | Does |
+|---|---|
+| find login in this file / find login | Count and places in this file, landing on the first match at or after the cursor, selected, with its line read aloud |
+| find all login in the workspace / find all login | Count across the workspace with per-file counts |
+| next match / previous match | Walk the remembered search from where the cursor actually is — across files in workspace scope, opening each match's file — wrapping around with the wrap announced. Each landing speaks "Match 2 of 5", file, line, column and the line itself |
+| first match / last match | Jump to either end of the remembered search |
+| how many matches / how many matches for login in this file | A fresh count (never a remembered number); with a query it also becomes the search "next match" walks |
+| replace token with auth token | **Preview only**: match count, places, and sample lines as they would read after the change. Nothing changes yet |
+| replace token with auth token in the workspace | The same preview across every file |
+| confirm replace / yes | Apply the previewed replace, then say how many occurrences changed and where |
+| cancel replace / no | Drop the preview; nothing was changed |
+
+Safety rules: matching is literal and case-insensitive, never
+regex, so the preview is exactly what applies. A preview expires
+after two minutes, and confirming re-scans first — if any file
+changed since the preview, the stale confirm applies nothing and
+asks you to preview again. A search with more than 200 matches is
+counted honestly as "at least 200" and a replace that large is
+refused rather than partially applied; narrow the text or replace
+in one file at a time. Replacing text with itself is refused, and
+"next match" before any search says so instead of jumping
+somewhere arbitrary. The same commands are in the Command Palette
+(Blind Coders: Find in This File, Find All in Workspace, Go to
+Next/Previous/First/Last Match, Count Matches, Replace in This
+File, Replace in Workspace, Confirm/Cancel Pending Replace),
+"help with search" speaks the phrases, and they work in Hindi
+too: "इस फ़ाइल में login ढूंढो" / "login is file mein dhoondho",
+"पूरे प्रोजेक्ट में login ढूंढो" / "poore project mein login
+dhoondho", "अगला मैच" / "agla match", "पिछला मैच" / "pichhla
+match", "कितने मैच हैं" / "kitne match hain", "login कितनी बार
+है" / "login kitni baar hai", "login को signin से बदलो" /
+"login ko signin se badlo" — then "हाँ बदल दो" / "haan badal do"
+to confirm, "मत बदलो" / "mat badlo" to cancel. "Login ko signin
+se mat badlo" (do *not* replace) is never read as a replace.
+
 ## Ask the codebase (AI pair programmer)
 
 Ask the workspace a question out loud and get a short, navigable answer:
