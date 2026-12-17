@@ -196,6 +196,14 @@ export type Intent =
   | { type: 'wordWrapOff' }
   | { type: 'screenReaderOn' }
   | { type: 'screenReaderOff' }
+  | { type: 'setVerbosity'; verbosity: 'brief' | 'normal' }
+  | { type: 'speechRateFaster' }
+  | { type: 'speechRateSlower' }
+  | { type: 'setSpeechRate'; rate: number }
+  | { type: 'setTheme'; theme: 'dark' | 'light' | 'highContrast' }
+  | { type: 'setFontSize'; size: number }
+  | { type: 'setLanguage'; language: 'hi' | 'en' }
+  | { type: 'readSettings' }
   | { type: 'readForBraille' }
   | { type: 'showBraille' }
   | { type: 'braillePanForward' }
@@ -565,6 +573,26 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'वर्ड रैप बंद करो': { type: 'wordWrapOff' },
   'स्क्रीन रीडर चालू करो': { type: 'screenReaderOn' },
   'स्क्रीन रीडर बंद करो': { type: 'screenReaderOff' },
+  // Settings by voice
+  'मेरी सेटिंग्स पढ़ो': { type: 'readSettings' },
+  'सेटिंग्स पढ़ो': { type: 'readSettings' },
+  'सेटिंग्स क्या हैं': { type: 'readSettings' },
+  'मेरी सेटिंग्स क्या हैं': { type: 'readSettings' },
+  'कम बोलो': { type: 'setVerbosity', verbosity: 'brief' },
+  'छोटा बोलो': { type: 'setVerbosity', verbosity: 'brief' },
+  'सामान्य बोलो': { type: 'setVerbosity', verbosity: 'normal' },
+  'तेज़ बोलो': { type: 'speechRateFaster' },
+  'तेज बोलो': { type: 'speechRateFaster' },
+  'धीरे बोलो': { type: 'speechRateSlower' },
+  'डार्क थीम': { type: 'setTheme', theme: 'dark' },
+  'डार्क थीम करो': { type: 'setTheme', theme: 'dark' },
+  'लाइट थीम': { type: 'setTheme', theme: 'light' },
+  'लाइट थीम करो': { type: 'setTheme', theme: 'light' },
+  'भाषा हिंदी करो': { type: 'setLanguage', language: 'hi' },
+  'हिंदी में बोलो': { type: 'setLanguage', language: 'hi' },
+  'भाषा अंग्रेज़ी करो': { type: 'setLanguage', language: 'en' },
+  'भाषा अंग्रेजी करो': { type: 'setLanguage', language: 'en' },
+  'अंग्रेज़ी में बोलो': { type: 'setLanguage', language: 'en' },
   'ब्रेल के लिए पढ़ो': { type: 'readForBraille' },
   'ब्रेल दिखाओ': { type: 'showBraille' },
   'ब्रेल आगे': { type: 'braillePanForward' },
@@ -782,6 +810,22 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'word wrap band karo': { type: 'wordWrapOff' },
   'screen reader chalu karo': { type: 'screenReaderOn' },
   'screen reader band karo': { type: 'screenReaderOff' },
+  // Settings by voice
+  'meri settings padho': { type: 'readSettings' },
+  'settings padho': { type: 'readSettings' },
+  'settings kya hain': { type: 'readSettings' },
+  'meri settings kya hain': { type: 'readSettings' },
+  'kam bolo': { type: 'setVerbosity', verbosity: 'brief' },
+  'chhota bolo': { type: 'setVerbosity', verbosity: 'brief' },
+  'normal bolo': { type: 'setVerbosity', verbosity: 'normal' },
+  'tez bolo': { type: 'speechRateFaster' },
+  'dheere bolo': { type: 'speechRateSlower' },
+  'dark theme karo': { type: 'setTheme', theme: 'dark' },
+  'light theme karo': { type: 'setTheme', theme: 'light' },
+  'bhasha hindi karo': { type: 'setLanguage', language: 'hi' },
+  'hindi mein bolo': { type: 'setLanguage', language: 'hi' },
+  'bhasha english karo': { type: 'setLanguage', language: 'en' },
+  'english mein bolo': { type: 'setLanguage', language: 'en' },
   'braille ke liye padho': { type: 'readForBraille' },
   'braille dikhao': { type: 'showBraille' },
   'braille aage': { type: 'braillePanForward' },
@@ -1121,6 +1165,22 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'word wrap band karo': { type: 'wordWrapOff' },
   'screen reader chalu karo': { type: 'screenReaderOn' },
   'screen reader band karo': { type: 'screenReaderOff' },
+  // Settings by voice
+  'meri settings padho': { type: 'readSettings' },
+  'settings padho': { type: 'readSettings' },
+  'settings kya hain': { type: 'readSettings' },
+  'meri settings kya hain': { type: 'readSettings' },
+  'kam bolo': { type: 'setVerbosity', verbosity: 'brief' },
+  'chhota bolo': { type: 'setVerbosity', verbosity: 'brief' },
+  'normal bolo': { type: 'setVerbosity', verbosity: 'normal' },
+  'tez bolo': { type: 'speechRateFaster' },
+  'dheere bolo': { type: 'speechRateSlower' },
+  'dark theme karo': { type: 'setTheme', theme: 'dark' },
+  'light theme karo': { type: 'setTheme', theme: 'light' },
+  'bhasha hindi karo': { type: 'setLanguage', language: 'hi' },
+  'hindi mein bolo': { type: 'setLanguage', language: 'hi' },
+  'bhasha english karo': { type: 'setLanguage', language: 'en' },
+  'english mein bolo': { type: 'setLanguage', language: 'en' },
   'braille ke liye padho': { type: 'readForBraille' },
   'braille dikhao': { type: 'showBraille' },
   'braille aage': { type: 'braillePanForward' },
@@ -1529,7 +1589,12 @@ export function isCodeGenRequest(text: string): boolean {
     /^(?:create|make|add|declare|define|set)\b.*\b(?:variable|constant)\b/.test(
       text,
     ) ||
-    /^set\s+[a-z][a-z0-9 ]*\s+to\s+.+/.test(text) ||
+    // "set verbosity/speech rate/font size/language to …" are settings
+    // commands (below), not code generation.
+    (/^set\s+[a-z][a-z0-9 ]*\s+to\s+.+/.test(text) &&
+      !/^set\s+(?:verbosity|speech rate|speaking rate|voice rate|font size|text size|language)\b/.test(
+        text,
+      )) ||
     /^(?:create|make|add|define)?\s*(?:a\s+)?class\s+(?:called\s+|named\s+)?.+/.test(
       text,
     ) ||
@@ -4050,6 +4115,132 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'screen reader mode off'
   ) {
     return { type: 'screenReaderOff' };
+  }
+  // --- Settings by voice ---------------------------------------------------
+  // Verbosity, speech rate, theme, absolute font size, Hindi/English
+  // language, and reading the current settings back. Exact phrases and
+  // anchored number forms only, so dictation ("type set font size to
+  // 18") and code generation never land here. Hindi exact phrases are
+  // in the tables above; the parameterized Hindi number forms
+  // ("फ़ॉन्ट साइज़ अठारह करो", "font size atharah karo") are here.
+  if (
+    text === 'read my settings' ||
+    text === 'read current settings' ||
+    text === 'read the current settings' ||
+    text === 'what are my settings' ||
+    text === 'what are the current settings' ||
+    text === 'current settings' ||
+    text === 'my settings' ||
+    text === 'settings'
+  ) {
+    return { type: 'readSettings' };
+  }
+  if (
+    text === 'verbosity brief' ||
+    text === 'set verbosity to brief' ||
+    text === 'set verbosity brief' ||
+    text === 'brief verbosity' ||
+    text === 'be brief' ||
+    text === 'talk less' ||
+    text === 'shorter confirmations' ||
+    text === 'short confirmations'
+  ) {
+    return { type: 'setVerbosity', verbosity: 'brief' };
+  }
+  if (
+    text === 'verbosity normal' ||
+    text === 'set verbosity to normal' ||
+    text === 'set verbosity normal' ||
+    text === 'normal verbosity' ||
+    text === 'talk normally' ||
+    text === 'normal confirmations'
+  ) {
+    return { type: 'setVerbosity', verbosity: 'normal' };
+  }
+  if (
+    text === 'speak faster' ||
+    text === 'talk faster' ||
+    text === 'faster speech' ||
+    text === 'increase speech rate' ||
+    text === 'speech rate faster'
+  ) {
+    return { type: 'speechRateFaster' };
+  }
+  if (
+    text === 'speak slower' ||
+    text === 'talk slower' ||
+    text === 'slower speech' ||
+    text === 'decrease speech rate' ||
+    text === 'speech rate slower'
+  ) {
+    return { type: 'speechRateSlower' };
+  }
+  const speechRateMatch =
+    text.match(/^(?:बोलने की गति|आवाज़ की गति|आवाज की गति) (.+?) करो$/) ||
+    text.match(/^(?:bolne ki gati|awaaz ki gati|speech rate) (.+?) karo$/) ||
+    text.match(
+      /^(?:set )?(?:speech|speaking|voice) rate (?:to )?(.+?)(?: words per minute| wpm)?$/,
+    );
+  if (speechRateMatch) {
+    const rate = parseNumber(speechRateMatch[1].trim());
+    if (rate !== undefined && rate >= 1) {
+      return { type: 'setSpeechRate', rate };
+    }
+    return { type: 'unknown', raw };
+  }
+  if (
+    text === 'dark theme' ||
+    text === 'switch to dark theme' ||
+    text === 'use dark theme' ||
+    text === 'use dark mode' ||
+    text === 'dark mode'
+  ) {
+    return { type: 'setTheme', theme: 'dark' };
+  }
+  if (
+    text === 'light theme' ||
+    text === 'switch to light theme' ||
+    text === 'use light theme' ||
+    text === 'use light mode' ||
+    text === 'light mode'
+  ) {
+    return { type: 'setTheme', theme: 'light' };
+  }
+  if (
+    text === 'high contrast theme' ||
+    text === 'switch to high contrast theme' ||
+    text === 'use high contrast theme'
+  ) {
+    return { type: 'setTheme', theme: 'highContrast' };
+  }
+  const fontSizeMatch =
+    text.match(/^(?:फ़ॉन्ट साइज़|फॉन्ट साइज़|फ़ॉन्ट आकार|टेक्स्ट साइज़) (.+?) करो$/) ||
+    text.match(/^(?:font size|text size) (.+?) karo$/) ||
+    text.match(/^(?:set )?(?:font|text) size (?:to )?(.+)$/);
+  if (fontSizeMatch) {
+    const size = parseNumber(fontSizeMatch[1].trim());
+    if (size !== undefined && size >= 1) {
+      return { type: 'setFontSize', size };
+    }
+    return { type: 'unknown', raw };
+  }
+  if (
+    text === 'set language to hindi' ||
+    text === 'switch language to hindi' ||
+    text === 'language hindi' ||
+    text === 'speak hindi' ||
+    text === 'hindi language'
+  ) {
+    return { type: 'setLanguage', language: 'hi' };
+  }
+  if (
+    text === 'set language to english' ||
+    text === 'switch language to english' ||
+    text === 'language english' ||
+    text === 'speak english' ||
+    text === 'english language'
+  ) {
+    return { type: 'setLanguage', language: 'en' };
   }
   if (
     text === 'read for braille' ||
