@@ -173,6 +173,30 @@
         "title": "Blind Coders: Cancel Proposed Fix"
       },
       {
+        "command": "blindCoders.explainSelection",
+        "title": "Blind Coders: Explain the Selection with AI"
+      },
+      {
+        "command": "blindCoders.simplifySelection",
+        "title": "Blind Coders: Simplify the Selection with AI (preview, asks first)"
+      },
+      {
+        "command": "blindCoders.addErrorHandling",
+        "title": "Blind Coders: Add Error Handling with AI (preview, asks first)"
+      },
+      {
+        "command": "blindCoders.generateTestsPreview",
+        "title": "Blind Coders: Preview Generated Tests for This Function (asks before writing)"
+      },
+      {
+        "command": "blindCoders.confirmAiPreview",
+        "title": "Blind Coders: Confirm Pending AI Preview"
+      },
+      {
+        "command": "blindCoders.cancelAiPreview",
+        "title": "Blind Coders: Cancel Pending AI Preview"
+      },
+      {
         "command": "blindCoders.askCodebase",
         "title": "Blind Coders: Ask the Codebase"
       },
