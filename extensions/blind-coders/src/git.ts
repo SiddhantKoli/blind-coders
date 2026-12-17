@@ -327,7 +327,15 @@ export async function gitDiffSummary(speak: SpeakFn): Promise<void> {
   }
   try {
     await runGit(['rev-parse', '--verify', '--quiet', 'HEAD'], folder.uri.fsPath);
-  } catch {
+  } catch (err) {
+    // Distinguish "repo with no commits" from "not a repo / no git":
+    // only the first gets the no-HEAD explanation.
+    try {
+      await runGit(['rev-parse', '--git-dir'], folder.uri.fsPath);
+    } catch {
+      await speak(gitFailureMessage(err));
+      return;
+    }
     await speak(
       'No commits yet, so there is no HEAD to diff against. Say detailed git status to hear the changed files.',
     );
