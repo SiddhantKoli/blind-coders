@@ -1,28 +1,28 @@
 import { resolveSpokenTemplateName } from './appTemplates';
 import { isUsableBookmarkName } from './bookmarks';
-import { isUsableNoteText } from './notes';
-import { normalizeSpokenFileName } from './fileExplorer';
-import { parseHindiTaskPhrase, parseTaskPhrase } from './taskPhrase';
-import { parseHindiSnippetPhrase, parseSnippetPhrase } from './snippetPhrase';
-import { parseTestRunnerPhrase } from './testRunnerPhrase';
-import { parseTabPhrase } from './tabPhrase';
-import { parseSelectionPhrase } from './selectionPhrase';
-import { parseSearchPhrase } from './searchPhrase';
-import { parseEditingPhrase } from './editingPhrase';
-import { parseFileExplorerPhrase } from './fileExplorerPhrase';
-import { parseSettingsPhrase } from './settingsPhrase';
-import { parsePackagePhrase } from './packagePhrase';
-import { parseTerminalPhrase } from './terminalPhrase';
-import { parseGitPhrase } from './gitPhrase';
-import { parseReadingPhrase } from './readingPhrase';
 import { parseDebugPhrase } from './debugPhrase';
-import { parsePendingConfirmPhrase } from './pendingConfirmPhrase';
+import { parseEditingPhrase } from './editingPhrase';
+import { normalizeSpokenFileName } from './fileExplorer';
+import { parseFileExplorerPhrase } from './fileExplorerPhrase';
+import { parseGitPhrase } from './gitPhrase';
+import { isUsableNoteText } from './notes';
+import { parsePackagePhrase } from './packagePhrase';
 import {
   isPlaceholderArg,
   ownValue,
   parseNumber,
   parseTabTarget,
 } from './parserHelpers';
+import { parsePendingConfirmPhrase } from './pendingConfirmPhrase';
+import { parseReadingPhrase } from './readingPhrase';
+import { parseSearchPhrase } from './searchPhrase';
+import { parseSelectionPhrase } from './selectionPhrase';
+import { parseSettingsPhrase } from './settingsPhrase';
+import { parseHindiSnippetPhrase, parseSnippetPhrase } from './snippetPhrase';
+import { parseTabPhrase } from './tabPhrase';
+import { parseHindiTaskPhrase } from './taskPhrase';
+import { parseTerminalPhrase } from './terminalPhrase';
+import { parseTestRunnerPhrase } from './testRunnerPhrase';
 
 import type { AppTemplateId } from './appTemplates';
 
