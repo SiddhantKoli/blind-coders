@@ -28,6 +28,7 @@ const calls = {
   messages: [],
   terminalSendText: [],
   terminalsCreated: 0,
+  terminalsDisposed: [],
   applyEdit: [],
   debugStart: [],
   git: { add: [], commit: [], push: 0, checkout: [], status: 0 },
@@ -421,6 +422,7 @@ function makeEditor(doc) {
 
 let currentEditor;
 let currentTerminal;
+const openTerminals = [];
 // Fake system clipboard (vscode.env.clipboard).
 let clipboardText = '';
 
@@ -526,6 +528,9 @@ const vscodeStub = {
     get activeTerminal() {
       return currentTerminal;
     },
+    get terminals() {
+      return [...openTerminals];
+    },
     showTextDocument(doc) {
       currentEditor = makeEditor(doc);
       calls.showTextDocument.push(doc);
@@ -537,13 +542,22 @@ const vscodeStub = {
     showErrorMessage: (m) => { calls.messages.push(['error', m]); return Promise.resolve(undefined); },
     createTerminal(name) {
       calls.terminalsCreated += 1;
-      currentTerminal = {
-        name,
-        show() {},
+      const terminal = {
+        name: typeof name === 'string' ? name : name?.name,
+        show() { currentTerminal = terminal; },
         sendText(t) { calls.terminalSendText.push(t); },
-        dispose() {},
+        dispose() {
+          calls.terminalsDisposed.push(terminal.name);
+          const at = openTerminals.indexOf(terminal);
+          if (at >= 0) openTerminals.splice(at, 1);
+          if (currentTerminal === terminal) {
+            currentTerminal = openTerminals.at(-1);
+          }
+        },
       };
-      return currentTerminal;
+      openTerminals.push(terminal);
+      currentTerminal = terminal;
+      return terminal;
     },
     createOutputChannel: () => ({ appendLine() {}, dispose() {}, show() {} }),
     createStatusBarItem: () => ({ text: '', tooltip: '', command: '', show() {}, dispose() {} }),
@@ -2141,6 +2155,89 @@ let stopSpeakingCancelled = 0;
     await dispatch('open terminal');
     assert.equal(calls.terminalsCreated, 1);
     assert.match(spoken.at(-1), /Terminal open/);
+  });
+
+  await check('terminal voice: list, safe run, denylist refusal', async () => {
+    await dispatch('list terminals');
+    assert.match(spoken.at(-1), /1 terminal open: 1, Blind Coders, active/);
+    await dispatch('run command npm test');
+    assert.equal(calls.terminalSendText.at(-1), 'npm test');
+    assert.match(spoken.at(-1), /Running in terminal Blind Coders: npm test/);
+    const sentBefore = calls.terminalSendText.length;
+    await dispatch('run command rm -rf /');
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    assert.match(spoken.at(-1), /I will not run that by voice/);
+    assert.match(spoken.at(-1), /Nothing was typed/);
+    await dispatch('run command format c:');
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    assert.match(spoken.at(-1), /erases a whole drive/);
+    // Hindi run phrase reaches the same handler.
+    await dispatch('terminal mein git status chalao');
+    assert.equal(calls.terminalSendText.at(-1), 'git status');
+    await dispatch('टर्मिनलों की सूची');
+    assert.match(spoken.at(-1), /terminal open/);
+  });
+
+  await check('terminal voice: destructive run waits for a spoken yes', async () => {
+    const sentBefore = calls.terminalSendText.length;
+    await dispatch('run command rm old-notes.txt');
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    assert.match(spoken.at(-1), /That is destructive: it deletes files/);
+    assert.match(spoken.at(-1), /Say yes to run it, or no to cancel/);
+    await dispatch('no');
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    assert.match(spoken.at(-1), /Cancelled/);
+    await dispatch('run command rm old-notes.txt');
+    await dispatch('yes');
+    assert.equal(calls.terminalSendText.at(-1), 'rm old-notes.txt');
+    // A Hindi yes confirms too.
+    await dispatch('run command git reset --hard');
+    assert.match(spoken.at(-1), /throws away uncommitted work/);
+    await dispatch('हाँ');
+    assert.equal(calls.terminalSendText.at(-1), 'git reset --hard');
+  });
+
+  await check('terminal voice: read last output speaks the bounded tail', async () => {
+    const reader = new TerminalReader(() => {});
+    reader.feedForTest(
+      Array.from({ length: 12 }, (_, i) => `output line ${i + 1}`).join('\n') + '\n',
+    );
+    await dispatch('read last terminal output', { terminalReader: reader });
+    assert.match(spoken.at(-1), /Last terminal output, 10 lines/);
+    assert.match(spoken.at(-1), /output line 12/);
+    assert.doesNotMatch(spoken.at(-1), /output line 2\n/);
+    await dispatch('आखिरी आउटपुट क्या था', { terminalReader: reader });
+    assert.match(spoken.at(-1), /Last terminal output/);
+  });
+
+  await check('terminal voice: kill asks first, ambiguous names refused', async () => {
+    vscodeStub.window.createTerminal('powershell');
+    await dispatch('list terminals');
+    assert.match(spoken.at(-1), /2 terminals open/);
+    assert.match(spoken.at(-1), /2, powershell, active/);
+    await dispatch('kill terminal 2');
+    assert.match(spoken.at(-1), /Kill terminal 2, powershell\?/);
+    assert.equal(openTerminals.length, 2);
+    await dispatch('no');
+    assert.match(spoken.at(-1), /stays open/);
+    assert.equal(openTerminals.length, 2);
+    await dispatch('kill the powershell terminal');
+    await dispatch('yes');
+    assert.match(spoken.at(-1), /Killed terminal 2, powershell/);
+    assert.equal(openTerminals.length, 1);
+    assert.equal(calls.terminalsDisposed.at(-1), 'powershell');
+    // Two terminals with one name: never guess which one dies.
+    vscodeStub.window.createTerminal('bash');
+    vscodeStub.window.createTerminal('bash');
+    await dispatch('kill terminal bash');
+    assert.match(spoken.at(-1), /More than one terminal matches/);
+    assert.equal(openTerminals.length, 3);
+    await dispatch('kill terminal 3');
+    await dispatch('haan band karo');
+    assert.equal(openTerminals.length, 2);
+    await dispatch('kill terminal 2');
+    await dispatch('yes');
+    assert.equal(openTerminals.length, 1);
   });
 
   await check('read terminal with nothing captured says so', async () => {
