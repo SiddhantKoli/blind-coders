@@ -283,6 +283,9 @@ const envUsageHandlers = lazyNamespace<
 const testNamesHandlers = lazyNamespace<
   typeof import('./testNamesHandlers')
 >(() => require('./testNamesHandlers'));
+const whatsNewHandlers = lazyNamespace<
+  typeof import('./whatsNewHandlers')
+>(() => require('./whatsNewHandlers'));
 const lockHealthHandlers = lazyNamespace<
   typeof import('./lockHealthHandlers')
 >(() => require('./lockHealthHandlers'));
@@ -3279,6 +3282,13 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('skippedOrFocusedTestsAloud', () =>
     void testNamesHandlers.skippedOrFocusedTestsHere(speak),
+  );
+  register('whatsNewAloud', () => void whatsNewHandlers.whatsNewAloud(speak));
+  register('whatsNewForAreaAloud', () =>
+    void whatsNewHandlers.whatsNewForAreaAloud(speak, undefined),
+  );
+  register('surpriseCommandAloud', () =>
+    void whatsNewHandlers.surpriseCommandAloud(speak),
   );
   register('explainLockfileHealthAloud', () =>
     void lockHealthHandlers.explainLockfileHealth(speak),

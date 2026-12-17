@@ -64,6 +64,7 @@ import { parseDiffRiskPhrase } from './diffRiskPhrase';
 import { parseWhereWasIPhrase } from './whereWasIPhrase';
 import { parseReleaseNotesPhrase } from './releaseNotesPhrase';
 import { parseHotFilesPhrase } from './hotFilesPhrase';
+import { parseWhatsNewPhrase } from './whatsNewPhrase';
 import { parseNixPhrase } from './nixPhrase';
 import { parseVagrantPhrase } from './vagrantPhrase';
 import { parseDenoPhrase } from './denoPhrase';
@@ -501,6 +502,9 @@ export type Intent =
   | { type: 'testNamesOutline'; language?: 'hi' | 'en' }
   | { type: 'testNamesCount'; language?: 'hi' | 'en' }
   | { type: 'testNamesFlags'; language?: 'hi' | 'en' }
+  | { type: 'whatsNewTour'; language?: 'hi' | 'en' }
+  | { type: 'whatsNewArea'; area: string; language?: 'hi' | 'en' }
+  | { type: 'surpriseCommand'; language?: 'hi' | 'en' }
   | { type: 'lockHealthExplain'; language?: 'hi' | 'en' }
   | { type: 'lockHealthDuplicates'; language?: 'hi' | 'en' }
   | { type: 'lockHealthScripts'; language?: 'hi' | 'en' }
@@ -3404,6 +3408,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const hotFilesIntent = parseHotFilesPhrase(text, raw);
   if (hotFilesIntent) {
     return hotFilesIntent;
+  }
+  // What's-new discoverability (what's new / what new
+  // features are there / what can you do that is new for
+  // testing / surprise me with a command) — exact/prefix
+  // phrases in whatsNewPhrase.ts, curated catalogue in
+  // whatsNewPure.ts. Before the ask-codebase catch-all,
+  // while the changelog reader ("what's new in the latest
+  // version"), release notes ("what new features since the
+  // last release"), help ("what can you do", "help with
+  // …") and the tutorial keep their intents. Read-only.
+  const whatsNewIntent = parseWhatsNewPhrase(text, raw);
+  if (whatsNewIntent) {
+    return whatsNewIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------
