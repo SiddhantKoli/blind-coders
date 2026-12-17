@@ -265,6 +265,9 @@ const diffRiskHandlers = lazyNamespace<
 const whereWasIHandlers = lazyNamespace<
   typeof import('./whereWasIHandlers')
 >(() => require('./whereWasIHandlers'));
+const releaseNotesHandlers = lazyNamespace<
+  typeof import('./releaseNotesHandlers')
+>(() => require('./releaseNotesHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3735,12 +3738,22 @@ async function executeIntentInner(
       return;
     case 'openRightNow':
       await whereWasIHandlers.openRightNowAloud(
+    case 'releaseNotesDraft':
+      await releaseNotesHandlers.draftReleaseNotes(
         speak,
         intent.language ?? 'en',
       );
       return;
     case 'needsAttention':
       await whereWasIHandlers.needsAttentionAloud(
+    case 'releaseNotesFeatures':
+      await releaseNotesHandlers.newFeaturesSinceRelease(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'releaseNotesBreaking':
+      await releaseNotesHandlers.breakingChangesSinceRelease(
         speak,
         intent.language ?? 'en',
       );
