@@ -955,6 +955,46 @@
       {
         "command": "blindCoders.checkOutdatedPackages",
         "title": "Blind Coders: Check for Outdated Packages Aloud"
+      },
+      {
+        "command": "blindCoders.listOpenTabs",
+        "title": "Blind Coders: List Open Tabs Aloud"
+      },
+      {
+        "command": "blindCoders.switchTab",
+        "title": "Blind Coders: Switch to Tab by Name or Number"
+      },
+      {
+        "command": "blindCoders.nextTab",
+        "title": "Blind Coders: Next Tab"
+      },
+      {
+        "command": "blindCoders.previousTab",
+        "title": "Blind Coders: Previous Tab"
+      },
+      {
+        "command": "blindCoders.closeTab",
+        "title": "Blind Coders: Close Tab (Asks Before Discarding Unsaved Changes)"
+      },
+      {
+        "command": "blindCoders.confirmCloseTab",
+        "title": "Blind Coders: Confirm Close Tab Without Saving"
+      },
+      {
+        "command": "blindCoders.cancelCloseTab",
+        "title": "Blind Coders: Cancel Close Tab"
+      },
+      {
+        "command": "blindCoders.splitEditorRight",
+        "title": "Blind Coders: Split Editor Right"
+      },
+      {
+        "command": "blindCoders.splitEditorDown",
+        "title": "Blind Coders: Split Editor Down"
+      },
+      {
+        "command": "blindCoders.focusOtherEditorGroup",
+        "title": "Blind Coders: Focus the Other Editor Group"
       }
     ],
     "configuration": {
