@@ -2872,6 +2872,21 @@ const translateTargets = [];
     assert.ok(!spoken.join(' ').includes(MOCK_GITHUB_TOKEN));
   });
 
+  await check('voice Gradium key: set/clear route to the masked-box hooks, key never spoken', async () => {
+    const callsSeen = [];
+    const gradiumHooks = {
+      onSetGradiumApiKey: async () => { callsSeen.push('set'); },
+      onClearGradiumApiKey: async () => { callsSeen.push('clear'); },
+    };
+    await dispatch('set gradium api key', gradiumHooks);
+    await dispatch('clear gradium api key', gradiumHooks);
+    assert.deepEqual(callsSeen, ['set', 'clear']);
+    // Without hooks (keyless harness) the fallback names the palette
+    // command instead of asking the user to speak a key aloud.
+    await dispatch('set gradium api key');
+    assert.match(spoken.at(-1), /Set Gradium API Key from the Command Palette/);
+  });
+
   await check('voice GitHub: title it, then confirm creates the PR (mocked)', async () => {
     mockFetchCalls.length = 0;
     await dispatch('title it voice github end to end', githubHooks);
