@@ -136,8 +136,9 @@ export function formatSymbolList(
 ): string {
   const listed = symbolsInGroup(symbols, group);
   const noun = group === 'function' ? 'function' : 'class';
+  const plural = group === 'function' ? 'functions' : 'classes';
   if (listed.length === 0) {
-    return `No ${noun}s found in ${fileName}.`;
+    return `No ${plural} found in ${fileName}.`;
   }
   const shown = listed.slice(0, SYMBOL_LIST_LIMIT);
   const body = shown.map(describeNavSymbol).join('; ');
@@ -146,7 +147,7 @@ export function formatSymbolList(
       ? ` And ${listed.length - SYMBOL_LIST_LIMIT} more.`
       : '';
   const count =
-    listed.length === 1 ? `1 ${noun}` : `${listed.length} ${noun}s`;
+    listed.length === 1 ? `1 ${noun}` : `${listed.length} ${plural}`;
   return (
     `${fileName} has ${count}: ${body}.${extra} ` +
     `Say go to ${noun}, then a name, to jump to it.`
