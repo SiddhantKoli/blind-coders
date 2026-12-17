@@ -8,7 +8,7 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 273 commands in the Command
+Welcome / Getting Started**. There are 278 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
@@ -39,7 +39,7 @@ Palette, but you do not need to memorise them:
    are in the Command Palette (**Blind Coders: Start Guided
    Tutorial**, **Next/Previous/Repeat Tutorial Lesson**, **Tutorial
    Practice Prompt**, **Tutorial Progress**, **Restart Guided
-   Tutorial**; 273 commands in total), and "help with tutorial"
+   Tutorial**; 278 commands in total), and "help with tutorial"
    speaks the phrases.
 
 No key is needed to start: with no Gradium key, readback uses the
@@ -220,7 +220,7 @@ cut off by a text-to-speech time limit.
    सूची" (or Hinglish: "function dalo", "login naam ka function
    dalo", "snippets ki suchi"). The same commands are in the Command
    Palette (**Blind Coders: Insert Snippet**, **Blind Coders: List
-   Snippets**; 273 commands in total), and "help with snippets"
+   Snippets**; 278 commands in total), and "help with snippets"
    speaks the phrases.
 - **Generate tests by voice** — say "generate tests for this function"
    and a test file is written next to the source (`auth.test.js`,
@@ -384,7 +384,7 @@ wire in your real server request where the code says so.
    "इंपोर्ट ठीक करो" / "import theek karo", "क्विक फिक्स बताओ" /
    "quick fix batao", "दूसरा क्विक फिक्स लगाओ" / "dusra quick fix
    lagao", "हाँ फिक्स लगाओ". The same nine commands are in the
-   Command Palette (273 commands in total), and "help with
+   Command Palette (278 commands in total), and "help with
    refactoring" lists the phrases.
 
 - **Sonified code map** — hear a file's structure before reading it.
@@ -463,7 +463,7 @@ at all, every feature falls back to its deterministic offline answer.
   "एरर हैंडलिंग जोड़ो" / "error handling jodo", "इस फंक्शन के टेस्ट पहले
   दिखाओ" / "test preview dikhao", "प्रीव्यू पक्का करो" / "preview pakka
   karo", "प्रीव्यू रद्द करो". The same six commands are in the Command
-  Palette (273 commands in total), and "help with AI" lists the phrases.
+  Palette (278 commands in total), and "help with AI" lists the phrases.
 
 ## Voice commands (debugging and git)
 
@@ -591,8 +591,40 @@ messages lose their original capitalisation.
    seven commands are in the Command Palette (**Blind Coders: List
    Dependencies Aloud**, **Install Package (Reads the Command Back
    First)**, **Check for Outdated Packages Aloud** and friends;
-   273 commands in total), and "help with packages" speaks the
+   278 commands in total), and "help with packages" speaks the
    phrases.
+- **Tasks and scripts by voice** — "list tasks" (or "list tasks and
+   scripts", "what can i run") hears every VS Code task and
+   package.json script together, counts first, running ones and
+   build/test groups marked, long lists capped with "and N more";
+   a script VS Code already surfaces as a task is listed once.
+   "Run task lint", "run the lint task", "run script dev" and
+   "run the dev script" run a known name directly (a script runs
+   as `npm run dev`, `yarn run dev` or `pnpm run dev` for the
+   project's detected manager; spoken punctuation works, "compile
+   dash watch"). Safety: a name matching several entries runs
+   none and reads the candidates back; an unknown name never
+   invents a shell command — one close entry ("run task biuld")
+   is only a proposal, read back for a spoken "yes" (it expires
+   after two minutes, "no" cancels, and the entry must still
+   exist at confirm time), and a name with nothing close to it
+   runs nothing. "Build" runs the default or only build task, or
+   a build script; several build tasks with no default run none,
+   and with no build task or script at all the old blind
+   `npm run build` fallback is now a read-back proposal that
+   needs a yes. A task already running is not started twice.
+   "Stop task" stops the only running task, "stop the build
+   task" stops that one; several running with no name, or an
+   ambiguous or unknown name, stops none and reads the running
+   list back. Hindi too: "टास्क दिखाओ" / "task dikhao", "टास्क और
+   स्क्रिप्ट दिखाओ" / "task aur scripts dikhao", "lint टास्क
+   चलाओ" / "task chalao lint", "dev script chalao", "टास्क बंद
+   करो" / "task band karo", "बिल्ड बंद करो" / "build rok do",
+   "हाँ टास्क चलाओ" / "task mat chalao". The same five commands
+   are in the Command Palette (**Blind Coders: List Tasks and
+   Scripts Aloud**, **Run Task or Script by Name**, **Stop
+   Running Task** and friends; 278 commands in total), and
+   "help with tasks" speaks the phrases.
 - **Comments, TODOs and docstrings by voice** — "add a comment above
    this line saying fix this later" inserts the comment on its own
    line above the cursor, in the file's own syntax (`//`, `#`, `--`,
@@ -681,7 +713,7 @@ messages lose their original capitalisation.
   par jao". The same ten commands are in the Command Palette
   (**Blind Coders: List Open Tabs Aloud**, **Switch to Tab by
   Name or Number**, **Close Tab (Asks Before Discarding Unsaved
-  Changes)**, **Split Editor Right** and friends; 273 commands
+  Changes)**, **Split Editor Right** and friends; 278 commands
   in total), and "help with tabs" speaks the phrases.
 - **Audio cues (earcons)** — short tones generated locally, no key or
    network: an ascending chime when a build task passes, a descending
