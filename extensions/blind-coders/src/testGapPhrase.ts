@@ -95,7 +95,7 @@ const ORPHANS_HI = new Set([
   'कौन से tests का source नहीं है',
 ]);
 
-const KEYWORD = /\btests?\b|orphan|टेस्ट/;
+const KEYWORD = /\btests?\b|\btested\b|\buntested\b|orphan|टेस्ट/;
 
 /** Wording that makes a negated phrase ours to refuse.
  * Without it, "do not run tests" stays the runner's. */
