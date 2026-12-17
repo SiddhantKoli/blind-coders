@@ -1298,6 +1298,105 @@ test('find and replace intents', () => {
   assert.equal(parseVoiceCommand('find all').type, 'unknown');
 });
 
+test('voice search: walk matches and count them', () => {
+  assert.deepEqual(parseVoiceCommand('next match'), { type: 'nextMatch' });
+  assert.deepEqual(parseVoiceCommand('go to the next match'), { type: 'nextMatch' });
+  assert.deepEqual(parseVoiceCommand('previous match'), { type: 'prevMatch' });
+  assert.deepEqual(parseVoiceCommand('prev match'), { type: 'prevMatch' });
+  assert.deepEqual(parseVoiceCommand('first match'), { type: 'firstMatch' });
+  assert.deepEqual(parseVoiceCommand('last match'), { type: 'lastMatch' });
+  assert.deepEqual(parseVoiceCommand('how many matches'), { type: 'countMatches' });
+  assert.deepEqual(parseVoiceCommand('count matches'), { type: 'countMatches' });
+  assert.deepEqual(parseVoiceCommand('how many matches for login'), {
+    type: 'countMatches', text: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('how many matches for login in this file'), {
+    type: 'countMatches', text: 'login', scope: 'file',
+  });
+  assert.deepEqual(
+    parseVoiceCommand('how many times does login appear in the workspace'),
+    { type: 'countMatches', text: 'login', scope: 'workspace' },
+  );
+  // Bare find/search is this file (Ctrl+F); find all is the workspace.
+  assert.deepEqual(parseVoiceCommand('find login'), {
+    type: 'findAll', text: 'login', scope: 'file',
+  });
+  assert.deepEqual(parseVoiceCommand('search for login in workspace'), {
+    type: 'findAll', text: 'login', scope: 'workspace',
+  });
+  assert.deepEqual(parseVoiceCommand('replace all token with auth'), {
+    type: 'replace', from: 'token', to: 'auth', scope: 'file',
+  });
+  assert.deepEqual(parseVoiceCommand('replace token with auth everywhere'), {
+    type: 'replace', from: 'token', to: 'auth', scope: 'workspace',
+  });
+  // Neighbours are not swallowed: symbol jump and usages still win.
+  assert.equal(parseVoiceCommand('find symbol parseNumber').type, 'goToSymbol');
+  assert.equal(parseVoiceCommand('find usages').type, 'findUsages');
+  // A negated replace never starts one.
+  assert.notEqual(parseVoiceCommand("don't replace token with auth").type, 'replace');
+});
+
+test('voice search works in hindi and hinglish', () => {
+  assert.deepEqual(parseVoiceCommand('अगला मैच'), { type: 'nextMatch' });
+  assert.deepEqual(parseVoiceCommand('पिछला मैच'), { type: 'prevMatch' });
+  assert.deepEqual(parseVoiceCommand('पहला मैच'), { type: 'firstMatch' });
+  assert.deepEqual(parseVoiceCommand('आखिरी मैच'), { type: 'lastMatch' });
+  assert.deepEqual(parseVoiceCommand('कितने मैच हैं'), { type: 'countMatches' });
+  assert.deepEqual(parseVoiceCommand('login कितनी बार है'), {
+    type: 'countMatches', text: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('इस फ़ाइल में login ढूंढो'), {
+    type: 'findAll', text: 'login', scope: 'file',
+  });
+  assert.deepEqual(parseVoiceCommand('पूरे प्रोजेक्ट में login ढूंढो'), {
+    type: 'findAll', text: 'login', scope: 'workspace',
+  });
+  assert.deepEqual(parseVoiceCommand('login को signin से बदलो'), {
+    type: 'replace', from: 'login', to: 'signin', scope: 'file',
+  });
+  assert.deepEqual(parseVoiceCommand('हाँ बदल दो'), { type: 'confirmReplace' });
+  assert.deepEqual(parseVoiceCommand('मत बदलो'), { type: 'cancelReplace' });
+  assert.deepEqual(parseVoiceCommand('agla match'), { type: 'nextMatch' });
+  assert.deepEqual(parseVoiceCommand('pichhla match'), { type: 'prevMatch' });
+  assert.deepEqual(parseVoiceCommand('kitne match hain'), { type: 'countMatches' });
+  assert.deepEqual(parseVoiceCommand('login kitni baar hai'), {
+    type: 'countMatches', text: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('login is file mein dhoondho'), {
+    type: 'findAll', text: 'login', scope: 'file',
+  });
+  assert.deepEqual(parseVoiceCommand('poore project mein login dhoondho'), {
+    type: 'findAll', text: 'login', scope: 'workspace',
+  });
+  assert.deepEqual(parseVoiceCommand('login ko signin se badlo'), {
+    type: 'replace', from: 'login', to: 'signin', scope: 'file',
+  });
+  assert.deepEqual(parseVoiceCommand('poore project mein login ko signin se badlo'), {
+    type: 'replace', from: 'login', to: 'signin', scope: 'workspace',
+  });
+  assert.deepEqual(parseVoiceCommand('haan badal do'), { type: 'confirmReplace' });
+  assert.deepEqual(parseVoiceCommand('mat badlo'), { type: 'cancelReplace' });
+  // A Hindi negation is never a replace.
+  assert.equal(parseVoiceCommand('login ko signin se mat badlo').type, 'unknown');
+});
+
+test('bare yes/no answer a pending replace preview', () => {
+  try {
+    setPendingConfirm('replace');
+    assert.deepEqual(parseVoiceCommand('yes'), { type: 'confirmReplace' });
+    assert.deepEqual(parseVoiceCommand('हाँ'), { type: 'confirmReplace' });
+    assert.deepEqual(parseVoiceCommand('yes replace it'), { type: 'confirmReplace' });
+    assert.deepEqual(parseVoiceCommand('no'), { type: 'cancelReplace' });
+    assert.deepEqual(parseVoiceCommand('नहीं'), { type: 'cancelReplace' });
+    assert.deepEqual(parseVoiceCommand("don't replace it"), { type: 'cancelReplace' });
+  } finally {
+    clearAllPendingConfirms();
+  }
+  // With nothing pending, the app-builder meaning returns.
+  assert.deepEqual(parseVoiceCommand('yes replace it'), { type: 'confirmAppBuild' });
+});
+
 test('select intents', () => {
   assert.deepEqual(parseVoiceCommand('select the next 5 lines'), {
     type: 'selectLines',
