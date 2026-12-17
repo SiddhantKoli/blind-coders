@@ -148,6 +148,9 @@ const structuralHandlers = lazyNamespace<
 const blameHandlers = lazyNamespace<typeof import('./blameHandlers')>(() =>
   require('./blameHandlers'),
 );
+const workspaceSearchHandlers = lazyNamespace<
+  typeof import('./workspaceSearchHandlers')
+>(() => require('./workspaceSearchHandlers'));
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -1710,6 +1713,37 @@ export function activate(context: vscode.ExtensionContext): void {
       await edit.countMatches(text.trim() || undefined, undefined, speak);
     }
   });
+  register('searchWorkspace', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Text to search for in the whole project',
+      placeHolder: 'login',
+    });
+    if (text?.trim()) {
+      await workspaceSearchHandlers.searchWorkspace(text, speak);
+    }
+  });
+  register('goToSearchResult', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Search result number to jump to',
+      placeHolder: '3',
+      validateInput: (v) =>
+        /^\d+$/.test(v.trim()) && parseInt(v, 10) >= 1
+          ? undefined
+          : 'Enter a result number, 1 or more.',
+    });
+    if (text?.trim()) {
+      await workspaceSearchHandlers.goToSearchResult(
+        { kind: 'number', number: parseInt(text, 10) },
+        speak,
+      );
+    }
+  });
+  register('nextSearchResult', () =>
+    void workspaceSearchHandlers.nextSearchResult(speak),
+  );
+  register('previousSearchResult', () =>
+    void workspaceSearchHandlers.prevSearchResult(speak),
+  );
   register('replaceInFile', async () => {
     const from = await vscode.window.showInputBox({
       prompt: 'Text to replace in this file',

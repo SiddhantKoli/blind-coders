@@ -31,6 +31,7 @@ import { parseTabPhrase } from './tabPhrase';
 import { parseHindiTaskPhrase } from './taskPhrase';
 import { parseTerminalPhrase } from './terminalPhrase';
 import { parseTestRunnerPhrase } from './testRunnerPhrase';
+import { parseWorkspaceSearchPhrase } from './workspaceSearchPhrase';
 import type { AppTemplateId } from './appTemplates';
 
 export { parseCondition, parseNumber } from './parserHelpers';
@@ -210,6 +211,15 @@ export type Intent =
   | { type: 'firstMatch' }
   | { type: 'lastMatch' }
   | { type: 'countMatches'; text?: string; scope?: 'file' | 'workspace' }
+  | { type: 'searchWorkspace'; text: string; language?: 'hi' | 'en' }
+  | {
+      type: 'goToSearchResult';
+      number?: number;
+      edge?: 'first' | 'last';
+      language?: 'hi' | 'en';
+    }
+  | { type: 'nextSearchResult'; language?: 'hi' | 'en' }
+  | { type: 'prevSearchResult'; language?: 'hi' | 'en' }
   | { type: 'replace'; from: string; to: string; scope: 'file' | 'workspace' }
   | { type: 'confirmReplace' }
   | { type: 'cancelReplace' }
@@ -2885,6 +2895,16 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const blameIntent = parseBlamePhrase(text);
   if (blameIntent) {
     return blameIntent;
+  }
+  // Workspace-wide search and result navigation — phrases in
+  // workspaceSearchPhrase.ts. Before the Hindi tables, the repo
+  // tour and in-file search, so "search the project for login" /
+  // "पूरे प्रोजेक्ट में login ढूंढो" is a project search answered in
+  // the language asked, while "find login in this file" (no project
+  // scope named) falls through to voice search below unchanged.
+  const workspaceSearchIntent = parseWorkspaceSearchPhrase(text, raw);
+  if (workspaceSearchIntent) {
+    return workspaceSearchIntent;
   }
   if (
     text === 'walk me through this repo' ||
