@@ -197,11 +197,26 @@ export const LANGUAGE_NAMES: Record<string, string> = {
   indonesian: 'id',
 };
 
+/**
+ * Own-key table lookup. Transcripts are untrusted text: a plain
+ * `table[key]` / `key in table` also matches Object.prototype members,
+ * so saying "constructor" used to return the Object constructor as an
+ * Intent and "__proto__" returned Object.prototype — neither has a
+ * `type`, and parseNumber("constructor") returned a string. Every
+ * transcript-keyed table in this module goes through here.
+ */
+function ownValue<T>(table: Record<string, T>, key: string): T | undefined {
+  return Object.prototype.hasOwnProperty.call(table, key)
+    ? table[key]
+    : undefined;
+}
+
 /** Resolve a spoken language name or ISO code to an ISO code, or undefined. */
 export function resolveLanguageName(name: string): string | undefined {
   const key = name.trim().toLowerCase();
-  if (LANGUAGE_NAMES[key]) {
-    return LANGUAGE_NAMES[key];
+  const named = ownValue(LANGUAGE_NAMES, key);
+  if (named) {
+    return named;
   }
   // Accept a bare ISO code ("translate to hi") when it is one we know.
   if (/^[a-z]{2,3}$/.test(key) && Object.values(LANGUAGE_NAMES).includes(key)) {
@@ -778,21 +793,17 @@ export function parseNumber(text: string): number | undefined {
       tensSeen = false;
       smallSeen = false;
       thousandSeen = true;
-    } else if (word in TENS) {
+    } else if (ownValue(TENS, word) !== undefined) {
       if (tensSeen || smallSeen) {
         return undefined;
       }
-      current += TENS[word];
+      current += ownValue(TENS, word) as number;
       tensSeen = true;
     } else {
       const value =
-        word in ONES
-          ? ONES[word]
-          : word in HINDI_NUMBERS
-            ? HINDI_NUMBERS[word]
-            : normalizeRomanHindiWord(word) in HINGLISH_NUMBERS
-              ? HINGLISH_NUMBERS[normalizeRomanHindiWord(word)]
-              : undefined;
+        ownValue(ONES, word) ??
+        ownValue(HINDI_NUMBERS, word) ??
+        ownValue(HINGLISH_NUMBERS, normalizeRomanHindiWord(word));
       if (value === undefined) {
         return undefined;
       }
@@ -902,9 +913,15 @@ export function normalizeTranscript(input: string): string {
   } while (text !== previous);
   // Trailing politeness ("save please", "go to line 42 please",
   // "cancel replace please") — but not after a dictate verb, where
-  // "please" may be the text being dictated ("type please").
+  // "please" may be the text being dictated ("type please"). Repeated
+  // politeness and punctuation stranded before it ("save please
+  // please", "save! please") strip too, so normalizing twice is the
+  // same as normalizing once.
   if (!/^(?:dictate|type|insert|likho|bolo|लिखो|बोलो)\s/.test(text)) {
-    text = text.replace(/[,\s]+please$/, '');
+    do {
+      previous = text;
+      text = text.replace(/[,\s]+please$/, '').replace(/[.!?]+$/, '');
+    } while (text !== previous);
   }
   text = text.replace(/\s+/g, ' ').trim();
   return text;
@@ -1430,11 +1447,13 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   // sections — so "commit karo fix" is a Hindi commit, not English
   // "commit …" with message "karo fix", and "type karo hello" (dictate)
   // is handled by the Hindi dictate regexes, not English "type …".
-  if (text in HINDI_COMMANDS) {
-    return HINDI_COMMANDS[text];
+  const hindiHit = ownValue(HINDI_COMMANDS, text);
+  if (hindiHit) {
+    return hindiHit;
   }
-  if (text in HINGLISH_COMMANDS) {
-    return HINGLISH_COMMANDS[text];
+  const hinglishHit = ownValue(HINGLISH_COMMANDS, text);
+  if (hinglishHit) {
+    return hinglishHit;
   }
   // Parameterized Hindi: "फ़ाइल खोलो auth" / "खोलो auth" /
   // "file kholo auth" / "kholo auth" (open by name).
@@ -1490,8 +1509,9 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   // Same intents, Latin spelling — this is what offline whisper outputs
   // ("read me file kholo", "line bayaalees par jao"). Exact-phrase
   // table first, then the parameterized forms.
-  if (text in ROMAN_HINDI_COMMANDS) {
-    return ROMAN_HINDI_COMMANDS[text];
+  const romanHindiHit = ownValue(ROMAN_HINDI_COMMANDS, text);
+  if (romanHindiHit) {
+    return romanHindiHit;
   }
   // Parameterized Romanised Hindi, verb-first: "file kholo auth" /
   // "kholo auth" (open by name). "kolo" is the base model's spelling
