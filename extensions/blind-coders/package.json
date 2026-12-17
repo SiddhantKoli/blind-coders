@@ -1664,6 +1664,18 @@
       {
         "command": "blindCoders.listPythonDependencies",
         "title": "Blind Coders: List Python Dependencies Aloud"
+      },
+      {
+        "command": "blindCoders.readLatestChangelogAloud",
+        "title": "Blind Coders: Read the Changelog Aloud (Latest Release)"
+      },
+      {
+        "command": "blindCoders.readChangelogVersionAloud",
+        "title": "Blind Coders: What Changed in a Changelog Version Aloud"
+      },
+      {
+        "command": "blindCoders.listChangelogVersionsAloud",
+        "title": "Blind Coders: List Changelog Versions Aloud"
       }
     ],
     "configuration": {
