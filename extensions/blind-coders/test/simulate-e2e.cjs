@@ -6163,6 +6163,69 @@ let stopSpeakingCancelled = 0;
     resetTutorial();
   });
 
+  await check('multi-cursor by voice: add above/below, occurrences, count, collapse (english + hindi)', async () => {
+    await dispatch('open file auth');
+    currentEditor.document._lines.splice(
+      0,
+      currentEditor.document._lines.length,
+      'function login(user) {',
+      '  const token = authenticate(user);',
+      '  if (!token) {',
+      '    throw new Error("no token");',
+      '  }',
+      '  return token;',
+      '}',
+    );
+    currentEditor.document.lineCount = 7;
+    // Bare occurrences: the word at the cursor, whole-word match.
+    currentEditor.selection = new Selection(new Position(1, 10), new Position(1, 10));
+    currentEditor.selections = [currentEditor.selection];
+    await dispatch('select all occurrences');
+    assert.equal(currentEditor.selections.length, 4);
+    assert.match(spoken.at(-1), /Selected 4 occurrences of token, one cursor on each/);
+    await dispatch('how many cursors');
+    assert.match(spoken.at(-1), /4 cursors, on lines 2, 3, 4 and 6\. Each one has text selected/);
+    await dispatch('collapse cursors');
+    assert.equal(currentEditor.selections.length, 1);
+    assert.match(spoken.at(-1), /Collapsed 4 cursors to one, on line 2/);
+    // Add below copies the selection span and keeps extending.
+    await dispatch('add cursor below');
+    assert.equal(currentEditor.selections.length, 2);
+    assert.match(spoken.at(-1), /Added a cursor below, on line 3.*2 cursors now/);
+    await dispatch('add cursor below');
+    assert.equal(currentEditor.selections.length, 3);
+    assert.match(spoken.at(-1), /Added a cursor below, on line 4.*3 cursors now/);
+    await dispatch('कितने कर्सर हैं');
+    assert.match(spoken.at(-1), /3 cursors, on lines 2, 3 and 4/);
+    // Add above stacks past the topmost; the file edge refuses aloud.
+    await dispatch('add cursor above');
+    assert.equal(currentEditor.selections.length, 4);
+    assert.match(spoken.at(-1), /Added a cursor above, on line 1.*4 cursors now/);
+    await dispatch('add cursor above');
+    assert.equal(currentEditor.selections.length, 4);
+    assert.match(spoken.at(-1), /Already at the top of the file/);
+    await dispatch('कर्सर एक करो');
+    assert.equal(currentEditor.selections.length, 1);
+    assert.match(spoken.at(-1), /Collapsed 4 cursors to one, on line 2/);
+    // No word at the cursor: honest refusal, selections untouched.
+    currentEditor.selection = new Selection(new Position(6, 0), new Position(6, 0));
+    currentEditor.selections = [currentEditor.selection];
+    await dispatch('select all occurrences');
+    assert.match(spoken.at(-1), /No word at the cursor/);
+    assert.equal(currentEditor.selections.length, 1);
+    // A selection with a single occurrence says so.
+    currentEditor.selection = new Selection(new Position(0, 9), new Position(0, 14));
+    currentEditor.selections = [currentEditor.selection];
+    await dispatch('select all occurrences');
+    assert.match(spoken.at(-1), /Only one occurrence of login, on line 1/);
+    // Hinglish add + collapse.
+    await dispatch('neeche cursor jodo');
+    assert.equal(currentEditor.selections.length, 2);
+    await dispatch('baaki cursor hatao');
+    assert.equal(currentEditor.selections.length, 1);
+    assert.match(spoken.at(-1), /Collapsed 2 cursors to one, on line 1/);
+  });
+
   await check('project summary: languages, lines, TODOs, errors, branch, tests, dependencies (english + hindi)', async () => {
     fakeGitRepo.state.HEAD.name = 'main';
     FAKE_FILES['/workspace/src/summary-todo.ts'] = [
