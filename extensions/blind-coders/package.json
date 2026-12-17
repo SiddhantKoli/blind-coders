@@ -1642,6 +1642,18 @@
         "title": "Blind Coders: What Variables Does This Terraform Need Aloud"
       },
       {
+        "command": "blindCoders.explainKubernetesManifestAloud",
+        "title": "Blind Coders: Explain This Kubernetes Manifest Aloud"
+      },
+      {
+        "command": "blindCoders.kubernetesContainersAloud",
+        "title": "Blind Coders: What Containers Does This Run Aloud"
+      },
+      {
+        "command": "blindCoders.listKubernetesResourcesAloud",
+        "title": "Blind Coders: List Kubernetes Resources Aloud"
+      },
+      {
         "command": "blindCoders.checkLinksInThisFileAloud",
         "title": "Blind Coders: Check Links in This File Aloud"
       },
