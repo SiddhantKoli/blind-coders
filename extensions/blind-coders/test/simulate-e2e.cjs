@@ -7922,6 +7922,108 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/ci/templates.yml'];
     }
   });
+  await check('ansible reader: explain, tasks, roles (english + hindi)', async () => {
+    FAKE_FILES['/workspace/site.yml'] = [
+      '- name: Deploy web',
+      '  hosts: webservers',
+      '  become: true',
+      '  vars:',
+      '    db_password: e2e-secret-value',
+      '  roles:',
+      '    - common',
+      '  tasks:',
+      '    - name: Copy config',
+      '      ansible.builtin.copy:',
+      '        src: app.conf',
+      '        dest: /etc/app.conf',
+      '      tags: [config]',
+      '    - name: Extra tasks',
+      '      ansible.builtin.include_tasks: tasks/extra.yml',
+      '  handlers:',
+      '    - name: Restart app',
+      '      ansible.builtin.service:',
+      '        name: app',
+      '        state: restarted',
+    ];
+    FAKE_FILES['/workspace/tasks/extra.yml'] = [
+      '- name: Extra one',
+      '  ansible.builtin.debug:',
+      '    msg: extra',
+    ];
+    FAKE_FILES['/workspace/requirements.yml'] = [
+      'roles:',
+      '  - name: geerlingguy.docker',
+      'collections:',
+      '  - name: community.general',
+    ];
+    FAKE_FILES['/workspace/roles/common/tasks/main.yml'] = [
+      '- name: Common task',
+      '  ansible.builtin.debug:',
+      '    msg: common',
+    ];
+    FAKE_FILES['/workspace/secrets.yml'] = [
+      '$ANSIBLE_VAULT;1.1;AES256',
+      'e2e-vault-body-secret',
+    ];
+    try {
+      // Found walking up from src/script.py; include read one
+      // level, secrets never spoken, ansible never run.
+      await dispatch('open file script.py');
+      await dispatch('explain this playbook');
+      assert.match(spoken.at(-1), /site\.yml is an Ansible playbook with 1 play/);
+      assert.match(spoken.at(-1), /Play 1, "Deploy web" runs on hosts webservers; become is on \(sudo\)/);
+      assert.match(spoken.at(-1), /include_tasks tasks\/extra\.yml read, with 1 task/);
+      assert.match(spoken.at(-1), /I did not run Ansible or connect anywhere; this is read-only and offline/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      await dispatch('list ansible tasks');
+      assert.match(spoken.at(-1), /1\. Copy config \(module copy\)/);
+      assert.match(spoken.at(-1), /Restart app \(module service, a handler\)/);
+      assert.match(spoken.at(-1), /From tasks\/extra\.yml, 1 task: 1\. Extra one \(module debug\)/);
+      await dispatch('what roles does this use');
+      assert.match(spoken.at(-1), /Roles from site\.yml: common/);
+      assert.match(spoken.at(-1), /Roles from requirements\.yml: geerlingguy\.docker/);
+      assert.match(spoken.at(-1), /Collections from requirements\.yml: community\.general/);
+      assert.match(spoken.at(-1), /Local roles folder: common/);
+      // The open playbook itself is read too, YAML key
+      // navigation on it keeps its own intent, and a vault
+      // file is named encrypted, never read further.
+      await dispatch('open file site.yml');
+      await dispatch('explain this playbook');
+      assert.match(spoken.at(-1), /roles applied: common/);
+      await dispatch('what keys are here');
+      assert.doesNotMatch(spoken.at(-1), /Ansible playbook/);
+      await dispatch('open file secrets.yml');
+      await dispatch('explain this playbook');
+      assert.match(spoken.at(-1), /secrets\.yml is Ansible Vault encrypted, so I did not read it further/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-vault-body-secret/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('open file site.yml');
+      await dispatch('playbook samjhao');
+      assert.match(spoken.at(-1), /site\.yml एक Ansible playbook है, जिसमें 1 play हैं।/);
+      assert.match(spoken.at(-1), /मैंने Ansible नहीं चलाया/);
+      await dispatch('ansible tasks batao');
+      assert.match(spoken.at(-1), /tasks हैं, क्रम से:/);
+      await dispatch('do not explain this playbook');
+      assert.doesNotMatch(spoken.at(-1), /runs on hosts/);
+      await dispatch('playbook mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /hosts webservers/);
+      // Neighbours keep their intents.
+      await dispatch('list tasks');
+      assert.doesNotMatch(spoken.at(-1), /Copy config/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /Ansible playbook/);
+      await dispatch('explain this gitlab ci');
+      assert.doesNotMatch(spoken.at(-1), /Ansible playbook/);
+      await dispatch('help with ansible');
+      assert.match(spoken.at(-1), /list dependencies/);
+    } finally {
+      delete FAKE_FILES['/workspace/site.yml'];
+      delete FAKE_FILES['/workspace/tasks/extra.yml'];
+      delete FAKE_FILES['/workspace/requirements.yml'];
+      delete FAKE_FILES['/workspace/roles/common/tasks/main.yml'];
+      delete FAKE_FILES['/workspace/secrets.yml'];
+    }
+  });
   await check('gradle reader: explain, dependencies, tasks (english + hindi)', async () => {
     FAKE_FILES['/workspace/build.gradle.kts'] = [
       'plugins {',
