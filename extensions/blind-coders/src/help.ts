@@ -59,6 +59,16 @@ export const HELP_TOPICS: HelpTopic[] = [
       'complexity',
       'complex functions',
       'cyclomatic',
+      // Public API surface aliases (aliases only, no new
+      // topic label and no example, so the overview stays
+      // 492/500 and this topic's spoken help is unchanged).
+      'exports',
+      'export',
+      'public api',
+      'api surface',
+      'module exports',
+      'default export',
+      'exported functions',
     ],
     examples: [
       'where am i',
