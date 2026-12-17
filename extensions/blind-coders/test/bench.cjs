@@ -93,7 +93,7 @@ function makeFiles(nFiles, nLines) {
 
 console.log('== activation: fresh require (vscode stubbed) ==');
 benchRequire('require parser', 'parser.js');
-benchRequire('require extension (whole graph)', 'extension.js');
+benchRequire('require extension (activation graph)', 'extension.js');
 
 const { parseVoiceCommand } = require(path.join(OUT, 'parser.js'));
 const codebase = require(path.join(OUT, 'codebase.js'));
