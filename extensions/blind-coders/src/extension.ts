@@ -253,6 +253,9 @@ const runtimeHandlers = lazyNamespace<
 const makefileHandlers = lazyNamespace<
   typeof import('./makefileHandlers')
 >(() => require('./makefileHandlers'));
+const bazelHandlers = lazyNamespace<typeof import('./bazelHandlers')>(() =>
+  require('./bazelHandlers'),
+);
 const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
   require('./cmakeHandlers'),
 );
@@ -2612,6 +2615,21 @@ export function activate(context: vscode.ExtensionContext): void {
       await makefileHandlers.explainMakefileTarget(speak, target.trim());
     } else {
       await speak('Type a target name, like build.');
+    }
+  });
+  register('explainBazel', () => void bazelHandlers.explainBazel(speak));
+  register('listBazelTargets', () =>
+    void bazelHandlers.listBazelTargets(speak),
+  );
+  register('bazelTargetDeps', async () => {
+    const target = await vscode.window.showInputBox({
+      prompt: 'Bazel target whose deps to read aloud (bazel is not run)',
+      placeHolder: 'app',
+    });
+    if (target?.trim()) {
+      await bazelHandlers.bazelTargetDeps(speak, target.trim());
+    } else {
+      await speak('Type a target name, like app.');
     }
   });
   register('explainCMake', () => void cmakeHandlers.explainCMake(speak));
