@@ -43,6 +43,7 @@ import { parseTerraformPhrase } from './terraformPhrase';
 import { parseK8sPhrase } from './k8sPhrase';
 import { parseHelmPhrase } from './helmPhrase';
 import { parseNixPhrase } from './nixPhrase';
+import { parseVagrantPhrase } from './vagrantPhrase';
 import { parseSemverPhrase } from './semverPhrase';
 import { parseManifestPhrase } from './manifestPhrase';
 import { parseRuntimePhrase } from './runtimePhrase';
@@ -388,6 +389,9 @@ export type Intent =
   | { type: 'nixExplain'; language?: 'hi' | 'en' }
   | { type: 'nixShellPackages'; language?: 'hi' | 'en' }
   | { type: 'nixFlakeInputs'; language?: 'hi' | 'en' }
+  | { type: 'explainVagrantfile'; language?: 'hi' | 'en' }
+  | { type: 'vagrantPorts'; language?: 'hi' | 'en' }
+  | { type: 'vagrantProvisioners'; language?: 'hi' | 'en' }
   | { type: 'identifyToken'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
@@ -2932,6 +2936,20 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const nixIntent = parseNixPhrase(text, raw);
   if (nixIntent) {
     return nixIntent;
+  }
+  // Vagrantfile reader (explain this vagrantfile / what ports
+  // does this vagrant box forward / what provisioners does
+  // this vagrantfile run) — exact phrases in vagrantPhrase.ts,
+  // scanner in vagrantPure.ts. Before the ask-codebase
+  // catch-all and the AI explain phrases, so "what does this
+  // vagrantfile do" is the static reader while "what ports
+  // does this expose" (docker), "explain this playbook"
+  // (ansible), "explain this terraform" and "explain this
+  // file" keep their intents. Read-only: vagrant is never run
+  // and no box is downloaded.
+  const vagrantIntent = parseVagrantPhrase(text, raw);
+  if (vagrantIntent) {
+    return vagrantIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------
