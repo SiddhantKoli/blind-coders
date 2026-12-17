@@ -21,6 +21,8 @@
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
 import {
+  BIG_CURSOR_STYLE,
+  BIG_CURSOR_WIDTH,
   FONT_SIZE_DEFAULT,
   LARGE_TEXT_FONT_SIZE,
   LARGE_TEXT_LINE_HEIGHT,
@@ -50,6 +52,26 @@ export const LIGHT_THEME = 'Blind Coders Light';
 
 /** Theme active before high contrast was turned on, for restore. */
 let previousTheme: string | undefined;
+
+/**
+ * Big block cursor on/off. On: full-block cursor (purple in the
+ * light theme) a low-vision user can actually find on white. Off:
+ * remove our overrides entirely, back to the user's own/default
+ * cursor — never force a style they did not ask for.
+ */
+async function setBigCursor(on: boolean): Promise<void> {
+  const editor = vscode.workspace.getConfiguration('editor');
+  await editor.update(
+    'cursorStyle',
+    on ? BIG_CURSOR_STYLE : undefined,
+    vscode.ConfigurationTarget.Global,
+  );
+  await editor.update(
+    'cursorWidth',
+    on ? BIG_CURSOR_WIDTH : undefined,
+    vscode.ConfigurationTarget.Global,
+  );
+}
 
 /** Turn the high-contrast theme on or off, confirming the result aloud. */
 export async function setHighContrast(
@@ -129,10 +151,15 @@ export async function setTheme(
     target,
     vscode.ConfigurationTarget.Global,
   );
+  // Light mode is for users who see light/shapes: give them the big
+  // purple block cursor too. Dark mode removes our cursor overrides.
+  await setBigCursor(theme === 'light');
   await speak(
     current === target
       ? `${theme === 'dark' ? 'Dark' : 'Light'} theme is already on.`
-      : `${theme === 'dark' ? 'Dark' : 'Light'} theme on. Theme is ${target}.`,
+      : theme === 'light'
+        ? `Light theme on. Theme is ${target}. Big purple cursor on.`
+        : `Dark theme on. Theme is ${target}.`,
   );
 }
 
@@ -221,6 +248,11 @@ export async function setLargeText(
     on ? LARGE_TEXT_LINE_HEIGHT : 0,
     vscode.ConfigurationTarget.Global,
   );
+  if (on) {
+    // Large text pairs with the big block cursor. Turning large
+    // text off leaves the cursor alone: light mode may still want it.
+    await setBigCursor(true);
+  }
   await speak(
     current === on
       ? `Large text is already ${on ? 'on' : 'off'}.`

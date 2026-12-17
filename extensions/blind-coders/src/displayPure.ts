@@ -12,6 +12,14 @@ export const FONT_SIZE_DEFAULT = 14;
 export const LARGE_TEXT_FONT_SIZE = 22;
 /** Editor line-height multiplier applied by the large-text option. */
 export const LARGE_TEXT_LINE_HEIGHT = 1.6;
+/**
+ * Big cursor for low-vision users who can see light/shapes: a full
+ * block cursor (theme paints it purple, letter stays white) instead
+ * of a thin line that is easy to lose on a white editor. Width is
+ * the line-mode thickness kept for users who switch style back.
+ */
+export const BIG_CURSOR_STYLE = 'block';
+export const BIG_CURSOR_WIDTH = 4;
 
 /** The font size after one step in `direction`, clamped to 6–72. */
 export function nextFontSize(
