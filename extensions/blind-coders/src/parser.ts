@@ -35,6 +35,7 @@ import type { StashMutation } from './stashPure';
 import { parseLicensePhrase } from './licensePhrase';
 import { parseGitignorePhrase } from './gitignorePhrase';
 import { parseCodeownersPhrase } from './codeownersPhrase';
+import { parseIssueTemplatePhrase } from './issueTemplatePhrase';
 import { parseMdLinksPhrase } from './mdLinksPhrase';
 import { parseChangelogPhrase } from './changelogPhrase';
 import { parseSemverPhrase } from './semverPhrase';
@@ -323,6 +324,9 @@ export type Intent =
   | { type: 'codeownersWhoOwns'; language?: 'hi' | 'en' }
   | { type: 'codeownersListOwners'; language?: 'hi' | 'en' }
   | { type: 'codeownersExplain'; language?: 'hi' | 'en' }
+  | { type: 'issueTemplatesList'; language?: 'hi' | 'en' }
+  | { type: 'issueTemplateAsk'; name?: string; language?: 'hi' | 'en' }
+  | { type: 'pullRequestTemplateAsk'; language?: 'hi' | 'en' }
   | { type: 'mdCheckLinks'; language?: 'hi' | 'en' }
   | { type: 'mdNextBrokenLink'; language?: 'hi' | 'en' }
   | { type: 'changelogLatest'; language?: 'hi' | 'en' }
@@ -2771,6 +2775,20 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const codeownersIntent = parseCodeownersPhrase(text, raw);
   if (codeownersIntent) {
     return codeownersIntent;
+  }
+  // Issue / pull request template reader (what issue templates
+  // does this repo have / what does the bug report template ask
+  // / what does the pull request template ask) — exact phrases
+  // naming a template, before the ask-codebase catch-all below
+  // and the voice-GitHub phrases, so "create a pull request",
+  // "review the pull request", "read the pull request",
+  // "list issues" and "explain this file" keep their intents;
+  // phrases in issueTemplatePhrase.ts, parsers in
+  // issueTemplatePure.ts. Read-only and offline: it never
+  // submits anything.
+  const issueTemplateIntent = parseIssueTemplatePhrase(text, raw);
+  if (issueTemplateIntent) {
+    return issueTemplateIntent;
   }
   // Markdown link checker (check links in this file / are there
   // broken links / next broken link) — every phrase carries

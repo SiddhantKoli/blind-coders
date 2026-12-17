@@ -199,6 +199,9 @@ const gitignoreHandlers = lazyNamespace<
 const codeownersHandlers = lazyNamespace<
   typeof import('./codeownersHandlers')
 >(() => require('./codeownersHandlers'));
+const issueTemplateHandlers = lazyNamespace<
+  typeof import('./issueTemplateHandlers')
+>(() => require('./issueTemplateHandlers'));
 const mdLinksHandlers = lazyNamespace<
   typeof import('./mdLinksHandlers')
 >(() => require('./mdLinksHandlers'));
@@ -3087,6 +3090,25 @@ async function executeIntentInner(
       return;
     case 'codeownersExplain':
       await codeownersHandlers.explainCodeowners(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'issueTemplatesList':
+      await issueTemplateHandlers.listIssueTemplates(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'issueTemplateAsk':
+      await issueTemplateHandlers.readIssueTemplateAsk(
+        speak,
+        intent.name,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'pullRequestTemplateAsk':
+      await issueTemplateHandlers.readPullRequestTemplateAsk(
         speak,
         intent.language ?? 'en',
       );
