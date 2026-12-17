@@ -217,3 +217,88 @@ test('spell mode Hindi digit and capital names', () => {
     'xY12',
   );
 });
+
+import { parseVoiceCommand } from '../parser';
+
+test('parser: plain dictation unchanged, code speak rides along', () => {
+  assert.deepEqual(parseVoiceCommand('dictate hello world'), {
+    type: 'dictate',
+    text: 'hello world',
+  });
+  assert.deepEqual(
+    parseVoiceCommand('dictate console dot log open paren x close paren'),
+    {
+      type: 'dictate',
+      text: 'console dot log open paren x close paren',
+    },
+  );
+  assert.deepEqual(parseVoiceCommand('type karo hello'), {
+    type: 'dictate',
+    text: 'hello',
+  });
+});
+
+test('parser: one-shot spelled dictation in English and Hindi', () => {
+  assert.deepEqual(parseVoiceCommand('dictate spell a u t h'), {
+    type: 'dictate',
+    text: 'a u t h',
+    spell: true,
+  });
+  assert.deepEqual(parseVoiceCommand('type spelling x y z'), {
+    type: 'dictate',
+    text: 'x y z',
+    spell: true,
+  });
+  assert.deepEqual(parseVoiceCommand('अक्षर अक्षर लिखो a u t h'), {
+    type: 'dictate',
+    text: 'a u t h',
+    spell: true,
+  });
+  assert.deepEqual(parseVoiceCommand('akshar akshar likho a u t h'), {
+    type: 'dictate',
+    text: 'a u t h',
+    spell: true,
+  });
+  // The read-back spelling command is not swallowed.
+  assert.deepEqual(parseVoiceCommand('spell this word'), {
+    type: 'spellWord',
+  });
+});
+
+test('parser: spell mode toggle in English and Hindi', () => {
+  assert.deepEqual(parseVoiceCommand('spell mode on'), {
+    type: 'setDictationSpellMode',
+    enabled: true,
+  });
+  assert.deepEqual(parseVoiceCommand('turn off spell mode'), {
+    type: 'setDictationSpellMode',
+    enabled: false,
+  });
+  assert.deepEqual(parseVoiceCommand('वर्तनी मोड चालू करो'), {
+    type: 'setDictationSpellMode',
+    enabled: true,
+  });
+  assert.deepEqual(parseVoiceCommand('vartani mode band karo'), {
+    type: 'setDictationSpellMode',
+    enabled: false,
+  });
+});
+
+test('parser: bare case phrases dictate the identifier', () => {
+  assert.deepEqual(parseVoiceCommand('camel case user name'), {
+    type: 'dictate',
+    text: 'camel case user name',
+  });
+  assert.deepEqual(parseVoiceCommand('snake case user name'), {
+    type: 'dictate',
+    text: 'snake case user name',
+  });
+  assert.deepEqual(parseVoiceCommand('user name camel case mein'), {
+    type: 'dictate',
+    text: 'user name camel case mein',
+  });
+  assert.deepEqual(parseVoiceCommand('कैमल केस user name'), {
+    type: 'dictate',
+    text: 'कैमल केस user name',
+  });
+});

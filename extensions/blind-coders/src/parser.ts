@@ -5,6 +5,7 @@ import { isUsableNoteText } from './notes';
 import { normalizeSpokenFileName } from './fileExplorer';
 import { parseHindiTaskPhrase, parseTaskPhrase } from './taskPhrase';
 import { parseHindiSnippetPhrase, parseSnippetPhrase } from './snippetPhrase';
+import { parseDictatePhrase } from './dictatePhrase';
 import type { AppTemplateId } from './appTemplates';
 
 /**
@@ -73,7 +74,8 @@ export type Intent =
   | { type: 'showTerminal' }
   | { type: 'toggleSidebar' }
   | { type: 'togglePanel' }
-  | { type: 'dictate'; text: string }
+  | { type: 'dictate'; text: string; spell?: boolean }
+  | { type: 'setDictationSpellMode'; enabled: boolean }
   | { type: 'generateCode'; request: string }
   | { type: 'startTranslation'; targetLanguage?: string }
   | { type: 'stopTranslation' }
@@ -5683,15 +5685,13 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     return { type: 'generateCode', request: text };
   }
 
-  // --- Dictation ("dictate …" / "type …" / "insert …") ------------------
-  // Hindi/Roman prefixes first: "type karo hello" must dictate "hello",
-  // not fall into English "type …" and dictate "karo hello".
-  const dictateMatch =
-    text.match(
-      /^(?:लिखो|टाइप\s+करो|बोलकर\s+लिखो|बोलो|likho|type\s+karo|bolkar\s+likho|bolo)\s+(.+)$/,
-    ) || text.match(/^(?:dictate|type|insert)\s+(.+)$/);
-  if (dictateMatch) {
-    return { type: 'dictate', text: dictateMatch[1].trim() };
+  // --- Dictation ("dictate …" / "type …" / "insert …", spell mode,
+  // bare "camel case …") ------------------------------------------------
+  // Patterns live in dictatePhrase.ts (parseVoiceCommand is at
+  // TypeScript's control-flow size limit — see taskPhrase.ts).
+  const dictateIntent = parseDictatePhrase(text);
+  if (dictateIntent) {
+    return dictateIntent;
   }
 
   // --- Terminal / panels (before "open …", so "open terminal" wins) -----
