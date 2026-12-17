@@ -2893,16 +2893,45 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /On branch main/);
     assert.match(spoken.at(-1), /2 changed files/);
     assert.match(spoken.at(-1), /src\/auth\.js/);
+    // Detailed status and branch list fall back to the git API when
+    // the CLI cannot run in the (fake) workspace folder.
+    await dispatch('detailed git status');
+    assert.match(spoken.at(-1), /On branch main/);
+    assert.match(spoken.at(-1), /Unstaged: 2 files/);
+    assert.match(spoken.at(-1), /src\/auth\.js/);
+    await dispatch('list branches');
+    assert.match(spoken.at(-1), /2 local branches, you are on main/);
+    assert.match(spoken.at(-1), /feature-x/);
+    // Diff/commits/stash need the CLI: they fail gracefully, spoken.
+    await dispatch('diff summary');
+    assert.match(spoken.at(-1), /Git/);
+    await dispatch('last commits');
+    assert.match(spoken.at(-1), /Git|No commits/);
+    await dispatch('list stashes');
+    assert.match(spoken.at(-1), /Git|No stashes/);
     await dispatch('what branch am i on');
     assert.match(spoken.at(-1), /You are on branch main/);
+    // Dirty tree: the switch waits for a spoken yes, nothing moves yet.
     await dispatch('switch to branch feature-x');
+    assert.equal(fakeGitRepo.state.HEAD.name, 'main');
+    assert.match(spoken.at(-1), /2 uncommitted changed files/);
+    assert.match(spoken.at(-1), /Nothing switched yet/);
+    await dispatch('no, stay here');
+    assert.equal(fakeGitRepo.state.HEAD.name, 'main');
+    assert.match(spoken.at(-1), /Staying on branch main/);
+    await dispatch('switch to branch feature-x');
+    assert.equal(fakeGitRepo.state.HEAD.name, 'main');
+    await dispatch('yes switch');
     assert.equal(fakeGitRepo.state.HEAD.name, 'feature-x');
     assert.match(spoken.at(-1), /Switched to branch feature-x/);
     await dispatch('checkout branch nope');
     assert.match(spoken.at(-1), /No branch named nope/);
     assert.equal(fakeGitRepo.state.HEAD.name, 'feature-x');
     await dispatch('switch to branch main');
+    assert.equal(fakeGitRepo.state.HEAD.name, 'feature-x');
+    await dispatch('yes');
     assert.equal(fakeGitRepo.state.HEAD.name, 'main');
+    assert.match(spoken.at(-1), /Switched to branch main/);
     await dispatch('commit this with message fix login bug');
     assert.deepEqual(calls.git.add.at(-1), ['src/auth.js', 'src/index.ts']);
     assert.equal(calls.git.commit.at(-1), 'fix login bug');
