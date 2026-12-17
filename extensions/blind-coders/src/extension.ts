@@ -142,6 +142,15 @@ const foldHandlers = lazyNamespace<typeof import('./foldHandlers')>(() =>
 const hoverHandlers = lazyNamespace<typeof import('./hoverHandlers')>(() =>
   require('./hoverHandlers'),
 );
+const structuralHandlers = lazyNamespace<
+  typeof import('./structuralHandlers')
+>(() => require('./structuralHandlers'));
+const blameHandlers = lazyNamespace<typeof import('./blameHandlers')>(() =>
+  require('./blameHandlers'),
+);
+const workspaceSearchHandlers = lazyNamespace<
+  typeof import('./workspaceSearchHandlers')
+>(() => require('./workspaceSearchHandlers'));
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -1704,6 +1713,37 @@ export function activate(context: vscode.ExtensionContext): void {
       await edit.countMatches(text.trim() || undefined, undefined, speak);
     }
   });
+  register('searchWorkspace', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Text to search for in the whole project',
+      placeHolder: 'login',
+    });
+    if (text?.trim()) {
+      await workspaceSearchHandlers.searchWorkspace(text, speak);
+    }
+  });
+  register('goToSearchResult', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Search result number to jump to',
+      placeHolder: '3',
+      validateInput: (v) =>
+        /^\d+$/.test(v.trim()) && parseInt(v, 10) >= 1
+          ? undefined
+          : 'Enter a result number, 1 or more.',
+    });
+    if (text?.trim()) {
+      await workspaceSearchHandlers.goToSearchResult(
+        { kind: 'number', number: parseInt(text, 10) },
+        speak,
+      );
+    }
+  });
+  register('nextSearchResult', () =>
+    void workspaceSearchHandlers.nextSearchResult(speak),
+  );
+  register('previousSearchResult', () =>
+    void workspaceSearchHandlers.prevSearchResult(speak),
+  );
   register('replaceInFile', async () => {
     const from = await vscode.window.showInputBox({
       prompt: 'Text to replace in this file',
@@ -2185,6 +2225,37 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('findReferences', () =>
     void hoverHandlers.findReferences(undefined, speak),
+  );
+  register('goToMatchingBracket', () =>
+    void structuralHandlers.goToMatchingBracket(speak),
+  );
+  register('selectInsideBrackets', () =>
+    void structuralHandlers.selectInsidePair('any', speak),
+  );
+  register('selectInsideParentheses', () =>
+    void structuralHandlers.selectInsidePair('parentheses', speak),
+  );
+  register('selectInsideBraces', () =>
+    void structuralHandlers.selectInsidePair('braces', speak),
+  );
+  register('selectInsideQuotes', () =>
+    void structuralHandlers.selectInsidePair('quotes', speak),
+  );
+  register('selectIncludingBrackets', () =>
+    void structuralHandlers.selectIncludingPair('any', speak),
+  );
+  register('expandSelection', () =>
+    void structuralHandlers.expandSelection(speak),
+  );
+  register('shrinkSelection', () =>
+    void structuralHandlers.shrinkSelection(speak),
+  );
+  register('blameThisLine', () => void blameHandlers.blameThisLine(speak));
+  register('blameLineWhenChanged', () =>
+    void blameHandlers.blameThisLine(speak, 'en', true),
+  );
+  register('blameThisFunction', () =>
+    void blameHandlers.blameThisFunction(speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));

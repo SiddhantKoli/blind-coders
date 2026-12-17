@@ -853,6 +853,22 @@
         "title": "Blind Coders: Count Matches"
       },
       {
+        "command": "blindCoders.searchWorkspace",
+        "title": "Blind Coders: Search the Project Aloud"
+      },
+      {
+        "command": "blindCoders.goToSearchResult",
+        "title": "Blind Coders: Go to Search Result by Number"
+      },
+      {
+        "command": "blindCoders.nextSearchResult",
+        "title": "Blind Coders: Go to Next Search Result"
+      },
+      {
+        "command": "blindCoders.previousSearchResult",
+        "title": "Blind Coders: Go to Previous Search Result"
+      },
+      {
         "command": "blindCoders.replaceInFile",
         "title": "Blind Coders: Replace in This File (preview, asks first)"
       },
@@ -1216,6 +1232,50 @@
       {
         "command": "blindCoders.findReferences",
         "title": "Blind Coders: Find References Aloud (Every Use, With Its Line)"
+      },
+      {
+        "command": "blindCoders.goToMatchingBracket",
+        "title": "Blind Coders: Go to Matching Bracket Aloud"
+      },
+      {
+        "command": "blindCoders.selectInsideBrackets",
+        "title": "Blind Coders: Select Inside Brackets Aloud"
+      },
+      {
+        "command": "blindCoders.selectInsideParentheses",
+        "title": "Blind Coders: Select Inside Parentheses Aloud"
+      },
+      {
+        "command": "blindCoders.selectInsideBraces",
+        "title": "Blind Coders: Select Inside Braces Aloud"
+      },
+      {
+        "command": "blindCoders.selectInsideQuotes",
+        "title": "Blind Coders: Select Inside Quotes Aloud"
+      },
+      {
+        "command": "blindCoders.selectIncludingBrackets",
+        "title": "Blind Coders: Select Including Brackets Aloud"
+      },
+      {
+        "command": "blindCoders.expandSelection",
+        "title": "Blind Coders: Expand Selection Aloud (Word, Pair, Line, Block, Function)"
+      },
+      {
+        "command": "blindCoders.shrinkSelection",
+        "title": "Blind Coders: Shrink Selection Aloud"
+      },
+      {
+        "command": "blindCoders.blameThisLine",
+        "title": "Blind Coders: Who Wrote This Line (Git Blame Aloud)"
+      },
+      {
+        "command": "blindCoders.blameLineWhenChanged",
+        "title": "Blind Coders: When Was This Line Last Changed (Git Blame Aloud)"
+      },
+      {
+        "command": "blindCoders.blameThisFunction",
+        "title": "Blind Coders: Who Wrote This Function (Git Blame Summary Aloud)"
       }
     ],
     "configuration": {
@@ -1423,7 +1483,7 @@
     "test": "npm run test:unit && npm run test:e2e",
     "watch": "tsc -watch -p ./",
     "test:vscode": "node ./out/test/runTest.js",
-                "test:unit": "node --test out/test/aiProvider.test.js out/test/gradiumKey.test.js out/test/parser.test.js out/test/terminal.test.js out/test/codegen.test.js out/test/appTemplates.test.js out/test/voiceSample.test.js out/test/errorExplanations.test.js out/test/understand.test.js out/test/editUtils.test.js out/test/testResults.test.js out/test/diffReview.test.js out/test/earcons.test.js out/test/cues.test.js out/test/macros.test.js out/test/offlineVoice.test.js out/test/museExplain.test.js out/test/museReview.test.js out/test/brailleCells.test.js out/test/brailleDisplay.test.js out/test/testgen.test.js out/test/settingsSync.test.js out/test/codebase.test.js out/test/githubApi.test.js out/test/sonify.test.js out/test/tddLoop.test.js out/test/pendingConfirm.test.js out/test/previewReader.test.js out/test/retrieval.test.js out/test/offlineMatrix.test.js out/test/localModel.test.js out/test/debugPure.test.js out/test/displayPure.test.js out/test/redact.test.js out/test/commandRegistration.test.js out/test/help.test.js out/test/spoken.test.js out/test/onboarding.test.js out/test/indexCache.test.js out/test/lazyModule.test.js out/test/speechQueue.test.js out/test/fuzz.test.js out/test/contextPure.test.js out/test/bookmarks.test.js out/test/clipboardPure.test.js out/test/sessionRecap.test.js out/test/errorNavPure.test.js out/test/symbolNav.test.js out/test/fileExplorer.test.js out/test/searchPure.test.js out/test/gitDetailPure.test.js out/test/terminalVoice.test.js out/test/refactorPure.test.js out/test/testRunnerPure.test.js out/test/settingsVoice.test.js out/test/packageVoice.test.js out/test/docsVoice.test.js out/test/selectEdit.test.js out/test/tabVoice.test.js out/test/aiSelection.test.js out/test/sidebarA11y.test.js out/test/tutorial.test.js out/test/snippets.test.js out/test/taskVoice.test.js out/test/notes.test.js out/test/dictate.test.js out/test/workspaceSummary.test.js out/test/multiCursor.test.js out/test/foldPure.test.js out/test/foldVoice.test.js out/test/hover.test.js",
+                "test:unit": "node --test out/test/aiProvider.test.js out/test/gradiumKey.test.js out/test/parser.test.js out/test/terminal.test.js out/test/codegen.test.js out/test/appTemplates.test.js out/test/voiceSample.test.js out/test/errorExplanations.test.js out/test/understand.test.js out/test/editUtils.test.js out/test/testResults.test.js out/test/diffReview.test.js out/test/earcons.test.js out/test/cues.test.js out/test/macros.test.js out/test/offlineVoice.test.js out/test/museExplain.test.js out/test/museReview.test.js out/test/brailleCells.test.js out/test/brailleDisplay.test.js out/test/testgen.test.js out/test/settingsSync.test.js out/test/codebase.test.js out/test/githubApi.test.js out/test/sonify.test.js out/test/tddLoop.test.js out/test/pendingConfirm.test.js out/test/previewReader.test.js out/test/retrieval.test.js out/test/offlineMatrix.test.js out/test/localModel.test.js out/test/debugPure.test.js out/test/displayPure.test.js out/test/redact.test.js out/test/commandRegistration.test.js out/test/help.test.js out/test/spoken.test.js out/test/onboarding.test.js out/test/indexCache.test.js out/test/lazyModule.test.js out/test/speechQueue.test.js out/test/fuzz.test.js out/test/contextPure.test.js out/test/bookmarks.test.js out/test/clipboardPure.test.js out/test/sessionRecap.test.js out/test/errorNavPure.test.js out/test/symbolNav.test.js out/test/fileExplorer.test.js out/test/searchPure.test.js out/test/gitDetailPure.test.js out/test/terminalVoice.test.js out/test/refactorPure.test.js out/test/testRunnerPure.test.js out/test/settingsVoice.test.js out/test/packageVoice.test.js out/test/docsVoice.test.js out/test/selectEdit.test.js out/test/tabVoice.test.js out/test/aiSelection.test.js out/test/sidebarA11y.test.js out/test/tutorial.test.js out/test/snippets.test.js out/test/taskVoice.test.js out/test/notes.test.js out/test/dictate.test.js out/test/workspaceSummary.test.js out/test/multiCursor.test.js out/test/foldPure.test.js out/test/foldVoice.test.js out/test/hover.test.js out/test/structural.test.js out/test/blame.test.js out/test/workspaceSearch.test.js out/test/workspaceSearchVoice.test.js",
     "test:e2e": "node test/simulate-e2e.cjs",
     "bench": "node test/bench.cjs",
     "verify": "npx tsc --noEmit && npm run compile && npm run test:unit && npm run test:e2e"

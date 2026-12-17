@@ -174,7 +174,7 @@ const CANNED_DIFF = [
   '+  clearSession("user");',
   '',
 ].join('\n');
-const gitCliCalls = { diff: 0, apply: [], add: [] };
+const gitCliCalls = { diff: 0, apply: [], add: [], blame: [] };
 /** Files `git diff --name-only --diff-filter=U` reports; set by the GitHub checks. */
 const conflictedFiles = [];
 function fakeExecFile(file, args, options, callback) {
@@ -228,6 +228,56 @@ function fakeExecFile(file, args, options, callback) {
   if (args[0] === 'symbolic-ref') {
     return process.nextTick(() =>
       callback(null, { stdout: 'origin/main\n', stderr: '' }),
+    );
+  }
+  if (args[0] === 'rev-parse' && args[1] === '--show-toplevel') {
+    // Blame's repo-root lookup: /workspace is the repo, elsewhere is not.
+    if ((options?.cwd ?? '').startsWith('/workspace')) {
+      return process.nextTick(() =>
+        callback(null, { stdout: '/workspace\n', stderr: '' }),
+      );
+    }
+    const err = new Error('fatal: not a git repository');
+    err.stderr = 'fatal: not a git repository (or any of the parent directories): .git\n';
+    return process.nextTick(() => callback(err));
+  }
+  if (args[0] === 'blame') {
+    gitCliCalls.blame.push({ args, cwd: options?.cwd, input: options?.input });
+    const blamePath = args[args.length - 1];
+    if (blamePath === 'src/scratch.js') {
+      const err = new Error('fatal: no such path');
+      err.stderr = "fatal: no such path 'src/scratch.js' in HEAD\n";
+      return process.nextTick(() => callback(err));
+    }
+    // Canned porcelain for src/auth.js: lines 1-5 Siddhant (3 days
+    // ago), line 6 Ridhima (yesterday), line 7 uncommitted, the
+    // rest Siddhant. Emails are in the fixture on purpose: the
+    // spoken answer must never contain one.
+    const range = args[args.indexOf('-L') + 1].split(',').map(Number);
+    const nowSec = Math.floor(Date.now() / 1000);
+    const block = (hash, line, author, time, summary) =>
+      [
+        `${hash} ${line} ${line}`,
+        `author ${author}`,
+        `author-mail <${author.toLowerCase().replace(/ /g, '.')}@example.com>`,
+        `author-time ${time}`,
+        'author-tz +0530',
+        `summary ${summary}`,
+        `filename ${blamePath}`,
+        `\tline ${line}`,
+      ].join('\n');
+    const out = [];
+    for (let line = range[0]; line <= range[1]; line++) {
+      if (line === 6) {
+        out.push(block('b'.repeat(40), line, 'Ridhima Chavan', nowSec - 90000, 'fix token expiry'));
+      } else if (line === 7) {
+        out.push(block('0'.repeat(40), line, 'Not Committed Yet', nowSec, 'Version of src/auth.js from standard input'));
+      } else {
+        out.push(block('a'.repeat(40), line, 'Siddhant Koli', nowSec - 3 * 86400 - 3600, 'add login'));
+      }
+    }
+    return process.nextTick(() =>
+      callback(null, { stdout: out.join('\n') + '\n', stderr: '' }),
     );
   }
   if (args[0] === 'log') {
@@ -6410,6 +6460,196 @@ let stopSpeakingCancelled = 0;
     // Neighbours keep their intents.
     await dispatch('where is this used');
     assert.match(spoken.at(-1), /login is used in 1 place/);
+  });
+
+
+  await check('structural selection: matching bracket, inside/including, expand/shrink (english + hindi)', async () => {
+    FAKE_FILES['/workspace/src/auth.js'] = [...AUTH_LINES];
+    await dispatch('open file auth');
+    // Inside the authenticate(user) parentheses on line 2.
+    currentEditor.selection = new Selection(new Position(1, 30), new Position(1, 30));
+    await dispatch('select inside parentheses');
+    assert.match(spoken.at(-1), /^Selected inside the parentheses, line 2, 4 characters: user\.$/);
+    assert.equal(currentEditor.selection.start.character, 29);
+    assert.equal(currentEditor.selection.end.character, 33);
+    await dispatch('select including brackets');
+    assert.match(spoken.at(-1), /^Selected including the parentheses, line 2, 6 characters: \(user\)\.$/);
+    // The enclosing braces are the function body.
+    await dispatch('select inside braces');
+    assert.match(spoken.at(-1), /^Selected inside the braces, lines 1 to 6, \d+ characters:/);
+    // Quotes are a pair of their own; parentheses around them still answer.
+    currentEditor.selection = new Selection(new Position(3, 23), new Position(3, 23));
+    await dispatch('select inside quotes');
+    assert.match(spoken.at(-1), /^Selected inside the quotes, line 4, 8 characters: no token\.$/);
+    await dispatch('select inside parentheses');
+    assert.match(spoken.at(-1), /^Selected inside the parentheses, line 4, 10 characters: "no token"\.$/);
+    // Matching bracket jumps both ways and speaks the landing.
+    currentEditor.selection = new Selection(new Position(0, 14), new Position(0, 14));
+    await dispatch('go to matching bracket');
+    assert.match(spoken.at(-1), /^Matching closing parenthesis, line 1, column 20: function login\(user\) \{$/);
+    assert.equal(currentEditor.selection.active.character, 19);
+    await dispatch('go to matching bracket');
+    assert.match(spoken.at(-1), /^Matching opening parenthesis, line 1, column 15:/);
+    assert.equal(currentEditor.selection.active.character, 14);
+    // Honest refusals: not on a bracket, and no pair around the cursor.
+    currentEditor.selection = new Selection(new Position(0, 10), new Position(0, 10));
+    await dispatch('go to matching bracket');
+    assert.match(spoken.at(-1), /not on a bracket/);
+    assert.equal(currentEditor.selection.active.character, 10);
+    currentEditor.selection = new Selection(new Position(7, 3), new Position(7, 3));
+    await dispatch('select inside brackets');
+    assert.match(spoken.at(-1), /no brackets or quotes around the cursor/);
+    // Expand walks the ladder rung by rung, each spoken; shrink retraces.
+    currentEditor.selection = new Selection(new Position(1, 30), new Position(1, 30));
+    const rungs = [
+      /Expanded selection to inside the parentheses, line 2, 4 characters: user\./,
+      /Expanded selection to including the parentheses, line 2, 6 characters: \(user\)\./,
+      /Expanded selection to this line, line 2, \d+ characters:/,
+      /Expanded selection to inside the braces, lines 1 to 6,/,
+      /Expanded selection to including the braces, lines 1 to 7,/,
+      /Expanded selection to function login, lines 1 to 7,/,
+    ];
+    for (const rung of rungs) {
+      await dispatch('expand selection');
+      assert.match(spoken.at(-1), rung);
+    }
+    await dispatch('expand selection');
+    assert.match(spoken.at(-1), /Nothing larger to expand to/);
+    await dispatch('shrink selection');
+    assert.match(spoken.at(-1), /Shrank selection to including the braces, lines 1 to 7,/);
+    for (let i = 0; i < 5; i++) {
+      await dispatch('shrink selection');
+    }
+    assert.match(spoken.at(-1), /Shrank selection to the cursor, line 2, 0 characters/);
+    assert.equal(currentEditor.selection.active.line, 1);
+    assert.equal(currentEditor.selection.active.character, 30);
+    await dispatch('shrink selection');
+    assert.match(spoken.at(-1), /Nothing smaller to shrink to/);
+    // Hindi asks get Hindi answers.
+    await dispatch('brackets ke andar select karo');
+    assert.match(spoken.at(-1), /^चुना: parentheses के अंदर, लाइन 2, 4 characters: user।$/);
+    await dispatch('selection badhao');
+    assert.match(spoken.at(-1), /^Selection बढ़ाया: parentheses समेत, लाइन 2, 6 characters: \(user\)।$/);
+    await dispatch('सिलेक्शन घटाओ');
+    assert.match(spoken.at(-1), /^Selection घटाया: parentheses के अंदर, लाइन 2, 4 characters: user।$/);
+    await dispatch('मैचिंग ब्रैकेट पर जाओ');
+    assert.match(spoken.at(-1), /^मिलता हुआ खुला parenthesis, लाइन 2, column 29:/);
+    // A negated ask never expands; neighbours keep their intents.
+    const beforeNegation = currentEditor.selection.start.character;
+    await dispatch('do not expand selection');
+    assert.doesNotMatch(spoken.at(-1), /Expanded selection/);
+    assert.equal(currentEditor.selection.start.character, beforeNegation);
+    await dispatch('select this function');
+    assert.match(spoken.at(-1), /^Selected function login, lines 1 to 7, 7 lines\.$/);
+    await dispatch('go to line 2');
+    assert.equal(currentEditor.selection.active.line, 1);
+    await dispatch('help with brackets');
+    assert.match(spoken.at(-1), /expand selection/);
+  });
+  await check('git blame: who wrote this line/function, when, hindi, refusals', async () => {
+    FAKE_FILES['/workspace/src/auth.js'] = [...AUTH_LINES];
+    await dispatch('open file auth');
+    gitCliCalls.blame.length = 0;
+    // Line blame: author, relative + absolute date, hash, summary.
+    currentEditor.selection = new Selection(new Position(1, 0), new Position(1, 0));
+    await dispatch('who wrote this line');
+    assert.match(spoken.at(-1), /^Line 2 was written by Siddhant Koli, 3 days ago, on \d+ \w+ \d{4}\. Commit aaaaaaa: add login\.$/);
+    assert.doesNotMatch(spoken.at(-1), /@example\.com/);
+    // The exact argument array: porcelain, range, path after --.
+    assert.deepEqual(gitCliCalls.blame.at(-1).args, [
+      'blame', '--porcelain', '-L', '2,2', '--', 'src/auth.js',
+    ]);
+    assert.equal(gitCliCalls.blame.at(-1).cwd, '/workspace');
+    // When-ask leads with the date.
+    currentEditor.selection = new Selection(new Position(5, 0), new Position(5, 0));
+    await dispatch('when was this line last changed');
+    assert.match(spoken.at(-1), /^Line 6 was last changed yesterday, on .* by Ridhima Chavan\. Commit bbbbbbb: fix token expiry\.$/);
+    // Uncommitted line: honest, no invented author.
+    currentEditor.selection = new Selection(new Position(6, 0), new Position(6, 0));
+    await dispatch('blame this line');
+    assert.match(spoken.at(-1), /^Line 7 is not committed yet/);
+    // Function blame: main authors + most recent change.
+    currentEditor.selection = new Selection(new Position(1, 0), new Position(1, 0));
+    await dispatch('who wrote this function');
+    assert.match(spoken.at(-1), /^function login, lines 1 to 7: mostly written by Siddhant Koli \(5 of 7 lines\), Ridhima Chavan \(1 of 7 lines\)\./);
+    assert.match(spoken.at(-1), /Most recent change by Ridhima Chavan, yesterday/);
+    assert.match(spoken.at(-1), /1 line is not committed yet\.$/);
+    assert.doesNotMatch(spoken.at(-1), /@example\.com/);
+    // Hindi ask, Hindi answer.
+    await dispatch('यह लाइन किसने लिखी');
+    assert.match(spoken.at(-1), /^लाइन 2 Siddhant Koli ने लिखी थी, 3 दिन पहले/);
+    await dispatch('yeh function kisne likha');
+    assert.match(spoken.at(-1), /function login, लाइन 1 से 7: ज़्यादातर Siddhant Koli/);
+    // Untracked file and no editor are refused aloud.
+    await dispatch('open file scratch.js');
+    currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+    await dispatch('who wrote this line');
+    assert.match(spoken.at(-1), /scratch\.js is not tracked by git yet/);
+    currentEditor = undefined;
+    await dispatch('who wrote this line');
+    assert.match(spoken.at(-1), /No file is open/);
+    await dispatch('open file auth');
+    // Negation never blames; neighbours keep their intents.
+    const blameCalls = gitCliCalls.blame.length;
+    await dispatch('do not blame this line');
+    assert.equal(gitCliCalls.blame.length, blameCalls);
+    await dispatch('git status');
+    assert.match(spoken.at(-1), /On branch/);
+    await dispatch('help with blame');
+    assert.match(spoken.at(-1), /who wrote this line/);
+  });
+  await check('workspace search: project search, result jumps, safety, hindi', async () => {
+    // A unique token in two temp files; secret, dependency, binary
+    // and oversized files holding it must never be counted/spoken.
+    FAKE_FILES['/workspace/src/ws-a.txt'] = ['zebratoken one', 'x zebratoken'];
+    FAKE_FILES['/workspace/src/ws-b.txt'] = ['zebratoken'];
+    FAKE_FILES['/workspace/.env'] = ['zebratoken=secretvalue'];
+    FAKE_FILES['/workspace/node_modules/pkg/index.js'] = ['zebratoken'];
+    FAKE_FILES['/workspace/media/icon.png'] = ['zebratoken'];
+    FAKE_FILES['/workspace/big.txt'] = ['x'.repeat(100001), 'zebratoken'];
+    try {
+      await dispatch('next search result');
+      assert.match(spoken.at(-1), /No workspace search yet/);
+      await dispatch('search the project for zebratoken');
+      assert.match(spoken.at(-1), /^3 matches for zebratoken in 2 files: src\/ws-a\.txt \(2\), src\/ws-b\.txt \(1\)\./);
+      assert.doesNotMatch(spoken.at(-1), /secretvalue|\.env|node_modules/);
+      // Jump by number: result 2 is ws-a line 2.
+      await dispatch('go to search result 2');
+      assert.match(spoken.at(-1), /^Search result 2 of 3 for zebratoken, src\/ws-a\.txt, line 2, column 3: x zebratoken/);
+      assert.equal(currentEditor.document.fileName, '/workspace/src/ws-a.txt');
+      assert.equal(currentEditor.selection.active.line, 1);
+      await dispatch('next search result');
+      assert.match(spoken.at(-1), /^Search result 3 of 3 for zebratoken, src\/ws-b\.txt, line 1/);
+      assert.equal(currentEditor.document.fileName, '/workspace/src/ws-b.txt');
+      await dispatch('previous search result');
+      assert.match(spoken.at(-1), /^Search result 2 of 3/);
+      // Past the end: no jump, and the count is said plainly.
+      await dispatch('go to search result 9');
+      assert.match(spoken.at(-1), /only 3 search results for zebratoken, so there is no result 9/);
+      assert.equal(currentEditor.document.fileName, '/workspace/src/ws-a.txt');
+      // The all-files wording is the same search; the in-file
+      // wording stays in this file.
+      await dispatch('find zebratoken in all files');
+      assert.match(spoken.at(-1), /^3 matches for zebratoken in 2 files/);
+      await dispatch('open file auth');
+      await dispatch('find login in this file');
+      assert.match(spoken.at(-1), /1 match for login in this file/);
+      // Hindi ask, Hindi answer, Hindi stepping.
+      await dispatch('pure project mein zebratoken dhundho');
+      assert.match(spoken.at(-1), /पूरे प्रोजेक्ट में zebratoken के 3 matches 2 files में मिले/);
+      await dispatch('agla search result');
+      assert.match(spoken.at(-1), /zebratoken का search result 1 \/ 3, src\/ws-a\.txt, लाइन 1/);
+      // A negated ask searches nothing.
+      await dispatch('do not search the project for zebratoken');
+      assert.doesNotMatch(spoken.at(-1), /^3 matches/);
+    } finally {
+      delete FAKE_FILES['/workspace/src/ws-a.txt'];
+      delete FAKE_FILES['/workspace/src/ws-b.txt'];
+      delete FAKE_FILES['/workspace/.env'];
+      delete FAKE_FILES['/workspace/node_modules/pkg/index.js'];
+      delete FAKE_FILES['/workspace/media/icon.png'];
+      delete FAKE_FILES['/workspace/big.txt'];
+    }
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);

@@ -97,34 +97,55 @@ const TEXT_EXTENSIONS = new Set([
 /** How many characters of a file the indexer reads (the rest is skipped). */
 export const MAX_FILE_CHARS = 100_000;
 
-/** Is this path worth indexing? Skips binaries and generated output. */
-export function isIndexablePath(path: string): boolean {
+/**
+ * Secret-bearing files are never read by voice features: excerpts
+ * can be sent to an AI provider, and a search preview or summary
+ * could be spoken aloud. Shared by the indexer and workspace
+ * search so the exclusion list can never drift between them.
+ */
+export function isSecretPath(path: string): boolean {
   const lower = path.replace(/\\/g, '/').toLowerCase();
   const base = lower.split('/').pop() ?? lower;
-  // Secret-bearing files are never indexed: excerpts can be sent to
-  // Muse, and a summary could be spoken aloud.
   if (
+    lower.includes('/.ssh/') || lower.startsWith('.ssh/') ||
+    lower.includes('/.aws/') || lower.startsWith('.aws/') ||
+    lower.includes('/.gnupg/') || lower.startsWith('.gnupg/')
+  ) {
+    return true;
+  }
+  return (
     base.startsWith('.env') ||
     base.includes('credential') ||
     base.includes('secret') ||
     base.startsWith('service-account') ||
     base.startsWith('id_rsa') ||
     base.startsWith('id_ed25519') ||
+    base.startsWith('id_ecdsa') ||
     base === '.npmrc' ||
-    base === '.netrc'
-  ) {
-    return false;
-  }
-  if (
+    base === '.netrc' ||
+    /\.(pem|key|p12|pfx|keystore|jks)$/.test(base)
+  );
+}
+
+/** Dependency / generated / VCS output: never worth searching aloud. */
+export function isGeneratedPath(path: string): boolean {
+  const lower = path.replace(/\\/g, '/').toLowerCase();
+  return (
     lower.includes('/node_modules/') || lower.startsWith('node_modules/') ||
     lower.includes('/.git/') || lower.startsWith('.git/') ||
     lower.includes('/out/') || lower.startsWith('out/') ||
     lower.includes('/dist/') || lower.startsWith('dist/') ||
     lower.includes('/build/') || lower.startsWith('build/') ||
     lower.includes('/.vscode-test/')
-  ) {
+  );
+}
+
+/** Is this path worth indexing? Skips binaries and generated output. */
+export function isIndexablePath(path: string): boolean {
+  if (isSecretPath(path) || isGeneratedPath(path)) {
     return false;
   }
+  const lower = path.replace(/\\/g, '/').toLowerCase();
   const ext = lower.split('.').pop() ?? '';
   return TEXT_EXTENSIONS.has(ext);
 }

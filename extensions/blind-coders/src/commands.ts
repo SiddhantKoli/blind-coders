@@ -127,6 +127,15 @@ const foldHandlers = lazyNamespace<typeof import('./foldHandlers')>(() =>
 const hoverHandlers = lazyNamespace<typeof import('./hoverHandlers')>(() =>
   require('./hoverHandlers'),
 );
+const structuralHandlers = lazyNamespace<
+  typeof import('./structuralHandlers')
+>(() => require('./structuralHandlers'));
+const blameHandlers = lazyNamespace<typeof import('./blameHandlers')>(() =>
+  require('./blameHandlers'),
+);
+const workspaceSearchHandlers = lazyNamespace<
+  typeof import('./workspaceSearchHandlers')
+>(() => require('./workspaceSearchHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2264,6 +2273,34 @@ async function executeIntentInner(
     case 'countMatches':
       await edit.countMatches(intent.text, intent.scope, speak);
       return;
+    case 'searchWorkspace':
+      await workspaceSearchHandlers.searchWorkspace(
+        intent.text,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'goToSearchResult':
+      await workspaceSearchHandlers.goToSearchResult(
+        intent.edge
+          ? { kind: intent.edge }
+          : { kind: 'number', number: intent.number ?? 1 },
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'nextSearchResult':
+      await workspaceSearchHandlers.nextSearchResult(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'prevSearchResult':
+      await workspaceSearchHandlers.prevSearchResult(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
     case 'replace':
       if (intent.scope === 'workspace') {
         await edit.replaceInWorkspace(intent.from, intent.to, speak);
@@ -2419,6 +2456,17 @@ async function executeIntentInner(
     case 'gitStashList':
       await git.gitStashList(speak);
       return;
+    case 'gitBlame':
+      if (intent.scope === 'function') {
+        await blameHandlers.blameThisFunction(speak, intent.language ?? 'en');
+      } else {
+        await blameHandlers.blameThisLine(
+          speak,
+          intent.language ?? 'en',
+          intent.when ?? false,
+        );
+      }
+      return;
     case 'gitConfirmCheckout':
       await git.gitConfirmCheckout(speak);
       return;
@@ -2493,6 +2541,32 @@ async function executeIntentInner(
         speak,
         intent.language ?? 'en',
       );
+      return;
+    case 'goToMatchingBracket':
+      await structuralHandlers.goToMatchingBracket(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'selectInsidePair':
+      await structuralHandlers.selectInsidePair(
+        intent.pair,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'selectIncludingPair':
+      await structuralHandlers.selectIncludingPair(
+        intent.pair,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'expandSelection':
+      await structuralHandlers.expandSelection(speak, intent.language ?? 'en');
+      return;
+    case 'shrinkSelection':
+      await structuralHandlers.shrinkSelection(speak, intent.language ?? 'en');
       return;
     case 'explainError':
       await understand.explainError(speak);
