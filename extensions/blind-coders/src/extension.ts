@@ -262,6 +262,9 @@ const gitlabCiHandlers = lazyNamespace<
 const ansibleHandlers = lazyNamespace<
   typeof import('./ansibleHandlers')
 >(() => require('./ansibleHandlers'));
+const azureHandlers = lazyNamespace<typeof import('./azureHandlers')>(() =>
+  require('./azureHandlers'),
+);
 const gradleHandlers = lazyNamespace<typeof import('./gradleHandlers')>(() =>
   require('./gradleHandlers'),
 );
@@ -2652,6 +2655,21 @@ export function activate(context: vscode.ExtensionContext): void {
   register('listAnsibleRoles', () =>
     void ansibleHandlers.listAnsibleRoles(speak),
   );
+  register('explainAzurePipeline', () =>
+    void azureHandlers.explainAzurePipeline(speak),
+  );
+  register('listAzureJobs', () => void azureHandlers.listAzureJobs(speak));
+  register('explainAzureJob', async () => {
+    const job = await vscode.window.showInputBox({
+      prompt: 'Azure job to explain aloud (no pipeline is triggered)',
+      placeHolder: 'build',
+    });
+    if (job?.trim()) {
+      await azureHandlers.explainAzureJob(speak, job.trim());
+    } else {
+      await speak('Type a job name, like build.');
+    }
+  });
   register('explainGradle', () => void gradleHandlers.explainGradle(speak));
   register('listGradleDependencies', () =>
     void gradleHandlers.listGradleDependencies(speak),

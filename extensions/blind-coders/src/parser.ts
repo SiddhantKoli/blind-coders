@@ -49,6 +49,7 @@ import { parseMakefilePhrase } from './makefilePhrase';
 import { parseCMakePhrase } from './cmakePhrase';
 import { parseGitlabCiPhrase } from './gitlabCiPhrase';
 import { parseAnsiblePhrase } from './ansiblePhrase';
+import { parseAzurePhrase } from './azurePhrase';
 import { parseGradlePhrase } from './gradlePhrase';
 import { parseEditorconfigPhrase } from './editorconfigPhrase';
 import { parsePyprojectPhrase } from './pyprojectPhrase';
@@ -297,6 +298,9 @@ export type Intent =
   | { type: 'explainAnsiblePlaybook'; language?: 'hi' | 'en' }
   | { type: 'listAnsibleTasks'; language?: 'hi' | 'en' }
   | { type: 'listAnsibleRoles'; language?: 'hi' | 'en' }
+  | { type: 'explainAzurePipeline'; language?: 'hi' | 'en' }
+  | { type: 'listAzureJobs'; language?: 'hi' | 'en' }
+  | { type: 'explainAzureJob'; job?: string; language?: 'hi' | 'en' }
   | { type: 'explainGradle'; language?: 'hi' | 'en' }
   | { type: 'listGradleDependencies'; language?: 'hi' | 'en' }
   | { type: 'listGradleTasks'; language?: 'hi' | 'en' }
@@ -3228,6 +3232,20 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   // ("explain this workflow", "what jobs are in this workflow",
   // "what does the build target do", "explain this file",
   // "what keys are here") match nothing there.
+  // Azure Pipelines reader (explain this azure pipeline /
+  // list azure jobs / what does the azure build job do) —
+  // static parsing, a pipeline is never triggered, phrases in
+  // azurePhrase.ts. Before the GitLab phrases, which would
+  // read "azure build" as a GitLab job name, and before the
+  // ask-codebase catch-all; every phrase names azure, so the
+  // bare "explain this pipeline" and "what does the build
+  // job do" stay GitLab's, and neighbours ("explain this
+  // workflow", "list gitlab jobs", "explain this file",
+  // "what keys are here") match nothing there.
+  const azureIntent = parseAzurePhrase(text, raw);
+  if (azureIntent) {
+    return azureIntent;
+  }
   const gitlabCiIntent = parseGitlabCiPhrase(text, raw);
   if (gitlabCiIntent) {
     return gitlabCiIntent;
