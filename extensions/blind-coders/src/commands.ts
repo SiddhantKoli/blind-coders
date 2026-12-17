@@ -163,11 +163,20 @@ const colourHandlers = lazyNamespace<typeof import('./colourHandlers')>(
 const cronHandlers = lazyNamespace<typeof import('./cronHandlers')>(() =>
   require('./cronHandlers'),
 );
+const sqlHandlers = lazyNamespace<typeof import('./sqlHandlers')>(() =>
+  require('./sqlHandlers'),
+);
 const envHandlers = lazyNamespace<typeof import('./envHandlers')>(() =>
   require('./envHandlers'),
 );
 const convertHandlers = lazyNamespace<typeof import('./convertHandlers')>(
   () => require('./convertHandlers'),
+);
+const a11yHandlers = lazyNamespace<typeof import('./a11yHandlers')>(
+  () => require('./a11yHandlers'),
+);
+const keysHandlers = lazyNamespace<typeof import('./keysHandlers')>(() =>
+  require('./keysHandlers'),
 );
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
@@ -2764,6 +2773,15 @@ async function executeIntentInner(
         intent.expression,
       );
       return;
+    case 'explainSql':
+      await sqlHandlers.explainSql(speak, intent.language ?? 'en');
+      return;
+    case 'sqlTables':
+      await sqlHandlers.sqlTables(speak, intent.language ?? 'en');
+      return;
+    case 'sqlDestructive':
+      await sqlHandlers.sqlDestructive(speak, intent.language ?? 'en');
+      return;
     case 'listEnvKeys':
       await envHandlers.listEnvKeys(speak, intent.language ?? 'en');
       return;
@@ -2811,6 +2829,29 @@ async function executeIntentInner(
         speak,
         intent.language ?? 'en',
         intent.value,
+      );
+      return;
+    case 'a11yAudit':
+      await a11yHandlers.auditAccessibility(speak, intent.language ?? 'en');
+      return;
+    case 'a11yNextIssue':
+      await a11yHandlers.nextAccessibilityIssue(speak, intent.language ?? 'en');
+      return;
+    case 'shortcutFor':
+      await keysHandlers.shortcutForAction(
+        intent.action,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'a11yStructure':
+      await a11yHandlers.listHeadingsAndLandmarks(speak, intent.language ?? 'en');
+      return;
+    case 'listShortcuts':
+      await keysHandlers.listShortcuts(
+        intent.category,
+        speak,
+        intent.language ?? 'en',
       );
       return;
     case 'documentStats':

@@ -178,11 +178,20 @@ const colourHandlers = lazyNamespace<typeof import('./colourHandlers')>(
 const cronHandlers = lazyNamespace<typeof import('./cronHandlers')>(() =>
   require('./cronHandlers'),
 );
+const sqlHandlers = lazyNamespace<typeof import('./sqlHandlers')>(() =>
+  require('./sqlHandlers'),
+);
 const envHandlers = lazyNamespace<typeof import('./envHandlers')>(() =>
   require('./envHandlers'),
 );
 const convertHandlers = lazyNamespace<typeof import('./convertHandlers')>(
   () => require('./convertHandlers'),
+);
+const a11yHandlers = lazyNamespace<typeof import('./a11yHandlers')>(
+  () => require('./a11yHandlers'),
+);
+const keysHandlers = lazyNamespace<typeof import('./keysHandlers')>(() =>
+  require('./keysHandlers'),
 );
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
@@ -2465,6 +2474,9 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('explainCron', () => void cronHandlers.explainCron(speak));
   register('cronNextRuns', () => void cronHandlers.cronNextRuns(speak));
+  register('explainSql', () => void sqlHandlers.explainSql(speak));
+  register('sqlTables', () => void sqlHandlers.sqlTables(speak));
+  register('sqlDestructive', () => void sqlHandlers.sqlDestructive(speak));
   register('listEnvKeys', () => void envHandlers.listEnvKeys(speak));
   register('checkEnvKey', async () => {
     const key = await vscode.window.showInputBox({
@@ -2505,6 +2517,34 @@ export function activate(context: vscode.ExtensionContext): void {
   register('whatIsThisTimestamp', () =>
     void convertHandlers.describeTimestampAtCursor(speak),
   );
+  register('checkAccessibility', () =>
+    void a11yHandlers.auditAccessibility(speak),
+  );
+  register('nextAccessibilityIssue', () =>
+    void a11yHandlers.nextAccessibilityIssue(speak),
+  );
+  register('listHeadingsAndLandmarks', () =>
+    void a11yHandlers.listHeadingsAndLandmarks(speak),
+  );
+  register('shortcutForActionAloud', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Action whose keyboard shortcut to speak',
+      placeHolder: 'save, comment, go to definition, push to talk',
+    });
+    if (text?.trim()) {
+      await keysHandlers.shortcutForAction(text.trim(), speak);
+    }
+  });
+  register('listShortcutsAloud', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt:
+        'Shortcut category to list (blank for all categories)',
+      placeHolder: 'editing, navigation, debugging, terminal',
+    });
+    if (text !== undefined) {
+      await keysHandlers.listShortcuts(text.trim() || undefined, speak);
+    }
+  });
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
   register('forgetCommand', async () => {

@@ -1,7 +1,7 @@
 /**
  * Spoken help — pure TypeScript, no VS Code dependency.
  *
- * There are 363 palette commands and over a hundred voice phrases; a
+ * There are 374 palette commands and over a hundred voice phrases; a
  * blind user cannot scan a menu to discover them, so "help" must work
  * by voice and must not dump everything at once. The overview names
  * the topics only (one short utterance); "help with git" then speaks
@@ -372,19 +372,30 @@ export const HELP_TOPICS: HelpTopic[] = [
       'units',
       'timestamp',
       'bytes',
+      'a11y',
+      'audit',
+      'landmarks',
+      'headings',
+      'shortcuts',
+      'shortcut',
+      'keyboard',
+      'keybindings',
     ],
     examples: [
       'make the text bigger',
       'show braille',
       'sonify this file',
-      'read this page',
       'what colour is this',
       'contrast of this colour with white',
       'list colours in this file',
       'what is this number in hex',
-      'convert 255 to hex',
       'convert 90 minutes to hours',
       'what is this timestamp',
+      'check accessibility of this file',
+      'next accessibility issue',
+      'list headings and landmarks in this page',
+      'what is the shortcut for save',
+      'list shortcuts for editing',
     ],
   },
   {
@@ -401,6 +412,10 @@ export const HELP_TOPICS: HelpTopic[] = [
       'cron',
       'crontab',
       'schedule',
+      'sql',
+      'query',
+      'queries',
+      'database',
     ],
     examples: [
       'list dependencies',
@@ -411,6 +426,9 @@ export const HELP_TOPICS: HelpTopic[] = [
       'check for outdated packages',
       'explain this cron',
       'when does this cron run next',
+      'explain this query',
+      'what tables does this query use',
+      'is this query destructive',
     ],
   },
   {

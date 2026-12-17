@@ -22,8 +22,11 @@ import { parseComparePhrase } from './comparePhrase';
 import { parseRegexPhrase } from './regexPhrase';
 import { parseColourPhrase } from './colourPhrase';
 import { parseCronPhrase } from './cronPhrase';
+import { parseSqlPhrase } from './sqlPhrase';
 import { parseEnvPhrase } from './envPhrase';
 import { parseConvertPhrase } from './convertPhrase';
+import { parseA11yPhrase } from './a11yPhrase';
+import { parseKeysPhrase } from './keysPhrase';
 import type { NumberBase } from './convertPure';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
@@ -238,6 +241,9 @@ export type Intent =
   | { type: 'listColoursInFile'; language?: 'hi' | 'en' }
   | { type: 'explainCron'; expression?: string; language?: 'hi' | 'en' }
   | { type: 'cronNextRuns'; expression?: string; language?: 'hi' | 'en' }
+  | { type: 'explainSql'; language?: 'hi' | 'en' }
+  | { type: 'sqlTables'; language?: 'hi' | 'en' }
+  | { type: 'sqlDestructive'; language?: 'hi' | 'en' }
   | { type: 'listEnvKeys'; language?: 'hi' | 'en' }
   | { type: 'checkEnvKey'; key: string; language?: 'hi' | 'en' }
   | { type: 'compareEnvExample'; language?: 'hi' | 'en' }
@@ -253,6 +259,11 @@ export type Intent =
     }
   | { type: 'howManyBytes'; to?: string; language?: 'hi' | 'en' }
   | { type: 'timestampAtCursor'; value?: string; language?: 'hi' | 'en' }
+  | { type: 'a11yAudit'; language?: 'hi' | 'en' }
+  | { type: 'a11yNextIssue'; language?: 'hi' | 'en' }
+  | { type: 'a11yStructure'; language?: 'hi' | 'en' }
+  | { type: 'shortcutFor'; action: string; language?: 'hi' | 'en' }
+  | { type: 'listShortcuts'; category?: string; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -2633,6 +2644,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
     return { type: 'help', topic: helpTopicMatch[1].trim() };
   }
 
+  // Keyboard shortcut reader (what is the shortcut for save / list
+  // shortcuts for editing / save ka shortcut kya hai) — right after
+  // help, before code generation can read "comment karne ka
+  // shortcut batao" as a comment to write. Every phrase carries
+  // "shortcut", so "help with shortcuts" stays help above and
+  // "read my settings" stays settings; phrases in keysPhrase.ts,
+  // table in keysPure.ts.
+  const keysIntent = parseKeysPhrase(text, raw);
+  if (keysIntent) {
+    return keysIntent;
+  }
+
   // --- Guided tutorial ---------------------------------------------------
   // Exact phrases only, like help: "start tutorial" teaches, but a
   // sentence merely containing the word must not hijack the lesson
@@ -3082,6 +3105,16 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   if (cronIntent) {
     return cronIntent;
   }
+  // SQL query reader (explain this query / what tables does this
+  // query use / is this query destructive) — deterministic, no AI,
+  // never executes SQL; phrases in sqlPhrase.ts. Before the Hindi
+  // tables, voice search and the AI explain phrases; neighbours
+  // ("explain this function / regex / cron", "describe this table",
+  // "run tests", "explain this query with ai") match nothing there.
+  const sqlIntent = parseSqlPhrase(text, raw);
+  if (sqlIntent) {
+    return sqlIntent;
+  }
   // Number/unit converter (what is this number in hex / convert
   // 255 to hex / convert 1024 bytes to kilobytes / convert 90
   // minutes to hours / what is this timestamp) — anchored,
@@ -3093,6 +3126,15 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const convertIntent = parseConvertPhrase(text, raw);
   if (convertIntent) {
     return convertIntent;
+  }
+  // Accessibility audit (check accessibility of this file / next
+  // accessibility issue / list headings and landmarks in this
+  // page) — exact phrases in a11yPhrase.ts. Neighbours match
+  // nothing there: "list headings" still means the rendered page
+  // preview, "next error" / "list errors" still mean diagnostics.
+  const a11yIntent = parseA11yPhrase(text, raw);
+  if (a11yIntent) {
+    return a11yIntent;
   }
   // Workspace-wide search and result navigation — phrases in
   // workspaceSearchPhrase.ts. Before the Hindi tables, the repo
