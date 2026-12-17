@@ -235,6 +235,9 @@ const skaffoldHandlers = lazyNamespace<
 const tiltHandlers = lazyNamespace<typeof import('./tiltHandlers')>(() =>
   require('./tiltHandlers'),
 );
+const daggerHandlers = lazyNamespace<
+  typeof import('./daggerHandlers')
+>(() => require('./daggerHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3503,12 +3506,16 @@ async function executeIntentInner(
       return;
     case 'skaffoldExplain':
       await skaffoldHandlers.explainSkaffoldConfig(
+    case 'daggerExplain':
+      await daggerHandlers.explainDaggerModule(
         speak,
         intent.language ?? 'en',
       );
       return;
     case 'skaffoldArtifacts':
       await skaffoldHandlers.skaffoldArtifacts(
+    case 'daggerFunctions':
+      await daggerHandlers.listDaggerFunctions(
         speak,
         intent.language ?? 'en',
       );
@@ -3523,6 +3530,8 @@ async function executeIntentInner(
       return;
     case 'tiltLocalResources':
       await tiltHandlers.tiltLocalResources(
+    case 'daggerDependencies':
+      await daggerHandlers.daggerModuleDependencies(
         speak,
         intent.language ?? 'en',
       );
