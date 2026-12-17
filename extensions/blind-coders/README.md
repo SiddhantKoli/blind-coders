@@ -1421,6 +1421,35 @@ their meanings: "convert indentation to spaces", "convert tabs
 to spaces" and "convert line endings to lf" still preview those
 conversions, never a number.
 
+## Accessibility audit by voice
+
+Markup problems a screen reader would hit are invisible in the
+source until someone hears the page. These scan the current
+HTML/JSX/TSX/Vue file statically and speak what they find:
+
+| Say | Does |
+|---|---|
+| check accessibility of this file / accessibility audit | Spoken summary with line numbers, capped at eight issues: images missing alt (empty `alt=""` is decorative and reported as fine, dynamic `alt={label}` counts as present), inputs without a label or aria-label, fields labelled only by their placeholder, buttons and links with no text or aria-label, heading-order skips and multiple `h1`s, an `html` tag with no `lang`, clickable `div`/`span` without role and a keyboard-reachable tabindex, and positive tabindex. Comments are never counted and spread props (`{...props}`) are never flagged, since the attribute may arrive through the spread |
+| next accessibility issue | Re-scans, jumps the cursor to the next issue after the cursor (wrapping to the top, announced), and speaks it with a fix hint |
+| list headings and landmarks in this page | The page structure aloud: every heading with its level and line, and every landmark (banner, navigation, main, complementary, contentinfo, labelled regions/forms, explicit roles) with its line |
+
+This is a static scan, not a full axe test, and the summary
+says so: rendered layout, colour contrast in context, runtime
+focus order and what a component expands to are not covered —
+capitalised components are skipped, their children still scan.
+The same three commands are in the Command Palette (**Blind
+Coders: Check Accessibility of This File Aloud**, **Next
+Accessibility Issue Aloud**, **List Headings and Landmarks
+Aloud**; 374 commands in total), "help with accessibility"
+lists the phrases, and they work in Hindi too — asked in
+Hindi, the answer is spoken back in Hindi: "is file ki
+accessibility check karo", "agla accessibility issue",
+"headings aur landmarks batao". A negated ask ("do not check
+accessibility", "accessibility mat check karo") audits
+nothing, and the neighbours keep their meanings: "list
+headings" still means the rendered page preview, "next error"
+and "list errors" still mean diagnostics.
+
 ## Voice find and replace
 
 Search by ear, walk the matches one at a time, and replace only
