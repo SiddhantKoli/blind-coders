@@ -277,6 +277,9 @@ const apiSurfaceHandlers = lazyNamespace<
 const testGapHandlers = lazyNamespace<
   typeof import('./testGapHandlers')
 >(() => require('./testGapHandlers'));
+const envUsageHandlers = lazyNamespace<
+  typeof import('./envUsageHandlers')
+>(() => require('./envUsageHandlers'));
 const lockHealthHandlers = lazyNamespace<
   typeof import('./lockHealthHandlers')
 >(() => require('./lockHealthHandlers'));
@@ -3245,6 +3248,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('orphanTestsAloud', () =>
     void testGapHandlers.areThereOrphanTests(speak),
+  );
+  register('envVarsUsedAloud', () =>
+    void envUsageHandlers.envVarsUsed(speak),
+  );
+  register('envVarsMissingFromExampleAloud', () =>
+    void envUsageHandlers.envVarsMissingFromExample(speak),
+  );
+  register('documentedEnvVarsUnusedAloud', () =>
+    void envUsageHandlers.documentedEnvVarsUnused(speak),
   );
   register('explainLockfileHealthAloud', () =>
     void lockHealthHandlers.explainLockfileHealth(speak),

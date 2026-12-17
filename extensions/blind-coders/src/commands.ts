@@ -262,6 +262,9 @@ const apiSurfaceHandlers = lazyNamespace<
 const testGapHandlers = lazyNamespace<
   typeof import('./testGapHandlers')
 >(() => require('./testGapHandlers'));
+const envUsageHandlers = lazyNamespace<
+  typeof import('./envUsageHandlers')
+>(() => require('./envUsageHandlers'));
 const lockHealthHandlers = lazyNamespace<
   typeof import('./lockHealthHandlers')
 >(() => require('./lockHealthHandlers'));
@@ -3695,6 +3698,11 @@ async function executeIntentInner(
       return;
     case 'testGapList':
       await testGapHandlers.whichFilesHaveNoTests(
+    case 'envUsageUsed':
+      await envUsageHandlers.envVarsUsed(speak, intent.language ?? 'en');
+      return;
+    case 'envUsageMissing':
+      await envUsageHandlers.envVarsMissingFromExample(
         speak,
         intent.language ?? 'en',
       );
@@ -3707,6 +3715,8 @@ async function executeIntentInner(
       return;
     case 'testGapOrphans':
       await testGapHandlers.areThereOrphanTests(
+    case 'envUsageUnused':
+      await envUsageHandlers.documentedEnvVarsUnused(
         speak,
         intent.language ?? 'en',
       );

@@ -56,6 +56,7 @@ import { parseWorkflowPlanPhrase } from './workflowPlanPhrase';
 import { parseComplexityPhrase } from './complexityPhrase';
 import { parseApiSurfacePhrase } from './apiSurfacePhrase';
 import { parseTestGapPhrase } from './testGapPhrase';
+import { parseEnvUsagePhrase } from './envUsagePhrase';
 import { parseLockHealthPhrase } from './lockHealthPhrase';
 import { parseErrorMemoryPhrase } from './errorMemoryPhrase';
 import { parseDiffRiskPhrase } from './diffRiskPhrase';
@@ -489,6 +490,9 @@ export type Intent =
   | { type: 'testGapList'; language?: 'hi' | 'en' }
   | { type: 'testGapShare'; language?: 'hi' | 'en' }
   | { type: 'testGapOrphans'; language?: 'hi' | 'en' }
+  | { type: 'envUsageUsed'; language?: 'hi' | 'en' }
+  | { type: 'envUsageMissing'; language?: 'hi' | 'en' }
+  | { type: 'envUsageUnused'; language?: 'hi' | 'en' }
   | { type: 'lockHealthExplain'; language?: 'hi' | 'en' }
   | { type: 'lockHealthDuplicates'; language?: 'hi' | 'en' }
   | { type: 'lockHealthScripts'; language?: 'hi' | 'en' }
@@ -3290,6 +3294,20 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const testGapIntent = parseTestGapPhrase(text, raw);
   if (testGapIntent) {
     return testGapIntent;
+  }
+  // Environment-variable usage reader (what environment
+  // variables does this code use / which env vars are
+  // missing from the example file / which documented env
+  // vars are unused) — exact phrases in envUsagePhrase.ts,
+  // names-only scanner in envUsagePure.ts. Before the
+  // ask-codebase catch-all, while the safe env reader
+  // ("list env keys", "compare env with env example"),
+  // "explain this file" and workspace search keep their
+  // intents. Names only: values are never read or spoken,
+  // and a real .env is never opened.
+  const envUsageIntent = parseEnvUsagePhrase(text, raw);
+  if (envUsageIntent) {
+    return envUsageIntent;
   }
   // Dependency lockfile health reader (explain this
   // lockfile / what duplicate packages are there / which
