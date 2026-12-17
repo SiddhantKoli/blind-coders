@@ -1011,7 +1011,7 @@ const vscodeStub = {
           diagnostics,
         ]);
       }
-      return byFile[uri.fsPath] ?? [];
+      return byFile[uri.fsPath] ?? globalThis.__extraDiagnostics?.[uri.fsPath] ?? [];
     },
   },
   commands: {
@@ -6546,6 +6546,101 @@ let stopSpeakingCancelled = 0;
     await dispatch('help with brackets');
     assert.match(spoken.at(-1), /expand selection/);
   });
+  await check('document reading: paragraph/sentence stepping, counts, hindi (markdown + code)', async () => {
+    FAKE_FILES['/workspace/guide.md'] = [
+      '# Guide',
+      '',
+      'Dr. Rao paid 3.14 lakh, e.g. in cash. See [the docs](https://example.com/a.b) now!',
+      '',
+      '- first item',
+      '- [ ] ship it',
+      '',
+      '```ts',
+      'const x = 1;',
+      '```',
+      '',
+      '## Next section',
+      '',
+      'यह पहला वाक्य है। यह दूसरा वाक्य है।',
+    ];
+    await dispatch('open file guide');
+    assert.equal(currentEditor.document.fileName, '/workspace/guide.md');
+    // Counts first: 7 paragraphs (heading/list/fence included),
+    // 2 headings, 9 sentences; the heading list itself stays
+    // with the outline, and the answer points at it.
+    await dispatch('how many paragraphs in this document');
+    assert.match(
+      spoken.at(-1),
+      /^This document has 7 paragraphs, 2 headings, 9 sentences and about \d+ words\. Say what's in this file to hear the headings\.$/,
+    );
+    // Paragraph stepping moves the cursor and cleans markdown.
+    currentEditor.selection = new Selection(new Position(2, 5), new Position(2, 5));
+    await dispatch('read this paragraph');
+    assert.match(
+      spoken.at(-1),
+      /^Paragraph 2 of 7, line 3: Dr\. Rao paid 3\.14 lakh, e\.g\. in cash\. See the docs now!$/,
+    );
+    assert.equal(currentEditor.selection.active.line, 2);
+    assert.equal(currentEditor.selection.active.character, 0);
+    await dispatch('next paragraph');
+    assert.match(spoken.at(-1), /^Paragraph 3 of 7, line 5: List item: first item$/);
+    await dispatch('next paragraph');
+    assert.match(spoken.at(-1), /^Paragraph 4 of 7, line 6: Unchecked item: ship it$/);
+    // The code fence is announced, never dumped.
+    await dispatch('next paragraph');
+    assert.match(
+      spoken.at(-1),
+      /^Paragraph 5 of 7, lines 8 to 10: Code block, ts, 3 lines, not read aloud\.$/,
+    );
+    assert.equal(currentEditor.selection.active.line, 7);
+    await dispatch('previous paragraph');
+    assert.match(spoken.at(-1), /^Paragraph 4 of 7/);
+    // Sentence stepping: abbreviations/decimals do not split,
+    // and the Hindi paragraph splits on the danda.
+    currentEditor.selection = new Selection(new Position(2, 0), new Position(2, 0));
+    await dispatch('read this sentence');
+    assert.match(spoken.at(-1), /^Sentence 2 of 9, line 3: Dr\. Rao paid 3\.14 lakh, e\.g\. in cash\.$/);
+    await dispatch('next sentence');
+    assert.match(spoken.at(-1), /^Sentence 3 of 9, line 3: See the docs now!$/);
+    assert.ok(currentEditor.selection.active.character > 0);
+    currentEditor.selection = new Selection(new Position(13, 0), new Position(13, 0));
+    await dispatch('read this sentence');
+    assert.match(spoken.at(-1), /^Sentence 8 of 9, line 14: यह पहला वाक्य है।$/);
+    await dispatch('next sentence');
+    assert.match(spoken.at(-1), /^Sentence 9 of 9, line 14: यह दूसरा वाक्य है।$/);
+    // Past the end: said plainly, cursor stays.
+    const endLine = currentEditor.selection.active.line;
+    await dispatch('next sentence');
+    assert.match(spoken.at(-1), /^That was the last sentence, 9 of 9\./);
+    assert.equal(currentEditor.selection.active.line, endLine);
+    // Hindi asks get Hindi answers.
+    currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+    await dispatch('agla paragraph padho');
+    assert.match(spoken.at(-1), /^पैराग्राफ़ 2 \/ 7, लाइन 3: Dr\. Rao/);
+    await dispatch('अगला वाक्य पढ़ो');
+    assert.match(spoken.at(-1), /^वाक्य 3 \/ 9, लाइन 3: See the docs now!$/);
+    await dispatch('kitne paragraph hain');
+    assert.match(spoken.at(-1), /7 पैराग्राफ़, 2 हेडिंग, 9 वाक्य/);
+    // A negated ask never moves the cursor; neighbours keep
+    // their intents (the preview page keeps "list headings").
+    const beforeNegation = currentEditor.selection.active.line;
+    await dispatch('do not read the next paragraph');
+    assert.doesNotMatch(spoken.at(-1), /^Paragraph \d+ of/);
+    assert.equal(currentEditor.selection.active.line, beforeNegation);
+    await dispatch('list headings');
+    assert.doesNotMatch(spoken.at(-1), /paragraphs, 2 headings/);
+    await dispatch('help with paragraph');
+    assert.match(spoken.at(-1), /read this paragraph/);
+    assert.match(spoken.at(-1), /how many paragraphs in this document/);
+    // In a code file the units are blank-line blocks, said so.
+    FAKE_FILES['/workspace/src/auth.js'] = [...AUTH_LINES];
+    await dispatch('open file auth');
+    currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+    await dispatch('read this paragraph');
+    assert.match(spoken.at(-1), /^Block 1 of \d+, lines 1 to \d+: function login/);
+    await dispatch('how many headings in this document');
+    assert.match(spoken.at(-1), /^This is a code file: \d+ blank-line blocks?/);
+  });
   await check('git blame: who wrote this line/function, when, hindi, refusals', async () => {
     FAKE_FILES['/workspace/src/auth.js'] = [...AUTH_LINES];
     await dispatch('open file auth');
@@ -6649,6 +6744,168 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/node_modules/pkg/index.js'];
       delete FAKE_FILES['/workspace/media/icon.png'];
       delete FAKE_FILES['/workspace/big.txt'];
+    }
+  });
+
+  await check('json/yaml keys: list, jump, value, breadcrumb, stepping, hindi, refusals', async () => {
+    FAKE_FILES['/workspace/package.json'] = [
+      '{',
+      '  "name": "demo",',
+      '  "version": "1.0.0",',
+      '  "scripts": {',
+      '    "build": "tsc",',
+      '    "test": "node --test"',
+      '  },',
+      '  "apiKey": "sk-secretvalue123456"',
+      '}',
+    ];
+    FAKE_FILES['/workspace/ci.yaml'] = [
+      'name: CI',
+      'jobs:',
+      '  build:',
+      '    steps:',
+      '      - name: Checkout',
+      '      - name: Test',
+    ];
+    FAKE_FILES['/workspace/bad.json'] = ['{"a": }'];
+    try {
+      await dispatch('open file package.json');
+      currentEditor.selection = new Selection(new Position(1, 4), new Position(1, 4));
+      await dispatch('what keys are here');
+      assert.match(spoken.at(-1), /^Here there are 4 keys: name \(string\), version \(string\), scripts \(object with 2 keys\), apiKey \(string\)\.$/);
+      await dispatch('go to key scripts');
+      assert.match(spoken.at(-1), /^Key scripts, line 4\. It is an object with 2 keys\. Path: scripts\.$/);
+      assert.equal(currentEditor.selection.active.line, 3);
+      await dispatch('list keys in this object');
+      assert.match(spoken.at(-1), /^scripts has 2 keys: build \(string\), test \(string\)\.$/);
+      await dispatch('what is the value of version');
+      assert.match(spoken.at(-1), /^The value of version is "1\.0\.0"\.$/);
+      // Secret values are hidden, never spoken.
+      await dispatch('what is the value of api key');
+      assert.match(spoken.at(-1), /value of apiKey is hidden/);
+      assert.doesNotMatch(spoken.at(-1), /sk-secret/);
+      // Breadcrumb and same-level stepping inside scripts.
+      currentEditor.selection = new Selection(new Position(4, 6), new Position(4, 6));
+      await dispatch('where am i in this json');
+      assert.match(spoken.at(-1), /^You are at scripts > build, line 5\./);
+      await dispatch('next key');
+      assert.match(spoken.at(-1), /^Next key test, line 6\./);
+      assert.equal(currentEditor.selection.active.line, 5);
+      await dispatch('next key');
+      assert.match(spoken.at(-1), /test is the last key at this level/);
+      await dispatch('previous key');
+      assert.match(spoken.at(-1), /^Previous key build, line 5\./);
+      // Hindi ask, Hindi answer.
+      await dispatch('यहाँ कौन सी keys हैं');
+      assert.match(spoken.at(-1), /^scripts में 2 keys हैं: build/);
+      await dispatch('version की value क्या है');
+      assert.match(spoken.at(-1), /^version की value "1\.0\.0" है।$/);
+      // A negated ask jumps nowhere.
+      const beforeLine = currentEditor.selection.active.line;
+      await dispatch('do not go to key name');
+      assert.equal(currentEditor.selection.active.line, beforeLine);
+      // YAML nested maps and lists of maps.
+      await dispatch('open file ci.yaml');
+      currentEditor.selection = new Selection(new Position(4, 10), new Position(4, 10));
+      await dispatch('where am i in this yaml');
+      assert.match(spoken.at(-1), /jobs > build > steps > \[0\] > name, line 5/);
+      await dispatch('go to key jobs');
+      assert.match(spoken.at(-1), /^Key jobs, line 2\./);
+      // Malformed JSON is refused with its line.
+      await dispatch('open file bad.json');
+      await dispatch('what keys are here');
+      assert.match(spoken.at(-1), /does not parse/);
+      // Code files are refused honestly; neighbours keep working.
+      await dispatch('open file auth');
+      await dispatch('what keys are here');
+      assert.match(spoken.at(-1), /auth\.js is not JSON or YAML/);
+      await dispatch('where am i');
+      assert.doesNotMatch(spoken.at(-1), /not JSON or YAML/);
+      // In a code file the value ask is still the debugger's.
+      await dispatch('what is the value of count');
+      assert.match(spoken.at(-1), /Not debugging/);
+      await dispatch('count ki value kya hai');
+      assert.match(spoken.at(-1), /Not debugging/);
+      await dispatch('help with json');
+      assert.match(spoken.at(-1), /what keys are here/);
+    } finally {
+      FAKE_FILES['/workspace/package.json'] = ['{ "name": "demo" }'];
+      delete FAKE_FILES['/workspace/ci.yaml'];
+      delete FAKE_FILES['/workspace/bad.json'];
+    }
+  });
+  await check('imports by voice: list grouped, go to one, unused (diagnostics + scan, english + hindi)', async () => {
+    FAKE_FILES['/workspace/src/imports.js'] = [
+      "import React, { useState } from 'react';",
+      "import * as fs from 'node:fs';",
+      "import _ from 'lodash';",
+      "import { login } from './auth';",
+      "import './setup';",
+      'export function App() { return login(useState, fs); }',
+    ];
+    try {
+      await dispatch('open file imports.js');
+      // Grouped: built-in, external packages, local files.
+      await dispatch('list imports');
+      assert.match(spoken.at(-1), /^imports\.js imports 5 things\./);
+      assert.match(spoken.at(-1), /Built-in: node:fs \(fs; line 2\)/);
+      assert.match(spoken.at(-1), /External packages: react \(React, useState; line 1\), lodash \(_; line 3\)/);
+      assert.match(spoken.at(-1), /Local files: \.\/auth \(login; line 4\), \.\/setup \(line 5\)/);
+      await dispatch('what does this file import');
+      assert.match(spoken.at(-1), /^imports\.js imports 5 things\./);
+      // Jump by name and by the fs wording; the line is read aloud.
+      await dispatch('go to import react');
+      assert.match(spoken.at(-1), /^Import react, line 1: import React, \{ useState \} from 'react';$/);
+      assert.equal(currentEditor.selection.active.line, 0);
+      await dispatch('go to the fs import');
+      assert.match(spoken.at(-1), /^Import node:fs, line 2:/);
+      assert.equal(currentEditor.selection.active.line, 1);
+      // A missing import moves nothing and lists what there is.
+      await dispatch('go to import vue');
+      assert.match(spoken.at(-1), /No import matches vue/);
+      assert.equal(currentEditor.selection.active.line, 1);
+      // No diagnostics yet: the labelled name scan answers.
+      await dispatch('any unused imports');
+      assert.match(spoken.at(-1), /editor flagged no unused imports, so I scanned/);
+      assert.match(spoken.at(-1), /React \(from react\), line 1/);
+      assert.match(spoken.at(-1), /_ \(lodash\), line 3/);
+      assert.match(spoken.at(-1), /I have not removed anything\. Say organize imports/);
+      // With an editor hint, diagnostics lead and the scan's extra
+      // suspicion is labelled unconfirmed. Nothing is deleted.
+      globalThis.__extraDiagnostics = {
+        '/workspace/src/imports.js': [
+          {
+            range: new Range(new Position(2, 7), new Position(2, 8)),
+            message: "'_' is declared but its value is never read.",
+            severity: DiagnosticSeverity.Hint,
+            tags: [1],
+            code: 6133,
+          },
+        ],
+      };
+      const linesBefore = [...FAKE_FILES['/workspace/src/imports.js']];
+      await dispatch('any unused imports');
+      assert.match(spoken.at(-1), /editor's diagnostics flag 1 unused import in imports\.js: _ \(lodash\), line 3/);
+      assert.match(spoken.at(-1), /name scan also suspects 1 more, unconfirmed: React/);
+      assert.deepEqual(currentEditor.document._lines, linesBefore);
+      // Hindi asks get Hindi answers.
+      await dispatch('imports batao');
+      assert.match(spoken.at(-1), /^imports\.js में 5 imports हैं।/);
+      await dispatch('react import par jao');
+      assert.match(spoken.at(-1), /^react import, लाइन 1:/);
+      assert.equal(currentEditor.selection.active.line, 0);
+      await dispatch('koi unused import hai');
+      assert.match(spoken.at(-1), /diagnostics के अनुसार/);
+      assert.match(spoken.at(-1), /मैंने कुछ हटाया नहीं है/);
+      // Negation never lists; help teaches the phrases.
+      await dispatch('do not list imports');
+      assert.doesNotMatch(spoken.at(-1), /imports 5 things/);
+      await dispatch('help with imports');
+      assert.match(spoken.at(-1), /list imports/);
+      assert.match(spoken.at(-1), /any unused imports/);
+    } finally {
+      delete globalThis.__extraDiagnostics;
+      delete FAKE_FILES['/workspace/src/imports.js'];
     }
   });
 

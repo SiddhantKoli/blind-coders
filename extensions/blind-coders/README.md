@@ -8,7 +8,7 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 317 commands in the Command
+Welcome / Getting Started**. There are 333 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
@@ -40,7 +40,7 @@ Palette, but you do not need to memorise them:
    are in the Command Palette (**Blind Coders: Start Guided
    Tutorial**, **Next/Previous/Repeat Tutorial Lesson**, **Tutorial
    Practice Prompt**, **Tutorial Progress**, **Restart Guided
-   Tutorial**; 317 commands in total), and "help with tutorial"
+   Tutorial**; 333 commands in total), and "help with tutorial"
    speaks the phrases.
 
 No key is needed to start: with no Gradium key, readback uses the
@@ -224,7 +224,7 @@ cut off by a text-to-speech time limit.
   alpviram world", "vartani mode band karo"). Say "literal comma" to
   dictate the word itself. The same commands are in the Command
   Palette (**Blind Coders: Toggle Dictation Spell Mode**, **Blind
-  Coders: Dictate with Code Speak**; 317 commands in total), and
+  Coders: Dictate with Code Speak**; 333 commands in total), and
   "help with dictation" speaks the phrases.
 - **Snippets by voice** — "insert a function called login", "insert a
    class", "insert an if statement", "insert an if else statement",
@@ -238,7 +238,7 @@ cut off by a text-to-speech time limit.
    सूची" (or Hinglish: "function dalo", "login naam ka function
    dalo", "snippets ki suchi"). The same commands are in the Command
    Palette (**Blind Coders: Insert Snippet**, **Blind Coders: List
-   Snippets**; 317 commands in total), and "help with snippets"
+   Snippets**; 333 commands in total), and "help with snippets"
    speaks the phrases.
 - **Generate tests by voice** — say "generate tests for this function"
    and a test file is written next to the source (`auth.test.js`,
@@ -358,7 +358,7 @@ wire in your real server request where the code says so.
    बदली", "यह फंक्शन किसने लिखा" / "is function ko kisne likha". The
    three commands are also in the Command Palette (**Blind Coders:
    Who Wrote This Line**, **When Was This Line Last Changed**, **Who
-   Wrote This Function**; 317 commands in total), and "help with
+   Wrote This Function**; 333 commands in total), and "help with
    blame" (or "help with git") speaks the phrases.
 - **Voice GitHub (pull requests)** — "create a pull request" drafts
    from the branch's commits (say "title it …" / "describe it as …" to
@@ -419,7 +419,7 @@ wire in your real server request where the code says so.
    "इंपोर्ट ठीक करो" / "import theek karo", "क्विक फिक्स बताओ" /
    "quick fix batao", "दूसरा क्विक फिक्स लगाओ" / "dusra quick fix
    lagao", "हाँ फिक्स लगाओ". The same nine commands are in the
-   Command Palette (317 commands in total), and "help with
+   Command Palette (333 commands in total), and "help with
    refactoring" lists the phrases.
 
 - **Sonified code map** — hear a file's structure before reading it.
@@ -498,7 +498,7 @@ at all, every feature falls back to its deterministic offline answer.
   "एरर हैंडलिंग जोड़ो" / "error handling jodo", "इस फंक्शन के टेस्ट पहले
   दिखाओ" / "test preview dikhao", "प्रीव्यू पक्का करो" / "preview pakka
   karo", "प्रीव्यू रद्द करो". The same six commands are in the Command
-  Palette (317 commands in total), and "help with AI" lists the phrases.
+  Palette (333 commands in total), and "help with AI" lists the phrases.
 
 ## Voice commands (debugging and git)
 
@@ -629,7 +629,7 @@ messages lose their original capitalisation.
    seven commands are in the Command Palette (**Blind Coders: List
    Dependencies Aloud**, **Install Package (Reads the Command Back
    First)**, **Check for Outdated Packages Aloud** and friends;
-   317 commands in total), and "help with packages" speaks the
+   333 commands in total), and "help with packages" speaks the
    phrases.
 - **Tasks and scripts by voice** — "list tasks" (or "list tasks and
    scripts", "what can i run") hears every VS Code task and
@@ -661,7 +661,7 @@ messages lose their original capitalisation.
    "हाँ टास्क चलाओ" / "task mat chalao". The same five commands
    are in the Command Palette (**Blind Coders: List Tasks and
    Scripts Aloud**, **Run Task or Script by Name**, **Stop
-   Running Task** and friends; 317 commands in total), and
+   Running Task** and friends; 333 commands in total), and
    "help with tasks" speaks the phrases.
 - **Comments, TODOs and docstrings by voice** — "add a comment above
    this line saying fix this later" inserts the comment on its own
@@ -772,7 +772,7 @@ messages lose their original capitalisation.
   par jao". The same ten commands are in the Command Palette
   (**Blind Coders: List Open Tabs Aloud**, **Switch to Tab by
   Name or Number**, **Close Tab (Asks Before Discarding Unsaved
-  Changes)**, **Split Editor Right** and friends; 317 commands
+  Changes)**, **Split Editor Right** and friends; 333 commands
   in total), and "help with tabs" speaks the phrases.
 - **Audio cues (earcons)** — short tones generated locally, no key or
    network: an ascending chime when a build task passes, a descending
@@ -909,7 +909,7 @@ workspaceState), so they survive restarts and belong to the
 project, not the machine; the journal keeps up to 200 notes and
 says so instead of silently dropping the oldest. The same commands
 are in the Command Palette (Blind Coders: Add Note for This Line,
-List Notes, Read Note Aloud, Delete Note — 317 commands in total),
+List Notes, Read Note Aloud, Delete Note — 333 commands in total),
 "help with notes" lists the phrases, and they work in Hindi too:
 "नोट जोड़ो टोकन देखना है" / "note jodo token dekhna hai", "मेरे नोट" /
 "mere notes", "इस फ़ाइल के नोट" / "is file ke notes", "इस लाइन के
@@ -943,7 +943,7 @@ pubspec.yaml, requirements.txt, Cargo.toml, go.mod, composer.json
 or Gemfile — and "no manifest found" is spoken as unknown, never
 as zero dependencies. It is read-only: nothing is opened, edited
 or run. The same command is in the Command Palette (**Blind
-Coders: Project Summary Aloud**; 317 commands in total), "help
+Coders: Project Summary Aloud**; 333 commands in total), "help
 with summary" (or "help with project") lists the phrases, and
 it works in Hindi too — asked in Hindi, the report is spoken back
 in Hindi: "प्रोजेक्ट का सारांश" / "project ka summary",
@@ -979,7 +979,7 @@ eight commands are in the Command Palette (**Blind Coders: Fold
 This Function**, **Unfold This Function**, **Fold This Block**,
 **Unfold This Block**, **Fold All Regions**, **Unfold All
 Regions**, **Toggle Fold Here**, **List Folded Regions Aloud**;
-317 commands in total), "help with folding" lists the phrases, and
+333 commands in total), "help with folding" lists the phrases, and
 it works in Hindi too — asked in Hindi, the answer is spoken back
 in Hindi: "इस फंक्शन को फोल्ड करो" / "is function ko fold karo",
 "इस फंक्शन को खोलो" / "function unfold karo", "इस ब्लॉक को फोल्ड
@@ -1007,9 +1007,8 @@ reads each use's line too, so you can judge a use without jumping
 to it. A language with no language server says so plainly instead
 of failing silently. The same four commands are in the Command
 Palette (**Blind Coders: Read Hover Aloud**, **Go to Definition
-Aloud**, **Peek Definition Aloud**, **Find References Aloud**; 310
-Aloud**, **Peek Definition Aloud**, **Find References Aloud**; 305
-Aloud**, **Peek Definition Aloud**, **Find References Aloud**; 306
+Aloud**, **Peek Definition Aloud**, **Find References Aloud**; 323
+Aloud**, **Peek Definition Aloud**, **Find References Aloud**; 324
 commands in total), "help with definition" (or "help with hover" /
 "help with references") speaks the phrases, and they work in Hindi
 too — asked in Hindi, the answer is spoken back in Hindi:
@@ -1047,7 +1046,7 @@ Matching Bracket Aloud**, **Select Inside Brackets Aloud**,
 **Select Inside Parentheses Aloud**, **Select Inside Braces
 Aloud**, **Select Inside Quotes Aloud**, **Select Including
 Brackets Aloud**, **Expand Selection Aloud**, **Shrink Selection
-Aloud**; 317 commands in total), "help with brackets" (or "help
+Aloud**; 333 commands in total), "help with brackets" (or "help
 with editing") lists the phrases, and they work in Hindi too —
 asked in Hindi, the answer is spoken back in Hindi: "मैचिंग
 ब्रैकेट पर जाओ" / "matching bracket par jao", "ब्रैकेट के अंदर
@@ -1056,6 +1055,115 @@ asked in Hindi, the answer is spoken back in Hindi: "मैचिंग
 saath select karo", "सिलेक्शन बढ़ाओ" / "selection badhao",
 "सिलेक्शन घटाओ" / "selection ghatao". A negated ask ("do not
 expand selection", "selection mat badhao") never selects.
+
+## JSON and YAML structure by voice
+
+A config file is a tree, but read aloud it is a flat stream of
+lines. In a `.json`, `.jsonc`, `.yaml` or `.yml` file, walk the
+tree by ear — which object you are in, what keys it has, and where
+a named key lives:
+
+| Say | Does |
+|---|---|
+| what keys are here / list keys in this object | Speak the keys of the object at the cursor, each with its kind (string, number, object with 2 keys, …); long lists name the first twenty and count the rest |
+| go to key scripts / go to the name key | Jump to that key and speak its line, kind and key path. The key in the object you are in wins; "dev dependencies" finds `devDependencies`, and "scripts.build" matches a path |
+| what is the value of version | Speak the value: a scalar as itself, an object or array as type and size (an object's first ten key names are listed). Huge strings are summarised, never dumped, and secret-looking keys (token, password, api key, …) have their value hidden, never read aloud |
+| where am I in this JSON / where am I in this YAML | Speak the key-path breadcrumb, e.g. "scripts > build", with the line and kind |
+| next key / previous key | Step to the next or previous key at the same level, spoken as it lands; at the first or last key it says so and nothing moves |
+
+It is a scanner, not a guess: braces and colons inside strings
+never close an object, JSONC comments and trailing commas are
+honoured, and YAML nested maps, lists of maps, flow values and
+block scalars are understood. A file that does not parse is
+refused with its line instead of being navigated as if it were
+fine, and anything that is not JSON/YAML — including object
+literals in code — is refused plainly; bare "where am i", "go to
+function login" and the outline keep their own meanings. The same
+six commands are in the Command Palette (**Blind Coders: List
+Keys Here Aloud**, **Go to Key Aloud**, **Read Key Value Aloud**,
+**Where Am I in This JSON/YAML**, **Next Key Aloud**, **Previous
+Key Aloud**; 333 commands in total), "help with json" (or "help
+with reading") lists the phrases, and they work in Hindi too —
+asked in Hindi, the answer is spoken back in Hindi: "यहाँ कौन सी
+keys हैं" / "is object ki keys batao", "scripts key पर जाओ" /
+"scripts key par jao", "version की value क्या है" / "version ki
+value kya hai", "मैं इस json में कहाँ हूँ" / "main is yaml mein
+kahan hoon", "अगली key" / "agli key", "पिछली key" / "pichli key".
+A negated ask ("do not go to key scripts", "scripts key par mat
+jao") never jumps.
+## Reading documents by paragraph and sentence
+
+Screen-reader reading granularity for prose — markdown and text
+first. A document is segmented into paragraphs (headings, list
+items, quotes, code fences and tables each count as one step)
+and into sentences, and the cursor moves to the start of the
+unit read, so the next step continues from there:
+
+| Say | Does |
+|---|---|
+| read this paragraph | Speak the paragraph at the cursor, with its number and lines: "Paragraph 2 of 9, lines 3 to 4: …" |
+| next paragraph / previous paragraph | Step one paragraph and read it. Past either end it says so and nothing moves |
+| read this sentence / next sentence / previous sentence | The same, one sentence at a time |
+| how many paragraphs in this document / how many headings in this document | Counts: paragraphs, headings, sentences and about how many words |
+
+Spoken text is cleaned of markdown syntax: links speak their
+text, images their alt text, headings are announced with their
+level, list items and quotes are named, a code fence is
+announced ("Code block, ts, 12 lines, not read aloud") instead
+of dumped, and a table is summarised by its columns and rows.
+Sentence splitting knows abbreviations ("Dr.", "e.g."), decimals
+("3.14"), initials, ellipses and the Hindi danda (।). A very
+long paragraph is capped and points at sentence stepping to
+hear it in pieces. The heading list itself is the outline —
+"what's in this file" — and the count answer points at it;
+"list headings" still belongs to the web preview page. In a
+code file the same commands work on blank-line blocks and say
+so ("Block 1 of 4"), because paragraph reading is built for
+markdown and text. The same seven commands are in the Command
+Palette (**Blind Coders: Read This Paragraph Aloud**, **Next
+Paragraph Aloud**, **Previous Paragraph Aloud**, **Read This
+Sentence Aloud**, **Next Sentence Aloud**, **Previous Sentence
+Aloud**, **How Many Paragraphs and Headings in This
+Document**; 333 commands in total), "help with paragraph" (or
+"help with reading") lists the phrases, and they work in Hindi
+too — asked in Hindi, the answer is spoken back in Hindi:
+"अगला पैराग्राफ़ पढ़ो" / "agla paragraph padho", "पिछला वाक्य
+पढ़ो" / "pichla sentence padho", "कितनी हेडिंग हैं" / "kitne
+paragraph hain". A negated ask ("do not read the next
+paragraph", "paragraph mat padho") never moves the cursor.
+## Imports by voice
+
+What the open file pulls in, spoken grouped instead of scanned
+by eye — and which of those imports nothing uses any more:
+
+| Say | Does |
+|---|---|
+| list imports / what does this file import | Every import grouped built-in, external packages, then local files, each with its bound names and line, capped per group with the rest counted |
+| go to import react / go to the fs import | Jump to that import line and read it aloud; an ambiguous or missing name lists the candidates and moves nothing |
+| any unused imports | Unused imports from the editor's own diagnostics first; if it flags none, a name-usage scan answers instead — and the answer always says which. Nothing is removed |
+| organize imports / remove unused imports | The existing language-server action: removes the unused imports and sorts the rest ("say undo" takes it back) |
+
+It reads JavaScript/TypeScript `import` and `require`, Python
+`import` / `from … import`, Dart `import`, Java/Kotlin
+`import`, Go import blocks and Rust `use`. Commented-out
+imports never count, and a name mentioned only in a comment or
+a string is not a use. It is a scan, not a compiler: in
+Java/Kotlin and Go a project package looks the same as a
+library on the import line, so those count as external (the
+answer says so); Dart imports without an alias bind names the
+import line does not show, so they are not unused-checked; and
+the name scan can be fooled by trait, macro or dynamic uses,
+which is why diagnostics win and scan-only extras beside them
+are labelled unconfirmed. The same three commands are in the
+Command Palette (**Blind Coders: List Imports Aloud**, **Go to
+Import Aloud**, **Check Unused Imports Aloud**; 333 commands in
+total), "help with imports" (or "help with refactoring") lists
+the phrases, and they work in Hindi too — asked in Hindi, the
+answer is spoken back in Hindi: "इंपोर्ट बताओ" / "imports
+batao", "यह फाइल क्या इंपोर्ट करती है" / "yeh file kya import
+karti hai", "react import par jao", "कोई अप्रयुक्त इंपोर्ट है"
+/ "koi unused import hai". A negated ask ("do not list
+imports", "imports mat dikhao") never lists.
 
 ## Voice find and replace
 
@@ -1099,7 +1207,7 @@ somewhere arbitrary. The same commands are in the Command Palette
 the Project Aloud, Go to Search Result by Number, Go to
 Next/Previous Search Result, Go to Next/Previous/First/Last
 Match, Count Matches, Replace in This File, Replace in
-Workspace, Confirm/Cancel Pending Replace; 317 commands in
+Workspace, Confirm/Cancel Pending Replace; 333 commands in
 total),
 "help with search" speaks the phrases, and they work in Hindi
 too: "इस फ़ाइल में login ढूंढो" / "login is file mein dhoondho",

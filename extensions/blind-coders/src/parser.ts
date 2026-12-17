@@ -11,7 +11,10 @@ import { parseMultiCursorPhrase } from './multiCursorPhrase';
 import { parseHoverPhrase } from './hoverPhrase';
 import { parseStructuralPhrase } from './structuralPhrase';
 import type { RequestedPair } from './structuralPure';
+import { parseDocReadPhrase } from './docReadPhrase';
+import type { DocDirection } from './docReadPure';
 import { parseBlamePhrase } from './blamePhrase';
+import { parseImportPhrase } from './importPhrase';
 import { isUsableNoteText } from './notes';
 import { parsePackagePhrase } from './packagePhrase';
 import {
@@ -32,6 +35,7 @@ import { parseHindiTaskPhrase } from './taskPhrase';
 import { parseTerminalPhrase } from './terminalPhrase';
 import { parseTestRunnerPhrase } from './testRunnerPhrase';
 import { parseWorkspaceSearchPhrase } from './workspaceSearchPhrase';
+import { parseJsonNavPhrase } from './jsonNavPhrase';
 import type { AppTemplateId } from './appTemplates';
 
 export { parseCondition, parseNumber } from './parserHelpers';
@@ -168,6 +172,12 @@ export type Intent =
   | { type: 'selectIncludingPair'; pair: RequestedPair; language?: 'hi' | 'en' }
   | { type: 'expandSelection'; language?: 'hi' | 'en' }
   | { type: 'shrinkSelection'; language?: 'hi' | 'en' }
+  | { type: 'readParagraph'; direction: DocDirection; language?: 'hi' | 'en' }
+  | { type: 'readSentence'; direction: DocDirection; language?: 'hi' | 'en' }
+  | { type: 'documentStats'; language?: 'hi' | 'en' }
+  | { type: 'listImports'; language?: 'hi' | 'en' }
+  | { type: 'goToImport'; name?: string; language?: 'hi' | 'en' }
+  | { type: 'checkUnusedImports'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -220,6 +230,12 @@ export type Intent =
     }
   | { type: 'nextSearchResult'; language?: 'hi' | 'en' }
   | { type: 'prevSearchResult'; language?: 'hi' | 'en' }
+  | { type: 'listDataKeys'; language?: 'hi' | 'en' }
+  | { type: 'goToDataKey'; name: string; language?: 'hi' | 'en' }
+  | { type: 'dataKeyValue'; name?: string; language?: 'hi' | 'en' }
+  | { type: 'dataWhereAmI'; language?: 'hi' | 'en' }
+  | { type: 'nextDataKey'; language?: 'hi' | 'en' }
+  | { type: 'prevDataKey'; language?: 'hi' | 'en' }
   | { type: 'replace'; from: string; to: string; scope: 'file' | 'workspace' }
   | { type: 'confirmReplace' }
   | { type: 'cancelReplace' }
@@ -2887,6 +2903,17 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   if (structuralIntent) {
     return structuralIntent;
   }
+  // Document reading granularity (this / next / previous
+  // paragraph or sentence, paragraph/heading counts) — exact
+  // phrases in docReadPhrase.ts. Before "go to symbol", voice
+  // search and the reading phrases below, so "next paragraph"
+  // is never a search; neighbours ("read this line / file",
+  // "next error / function", "continue reading", the preview
+  // page's "list headings") match nothing there.
+  const docReadIntent = parseDocReadPhrase(text, raw);
+  if (docReadIntent) {
+    return docReadIntent;
+  }
   // Git blame ("who wrote this line / this function", "when was
   // this line last changed") — exact phrases in blamePhrase.ts,
   // before the Hindi tables and the generic git phrases far below,
@@ -2895,6 +2922,16 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const blameIntent = parseBlamePhrase(text);
   if (blameIntent) {
     return blameIntent;
+  }
+  // Imports by voice (list / go to one / any unused) — exact
+  // phrases in importPhrase.ts. Before the Hindi tables, "go to
+  // symbol" and voice search, so "go to import react" is never a
+  // symbol; neighbours ("organize imports", "remove unused
+  // imports", "list dependencies", "go to definition") match
+  // nothing there and keep their intents.
+  const importIntent = parseImportPhrase(text, raw);
+  if (importIntent) {
+    return importIntent;
   }
   // Workspace-wide search and result navigation — phrases in
   // workspaceSearchPhrase.ts. Before the Hindi tables, the repo
@@ -2905,6 +2942,15 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const workspaceSearchIntent = parseWorkspaceSearchPhrase(text, raw);
   if (workspaceSearchIntent) {
     return workspaceSearchIntent;
+  }
+  // JSON/YAML key navigation ("what keys are here", "go to key
+  // scripts", "next key") — exact phrases in jsonNavPhrase.ts.
+  // Before "go to symbol" and voice search below, so a key jump is
+  // never a symbol; neighbours ("go to function login", "go to
+  // line 42", outline, bare "where am i") match nothing there.
+  const jsonNavIntent = parseJsonNavPhrase(text, raw);
+  if (jsonNavIntent) {
+    return jsonNavIntent;
   }
   if (
     text === 'walk me through this repo' ||

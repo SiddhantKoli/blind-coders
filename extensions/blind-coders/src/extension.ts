@@ -145,12 +145,21 @@ const hoverHandlers = lazyNamespace<typeof import('./hoverHandlers')>(() =>
 const structuralHandlers = lazyNamespace<
   typeof import('./structuralHandlers')
 >(() => require('./structuralHandlers'));
+const docReadHandlers = lazyNamespace<typeof import('./docReadHandlers')>(
+  () => require('./docReadHandlers'),
+);
 const blameHandlers = lazyNamespace<typeof import('./blameHandlers')>(() =>
   require('./blameHandlers'),
 );
 const workspaceSearchHandlers = lazyNamespace<
   typeof import('./workspaceSearchHandlers')
 >(() => require('./workspaceSearchHandlers'));
+const jsonNavHandlers = lazyNamespace<
+  typeof import('./jsonNavHandlers')
+>(() => require('./jsonNavHandlers'));
+const importVoiceHandlers = lazyNamespace<
+  typeof import('./importVoiceHandlers')
+>(() => require('./importVoiceHandlers'));
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2250,12 +2259,64 @@ export function activate(context: vscode.ExtensionContext): void {
   register('shrinkSelection', () =>
     void structuralHandlers.shrinkSelection(speak),
   );
+  register('readParagraph', () =>
+    void docReadHandlers.readParagraph('current', speak),
+  );
+  register('nextParagraph', () =>
+    void docReadHandlers.readParagraph('next', speak),
+  );
+  register('previousParagraph', () =>
+    void docReadHandlers.readParagraph('previous', speak),
+  );
+  register('readSentence', () =>
+    void docReadHandlers.readSentence('current', speak),
+  );
+  register('nextSentence', () =>
+    void docReadHandlers.readSentence('next', speak),
+  );
+  register('previousSentence', () =>
+    void docReadHandlers.readSentence('previous', speak),
+  );
+  register('documentStats', () => void docReadHandlers.documentStats(speak));
   register('blameThisLine', () => void blameHandlers.blameThisLine(speak));
   register('blameLineWhenChanged', () =>
     void blameHandlers.blameThisLine(speak, 'en', true),
   );
   register('blameThisFunction', () =>
     void blameHandlers.blameThisFunction(speak),
+  );
+  register('listDataKeys', () => void jsonNavHandlers.listDataKeys(speak));
+  register('goToDataKey', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Key to jump to in this JSON/YAML file',
+      placeHolder: 'scripts',
+    });
+    if (text?.trim()) {
+      await jsonNavHandlers.goToDataKey(text.trim(), speak);
+    }
+  });
+  register('dataKeyValue', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Key whose value to read aloud (leave empty for the key at the cursor)',
+      placeHolder: 'version',
+    });
+    if (text !== undefined) {
+      await jsonNavHandlers.dataKeyValue(text.trim() || undefined, speak);
+    }
+  });
+  register('dataWhereAmI', () => void jsonNavHandlers.dataWhereAmI(speak));
+  register('nextDataKey', () =>
+    void jsonNavHandlers.stepToDataKey('next', speak),
+  );
+  register('previousDataKey', () =>
+    void jsonNavHandlers.stepToDataKey('previous', speak),
+  );
+  register('listImports', () => void importVoiceHandlers.listImports(speak));
+  register('goToImport', () =>
+    void importVoiceHandlers.goToImport(undefined, speak),
+  );
+  register('checkUnusedImports', () =>
+    void importVoiceHandlers.checkUnusedImports(speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
