@@ -22,6 +22,7 @@ import { parseComparePhrase } from './comparePhrase';
 import { parseRegexPhrase } from './regexPhrase';
 import { parseColourPhrase } from './colourPhrase';
 import { parseCronPhrase } from './cronPhrase';
+import { parseSqlPhrase } from './sqlPhrase';
 import { parseEnvPhrase } from './envPhrase';
 import { parseConvertPhrase } from './convertPhrase';
 import type { NumberBase } from './convertPure';
@@ -238,6 +239,9 @@ export type Intent =
   | { type: 'listColoursInFile'; language?: 'hi' | 'en' }
   | { type: 'explainCron'; expression?: string; language?: 'hi' | 'en' }
   | { type: 'cronNextRuns'; expression?: string; language?: 'hi' | 'en' }
+  | { type: 'explainSql'; language?: 'hi' | 'en' }
+  | { type: 'sqlTables'; language?: 'hi' | 'en' }
+  | { type: 'sqlDestructive'; language?: 'hi' | 'en' }
   | { type: 'listEnvKeys'; language?: 'hi' | 'en' }
   | { type: 'checkEnvKey'; key: string; language?: 'hi' | 'en' }
   | { type: 'compareEnvExample'; language?: 'hi' | 'en' }
@@ -3081,6 +3085,16 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const cronIntent = parseCronPhrase(text, raw);
   if (cronIntent) {
     return cronIntent;
+  }
+  // SQL query reader (explain this query / what tables does this
+  // query use / is this query destructive) — deterministic, no AI,
+  // never executes SQL; phrases in sqlPhrase.ts. Before the Hindi
+  // tables, voice search and the AI explain phrases; neighbours
+  // ("explain this function / regex / cron", "describe this table",
+  // "run tests", "explain this query with ai") match nothing there.
+  const sqlIntent = parseSqlPhrase(text, raw);
+  if (sqlIntent) {
+    return sqlIntent;
   }
   // Number/unit converter (what is this number in hex / convert
   // 255 to hex / convert 1024 bytes to kilobytes / convert 90
