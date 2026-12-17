@@ -221,6 +221,38 @@
         "title": "Blind Coders: Read All Terminal Output Aloud"
       },
       {
+        "command": "blindCoders.runTerminalCommand",
+        "title": "Blind Coders: Run a Command in the Terminal (Spoken Safety Check)"
+      },
+      {
+        "command": "blindCoders.confirmTerminalCommand",
+        "title": "Blind Coders: Confirm the Destructive Terminal Command"
+      },
+      {
+        "command": "blindCoders.cancelTerminalCommand",
+        "title": "Blind Coders: Cancel the Destructive Terminal Command"
+      },
+      {
+        "command": "blindCoders.listTerminals",
+        "title": "Blind Coders: List Open Terminals Aloud"
+      },
+      {
+        "command": "blindCoders.readLastTerminalOutput",
+        "title": "Blind Coders: Read the Last Terminal Output Aloud"
+      },
+      {
+        "command": "blindCoders.killTerminal",
+        "title": "Blind Coders: Kill a Terminal (Asks First)"
+      },
+      {
+        "command": "blindCoders.confirmKillTerminal",
+        "title": "Blind Coders: Confirm Killing the Terminal"
+      },
+      {
+        "command": "blindCoders.cancelKillTerminal",
+        "title": "Blind Coders: Cancel Killing the Terminal"
+      },
+      {
         "command": "blindCoders.readTestResults",
         "title": "Blind Coders: Read Test Results Aloud — Which Tests Failed and Why"
       },
