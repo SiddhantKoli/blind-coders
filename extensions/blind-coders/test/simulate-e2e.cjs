@@ -12432,6 +12432,48 @@ let stopSpeakingCancelled = 0;
   });
 
 
+
+  await check('test-names outline reader: outline, count, flags, hindi, negation, neighbours, secret name redacted', async () => {
+    FAKE_FILES['/workspace/src/auth.test.ts'] = [
+      "describe('auth', () => {",
+      "  it('logs in with a good password', () => {});",
+      "  it.skip('logs in with SSO', () => {});",
+      "  describe('login form', () => {",
+      "    it.only('focuses the email field', () => {});",
+      "    it('uses api_key=e2e-secret-value-123', () => {});",
+      '  });',
+      '});',
+    ];
+    const spokenFrom = spoken.length;
+    try {
+      await dispatch('open file auth.test.ts');
+      await dispatch('what tests are in this file');
+      assert.match(spoken.at(-1), /^auth\.test\.ts has 4 tests in 2 suites \(1 skipped, 1 focused with only\)\. Outline: suite "auth": "logs in with a good password"; "logs in with SSO" \(skipped\); suite "login form": "focuses the email field" \(focused with only\);/);
+      assert.match(spoken.at(-1), /Warning: a focused only test is present/);
+      await dispatch('how many tests are in this file');
+      assert.match(spoken.at(-1), /^auth\.test\.ts has 4 tests in 2 suites: 1 skipped, 1 focused with only\./);
+      await dispatch('any skipped or focused tests here');
+      assert.match(spoken.at(-1), /Focused with only: 1: "focuses the email field"\./);
+      assert.match(spoken.at(-1), /Skipped: 1: "logs in with SSO"\./);
+      // Hindi ask, Devanagari answer.
+      await dispatch('is file mein kaun se tests hain');
+      assert.match(spoken.at(-1), /auth\.test\.ts में 4 tests हैं, 2 suites में/);
+      assert.match(spoken.at(-1), /चेतावनी: focused \(only\) test मौजूद है/);
+      // Negation refused; neighbours keep their intents.
+      await dispatch('do not outline the tests in this file');
+      assert.doesNotMatch(spoken.at(-1), /^auth\.test\.ts has 4 tests/);
+      await dispatch('which files have no tests');
+      assert.doesNotMatch(spoken.at(-1), /Outline: suite "auth"/);
+      await dispatch('help with test names');
+      assert.match(spoken.at(-1), /Help with running and testing/);
+      const everything = spoken.slice(spokenFrom).join('\n');
+      assert.ok(!everything.includes('e2e-secret-value-123'), 'secret in a test name never spoken');
+    } finally {
+      delete FAKE_FILES['/workspace/src/auth.test.ts'];
+    }
+  });
+
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {
