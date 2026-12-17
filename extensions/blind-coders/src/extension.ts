@@ -178,6 +178,9 @@ const colourHandlers = lazyNamespace<typeof import('./colourHandlers')>(
 const cronHandlers = lazyNamespace<typeof import('./cronHandlers')>(() =>
   require('./cronHandlers'),
 );
+const sqlHandlers = lazyNamespace<typeof import('./sqlHandlers')>(() =>
+  require('./sqlHandlers'),
+);
 const envHandlers = lazyNamespace<typeof import('./envHandlers')>(() =>
   require('./envHandlers'),
 );
@@ -2465,6 +2468,9 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('explainCron', () => void cronHandlers.explainCron(speak));
   register('cronNextRuns', () => void cronHandlers.cronNextRuns(speak));
+  register('explainSql', () => void sqlHandlers.explainSql(speak));
+  register('sqlTables', () => void sqlHandlers.sqlTables(speak));
+  register('sqlDestructive', () => void sqlHandlers.sqlDestructive(speak));
   register('listEnvKeys', () => void envHandlers.listEnvKeys(speak));
   register('checkEnvKey', async () => {
     const key = await vscode.window.showInputBox({
