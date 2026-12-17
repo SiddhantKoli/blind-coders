@@ -1810,6 +1810,18 @@
         "title": "Blind Coders: What a CMake Target Links Aloud"
       },
       {
+        "command": "blindCoders.explainConanfile",
+        "title": "Blind Coders: Explain This Conanfile Aloud"
+      },
+      {
+        "command": "blindCoders.listConanDependencies",
+        "title": "Blind Coders: List Conan Dependencies Aloud"
+      },
+      {
+        "command": "blindCoders.explainVcpkgManifest",
+        "title": "Blind Coders: Explain This vcpkg Manifest Aloud"
+      },
+      {
         "command": "blindCoders.explainGitlabCi",
         "title": "Blind Coders: Explain This GitLab CI Aloud"
       },
