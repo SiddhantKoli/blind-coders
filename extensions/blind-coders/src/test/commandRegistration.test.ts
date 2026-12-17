@@ -82,3 +82,44 @@ test('voice setting defaults in package.json match settingsSync', () => {
   assert.equal(props['blindCoders.macros'].scope, 'application');
   assert.equal(props['blindCoders.museBaseUrl'].scope, 'application');
 });
+
+test('packaging: VSIX build compiles first and ships an icon', () => {
+  // Without vscode:prepublish, `vsce package` on a clean checkout ships
+  // a VSIX with no out/extension.js at all (main missing, dead on
+  // install) and vsce does not error. Pin the compile hook, the PNG
+  // icon (vsce rejects SVG icons), startup activation, and the Gemini
+  // key command so packaging regressions fail here, not on a user PC.
+  assert.match(
+    pkg.scripts['vscode:prepublish'] ?? '',
+    /compile/,
+    'vscode:prepublish must compile TypeScript before packaging',
+  );
+  assert.ok(pkg.icon, 'manifest declares an icon');
+  assert.match(pkg.icon, /\.png$/i, 'icon is a PNG (vsce rejects SVG)');
+  assert.ok(
+    fs.existsSync(path.join(EXT_ROOT, pkg.icon)),
+    'icon file exists',
+  );
+  assert.ok(
+    pkg.activationEvents.includes('onStartupFinished'),
+    'extension activates on startup (voice sidebar + commands ready)',
+  );
+  assert.ok(
+    pkg.contributes.commands.some(
+      (c: { command: string; title: string }) =>
+        c.command === 'blindCoders.setGeminiApiKey' &&
+        c.title === 'Blind Coders: Set Gemini API Key',
+    ),
+    'Set Gemini API Key command is declared',
+  );
+  const ignore = fs.readFileSync(
+    path.join(EXT_ROOT, '.vscodeignore'),
+    'utf8',
+  );
+  for (const pattern of ['src/**', 'out/test/**', '**/*.map']) {
+    assert.ok(
+      ignore.split(/\r?\n/).includes(pattern),
+      `.vscodeignore excludes ${pattern}`,
+    );
+  }
+});
