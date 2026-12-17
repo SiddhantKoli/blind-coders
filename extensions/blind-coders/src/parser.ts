@@ -54,6 +54,7 @@ import { parseGitlabCiPhrase } from './gitlabCiPhrase';
 import { parsePrecommitPhrase } from './precommitPhrase';
 import { parseCircleCiPhrase } from './circleCiPhrase';
 import { parseAnsiblePhrase } from './ansiblePhrase';
+import { parseDbtPhrase } from './dbtPhrase';
 import { parseAzurePhrase } from './azurePhrase';
 import { parseJenkinsPhrase } from './jenkinsPhrase';
 import { parseGradlePhrase } from './gradlePhrase';
@@ -313,6 +314,9 @@ export type Intent =
   | { type: 'explainAnsiblePlaybook'; language?: 'hi' | 'en' }
   | { type: 'listAnsibleTasks'; language?: 'hi' | 'en' }
   | { type: 'listAnsibleRoles'; language?: 'hi' | 'en' }
+  | { type: 'explainDbtProject'; language?: 'hi' | 'en' }
+  | { type: 'listDbtModels'; language?: 'hi' | 'en' }
+  | { type: 'listDbtPackages'; language?: 'hi' | 'en' }
   | { type: 'explainJenkinsfile'; language?: 'hi' | 'en' }
   | { type: 'listJenkinsStages'; language?: 'hi' | 'en' }
   | { type: 'explainJenkinsStage'; stage?: string; language?: 'hi' | 'en' }
@@ -3353,6 +3357,17 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const ansibleIntent = parseAnsiblePhrase(text, raw);
   if (ansibleIntent) {
     return ansibleIntent;
+  }
+  // dbt project reader (explain this dbt project / list dbt
+  // models / what packages does this dbt project use) — static
+  // parsing, dbt is never run and no warehouse is connected to,
+  // phrases in dbtPhrase.ts. Before the ask-codebase catch-all
+  // below and the package phrases; every phrase names dbt, so
+  // neighbours ("explain this query", "explain this file",
+  // "what keys are here", "list dependencies") keep theirs.
+  const dbtIntent = parseDbtPhrase(text, raw);
+  if (dbtIntent) {
+    return dbtIntent;
   }
   // Gradle reader (explain this gradle build / list gradle
   // dependencies / what gradle tasks are defined) — static
