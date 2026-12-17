@@ -44,6 +44,7 @@ import * as display from './display';
 import * as braille from './braille';
 import * as sonify from './sonifyHandlers';
 import * as bookmarkHandlers from './bookmarkHandlers';
+import * as fileExplorerHandlers from './fileExplorerHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
 import {
@@ -153,53 +154,19 @@ const READ_FILE_CHUNK_LINES = 40;
   */
 const readingPositions = new Map<string, number>();
 
-/** Score a candidate file path against the spoken query (higher is better). */
-function scoreFileCandidate(uri: vscode.Uri, query: string): number {
-  const path = uri.fsPath.replace(/\\/g, '/');
-  const base = path.split('/').pop() ?? path;
-  const q = query.toLowerCase();
-  const b = base.toLowerCase();
-  if (b === q) {
-    return 100;
-  }
-  if (b.startsWith(q)) {
-    return 80;
-  }
-  if (b.includes(q)) {
-    return 60;
-  }
-  if (path.toLowerCase().includes(q)) {
-    return 40;
-  }
-  return 0;
-}
-
-/** Open the best-matching file by (partial) name and read its name aloud. */
+/**
+ * Open the best-matching file by (partial, spoken) name and read its
+ * path aloud. Matching is fuzzy (see fileExplorer.ts): exact stem
+ * first, then prefix/substring/partial/typo matches, with near-equal
+ * matches read back as candidates instead of guessed. The opened
+ * file is remembered in recent files when a store is supplied.
+ */
 export async function openFileByName(
   query: string,
   speak: SpeakFn,
+  store?: fileExplorerHandlers.FileExplorerStore,
 ): Promise<void> {
-  const trimmed = query.trim();
-  if (!trimmed) {
-    await speak('Which file? Say a file name.');
-    return;
-  }
-  const files = await vscode.workspace.findFiles(
-    `**/*${trimmed}*`,
-    '**/node_modules/**',
-    20,
-  );
-  if (files.length === 0) {
-    await speak(`No file matching ${trimmed} found.`);
-    return;
-  }
-  const best = files
-    .map((uri) => ({ uri, score: scoreFileCandidate(uri, trimmed) }))
-    .sort((a, b) => b.score - a.score || a.uri.fsPath.length - b.uri.fsPath.length)[0];
-  const doc = await vscode.workspace.openTextDocument(best.uri);
-  await vscode.window.showTextDocument(doc);
-  const shown = files.length > 1 ? ` (${files.length} matches, opened the best one)` : '';
-  await speak(`Opened ${doc.fileName.split(/[\\/]/).pop()}${shown}.`);
+  await fileExplorerHandlers.openFileByFuzzyName(query, speak, store);
 }
 
 /** Go to a 1-based line number in the active editor and read that line. */
@@ -1359,7 +1326,7 @@ export async function runMacroAction(
       await git.gitCheckout(arg('branch'), speak);
       return;
     case 'blindCoders.openFile':
-      await openFileByName(arg('name'), speak);
+      await openFileByName(arg('name'), speak, hooks.bookmarkStore);
       return;
     case 'blindCoders.runTests':
       await runTask('test', speak);
@@ -1747,7 +1714,29 @@ async function executeIntentInner(
 ): Promise<void> {
   switch (intent.type) {
     case 'openFile':
-      await openFileByName(intent.name, speak);
+      await openFileByName(intent.name, speak, hooks.bookmarkStore);
+      return;
+    case 'listFiles':
+      // "List files" is the explorer view: folders and files, so
+      // the user hears where they can go next. "List folders"
+      // narrows to folders only.
+      await fileExplorerHandlers.listEntries(speak, {
+        folder: intent.folder,
+        here: intent.here,
+      });
+      return;
+    case 'listFolders':
+      await fileExplorerHandlers.listEntries(speak, {
+        folder: intent.folder,
+        here: intent.here,
+        only: 'folders',
+      });
+      return;
+    case 'recentFiles':
+      await fileExplorerHandlers.listRecentFiles(speak, hooks.bookmarkStore);
+      return;
+    case 'openRecentFile':
+      await fileExplorerHandlers.openRecentFile(speak, hooks.bookmarkStore);
       return;
     case 'goToLine':
       await goToLine(intent.line, speak);
