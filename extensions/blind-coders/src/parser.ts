@@ -977,9 +977,20 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   // With nothing pending this block does not fire, and the defaults
   // below apply (bare "yes" jumps to a pair target, if any).
   const pending = pendingConfirmKind();
+  // Hindi yes/no answer a pending offer exactly like English yes/no —
+  // a Hindi speaker must be able to confirm or refuse a destructive
+  // fix in the language the offer was understood in.
+  const isYes =
+    text === 'yes' || text === 'हाँ' || text === 'haan' || text === 'han';
+  const isNo =
+    text === 'no' ||
+    text === 'नहीं' ||
+    text === 'nahi' ||
+    text === 'nahin' ||
+    text === 'na';
   if (pending === 'tddFix') {
     if (
-      text === 'yes' ||
+      isYes ||
       text === 'yes apply it' ||
       text === 'yes fix it' ||
       text === 'yes do it' ||
@@ -990,7 +1001,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'tddConfirmFix' };
     }
     if (
-      text === 'no' ||
+      isNo ||
       text === 'no do not fix it' ||
       text === "don't fix it" ||
       text === 'do not fix it' ||
@@ -1002,7 +1013,16 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     }
   }
   if (pending === 'museFix') {
+    // Bare yes/no (and the other generic confirm wordings) answer the
+    // Muse fix while it is pending. Without this they fell through to
+    // the pair-programmer default ("yes" -> goThere) or the TDD block
+    // ("yes apply it" / "go ahead" -> tddConfirmFix), so the user
+    // could neither accept nor refuse the fix they were just offered.
     if (
+      isYes ||
+      text === 'yes apply it' ||
+      text === 'yes do it' ||
+      text === 'go ahead' ||
       text === 'confirm fix' ||
       text === 'confirm the fix' ||
       text === 'apply the fix' ||
@@ -1013,6 +1033,10 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'confirmFix' };
     }
     if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
       text === 'cancel fix' ||
       text === 'cancel the fix' ||
       text === 'discard the fix' ||
@@ -1230,6 +1254,9 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'yes take me there' ||
     text === 'yes' ||
     text === 'yes please' ||
+    text === 'हाँ' ||
+    text === 'haan' ||
+    text === 'han' ||
     text === 'show me' ||
     text === 'show me the code' ||
     text === 'take me to it' ||
@@ -1240,6 +1267,10 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   if (
     text === 'no' ||
     text === 'no thanks' ||
+    text === 'नहीं' ||
+    text === 'nahi' ||
+    text === 'nahin' ||
+    text === 'na' ||
     text === 'never mind' ||
     text === 'nevermind' ||
     text === 'cancel' ||
