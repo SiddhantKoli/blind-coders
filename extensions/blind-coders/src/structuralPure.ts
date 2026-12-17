@@ -581,7 +581,7 @@ export function formatMatchingJump(
   }
   return (
     `Matching ${jump.target} ${singular}, line ${line + 1}, ` +
-    `column ${column + 1}: ${preview}.`
+    `column ${column + 1}: ${preview}`
   );
 }
 

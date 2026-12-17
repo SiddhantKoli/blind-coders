@@ -9,6 +9,8 @@ import { parseFoldPhrase } from './foldPhrase';
 import { parseGitPhrase } from './gitPhrase';
 import { parseMultiCursorPhrase } from './multiCursorPhrase';
 import { parseHoverPhrase } from './hoverPhrase';
+import { parseStructuralPhrase } from './structuralPhrase';
+import type { RequestedPair } from './structuralPure';
 import { isUsableNoteText } from './notes';
 import { parsePackagePhrase } from './packagePhrase';
 import {
@@ -159,6 +161,11 @@ export type Intent =
   | { type: 'goToDefinition'; name?: string; language?: 'hi' | 'en' }
   | { type: 'peekDefinition'; name?: string; language?: 'hi' | 'en' }
   | { type: 'findReferences'; name?: string; language?: 'hi' | 'en' }
+  | { type: 'goToMatchingBracket'; language?: 'hi' | 'en' }
+  | { type: 'selectInsidePair'; pair: RequestedPair; language?: 'hi' | 'en' }
+  | { type: 'selectIncludingPair'; pair: RequestedPair; language?: 'hi' | 'en' }
+  | { type: 'expandSelection'; language?: 'hi' | 'en' }
+  | { type: 'shrinkSelection'; language?: 'hi' | 'en' }
   | { type: 'explainError' }
   | { type: 'explainWithMuse' }
   | { type: 'askMuseAboutError' }
@@ -2772,6 +2779,17 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const hoverIntent = parseHoverPhrase(text);
   if (hoverIntent) {
     return hoverIntent;
+  }
+  // Structural selection/navigation (matching bracket, inside /
+  // including a pair, expand / shrink selection) — exact phrases
+  // in structuralPhrase.ts. Before "go to symbol", voice search
+  // and the selection phrases below, so "go to matching bracket"
+  // is never a symbol and "select inside brackets" never a search;
+  // neighbours ("select this function", "go to line 42", fold's
+  // bare "expand") match nothing there.
+  const structuralIntent = parseStructuralPhrase(text, raw);
+  if (structuralIntent) {
+    return structuralIntent;
   }
   if (
     text === 'walk me through this repo' ||
