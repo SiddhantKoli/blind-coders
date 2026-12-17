@@ -460,6 +460,13 @@ export const HELP_TOPICS: HelpTopic[] = [
       'terraform',
       'infrastructure',
       'resources',
+      // Runtime version reader aliases (aliases only, same cap).
+      'node version',
+      'runtime',
+      'nvmrc',
+      'tool versions',
+      'volta',
+      'engines',
     ],
     examples: [
       'list dependencies',
