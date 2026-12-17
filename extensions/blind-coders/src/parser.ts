@@ -147,6 +147,11 @@ export type Intent =
   | { type: 'exportSettings' }
   | { type: 'importSettings' }
   | { type: 'offlineStatus' }
+  | { type: 'sessionRecap' }
+  | { type: 'undoHistory' }
+  | { type: 'undoEdit' }
+  | { type: 'redoEdit' }
+  | { type: 'repeatAnnouncement' }
   | { type: 'help'; topic?: string }
   | { type: 'welcome' }
   | { type: 'unknown'; raw: string };
@@ -384,6 +389,25 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'ब्रेल दिखाओ': { type: 'showBraille' },
   'ब्रेल आगे': { type: 'braillePanForward' },
   'ब्रेल पीछे': { type: 'braillePanBack' },
+  // Session recap / undo / redo / repeat
+  'मैंने क्या किया': { type: 'sessionRecap' },
+  'मैंने क्या क्या किया': { type: 'sessionRecap' },
+  'आज मैंने क्या किया': { type: 'sessionRecap' },
+  'सेशन का सारांश': { type: 'sessionRecap' },
+  'अनडू हिस्ट्री': { type: 'undoHistory' },
+  'वापस लेने का इतिहास': { type: 'undoHistory' },
+  अनडू: { type: 'undoEdit' },
+  'अनडू करो': { type: 'undoEdit' },
+  'वापस लो': { type: 'undoEdit' },
+  'इसे वापस लो': { type: 'undoEdit' },
+  रीडू: { type: 'redoEdit' },
+  'रीडू करो': { type: 'redoEdit' },
+  'वापस लाओ': { type: 'redoEdit' },
+  'फिर से बोलो': { type: 'repeatAnnouncement' },
+  'दोबारा बोलो': { type: 'repeatAnnouncement' },
+  'फिर बोलो': { type: 'repeatAnnouncement' },
+  'क्या कहा': { type: 'repeatAnnouncement' },
+  'क्या बोला': { type: 'repeatAnnouncement' },
 };
 
 /**
@@ -452,6 +476,17 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'braille dikhao': { type: 'showBraille' },
   'braille aage': { type: 'braillePanForward' },
   'braille peechhe': { type: 'braillePanBack' },
+  // Session recap / undo / redo / repeat
+  'maine kya kiya': { type: 'sessionRecap' },
+  'aaj maine kya kiya': { type: 'sessionRecap' },
+  'undo history batao': { type: 'undoHistory' },
+  'undo karo': { type: 'undoEdit' },
+  'wapas lo': { type: 'undoEdit' },
+  'redo karo': { type: 'redoEdit' },
+  'wapas lao': { type: 'redoEdit' },
+  'phir se bolo': { type: 'repeatAnnouncement' },
+  'dobara bolo': { type: 'repeatAnnouncement' },
+  'kya kaha': { type: 'repeatAnnouncement' },
 };
 
 /**
@@ -619,6 +654,24 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'braille dikhao': { type: 'showBraille' },
   'braille aage': { type: 'braillePanForward' },
   'braille peechhe': { type: 'braillePanBack' },
+  // Session recap / undo / redo / repeat
+  'maine kya kiya': { type: 'sessionRecap' },
+  'maine kya kya kiya': { type: 'sessionRecap' },
+  'aaj maine kya kiya': { type: 'sessionRecap' },
+  'session recap batao': { type: 'sessionRecap' },
+  'undo history': { type: 'undoHistory' },
+  'undo history batao': { type: 'undoHistory' },
+  'undo karo': { type: 'undoEdit' },
+  'wapas lo': { type: 'undoEdit' },
+  'ise wapas lo': { type: 'undoEdit' },
+  'redo karo': { type: 'redoEdit' },
+  'wapas lao': { type: 'redoEdit' },
+  'phir se karo': { type: 'redoEdit' },
+  'phir se bolo': { type: 'repeatAnnouncement' },
+  'dobara bolo': { type: 'repeatAnnouncement' },
+  'phir bolo': { type: 'repeatAnnouncement' },
+  'kya kaha': { type: 'repeatAnnouncement' },
+  'kya bola': { type: 'repeatAnnouncement' },
 };
 
 const ONES: Record<string, number> = {
@@ -1028,6 +1081,67 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const helpTopicMatch = /^help (?:with|on|for) (.+)$/.exec(text);
   if (helpTopicMatch) {
     return { type: 'help', topic: helpTopicMatch[1].trim() };
+  }
+
+  // --- Session recap / undo history / repeat ---------------------------
+  // "What did I do" answers from the in-memory session tracker (see
+  // sessionRecap.ts): commands, files edited, tests, commits. Exact
+  // phrases only, so "what did i do wrong" stays an explain question.
+  if (
+    text === 'what did i do' ||
+    text === 'what have i done' ||
+    text === 'what did i do so far' ||
+    text === 'what have i done so far' ||
+    text === 'what did i do today' ||
+    text === 'session recap' ||
+    text === 'recap' ||
+    text === 'recap my session' ||
+    text === 'summarize my session' ||
+    text === 'summary of my session'
+  ) {
+    return { type: 'sessionRecap' };
+  }
+  if (
+    text === 'undo history' ||
+    text === 'show undo history' ||
+    text === 'what did i undo' ||
+    text === 'what can i undo'
+  ) {
+    return { type: 'undoHistory' };
+  }
+  // Editor undo/redo. "undo this change" / "undo this hunk" stay with
+  // diff review below — those revert a reviewed hunk, not the last edit.
+  if (
+    text === 'undo' ||
+    text === 'undo that' ||
+    text === 'undo my last edit' ||
+    text === 'undo last edit' ||
+    text === 'undo the last edit' ||
+    text === 'take that back'
+  ) {
+    return { type: 'undoEdit' };
+  }
+  if (
+    text === 'redo' ||
+    text === 'redo that' ||
+    text === 'redo my last edit' ||
+    text === 'redo last edit' ||
+    text === 'redo the last edit' ||
+    text === 'bring that back'
+  ) {
+    return { type: 'redoEdit' };
+  }
+  if (
+    text === 'repeat' ||
+    text === 'repeat that' ||
+    text === 'say that again' ||
+    text === 'say it again' ||
+    text === 'what did you say' ||
+    text === 'repeat last announcement' ||
+    text === 'repeat the last announcement' ||
+    text === 'come again'
+  ) {
+    return { type: 'repeatAnnouncement' };
   }
 
   // --- Understand: outline, explain, usages, errors ----------------------
