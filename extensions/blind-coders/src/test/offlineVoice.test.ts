@@ -582,3 +582,37 @@ test('pcm helpers reject impossible arguments instead of looping', () => {
     'go to line 423.',
   );
 });
+
+test('downloadFile leaves no partial file behind on failure', async () => {
+  const http = await import('node:http');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-offline-'));
+  try {
+    const server = http.createServer((req, res) => {
+      if (req.url === '/truncate') {
+        // Promise 100 bytes, send 5, then drop the connection.
+        res.writeHead(200, { 'content-length': '100' });
+        res.write('short');
+        res.socket?.destroy();
+        return;
+      }
+      res.writeHead(404);
+      res.end('nope');
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = (server.address() as { port: number }).port;
+    try {
+      const dest = path.join(dir, 'model.bin');
+      await assert.rejects(downloadFile(`http://127.0.0.1:${port}/missing`, dest));
+      assert.equal(fs.existsSync(dest), false);
+      assert.equal(fs.existsSync(`${dest}.part`), false);
+      await assert.rejects(downloadFile(`http://127.0.0.1:${port}/truncate`, dest));
+      assert.equal(fs.existsSync(dest), false, 'truncated model must not look downloaded');
+      assert.equal(fs.existsSync(`${dest}.part`), false);
+      await assert.rejects(downloadFile('file:///etc/passwd', dest), /unsupported protocol/);
+    } finally {
+      server.close();
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -493,38 +493,101 @@ export function whisperDownloadInfo(
   };
 }
 
-/** Download a URL to a file, following up to 5 redirects. */
+/**
+ * Download a URL to a file, following up to 5 redirects.
+ *
+ * Atomic: bytes land in "<dest>.part" and are renamed onto the
+ * destination only after the whole body arrives (and matches
+ * Content-Length when the server sent one). A failed or truncated
+ * download therefore never leaves a corrupt file at the destination
+ * that existsSync-based status checks would mistake for a finished
+ * model/binary forever. An https URL may not redirect down to http.
+ * A 60 s inactivity timeout stops a stalled connection hanging the
+ * setup flow forever (large models on slow links still progress).
+ */
 export async function downloadFile(
   url: string,
   destPath: string,
   onProgress?: (downloaded: number, total: number | undefined) => void,
   redirectsLeft = 5,
 ): Promise<void> {
-  const get = url.startsWith('https:') ? https.get : http.get;
-  await new Promise<void>((resolve, reject) => {
-    get(url, (res) => {
-      const location = res.headers.location;
-      if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && location && redirectsLeft > 0) {
-        res.resume();
-        downloadFile(new URL(location, url).toString(), destPath, onProgress, redirectsLeft - 1).then(resolve, reject);
-        return;
-      }
-      if (res.statusCode !== 200) {
-        res.resume();
-        reject(new Error(`download failed: ${url} -> HTTP ${res.statusCode}`));
-        return;
-      }
-      const total = res.headers['content-length']
-        ? parseInt(res.headers['content-length'], 10)
-        : undefined;
-      let downloaded = 0;
-      res.on('data', (chunk: Buffer) => {
-        downloaded += chunk.length;
-        onProgress?.(downloaded, total);
+  await downloadFileInner(url, destPath, onProgress, redirectsLeft);
+}
+
+async function downloadFileInner(
+  url: string,
+  destPath: string,
+  onProgress: ((downloaded: number, total: number | undefined) => void) | undefined,
+  redirectsLeft: number,
+): Promise<'downloaded' | 'redirected'> {
+  const parsed = new URL(url);
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error(`download failed: unsupported protocol ${parsed.protocol}`);
+  }
+  const get = parsed.protocol === 'https:' ? https.get : http.get;
+  const partPath = `${destPath}.part`;
+  try {
+    const outcome = await new Promise<'downloaded' | 'redirected'>((resolve, reject) => {
+      const req = get(url, (res) => {
+        const location = res.headers.location;
+        if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && location) {
+          res.resume();
+          if (redirectsLeft <= 0) {
+            reject(new Error(`download failed: too many redirects from ${url}`));
+            return;
+          }
+          const next = new URL(location, url);
+          if (parsed.protocol === 'https:' && next.protocol !== 'https:') {
+            reject(new Error('download failed: https redirect downgraded to http'));
+            return;
+          }
+          downloadFileInner(next.toString(), destPath, onProgress, redirectsLeft - 1).then(() => resolve('redirected'), reject);
+          return;
+        }
+        if (res.statusCode !== 200) {
+          res.resume();
+          reject(new Error(`download failed: ${url} -> HTTP ${res.statusCode}`));
+          return;
+        }
+        const total = res.headers['content-length']
+          ? parseInt(res.headers['content-length'], 10)
+          : undefined;
+        let downloaded = 0;
+        res.on('data', (chunk: Buffer) => {
+          downloaded += chunk.length;
+          onProgress?.(downloaded, total);
+        });
+        pipeline(res, createWriteStream(partPath))
+          .then(() => {
+            if (total !== undefined && downloaded !== total) {
+              reject(
+                new Error(
+                  `download failed: ${url} sent ${downloaded} of ${total} bytes`,
+                ),
+              );
+              return;
+            }
+            resolve('downloaded');
+          })
+          .catch(reject);
       });
-      pipeline(res, createWriteStream(destPath)).then(() => resolve()).catch(reject);
-    }).on('error', reject);
-  });
+      req.setTimeout(60000, () => {
+        req.destroy(new Error(`download failed: ${url} stalled for 60 seconds`));
+      });
+      req.on('error', reject);
+    });
+    if (outcome === 'downloaded') {
+      fs.renameSync(partPath, destPath);
+    }
+    return outcome;
+  } catch (err) {
+    try {
+      fs.unlinkSync(partPath);
+    } catch {
+      // No partial file (redirect path, or rename already happened).
+    }
+    throw err;
+  }
 }
 
 // ---------------------------------------------------------------------------
