@@ -753,7 +753,7 @@ const vscodeStub = {
         );
         for (const e of sorted) {
           const { start, end } = e.range;
-          if (start.line === end.line) {
+          if (start.line === end.line && !e.newText.includes('\n')) {
             target[start.line] =
               target[start.line].slice(0, start.character) +
               e.newText +
@@ -866,7 +866,96 @@ const vscodeStub = {
         }
         return Promise.resolve(edit);
       }
+      if (
+        command === 'vscode.executeDocumentFormatProvider' ||
+        command === 'vscode.executeDocumentRangeFormatProvider'
+      ) {
+        // Fake formatter: strips trailing whitespace, in the whole
+        // document or only inside the requested range.
+        const doc = currentEditor?.document;
+        if (!doc) {
+          return Promise.resolve(undefined);
+        }
+        const range =
+          command === 'vscode.executeDocumentRangeFormatProvider'
+            ? args[1]
+            : undefined;
+        const first = range ? range.start.line : 0;
+        const last = range ? range.end.line : doc._lines.length - 1;
+        const edits = [];
+        for (let i = first; i <= last && i < doc._lines.length; i++) {
+          const line = doc._lines[i];
+          const trimmed = line.replace(/[ \t]+$/, '');
+          if (trimmed !== line) {
+            edits.push(
+              new TextEdit(
+                new Range(new Position(i, trimmed.length), new Position(i, line.length)),
+                '',
+              ),
+            );
+          }
+        }
+        return Promise.resolve(edits);
+      }
       if (command === 'vscode.executeCodeActionProvider') {
+        const kind = args[2];
+        const doc = currentEditor.document;
+        if (kind === 'source.organizeImports') {
+          // Fake server: sorts the leading import block.
+          let count = 0;
+          while (
+            count < doc._lines.length &&
+            doc._lines[count].startsWith('import ')
+          ) {
+            count += 1;
+          }
+          const edit = new WorkspaceEdit();
+          if (count > 1) {
+            const sorted = [...doc._lines.slice(0, count)].sort();
+            if (sorted.join('\n') !== doc._lines.slice(0, count).join('\n')) {
+              edit.set(doc.uri, [
+                new TextEdit(
+                  new Range(
+                    new Position(0, 0),
+                    new Position(count - 1, doc._lines[count - 1].length),
+                  ),
+                  sorted.join('\n'),
+                ),
+              ]);
+            }
+          }
+          return Promise.resolve([
+            { title: 'Organize Imports', kind: { value: 'source.organizeImports' }, edit },
+          ]);
+        }
+        if (kind === 'quickfix') {
+          // Fake server: two real fixes plus a refactor that must
+          // never be offered as a quick fix.
+          const importEdit = new WorkspaceEdit();
+          importEdit.set(doc.uri, [
+            new TextEdit(
+              new Range(new Position(0, 0), new Position(0, 0)),
+              'import { authenticate } from "./auth";\n',
+            ),
+          ]);
+          const semicolonEdit = new WorkspaceEdit();
+          const line = doc._lines[4] ?? '';
+          semicolonEdit.set(doc.uri, [
+            new TextEdit(
+              new Range(new Position(4, line.length), new Position(4, line.length)),
+              ';',
+            ),
+          ]);
+          const extractEdit = new WorkspaceEdit();
+          extractEdit.set(doc.uri, [
+            new TextEdit(new Range(new Position(0, 0), new Position(0, 0)), '// extracted\n'),
+          ]);
+          return Promise.resolve([
+            { title: 'Add missing import', kind: { value: 'quickfix' }, edit: importEdit },
+            { title: 'Add missing semicolon', kind: { value: 'quickfix' }, edit: semicolonEdit },
+            { title: 'Extract to function', kind: { value: 'refactor.extract.function' }, edit: extractEdit },
+          ]);
+        }
         // Fake language server: one extract action replacing the
         // selection with a call to the extracted function.
         const edit = new WorkspaceEdit();
@@ -3038,12 +3127,38 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /Pushed/);
   });
 
-  await check('rename by voice renames the symbol at the cursor', async () => {
+  await check('rename by voice previews, then renames on yes', async () => {
     await dispatch('open file auth');
     currentEditor.selection = new Selection(new Position(0, 10), new Position(0, 10));
     await dispatch('rename this to sign in');
+    // Preview only: places read back, nothing renamed yet.
+    assert.equal(currentEditor.document._lines[0], 'function login(user) {');
+    assert.match(spoken.at(-1), /Rename login to signIn: 1 place in 1 file: src\/auth\.js line 1/);
+    assert.match(spoken.at(-1), /Nothing is renamed yet/);
+    await dispatch('yes');
     assert.equal(currentEditor.document._lines[0], 'function signIn(user) {');
     assert.match(spoken.at(-1), /Renamed login to signIn/);
+    // Cancel leaves the name alone.
+    await dispatch('open file auth');
+    currentEditor.selection = new Selection(new Position(0, 10), new Position(0, 10));
+    await dispatch('rename this to sign in');
+    await dispatch('no');
+    assert.equal(currentEditor.document._lines[0], 'function login(user) {');
+    assert.match(spoken.at(-1), /Rename cancelled/);
+    // A preview made stale by an edit applies nothing.
+    await dispatch('rename this to sign in');
+    currentEditor.document._lines[7] = '// login again';
+    await dispatch('confirm rename');
+    assert.equal(currentEditor.document._lines[0], 'function login(user) {');
+    assert.match(spoken.at(-1), /changed since that preview, so nothing was renamed/);
+    // Hindi rename previews and confirms the same way.
+    await dispatch('open file auth');
+    currentEditor.selection = new Selection(new Position(0, 10), new Position(0, 10));
+    await dispatch('इसका नाम signin रखो');
+    assert.match(spoken.at(-1), /Rename login to signin/);
+    assert.equal(currentEditor.document._lines[0], 'function login(user) {');
+    await dispatch('हाँ');
+    assert.equal(currentEditor.document._lines[0], 'function signin(user) {');
     // "rename X to Y" refuses when the cursor is not on X.
     await dispatch('open file auth');
     currentEditor.selection = new Selection(new Position(1, 10), new Position(1, 10));
@@ -3067,6 +3182,96 @@ let stopSpeakingCancelled = 0;
     currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
     await dispatch('extract function');
     assert.match(spoken.at(-1), /Select the code to extract first/);
+  });
+
+  await check('format document and selection by voice, honestly', async () => {
+    await dispatch('open file auth');
+    currentEditor.document._lines[1] = '  const token = authenticate(user);   ';
+    currentEditor.document._lines[2] = '  if (!token) {  ';
+    await dispatch('format document');
+    assert.equal(currentEditor.document._lines[1], '  const token = authenticate(user);');
+    assert.equal(currentEditor.document._lines[2], '  if (!token) {');
+    assert.match(spoken.at(-1), /Formatted auth\.js: 2 changes/);
+    // Already formatted is said, not claimed as a fresh format.
+    await dispatch('format this file');
+    assert.match(spoken.at(-1), /already formatted/);
+    // Selection format touches only the selection.
+    currentEditor.document._lines[1] = '  const token = authenticate(user);   ';
+    currentEditor.document._lines[2] = '  if (!token) {  ';
+    currentEditor.selection = new Selection(new Position(1, 0), new Position(1, 10));
+    await dispatch('format selection');
+    assert.equal(currentEditor.document._lines[1], '  const token = authenticate(user);');
+    assert.equal(currentEditor.document._lines[2], '  if (!token) {  ');
+    assert.match(spoken.at(-1), /Formatted the selection: 1 change/);
+    // Empty selection asks instead of formatting the file.
+    currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+    await dispatch('format selection');
+    assert.match(spoken.at(-1), /Nothing is selected/);
+    // Hindi format works too.
+    await dispatch('फाइल फॉर्मेट करो');
+    assert.equal(currentEditor.document._lines[2], '  if (!token) {');
+    assert.match(spoken.at(-1), /Formatted auth\.js/);
+  });
+
+  await check('organize imports by voice sorts and reports', async () => {
+    await dispatch('open file auth');
+    currentEditor.document._lines = [
+      'import { b } from "./b";',
+      'import { a } from "./a";',
+      'const x = 1;',
+    ];
+    currentEditor.document.lineCount = 3;
+    await dispatch('organize imports');
+    assert.deepEqual(currentEditor.document._lines.slice(0, 2), [
+      'import { a } from "./a";',
+      'import { b } from "./b";',
+    ]);
+    assert.match(spoken.at(-1), /Organized imports in auth\.js/);
+    // Already organized is said plainly.
+    await dispatch('import theek karo');
+    assert.match(spoken.at(-1), /already organized/);
+  });
+
+  await check('quick fixes: list, choose, preview, confirm or cancel', async () => {
+    await dispatch('open file auth');
+    // Cursor on the line-5 diagnostic.
+    currentEditor.selection = new Selection(new Position(4, 3), new Position(4, 3));
+    await dispatch('list quick fixes');
+    assert.match(spoken.at(-1), /2 quick fixes for the problem on line 5/);
+    assert.match(spoken.at(-1), /1: Add missing import\. 2: Add missing semicolon/);
+    // The refactor action is never offered as a quick fix.
+    assert.doesNotMatch(spoken.at(-1), /Extract to function/);
+    // Choosing previews only; nothing is applied until yes.
+    await dispatch('apply quick fix 1');
+    assert.match(spoken.at(-1), /Quick fix: Add missing import/);
+    assert.match(spoken.at(-1), /Nothing is applied yet/);
+    assert.equal(currentEditor.document._lines[0], 'function login(user) {');
+    await dispatch('yes');
+    assert.equal(
+      currentEditor.document._lines[0],
+      'import { authenticate } from "./auth";',
+    );
+    assert.match(spoken.at(-1), /Applied quick fix: Add missing import/);
+    // Ambiguous title words are refused, then a bare number chooses.
+    await dispatch('open file auth');
+    currentEditor.selection = new Selection(new Position(4, 3), new Position(4, 3));
+    await dispatch('क्विक फिक्स बताओ');
+    assert.match(spoken.at(-1), /2 quick fixes/);
+    await dispatch('apply quick fix add missing');
+    assert.match(spoken.at(-1), /more than one quick fix/);
+    assert.match(spoken.at(-1), /Nothing was applied/);
+    await dispatch('two');
+    assert.match(spoken.at(-1), /Quick fix: Add missing semicolon/);
+    const before = currentEditor.document._lines[4];
+    await dispatch('cancel quick fix');
+    assert.equal(currentEditor.document._lines[4], before);
+    assert.match(spoken.at(-1), /was not applied/);
+    // Hindi choice and confirm.
+    await dispatch('दूसरा क्विक फिक्स लगाओ');
+    assert.match(spoken.at(-1), /Quick fix: Add missing semicolon/);
+    await dispatch('हाँ फिक्स लगाओ');
+    assert.ok(currentEditor.document._lines[4].endsWith(';;') || currentEditor.document._lines[4].endsWith(';'));
+    assert.match(spoken.at(-1), /Applied quick fix: Add missing semicolon/);
   });
 
   await check('find all reads counts and locations, file and workspace', async () => {

@@ -53,6 +53,7 @@ import * as symbolHandlers from './symbolHandlers';
 import * as bookmarkHandlers from './bookmarkHandlers';
 import * as fileExplorerHandlers from './fileExplorerHandlers';
 import * as terminalVoiceHandlers from './terminalVoiceHandlers';
+import * as refactorHandlers from './refactorHandlers';
 import { parseVoiceCommand } from './parser';
 import { sessionTracker } from './sessionRecap';
 import { formatHelp } from './help';
@@ -1393,14 +1394,39 @@ export function activate(context: vscode.ExtensionContext): void {
   register('describeLastBuild', () => void appBuilder.describeLastBuild(speak));
   register('renameSymbol', async () => {
     const name = await vscode.window.showInputBox({
-      prompt: 'New name for the symbol under the cursor',
+      prompt: 'New name for the symbol under the cursor (previewed first, nothing renames until you confirm)',
       placeHolder: 'signIn',
     });
     if (name?.trim()) {
-      await edit.renameSymbol(name, speak);
+      await refactorHandlers.renameSymbol(name, speak);
     }
   });
   register('extractFunction', () => void edit.extractFunction(speak));
+  register('confirmRename', () => void refactorHandlers.confirmRename(speak));
+  register('cancelRename', () => void refactorHandlers.cancelRename(speak));
+  register('formatDocument', () => void refactorHandlers.formatDocument(speak));
+  register('formatSelection', () => void refactorHandlers.formatSelection(speak));
+  register('organizeImports', () => void refactorHandlers.organizeImports(speak));
+  register('listQuickFixes', () => void refactorHandlers.listQuickFixes(speak));
+  register('applyQuickFix', async () => {
+    const choice = await vscode.window.showInputBox({
+      prompt:
+        'Quick fix number or words from its title (previewed first, nothing applies until you confirm)',
+      placeHolder: '1',
+    });
+    if (choice?.trim()) {
+      const trimmed = choice.trim();
+      const asNumber = Number(trimmed);
+      await refactorHandlers.applyQuickFix(
+        Number.isInteger(asNumber) && String(asNumber) === trimmed
+          ? asNumber
+          : trimmed,
+        speak,
+      );
+    }
+  });
+  register('confirmQuickFix', () => void refactorHandlers.confirmQuickFix(speak));
+  register('cancelQuickFix', () => void refactorHandlers.cancelQuickFix(speak));
   register('findAll', async () => {
     const text = await vscode.window.showInputBox({
       prompt: 'Text to find in the workspace',
