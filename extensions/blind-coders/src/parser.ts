@@ -53,9 +53,12 @@ import { parseIntentRepairPhrase } from './intentRepairPhrase';
 import { parseListenBudgetPhrase } from './listenBudgetPhrase';
 import { parseWorkflowPlanPhrase } from './workflowPlanPhrase';
 import { parseComplexityPhrase } from './complexityPhrase';
+import { parseApiSurfacePhrase } from './apiSurfacePhrase';
 import { parseLockHealthPhrase } from './lockHealthPhrase';
 import { parseErrorMemoryPhrase } from './errorMemoryPhrase';
 import { parseDiffRiskPhrase } from './diffRiskPhrase';
+import { parseWhereWasIPhrase } from './whereWasIPhrase';
+import { parseReleaseNotesPhrase } from './releaseNotesPhrase';
 import { parseNixPhrase } from './nixPhrase';
 import { parseVagrantPhrase } from './vagrantPhrase';
 import { parseDenoPhrase } from './denoPhrase';
@@ -475,6 +478,9 @@ export type Intent =
   | { type: 'complexityFile'; language?: 'hi' | 'en' }
   | { type: 'complexityWorst'; language?: 'hi' | 'en' }
   | { type: 'complexityList'; language?: 'hi' | 'en' }
+  | { type: 'apiSurface'; language?: 'hi' | 'en' }
+  | { type: 'apiExportedFunctions'; language?: 'hi' | 'en' }
+  | { type: 'apiDefaultExport'; language?: 'hi' | 'en' }
   | { type: 'lockHealthExplain'; language?: 'hi' | 'en' }
   | { type: 'lockHealthDuplicates'; language?: 'hi' | 'en' }
   | { type: 'lockHealthScripts'; language?: 'hi' | 'en' }
@@ -499,6 +505,12 @@ export type Intent =
   | { type: 'diffRiskReview'; language?: 'hi' | 'en' }
   | { type: 'diffRiskFlags'; language?: 'hi' | 'en' }
   | { type: 'diffRiskBiggest'; language?: 'hi' | 'en' }
+  | { type: 'whereWasI'; language?: 'hi' | 'en' }
+  | { type: 'openRightNow'; language?: 'hi' | 'en' }
+  | { type: 'needsAttention'; language?: 'hi' | 'en' }
+  | { type: 'releaseNotesDraft'; language?: 'hi' | 'en' }
+  | { type: 'releaseNotesFeatures'; language?: 'hi' | 'en' }
+  | { type: 'releaseNotesBreaking'; language?: 'hi' | 'en' }
   | { type: 'nixExplain'; language?: 'hi' | 'en' }
   | { type: 'nixShellPackages'; language?: 'hi' | 'en' }
   | { type: 'nixFlakeInputs'; language?: 'hi' | 'en' }
@@ -3232,6 +3244,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   if (complexityIntent) {
     return complexityIntent;
   }
+  // Public API surface reader (what does this module
+  // export / list exported functions / what is the default
+  // export) — exact phrases in apiSurfacePhrase.ts,
+  // heuristic reader in apiSurfacePure.ts. Before the
+  // ask-codebase catch-all, while "list imports", "explain
+  // this file", "explain this function", the complexity
+  // phrases and "list functions" / "file outline" keep
+  // their intents. Read-only: nothing is run or followed.
+  const apiSurfaceIntent = parseApiSurfacePhrase(text, raw);
+  if (apiSurfaceIntent) {
+    return apiSurfaceIntent;
+  }
   // Dependency lockfile health reader (explain this
   // lockfile / what duplicate packages are there / which
   // packages run install scripts) — exact phrases in
@@ -3268,6 +3292,32 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const diffRiskIntent = parseDiffRiskPhrase(text, raw);
   if (diffRiskIntent) {
     return diffRiskIntent;
+  }
+  // Where-was-I reorientation (where was i / catch me up /
+  // what is open right now / what needs attention) — exact
+  // phrases in whereWasIPhrase.ts, briefing in
+  // whereWasIPure.ts. Before the ask-codebase catch-all, while
+  // "where am i" (cursor), "session recap" / "what did i do",
+  // "workspace summary", "git status" and "list tabs" keep
+  // their intents. Read-only: changes nothing.
+  const whereWasIIntent = parseWhereWasIPhrase(text, raw);
+  if (whereWasIIntent) {
+    return whereWasIIntent;
+  }
+  // Release-notes drafter (draft release notes / what
+  // changed since the last release / what new features
+  // since the last release / any breaking changes since
+  // the last release) — exact phrases in
+  // releaseNotesPhrase.ts, analyser in
+  // releaseNotesPure.ts. Before the ask-codebase
+  // catch-all, while the changelog reader ("read release
+  // notes", "what changed in the latest version"), git
+  // history ("last commits", "commit history") and the
+  // workflow planner's ship-a-release goal keep their
+  // intents. Draft only: never writes, tags, or pushes.
+  const releaseNotesIntent = parseReleaseNotesPhrase(text, raw);
+  if (releaseNotesIntent) {
+    return releaseNotesIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------

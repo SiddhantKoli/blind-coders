@@ -253,6 +253,9 @@ const workflowPlanHandlers = lazyNamespace<
 const complexityHandlers = lazyNamespace<
   typeof import('./complexityHandlers')
 >(() => require('./complexityHandlers'));
+const apiSurfaceHandlers = lazyNamespace<
+  typeof import('./apiSurfaceHandlers')
+>(() => require('./apiSurfaceHandlers'));
 const lockHealthHandlers = lazyNamespace<
   typeof import('./lockHealthHandlers')
 >(() => require('./lockHealthHandlers'));
@@ -262,6 +265,12 @@ const errorMemoryHandlers = lazyNamespace<
 const diffRiskHandlers = lazyNamespace<
   typeof import('./diffRiskHandlers')
 >(() => require('./diffRiskHandlers'));
+const whereWasIHandlers = lazyNamespace<
+  typeof import('./whereWasIHandlers')
+>(() => require('./whereWasIHandlers'));
+const releaseNotesHandlers = lazyNamespace<
+  typeof import('./releaseNotesHandlers')
+>(() => require('./releaseNotesHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -2072,6 +2081,11 @@ const UNTRACKED_INTENTS = new Set([
   'sessionRecap',
   'undoHistory',
   'repeatAnnouncement',
+  // The briefing reports the last command, so it must not
+  // record itself as that command.
+  'whereWasI',
+  'openRightNow',
+  'needsAttention',
 ]);
 
 /** Intents that start a test run (for the recap's test count). */
@@ -3636,6 +3650,24 @@ async function executeIntentInner(
         intent.language ?? 'en',
       );
       return;
+    case 'apiSurface':
+      await apiSurfaceHandlers.explainPublicApi(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'apiExportedFunctions':
+      await apiSurfaceHandlers.listExportedFunctions(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'apiDefaultExport':
+      await apiSurfaceHandlers.whatIsDefaultExport(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
     case 'lockHealthExplain':
       await lockHealthHandlers.explainLockfileHealth(
         speak,
@@ -3718,6 +3750,33 @@ async function executeIntentInner(
       return;
     case 'diffRiskBiggest':
       await diffRiskHandlers.biggestChangedFilesAloud(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'whereWasI':
+      await whereWasIHandlers.whereWasIAloud(speak, intent.language ?? 'en');
+      return;
+    case 'openRightNow':
+      await whereWasIHandlers.openRightNowAloud(speak, intent.language ?? 'en');
+      return;
+    case 'releaseNotesDraft':
+      await releaseNotesHandlers.draftReleaseNotes(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'needsAttention':
+      await whereWasIHandlers.needsAttentionAloud(speak, intent.language ?? 'en');
+      return;
+    case 'releaseNotesFeatures':
+      await releaseNotesHandlers.newFeaturesSinceRelease(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'releaseNotesBreaking':
+      await releaseNotesHandlers.breakingChangesSinceRelease(
         speak,
         intent.language ?? 'en',
       );

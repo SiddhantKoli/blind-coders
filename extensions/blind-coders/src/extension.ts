@@ -268,6 +268,9 @@ const workflowPlanHandlers = lazyNamespace<
 const complexityHandlers = lazyNamespace<
   typeof import('./complexityHandlers')
 >(() => require('./complexityHandlers'));
+const apiSurfaceHandlers = lazyNamespace<
+  typeof import('./apiSurfaceHandlers')
+>(() => require('./apiSurfaceHandlers'));
 const lockHealthHandlers = lazyNamespace<
   typeof import('./lockHealthHandlers')
 >(() => require('./lockHealthHandlers'));
@@ -277,6 +280,12 @@ const errorMemoryHandlers = lazyNamespace<
 const diffRiskHandlers = lazyNamespace<
   typeof import('./diffRiskHandlers')
 >(() => require('./diffRiskHandlers'));
+const whereWasIHandlers = lazyNamespace<
+  typeof import('./whereWasIHandlers')
+>(() => require('./whereWasIHandlers'));
+const releaseNotesHandlers = lazyNamespace<
+  typeof import('./releaseNotesHandlers')
+>(() => require('./releaseNotesHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3195,6 +3204,15 @@ export function activate(context: vscode.ExtensionContext): void {
   register('listComplexFunctionsAloud', () =>
     void complexityHandlers.listComplexFunctions(speak),
   );
+  register('explainPublicApiAloud', () =>
+    void apiSurfaceHandlers.explainPublicApi(speak),
+  );
+  register('listExportedFunctionsAloud', () =>
+    void apiSurfaceHandlers.listExportedFunctions(speak),
+  );
+  register('whatIsDefaultExportAloud', () =>
+    void apiSurfaceHandlers.whatIsDefaultExport(speak),
+  );
   register('explainLockfileHealthAloud', () =>
     void lockHealthHandlers.explainLockfileHealth(speak),
   );
@@ -3221,6 +3239,24 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('biggestChangedFilesAloud', () =>
     void diffRiskHandlers.biggestChangedFilesAloud(speak),
+  );
+  register('whereWasIAloud', () =>
+    void whereWasIHandlers.whereWasIAloud(speak),
+  );
+  register('openRightNowAloud', () =>
+    void whereWasIHandlers.openRightNowAloud(speak),
+  );
+  register('needsAttentionAloud', () =>
+    void whereWasIHandlers.needsAttentionAloud(speak),
+  );
+  register('draftReleaseNotesAloud', () =>
+    void releaseNotesHandlers.draftReleaseNotes(speak),
+  );
+  register('newFeaturesSinceReleaseAloud', () =>
+    void releaseNotesHandlers.newFeaturesSinceRelease(speak),
+  );
+  register('breakingChangesSinceReleaseAloud', () =>
+    void releaseNotesHandlers.breakingChangesSinceRelease(speak),
   );
   register('explainNixFlakeAloud', () =>
     void nixHandlers.explainNixFlake(speak),

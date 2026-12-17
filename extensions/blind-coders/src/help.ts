@@ -59,6 +59,16 @@ export const HELP_TOPICS: HelpTopic[] = [
       'complexity',
       'complex functions',
       'cyclomatic',
+      // Public API surface aliases (aliases only, no new
+      // topic label and no example, so the overview stays
+      // 492/500 and this topic's spoken help is unchanged).
+      'exports',
+      'export',
+      'public api',
+      'api surface',
+      'module exports',
+      'default export',
+      'exported functions',
     ],
     examples: [
       'where am i',
@@ -329,7 +339,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'git',
     label: 'git and GitHub',
-    aliases: ['git', 'github', 'pull requests', 'commits', 'blame', 'stash', 'stashes', 'workflow', 'workflows', 'github actions', 'actions', 'ci', 'gitignore', 'ignore', 'ignored', 'tracked secrets', 'gitattributes', 'attributes', 'git lfs', 'lfs', 'codeowners', 'owners', 'ownership', 'issue template', 'issue templates', 'pull request template', 'bug report', 'gitlab', 'gitlab ci', 'pipeline', 'azure', 'azure pipelines', 'azure devops', 'jenkins', 'jenkinsfile', 'pre-commit', 'precommit', 'pre commit', 'hooks', 'circleci', 'circle ci', 'diff risk', 'risk review', 'safe to commit', 'risky changes'],
+    aliases: ['git', 'github', 'pull requests', 'commits', 'blame', 'stash', 'stashes', 'workflow', 'workflows', 'github actions', 'actions', 'ci', 'gitignore', 'ignore', 'ignored', 'tracked secrets', 'gitattributes', 'attributes', 'git lfs', 'lfs', 'codeowners', 'owners', 'ownership', 'issue template', 'issue templates', 'pull request template', 'bug report', 'gitlab', 'gitlab ci', 'pipeline', 'azure', 'azure pipelines', 'azure devops', 'jenkins', 'jenkinsfile', 'pre-commit', 'precommit', 'pre commit', 'hooks', 'circleci', 'circle ci', 'diff risk', 'risk review', 'safe to commit', 'risky changes', 'draft release notes', 'release notes draft', 'breaking changes', 'since last release'],
     examples: ['what changed', 'detailed git status', 'diff summary', 'last commits', 'who wrote this line', 'who wrote this function', 'list branches', 'list stashes', 'how many stashes', 'what is in stash 0', 'create a pull request', 'explain this workflow', 'what jobs are in this workflow', 'when does this workflow run', 'is this file ignored', 'what does gitignore cover', 'is anything secret tracked', 'who owns this file'],
   },
   {
@@ -656,7 +666,10 @@ export const HELP_TOPICS: HelpTopic[] = [
     label: 'voice and your own commands',
     // Intent-repair aliases only (no example, so this topic's
     // spoken length is unchanged; aliases stay unique).
-    aliases: ['voice', 'custom commands', 'macros', 'translation', 'offline', 'command repair', 'misheard', 'mishearings'],
+    // Where-was-I briefing aliases only (no example, no new
+    // label, so the overview stays 492/500 and this topic's
+    // spoken length is unchanged; aliases stay unique).
+    aliases: ['voice', 'custom commands', 'macros', 'translation', 'offline', 'command repair', 'misheard', 'mishearings', 'where was i', 'catch me up', 'reorientation', 'briefing', 'needs attention', 'open right now'],
     examples: [
       'teach me a command',
       'what are my commands',

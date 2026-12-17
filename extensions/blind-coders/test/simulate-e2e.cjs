@@ -200,6 +200,16 @@ const gitignoreStub = { mode: 'repo', tracked: ['src/auth.js'] };
 // one untracked file. Disabled, rev-parse fails like git
 // outside a repository (the honest no-repo answer).
 const diffRiskStub = { enabled: false, diff: '', untracked: [] };
+// Where-was-I stub: when enabled, `git status --porcelain=v2
+// --branch` returns the fixture; disabled, it fails like git
+// outside a repository (the honest not-a-repo answer).
+const whereWasIStub = { enabled: false, status: '' };
+// Release-notes drafter stub: when enabled, rev-parse
+// succeeds, `git describe --tags` returns the fixture tag
+// (or fails when tag is null, the no-tag fallback), and
+// `git log` returns unit/record-separated fixture commits.
+// Disabled, rev-parse fails like git outside a repository.
+const releaseNotesStub = { enabled: false, tag: 'v0.2.0', log: '' };
 /** Files `git diff --name-only --diff-filter=U` reports; set by the GitHub checks. */
 const conflictedFiles = [];
 function fakeExecFile(file, args, options, callback) {
@@ -217,6 +227,36 @@ function fakeExecFile(file, args, options, callback) {
       args,
       options,
       callback,
+    );
+  }
+  if (args[0] === 'status' && args.includes('--porcelain=v2')) {
+    if (whereWasIStub.enabled) {
+      return process.nextTick(() =>
+        callback(null, { stdout: whereWasIStub.status, stderr: '' }),
+      );
+    }
+    const err = new Error('fatal: not a git repository');
+    err.stderr = 'fatal: not a git repository (or any of the parent directories): .git\n';
+    return process.nextTick(() => callback(err));
+  }
+  if (releaseNotesStub.enabled && args[0] === 'rev-parse') {
+    return process.nextTick(() =>
+      callback(null, { stdout: 'true\n', stderr: '' }),
+    );
+  }
+  if (releaseNotesStub.enabled && args[0] === 'describe') {
+    if (releaseNotesStub.tag === null) {
+      return process.nextTick(() =>
+        callback(new Error('fatal: No names found, cannot describe anything.')),
+      );
+    }
+    return process.nextTick(() =>
+      callback(null, { stdout: releaseNotesStub.tag + '\n', stderr: '' }),
+    );
+  }
+  if (releaseNotesStub.enabled && args[0] === 'log') {
+    return process.nextTick(() =>
+      callback(null, { stdout: releaseNotesStub.log, stderr: '' }),
     );
   }
   if (diffRiskStub.enabled && args[0] === 'rev-parse') {
@@ -11399,6 +11439,45 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('public API surface reader: surface, functions, default, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/src/api-surface.ts'] = [
+      '/** @deprecated Use fetchUserV2. */',
+      'export async function fetchUser(id, options) { return load(id, options); }',
+      "export const API_KEY = 'e2e-api-secret';",
+      'export class Store extends Base { }',
+      "export { readFile } from 'node:fs';",
+      'export default function main(argv) { }',
+    ];
+    try {
+      await dispatch('open file api-surface.ts');
+      await dispatch('what does this module export');
+      assert.match(spoken.at(-1), /^Public API of api-surface\.ts: 5 exports\./);
+      assert.match(spoken.at(-1), /Functions \(2\): async fetchUser\(id, options\) \(deprecated\); main\(argv\) \(the default export\)/);
+      assert.match(spoken.at(-1), /Constants \(1\): API_KEY/);
+      assert.match(spoken.at(-1), /Re-exports \(1\): readFile from node:fs/);
+      assert.match(spoken.at(-1), /heuristic reading of the export statements, not a type checker/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-api-secret/);
+      await dispatch('list exported functions');
+      assert.match(spoken.at(-1), /^api-surface\.ts exports 2 functions:/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-api-secret/);
+      await dispatch('what is the default export');
+      assert.match(spoken.at(-1), /^The default export of api-surface\.ts is main\(argv\)/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('is file ke exports batao');
+      assert.match(spoken.at(-1), /api-surface\.ts का public API: कुल 5 exports/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-api-secret/);
+      // Negations read nothing; neighbours keep theirs.
+      await dispatch('do not list exported functions');
+      assert.doesNotMatch(spoken.at(-1), /^api-surface\.ts exports/);
+      await dispatch('list imports');
+      assert.doesNotMatch(spoken.at(-1), /^Public API of api-surface/);
+      await dispatch('help with exports');
+      assert.match(spoken.at(-1), /Help with reading code/);
+    } finally {
+      delete FAKE_FILES['/workspace/src/api-surface.ts'];
+    }
+  });
+
   await check('lockfile health reader: explain, duplicates, scripts, hindi, negation, neighbours', async () => {
     FAKE_FILES['/workspace/package-lock.json'] = [JSON.stringify({
       name: 'demo',
@@ -12090,6 +12169,120 @@ let stopSpeakingCancelled = 0;
     await dispatch('git status');
     assert.doesNotMatch(spoken.at(-1), /risky|Not safe to commit/);
     await dispatch('help with diff risk');
+    assert.match(spoken.at(-1), /Help with git and GitHub/);
+  });
+
+
+  await check('where was i: briefing, open now, attention, hindi, negation, neighbours', async () => {
+    resetTabGroups(
+      [
+        { path: '/workspace/src/auth.js', dirty: true },
+        { path: '/workspace/src/math.js' },
+        { path: '/workspace/.env', dirty: true },
+      ],
+      1,
+    );
+    whereWasIStub.enabled = true;
+    whereWasIStub.status = [
+      '# branch.oid abc123',
+      '# branch.head feature-login',
+      '# branch.upstream origin/feature-login',
+      '# branch.ab +2 -1',
+      '1 .M N... 100644 100644 100644 abc abc src/auth.js',
+      '1 M. N... 100644 100644 100644 abc abc src/math.js',
+      '? scratch.txt',
+      '',
+    ].join('\n');
+    // A tracked command first, so the briefing can name it as
+    // the last command (the briefing itself is untracked).
+    await dispatch('list errors');
+    await dispatch('where was i');
+    assert.match(spoken.at(-1), /Here's where you left off\./);
+    assert.match(spoken.at(-1), /You are in src\/auth\.js, line \d+\./);
+    assert.match(
+      spoken.at(-1),
+      /Needs attention: 3 errors, worst in src\/auth\.js with 2; 2 unsaved files; 3 uncommitted changes; 1 warning/,
+    );
+    assert.match(spoken.at(-1), /3 editors open: src\/auth\.js \(active, unsaved\)/);
+    assert.match(spoken.at(-1), /a secret file \(unsaved\)/);
+    assert.doesNotMatch(spoken.at(-1), /\.env/);
+    assert.match(
+      spoken.at(-1),
+      /Git: on branch feature-login, 2 commits ahead, 1 commit behind, 3 uncommitted changes\./,
+    );
+    assert.match(spoken.at(-1), /Your last command was: list errors\./);
+    await dispatch('what is open right now');
+    assert.match(spoken.at(-1), /^3 editors are open right now:/);
+    assert.doesNotMatch(spoken.at(-1), /\.env/);
+    await dispatch('what needs attention');
+    assert.match(spoken.at(-1), /^What needs attention, in order: 3 errors/);
+    // Hindi ask, Devanagari answer, secret name still hidden.
+    await dispatch('main kahan tha');
+    assert.match(spoken.at(-1), /आप यहाँ थे।/);
+    assert.doesNotMatch(spoken.at(-1), /\.env/);
+    // Stub off: honest not-a-repository git section.
+    whereWasIStub.enabled = false;
+    await dispatch('catch me up');
+    assert.match(spoken.at(-1), /This folder is not a git repository\./);
+    // Negation refused; neighbours keep their intents.
+    await dispatch('do not catch me up');
+    assert.doesNotMatch(spoken.at(-1), /where you left off/);
+    await dispatch('where am i');
+    assert.doesNotMatch(spoken.at(-1), /where you left off|Needs attention/);
+    await dispatch('list tabs');
+    assert.doesNotMatch(spoken.at(-1), /open right now/);
+    await dispatch('help with where was i');
+    assert.match(spoken.at(-1), /Help with voice and your own commands/);
+  });
+  await check('release notes draft: grouped, breaking, hindi, negation, neighbours, no-tag, no-repo', async () => {
+    const rec = (hash, parents, subject, body = '') =>
+      [hash, parents, 'Siddhant Koli', '2026-12-17', subject, body].join('\x1f');
+    // Stub off: rev-parse fails, honest not-a-repo answer.
+    releaseNotesStub.enabled = false;
+    await dispatch('draft release notes');
+    assert.match(spoken.at(-1), /not a git repository/);
+    releaseNotesStub.enabled = true;
+    releaseNotesStub.tag = 'v0.2.0';
+    releaseNotesStub.log = [
+      rec('aaa', 'p1', 'feat: voice notes'),
+      rec('bbb', 'p1', 'fix: crash on start'),
+      rec('ccc', 'p1', 'feat!: drop old api'),
+      rec('ddd', 'p1 p2', 'Merge branch feature'),
+      rec('eee', 'p1', 'chore: set api_key=e2esecretvalue123'),
+    ].join('\x1e');
+    await dispatch('draft release notes');
+    assert.match(spoken.at(-1), /^Release notes draft: 5 commits since tag v0\.2\.0/);
+    assert.match(spoken.at(-1), /Breaking changes first, 1: drop old api/);
+    assert.match(spoken.at(-1), /New features, 2:/);
+    assert.match(spoken.at(-1), /Fixes, 1: crash on start/);
+    assert.match(spoken.at(-1), /1 merge commit counted and skipped/);
+    assert.match(spoken.at(-1), /Draft only: I did not write the changelog, create a tag, or push anything\./);
+    assert.doesNotMatch(spoken.at(-1), /e2esecretvalue123/);
+    await dispatch('what new features since the last release');
+    assert.match(spoken.at(-1), /^New features, 2/);
+    await dispatch('any breaking changes since the last release');
+    assert.match(spoken.at(-1), /^Yes, 1 breaking change/);
+    // Hindi ask, Devanagari answer.
+    await dispatch('pichle release ke baad kya badla');
+    assert.match(spoken.at(-1), /Release notes का draft/);
+    assert.match(spoken.at(-1), /यह सिर्फ़ draft है/);
+    // No tag: whole-history fallback, stated; honest none.
+    releaseNotesStub.tag = null;
+    releaseNotesStub.log = rec('fff', 'p1', 'fix: crash');
+    await dispatch('any breaking changes since the last release');
+    assert.match(spoken.at(-1), /^No breaking changes \(no tag found/);
+    // No commits since the tag.
+    releaseNotesStub.tag = 'v0.2.0';
+    releaseNotesStub.log = '';
+    await dispatch('what changed since the last release');
+    assert.match(spoken.at(-1), /^No commits since tag v0\.2\.0/);
+    releaseNotesStub.enabled = false;
+    // Negation refused; neighbours keep their intents.
+    await dispatch('do not draft release notes');
+    assert.doesNotMatch(spoken.at(-1), /Release notes draft/);
+    await dispatch('read release notes');
+    assert.doesNotMatch(spoken.at(-1), /Release notes draft: .* commits since tag/);
+    await dispatch('help with draft release notes');
     assert.match(spoken.at(-1), /Help with git and GitHub/);
   });
 
