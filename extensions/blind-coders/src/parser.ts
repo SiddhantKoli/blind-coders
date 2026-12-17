@@ -18,6 +18,9 @@ import type { CsvDirection } from './csvTablePure';
 import { parseBlamePhrase } from './blamePhrase';
 import { parseImportPhrase } from './importPhrase';
 import { parseFileFormatPhrase } from './fileFormatPhrase';
+import { parseComparePhrase } from './comparePhrase';
+import { parseRegexPhrase } from './regexPhrase';
+import { parseColourPhrase } from './colourPhrase';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
 import { parsePackagePhrase } from './packagePhrase';
@@ -202,6 +205,33 @@ export type Intent =
     }
   | { type: 'confirmFileFormatConversion'; language?: 'hi' | 'en' }
   | { type: 'cancelFileFormatConversion'; language?: 'hi' | 'en' }
+  | { type: 'compareWithClipboard'; language?: 'hi' | 'en' }
+  | { type: 'compareWithOpenFile'; name: string; language?: 'hi' | 'en' }
+  | {
+      type: 'stepDifference';
+      direction: 'next' | 'previous';
+      language?: 'hi' | 'en';
+    }
+  | { type: 'explainRegex'; pattern?: string; language?: 'hi' | 'en' }
+  | {
+      type: 'testRegex';
+      pattern?: string;
+      sample: string;
+      language?: 'hi' | 'en';
+    }
+  | { type: 'colourAtCursor'; language?: 'hi' | 'en' }
+  | {
+      type: 'colourContrast';
+      against: 'white' | 'black';
+      language?: 'hi' | 'en';
+    }
+  | {
+      type: 'colourContrastBetween';
+      first: string;
+      second: string;
+      language?: 'hi' | 'en';
+    }
+  | { type: 'listColoursInFile'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -2977,6 +3007,38 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const fileFormatIntent = parseFileFormatPhrase(text, raw);
   if (fileFormatIntent) {
     return fileFormatIntent;
+  }
+  // Compare files by voice (with clipboard / with an open file,
+  // next/previous difference) — phrases in comparePhrase.ts. Before
+  // the Hindi tables, "go to symbol" and voice search; the git
+  // diff-review phrases far below ("review changes", "next change",
+  // "next diff", "diff summary", "what changed") and the clipboard
+  // phrases ("read clipboard", "paste clipboard") match nothing
+  // there and keep their intents.
+  const compareIntent = parseComparePhrase(text, raw);
+  if (compareIntent) {
+    return compareIntent;
+  }
+  // Regex explainer (explain this regex / explain regex ^[a-z]+$ /
+  // test this regex against abc123) — deterministic, no AI, phrases
+  // in regexPhrase.ts. Before the Hindi tables and the AI explain
+  // phrases below, so "explain this regex" is never an AI ask;
+  // neighbours ("explain this function / error / code", "test this
+  // function", "explain this regex with ai") match nothing there.
+  const regexIntent = parseRegexPhrase(text, raw);
+  if (regexIntent) {
+    return regexIntent;
+  }
+  // Colour reader (what colour is this / contrast with white or
+  // black / contrast between two spoken colours / list colours in
+  // this file) — exact phrases and anchored captures in
+  // colourPhrase.ts. Before the Hindi tables, "go to symbol" and
+  // voice search; neighbours ("turn on high contrast", "dark
+  // theme", "what is this", "read this line") match nothing there
+  // and keep their intents.
+  const colourIntent = parseColourPhrase(text, raw);
+  if (colourIntent) {
+    return colourIntent;
   }
   // Workspace-wide search and result navigation — phrases in
   // workspaceSearchPhrase.ts. Before the Hindi tables, the repo

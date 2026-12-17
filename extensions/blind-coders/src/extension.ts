@@ -166,6 +166,15 @@ const csvTableHandlers = lazyNamespace<
 const fileFormatHandlers = lazyNamespace<
   typeof import('./fileFormatHandlers')
 >(() => require('./fileFormatHandlers'));
+const compareHandlers = lazyNamespace<
+  typeof import('./compareHandlers')
+>(() => require('./compareHandlers'));
+const regexHandlers = lazyNamespace<typeof import('./regexHandlers')>(() =>
+  require('./regexHandlers'),
+);
+const colourHandlers = lazyNamespace<typeof import('./colourHandlers')>(
+  () => require('./colourHandlers'),
+);
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2394,6 +2403,56 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('trimTrailingWhitespace', () =>
     void fileFormatHandlers.proposeConversion('trimTrailingWhitespace', speak),
+  );
+  register('compareWithClipboard', () =>
+    void compareHandlers.compareWithClipboard(speak),
+  );
+  register('compareWithOpenFile', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Open file to compare this file with (a name like auth works)',
+      placeHolder: 'auth',
+    });
+    if (text?.trim()) {
+      await compareHandlers.compareWithOpenFile(text.trim(), speak);
+    }
+  });
+  register('nextDifference', () =>
+    void compareHandlers.stepDifference('next', speak),
+  );
+  register('previousDifference', () =>
+    void compareHandlers.stepDifference('previous', speak),
+  );
+  register('explainRegex', () => void regexHandlers.explainRegex(speak));
+  register('testRegex', () => void regexHandlers.testRegex(speak));
+  register('whatColourIsThis', () =>
+    void colourHandlers.describeColourAtCursor(speak),
+  );
+  register('colourContrastWithWhite', () =>
+    void colourHandlers.contrastWithWhiteOrBlack('white', speak),
+  );
+  register('colourContrastWithBlack', () =>
+    void colourHandlers.contrastWithWhiteOrBlack('black', speak),
+  );
+  register('colourContrastBetween', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Two colours to compare for WCAG contrast',
+      placeHolder: 'red and white, or #123456 and white',
+    });
+    if (text?.trim()) {
+      const parts = text.split(/\s+(?:and|aur|और)\s+|\s*,\s*/i);
+      if (parts.length === 2 && parts[0].trim() && parts[1].trim()) {
+        await colourHandlers.contrastBetween(
+          parts[0].trim(),
+          parts[1].trim(),
+          speak,
+        );
+      } else {
+        await speak('Type two colours, like red and white.');
+      }
+    }
+  });
+  register('listColoursInFile', () =>
+    void colourHandlers.listColoursInFile(speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));

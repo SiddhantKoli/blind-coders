@@ -7100,6 +7100,234 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+
+  await check('compare files by voice: clipboard, open file, difference steps (english + hindi)', async () => {
+    FAKE_FILES['/workspace/src/cmp-main.js'] = [
+      'const a = 1;', 'const b = 2;', 'const c = 3;', 'const d = 4;', 'const e = 5;',
+    ];
+    FAKE_FILES['/workspace/src/cmp-other.js'] = [
+      'const a = 1;', 'const b = 20;', 'const c = 3;', 'const d = 4;', 'const e = 50;',
+    ];
+    FAKE_FILES['/workspace/src/auth.ts'] = ['export const auth = true;'];
+    FAKE_FILES['/workspace/.env'] = ['SECRET_TOKEN=do-not-speak'];
+    try {
+      resetTabGroups([
+        { path: '/workspace/src/cmp-main.js' },
+        { path: '/workspace/src/cmp-other.js' },
+        { path: '/workspace/src/auth.js' },
+        { path: '/workspace/src/auth.ts' },
+        { path: '/workspace/.env' },
+      ], 1);
+      // Ambiguous and missing names are named back.
+      await dispatch('compare with auth');
+      assert.match(spoken.at(-1), /auth matches more than one open file: src\/auth\.js, src\/auth\.ts/);
+      await dispatch('compare with missing');
+      assert.match(spoken.at(-1), /No open file matches missing\. Open files:/);
+      assert.match(spoken.at(-1), /cmp-other\.js/);
+      // A secret open file is refused by name, content never spoken.
+      await dispatch('compare with .env');
+      assert.match(spoken.at(-1), /\.env looks like a secret file/);
+      assert.doesNotMatch(spoken.at(-1), /do-not-speak/);
+      // Compare with the other open file by stem.
+      currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+      await dispatch('compare with cmp-other');
+      assert.match(spoken.at(-1), /cmp-main\.js and cmp-other\.js differ in 2 lines, in 2 places/);
+      assert.match(spoken.at(-1), /First difference at line 2: in cmp-main\.js: const b = 2;; in cmp-other\.js: const b = 20;/);
+      // Walk the differences; cursor lands on each hunk, then wraps.
+      await dispatch('next difference');
+      assert.match(spoken.at(-1), /^Difference 1 of 2, line 2\./);
+      assert.equal(currentEditor.selection.active.line, 1);
+      await dispatch('next difference');
+      assert.match(spoken.at(-1), /^Difference 2 of 2, line 5\./);
+      assert.equal(currentEditor.selection.active.line, 4);
+      await dispatch('next difference');
+      assert.match(spoken.at(-1), /^Difference 1 of 2, line 2\..*Wrapped back to the start\./);
+      await dispatch('previous difference');
+      assert.match(spoken.at(-1), /^Difference 2 of 2, line 5\..*Wrapped to the last difference\./);
+      // Clipboard: identical first.
+      clipboardText = FAKE_FILES['/workspace/src/cmp-main.js'].join('\n') + '\n';
+      await dispatch('compare this file with clipboard');
+      assert.match(spoken.at(-1), /cmp-main\.js and the clipboard are identical, 5 lines\./);
+      // Then differing, with a credential shape redacted, never spoken.
+      clipboardText = [
+        'const a = 1;', 'const key = "ghp_1234567890abcdefghij";',
+        'const c = 3;', 'const d = 4;', 'const e = 5;',
+      ].join('\n');
+      await dispatch('compare this file with clipboard');
+      assert.match(spoken.at(-1), /differ in 1 line, in 1 place/);
+      assert.doesNotMatch(spoken.at(-1), /ghp_/);
+      assert.match(spoken.at(-1), /\[redacted\]/);
+      currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+      await dispatch('next difference');
+      assert.match(spoken.at(-1), /In the clipboard: const key = "\[redacted\]";/);
+      assert.doesNotMatch(spoken.at(-1), /ghp_/);
+      // Empty clipboard compares nothing.
+      clipboardText = '';
+      await dispatch('compare with clipboard');
+      assert.match(spoken.at(-1), /clipboard is empty/);
+      // Hindi ask, Hindi answer; Hindi step too.
+      clipboardText = FAKE_FILES['/workspace/src/cmp-other.js'].join('\n');
+      await dispatch('clipboard se compare karo');
+      assert.match(spoken.at(-1), /लाइनें अलग हैं/);
+      currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+      await dispatch('agla farak');
+      assert.match(spoken.at(-1), /अंतर 2 में से 1, लाइन 2/);
+      // Negation compares nothing; git diff neighbours keep meanings.
+      await dispatch('do not compare with cmp-other');
+      assert.doesNotMatch(spoken.at(-1), /differ in/);
+      await dispatch('next change');
+      assert.match(spoken.at(-1), /No diff review in progress\. Say review changes first\./);
+      await dispatch('help with compare');
+      assert.match(spoken.at(-1), /compare this file with clipboard/);
+      assert.match(spoken.at(-1), /next difference/);
+      // A secret current file is refused before the clipboard is read.
+      resetTabGroups([{ path: '/workspace/.env' }], 1);
+      clipboardText = 'anything';
+      await dispatch('compare this file with clipboard');
+      assert.match(spoken.at(-1), /\.env looks like a secret file/);
+      assert.doesNotMatch(spoken.at(-1), /do-not-speak/);
+    } finally {
+      clipboardText = '';
+      delete FAKE_FILES['/workspace/src/cmp-main.js'];
+      delete FAKE_FILES['/workspace/src/cmp-other.js'];
+      delete FAKE_FILES['/workspace/src/auth.ts'];
+      delete FAKE_FILES['/workspace/.env'];
+    }
+  });
+  await check('regex: explain at cursor, dictated, test safely (english + hindi)', async () => {
+    FAKE_FILES['/workspace/src/validate.js'] = [
+      'const nameRe = /^[a-z]+[0-9]*$/i;',
+      'const ratio = total / count / 2;',
+      'const badRe = /(a+)+$/;',
+    ];
+    try {
+      await dispatch('open file validate.js');
+      // Cursor on the literal: deterministic spoken breakdown.
+      currentEditor.selection = new Selection(new Position(0, 18), new Position(0, 18));
+      await dispatch('explain this regex');
+      assert.match(spoken.at(-1), /regex literal \^\[a-z\]\+\[0-9\]\*\$ with flags i/);
+      assert.match(spoken.at(-1), /start of the line \(anchor \^\)/);
+      assert.match(spoken.at(-1), /case-insensitive/);
+      // Test against a dictated sample, case preserved.
+      await dispatch('test this regex against AbC123');
+      assert.match(spoken.at(-1), /Match: "AbC123" at position 1/);
+      await dispatch('test this regex against 123abc');
+      assert.match(spoken.at(-1), /No match/);
+      // A division line has no regex; nothing is invented.
+      currentEditor.selection = new Selection(new Position(1, 18), new Position(1, 18));
+      await dispatch('explain this regex');
+      assert.match(spoken.at(-1), /found no regex near the cursor/);
+      // Dictated pattern, case preserved from the raw transcript.
+      await dispatch('explain regex ^[A-Z]+$');
+      assert.match(spoken.at(-1), /dictated pattern \^\[A-Z\]\+\$/);
+      assert.match(spoken.at(-1), /the letter A through the letter Z/);
+      // The catastrophic shape explains but refuses to test.
+      currentEditor.selection = new Selection(new Position(2, 18), new Position(2, 18));
+      await dispatch('explain this regex');
+      assert.match(spoken.at(-1), /capturing group 1/);
+      await dispatch('test this regex against aaaaaaaaaaaaaaaaaaaa!');
+      assert.match(spoken.at(-1), /will not test that regex: it has a nested quantifier/);
+      assert.match(spoken.at(-1), /cannot be interrupted/);
+      // Hindi ask, Hindi answer; negation explains nothing.
+      currentEditor.selection = new Selection(new Position(0, 18), new Position(0, 18));
+      await dispatch('regex samjhao');
+      assert.match(spoken.at(-1), /यह match करता है/);
+      await dispatch('is regex ko AbC9 par test karo');
+      assert.match(spoken.at(-1), /Match हुआ: "AbC9"/);
+      await dispatch('do not explain this regex');
+      assert.doesNotMatch(spoken.at(-1), /It matches:/);
+      // Neighbours keep their intents; help teaches the phrases.
+      await dispatch('explain this function');
+      assert.doesNotMatch(spoken.at(-1), /regex literal/);
+      await dispatch('help with regex');
+      assert.match(spoken.at(-1), /explain this regex/);
+      assert.match(spoken.at(-1), /test this regex against abc123/);
+    } finally {
+      delete FAKE_FILES['/workspace/src/validate.js'];
+    }
+  });
+  await check('colour reader: name, contrast, list (english + hindi)', async () => {
+    FAKE_FILES['/workspace/theme.css'] = [
+      '.btn { color: #1e90ff; background: #ffffff; }',
+      '.err { color: rgb(255, 0, 0); }',
+      '.warn { color: red; border-color: rgba(0, 0, 0, 0.5); }',
+      '.plain { margin: 0; }',
+    ];
+    try {
+      await dispatch('open file theme.css');
+      // Colour at the cursor, both spellings.
+      const hexAt = FAKE_FILES['/workspace/theme.css'][0].indexOf('#1e90ff');
+      currentEditor.selection = new Selection(
+        new Position(0, hexAt + 2),
+        new Position(0, hexAt + 2),
+      );
+      await dispatch('what colour is this');
+      assert.match(spoken.at(-1), /^Dodger blue\. Hex 1E90FF, medium\. Red 30, green 144, blue 255\.$/);
+      await dispatch('what color is this');
+      assert.match(spoken.at(-1), /^Dodger blue\./);
+      // Contrast against white, with WCAG verdicts.
+      await dispatch('contrast of this colour with white');
+      assert.match(spoken.at(-1), /^Contrast between dodger blue and white is 3\.\d+ to 1\./);
+      assert.match(spoken.at(-1), /AA normal text fail, AA large text pass/);
+      // Contrast between two spoken colours; black/white is 21.
+      await dispatch('contrast between black and white');
+      assert.match(spoken.at(-1), /is 21 to 1\. AA normal text pass/);
+      assert.match(spoken.at(-1), /AAA large text pass\.$/);
+      // Unknown colour word is refused by name.
+      await dispatch('contrast between button and white');
+      assert.match(spoken.at(-1), /I don't know the colour "button"/);
+      // Selection wins over cursor position.
+      const redAt = FAKE_FILES['/workspace/theme.css'][2].indexOf('red');
+      currentEditor.selection = new Selection(
+        new Position(2, redAt),
+        new Position(2, redAt + 3),
+      );
+      await dispatch('what colour is this');
+      assert.match(spoken.at(-1), /^Red\. Hex FF0000, medium\./);
+      // Alpha is spoken.
+      const rgbaAt = FAKE_FILES['/workspace/theme.css'][2].indexOf('rgba');
+      currentEditor.selection = new Selection(
+        new Position(2, rgbaAt + 2),
+        new Position(2, rgbaAt + 2),
+      );
+      await dispatch('what colour is this');
+      assert.match(spoken.at(-1), /Alpha 50 percent, 50 percent transparent\./);
+      // Whole file: duplicates grouped across formats.
+      await dispatch('list colours in this file');
+      assert.match(spoken.at(-1), /^5 colours in theme\.css, 4 distinct\./);
+      assert.match(spoken.at(-1), /red, hex FF0000, 2 times, first on line 2/);
+      // Hindi ask, Hindi answer; Hinglish contrast between.
+      currentEditor.selection = new Selection(
+        new Position(0, hexAt + 2),
+        new Position(0, hexAt + 2),
+      );
+      await dispatch('yeh kaunsa rang hai');
+      assert.match(spoken.at(-1), /dodger blue/);
+      assert.match(spoken.at(-1), /मध्यम/);
+      await dispatch('laal aur safed ka contrast');
+      assert.match(spoken.at(-1), /लाल और सफेद का कंट्रास्ट 4 अनुपात 1 है/);
+      await dispatch('is file ke rang batao');
+      assert.match(spoken.at(-1), /कुल 5 रंग हैं, 4 अलग-अलग/);
+      // A line with no colour says so; negation describes nothing.
+      currentEditor.selection = new Selection(
+        new Position(3, 2),
+        new Position(3, 2),
+      );
+      await dispatch('what colour is this');
+      assert.match(spoken.at(-1), /^No colour found on this line\./);
+      await dispatch('do not describe this colour');
+      assert.doesNotMatch(spoken.at(-1), /Dodger|Hex/);
+      // Help teaches the phrases; high contrast stays the theme.
+      await dispatch('help with colour');
+      assert.match(spoken.at(-1), /what colour is this/);
+      assert.match(spoken.at(-1), /list colours in this file/);
+      await dispatch('turn on high contrast');
+      assert.doesNotMatch(spoken.at(-1), /Contrast between/);
+    } finally {
+      delete FAKE_FILES['/workspace/theme.css'];
+    }
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {

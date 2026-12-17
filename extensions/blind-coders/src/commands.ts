@@ -151,6 +151,15 @@ const csvTableHandlers = lazyNamespace<
 const fileFormatHandlers = lazyNamespace<
   typeof import('./fileFormatHandlers')
 >(() => require('./fileFormatHandlers'));
+const compareHandlers = lazyNamespace<
+  typeof import('./compareHandlers')
+>(() => require('./compareHandlers'));
+const regexHandlers = lazyNamespace<typeof import('./regexHandlers')>(() =>
+  require('./regexHandlers'),
+);
+const colourHandlers = lazyNamespace<typeof import('./colourHandlers')>(
+  () => require('./colourHandlers'),
+);
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2675,6 +2684,62 @@ async function executeIntentInner(
       return;
     case 'cancelFileFormatConversion':
       await fileFormatHandlers.cancelConversion(speak, intent.language ?? 'en');
+      return;
+    case 'compareWithClipboard':
+      await compareHandlers.compareWithClipboard(speak, intent.language ?? 'en');
+      return;
+    case 'compareWithOpenFile':
+      await compareHandlers.compareWithOpenFile(
+        intent.name,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'colourAtCursor':
+      await colourHandlers.describeColourAtCursor(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'stepDifference':
+      await compareHandlers.stepDifference(
+        intent.direction,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'colourContrast':
+      await colourHandlers.contrastWithWhiteOrBlack(
+        intent.against,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'explainRegex':
+      await regexHandlers.explainRegex(
+        speak,
+        intent.language ?? 'en',
+        intent.pattern,
+      );
+      return;
+    case 'testRegex':
+      await regexHandlers.testRegex(
+        speak,
+        intent.language ?? 'en',
+        intent.sample,
+        intent.pattern,
+      );
+      return;
+    case 'colourContrastBetween':
+      await colourHandlers.contrastBetween(
+        intent.first,
+        intent.second,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'listColoursInFile':
+      await colourHandlers.listColoursInFile(speak, intent.language ?? 'en');
       return;
     case 'documentStats':
       await docReadHandlers.documentStats(speak, intent.language ?? 'en');
