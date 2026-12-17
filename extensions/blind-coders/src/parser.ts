@@ -21,6 +21,10 @@ import { parseFileFormatPhrase } from './fileFormatPhrase';
 import { parseComparePhrase } from './comparePhrase';
 import { parseRegexPhrase } from './regexPhrase';
 import { parseColourPhrase } from './colourPhrase';
+import { parseCronPhrase } from './cronPhrase';
+import { parseEnvPhrase } from './envPhrase';
+import { parseConvertPhrase } from './convertPhrase';
+import type { NumberBase } from './convertPure';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
 import { parsePackagePhrase } from './packagePhrase';
@@ -232,6 +236,23 @@ export type Intent =
       language?: 'hi' | 'en';
     }
   | { type: 'listColoursInFile'; language?: 'hi' | 'en' }
+  | { type: 'explainCron'; expression?: string; language?: 'hi' | 'en' }
+  | { type: 'cronNextRuns'; expression?: string; language?: 'hi' | 'en' }
+  | { type: 'listEnvKeys'; language?: 'hi' | 'en' }
+  | { type: 'checkEnvKey'; key: string; language?: 'hi' | 'en' }
+  | { type: 'compareEnvExample'; language?: 'hi' | 'en' }
+  | { type: 'listEnvFiles'; language?: 'hi' | 'en' }
+  | { type: 'envValuesRefused'; language?: 'hi' | 'en' }
+  | { type: 'numberAtCursor'; to?: NumberBase; language?: 'hi' | 'en' }
+  | {
+      type: 'convertValue';
+      value: string;
+      from?: string;
+      to: string;
+      language?: 'hi' | 'en';
+    }
+  | { type: 'howManyBytes'; to?: string; language?: 'hi' | 'en' }
+  | { type: 'timestampAtCursor'; value?: string; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -3015,6 +3036,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   // "next diff", "diff summary", "what changed") and the clipboard
   // phrases ("read clipboard", "paste clipboard") match nothing
   // there and keep their intents.
+  // Safe env reader (list env keys / is X set in this env / compare
+  // env with env example / what env files are in this project) —
+  // phrases in envPhrase.ts. Before compare files, so "compare env
+  // with env example" is the env comparison, and before the Hindi
+  // tables and voice search; neighbours ("list keys" for JSON,
+  // "file info", "compare with auth", "list variables" for the
+  // debugger) match nothing there and keep their intents. Asks for
+  // a value are claimed only to be refused out loud.
+  const envIntent = parseEnvPhrase(text, raw);
+  if (envIntent) {
+    return envIntent;
+  }
   const compareIntent = parseComparePhrase(text, raw);
   if (compareIntent) {
     return compareIntent;
@@ -3039,6 +3072,27 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const colourIntent = parseColourPhrase(text, raw);
   if (colourIntent) {
     return colourIntent;
+  }
+  // Cron explainer (explain this cron / explain cron 0 9 * * 1-5 /
+  // when does this cron run next) — deterministic, no AI, phrases
+  // in cronPhrase.ts. Before the Hindi tables and the AI explain
+  // phrases below; neighbours ("explain this regex / function /
+  // error", "explain this cron with ai") match nothing there.
+  const cronIntent = parseCronPhrase(text, raw);
+  if (cronIntent) {
+    return cronIntent;
+  }
+  // Number/unit converter (what is this number in hex / convert
+  // 255 to hex / convert 1024 bytes to kilobytes / convert 90
+  // minutes to hours / what is this timestamp) — anchored,
+  // validated captures in convertPhrase.ts. After the file-format
+  // phrases, so "convert indentation to spaces", "convert tabs to
+  // spaces" and "convert line endings to lf" keep their intents;
+  // "convert this file to pdf", "convert to camel case" and
+  // "confirm conversion" match nothing there either.
+  const convertIntent = parseConvertPhrase(text, raw);
+  if (convertIntent) {
+    return convertIntent;
   }
   // Workspace-wide search and result navigation — phrases in
   // workspaceSearchPhrase.ts. Before the Hindi tables, the repo

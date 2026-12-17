@@ -7328,6 +7328,237 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('cron explainer: explain, next runs, dictated (english + hindi)', async () => {
+    FAKE_FILES['/workspace/.github/workflows/nightly.yml'] = [
+      'name: Nightly',
+      'on:',
+      '  schedule:',
+      "    - cron: '0 9 * * 1-5'",
+      'jobs: {}',
+    ];
+    FAKE_FILES['/workspace/crontab.txt'] = [
+      '0 9 * * 1-5 /usr/bin/backup.sh --full',
+      'const total = a + b;',
+      "    - cron: '99 9 * * *'",
+      'const other = c + d;',
+      'const last = e + f;',
+    ];
+    try {
+      await dispatch('open file nightly.yml');
+      // Cursor on "schedule:" finds the cron line below, UTC noted.
+      currentEditor.selection = new Selection(new Position(2, 3), new Position(2, 3));
+      await dispatch('explain this cron');
+      assert.match(spoken.at(-1), /runs at 9:00 AM, on Monday to Friday/);
+      assert.match(spoken.at(-1), /GitHub Actions this time is UTC/);
+      // Next three runs spoken in local time, converted from UTC.
+      await dispatch('when does this cron run next');
+      assert.match(spoken.at(-1), /next runs, in your local time \(converted from the GitHub Actions UTC schedule\): (Monday|Tuesday|Wednesday|Thursday|Friday) \d+ \w+ \d{4} at/);
+      // Dictated expression needs no cursor; words work too.
+      await dispatch('explain cron */15 * * * *');
+      assert.match(spoken.at(-1), /every 15 minutes, every day/);
+      await dispatch('explain cron zero nine star star monday to friday');
+      assert.match(spoken.at(-1), /Monday to Friday/);
+      // Invalid dictated field refused by name.
+      await dispatch('explain cron 99 9 * * *');
+      assert.match(spoken.at(-1), /not valid: the minute field has 99/);
+      // Crontab line: schedule plus its command.
+      await dispatch('open file crontab.txt');
+      currentEditor.selection = new Selection(new Position(0, 2), new Position(0, 2));
+      await dispatch('explain this cron');
+      assert.match(spoken.at(-1), /Command: \/usr\/bin\/backup\.sh --full/);
+      await dispatch('when does this cron run next');
+      assert.match(spoken.at(-1), /next runs, in your local time: (Monday|Tuesday|Wednesday|Thursday|Friday)/);
+      // No cron on the line says so; invalid line cron refused by field.
+      currentEditor.selection = new Selection(new Position(4, 2), new Position(4, 2));
+      await dispatch('explain this cron');
+      assert.match(spoken.at(-1), /found no cron near the cursor/);
+      currentEditor.selection = new Selection(new Position(2, 12), new Position(2, 12));
+      await dispatch('explain this cron');
+      assert.match(spoken.at(-1), /minute field has 99/);
+      // Hindi ask, Hindi answer; negation explains nothing.
+      currentEditor.selection = new Selection(new Position(0, 2), new Position(0, 2));
+      await dispatch('cron samjhao');
+      assert.match(spoken.at(-1), /सोमवार से शुक्रवार तक/);
+      await dispatch('yeh cron agli baar kab chalega');
+      assert.match(spoken.at(-1), /अगले run/);
+      await dispatch('do not explain this cron');
+      assert.doesNotMatch(spoken.at(-1), /runs at/);
+      // Neighbours and help.
+      await dispatch('explain this function');
+      assert.doesNotMatch(spoken.at(-1), /Cron "/);
+      await dispatch('help with cron');
+      assert.match(spoken.at(-1), /explain this cron/);
+      assert.match(spoken.at(-1), /when does this cron run next/);
+    } finally {
+      delete FAKE_FILES['/workspace/.github/workflows/nightly.yml'];
+      delete FAKE_FILES['/workspace/crontab.txt'];
+    }
+  });
+  await check('safe env reader: names only, values never spoken (english + hindi)', async () => {
+    const secret = 'e2e-fake-secret-abc123';
+    FAKE_FILES['/workspace/.env'] = [
+      '# app settings',
+      `DATABASE_URL=postgres://user:${secret}@host/db`,
+      `API_KEY=${secret}`,
+      'EMPTY_ONE=',
+      `DATABASE_URL=postgres://user:${secret}@other/db`,
+      'not an assignment line',
+    ];
+    FAKE_FILES['/workspace/.env.example'] = [
+      'DATABASE_URL=',
+      'API_KEY=',
+      'ONLY_IN_EXAMPLE=',
+      'EMPTY_ONE=',
+    ];
+    FAKE_FILES['/workspace/apps/api/.env.local'] = [`LOCAL_ONLY=${secret}`];
+    const spokenFrom = spoken.length;
+    try {
+      await dispatch('open file .env');
+      // Key names only: grouped duplicate, empty named, malformed by line.
+      await dispatch('what variables are in this env file');
+      assert.match(spoken.at(-1), /^\.env has 4 variables, 3 distinct\./);
+      assert.match(spoken.at(-1), /DATABASE_URL \(2 times, lines 2, 5\)/);
+      assert.match(spoken.at(-1), /Empty value: EMPTY_ONE\./);
+      assert.match(spoken.at(-1), /1 malformed line, on line 6;/);
+      // Is-set checks: yes/empty/no, never the value or its length.
+      await dispatch('is DATABASE_URL set in this env');
+      assert.match(spoken.at(-1), /^Yes\. DATABASE_URL is set 2 times/);
+      await dispatch('is empty one set in this env');
+      assert.match(spoken.at(-1), /but its value is empty\.$/);
+      await dispatch('is missing key set in this env');
+      assert.match(spoken.at(-1), /^No\. MISSING_KEY is not set/);
+      // Compare with the sibling .env.example (not open).
+      await dispatch('compare env with env example');
+      assert.match(spoken.at(-1), /Missing from \.env: ONLY_IN_EXAMPLE\./);
+      assert.match(spoken.at(-1), /empty in \.env: EMPTY_ONE\./);
+      // Project listing: filenames only.
+      await dispatch('what env files are in this project');
+      assert.match(spoken.at(-1), /^3 env files in this project: \.env, \.env\.example, apps\/api\/\.env\.local\./);
+      // Hindi ask, Hindi answer; value ask refused out loud.
+      await dispatch('env keys batao');
+      assert.match(spoken.at(-1), /variables हैं/);
+      await dispatch('database_url set hai kya');
+      assert.match(spoken.at(-1), /^हाँ। DATABASE_URL/);
+      await dispatch('what is the value of database_url');
+      assert.match(spoken.at(-1), /never read env values aloud/);
+      await dispatch('do not list env keys');
+      assert.doesNotMatch(spoken.at(-1), /DATABASE_URL/);
+      // Help teaches the phrases.
+      await dispatch('help with env');
+      assert.match(spoken.at(-1), /list env keys/);
+      assert.match(spoken.at(-1), /compare env with env example/);
+      // Non-env file refused by name; neighbours keep their intents.
+      FAKE_FILES['/workspace/theme.css'] = ['.btn { color: red; }'];
+      await dispatch('open file theme.css');
+      await dispatch('list env keys');
+      assert.match(spoken.at(-1), /^theme\.css is not an env file/);
+      await dispatch('file info');
+      assert.doesNotMatch(spoken.at(-1), /not an env file/);
+      // The hard rule, across everything spoken in this scenario.
+      const everything = spoken.slice(spokenFrom).join('\n');
+      assert.ok(!everything.includes(secret), 'secret never spoken');
+      assert.ok(!everything.includes('postgres://'), 'value never spoken');
+      assert.ok(!everything.includes('not an assignment'), 'malformed line never quoted');
+    } finally {
+      delete FAKE_FILES['/workspace/.env'];
+      delete FAKE_FILES['/workspace/.env.example'];
+      delete FAKE_FILES['/workspace/apps/api/.env.local'];
+      delete FAKE_FILES['/workspace/theme.css'];
+    }
+  });
+  await check('number/unit converter: bases, bytes, time, timestamp (english + hindi)', async () => {
+    FAKE_FILES['/workspace/consts.js'] = [
+      'const mask = 0xFF;',
+      'const size = 1024;',
+      'const created = 1700000000;',
+      'const pi = 3.14;',
+      'const greeting = "hello";',
+    ];
+    try {
+      await dispatch('open file consts.js');
+      // Literal at the cursor, in another base.
+      const hexAt = FAKE_FILES['/workspace/consts.js'][0].indexOf('0xFF');
+      currentEditor.selection = new Selection(
+        new Position(0, hexAt + 2),
+        new Position(0, hexAt + 2),
+      );
+      await dispatch('what is this number in decimal');
+      assert.match(spoken.at(-1), /^0xFF in decimal is 255\.$/);
+      await dispatch('what is this number in binary');
+      assert.match(spoken.at(-1), /binary is 1 1 1 1 1 1 1 1\.$/);
+      // A small count is not a timestamp: refused, not guessed.
+      await dispatch('what is this timestamp');
+      assert.match(spoken.at(-1), /will not guess a date/);
+      // Spoken conversions need no cursor.
+      await dispatch('convert 255 to hex');
+      assert.match(spoken.at(-1), /^255 in hexadecimal is F F\.$/);
+      await dispatch('convert ff hex to decimal');
+      assert.match(spoken.at(-1), /^ff in decimal is 255\.$/);
+      await dispatch('convert 1024 bytes to kilobytes');
+      assert.match(spoken.at(-1), /^1,024 bytes is 1\.024 kilobytes\./);
+      assert.match(spoken.at(-1), /also 1 kibibyte/);
+      await dispatch('convert 90 minutes to hours');
+      assert.match(spoken.at(-1), /^90 minutes is 1\.5 hours\.$/);
+      // How many bytes: number at cursor, then selected text.
+      const sizeAt = FAKE_FILES['/workspace/consts.js'][1].indexOf('1024');
+      currentEditor.selection = new Selection(
+        new Position(1, sizeAt + 1),
+        new Position(1, sizeAt + 1),
+      );
+      await dispatch('how many bytes is this');
+      assert.match(
+        spoken.at(-1),
+        /^1,024 bytes, which is 1\.024 kilobytes, or 1 kibibyte\.$/,
+      );
+      const helloAt = FAKE_FILES['/workspace/consts.js'][4].indexOf('hello');
+      currentEditor.selection = new Selection(
+        new Position(4, helloAt),
+        new Position(4, helloAt + 5),
+      );
+      await dispatch('how many bytes is this');
+      assert.match(spoken.at(-1), /^The selected text is 5 bytes\.$/);
+      // Timestamp at the cursor speaks UTC (local zone varies).
+      const tsAt = FAKE_FILES['/workspace/consts.js'][2].indexOf('1700000000');
+      currentEditor.selection = new Selection(
+        new Position(2, tsAt + 2),
+        new Position(2, tsAt + 2),
+      );
+      await dispatch('what is this timestamp');
+      assert.match(
+        spoken.at(-1),
+        /as Unix seconds is Tuesday, 14 November 2023, 22:13:20 UTC\./,
+      );
+      // A fraction has no hex form; refused, not truncated.
+      const piAt = FAKE_FILES['/workspace/consts.js'][3].indexOf('3.14');
+      currentEditor.selection = new Selection(
+        new Position(3, piAt + 1),
+        new Position(3, piAt + 1),
+      );
+      await dispatch('what is this number in hex');
+      assert.match(spoken.at(-1), /is a fraction/);
+      // Hindi ask, Hindi answer.
+      await dispatch('255 ko hex mein badlo');
+      assert.match(spoken.at(-1), /255 हेक्स में F F है/);
+      currentEditor.selection = new Selection(
+        new Position(2, tsAt + 2),
+        new Position(2, tsAt + 2),
+      );
+      await dispatch('yeh timestamp kya hai');
+      assert.match(spoken.at(-1), /यूनिक्स सेकंड है/);
+      // Negation converts nothing; neighbours keep their intents.
+      await dispatch('do not convert 255 to hex');
+      assert.doesNotMatch(spoken.at(-1), /hexadecimal is F F/);
+      await dispatch('convert indentation to spaces');
+      assert.doesNotMatch(spoken.at(-1), /hexadecimal|kilobytes/);
+      await dispatch('cancel conversion');
+      await dispatch('help with convert');
+      assert.match(spoken.at(-1), /what is this number in hex/);
+      assert.match(spoken.at(-1), /convert 90 minutes to hours/);
+    } finally {
+      delete FAKE_FILES['/workspace/consts.js'];
+    }
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {

@@ -1,7 +1,7 @@
 /**
  * Spoken help — pure TypeScript, no VS Code dependency.
  *
- * There are 352 palette commands and over a hundred voice phrases; a
+ * There are 363 palette commands and over a hundred voice phrases; a
  * blind user cannot scan a menu to discover them, so "help" must work
  * by voice and must not dump everything at once. The overview names
  * the topics only (one short utterance); "help with git" then speaks
@@ -217,7 +217,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'files',
     label: 'files and folders',
-    aliases: ['files', 'file', 'folders', 'folder', 'file explorer', 'recent files', 'compare', 'comparing', 'diff', 'difference', 'differences'],
+    aliases: ['files', 'file', 'folders', 'folder', 'file explorer', 'recent files', 'compare', 'comparing', 'diff', 'difference', 'differences', 'env', 'environment', 'env file', 'env keys', 'secrets'],
     examples: [
       'list files',
       'list files in src',
@@ -230,6 +230,8 @@ export const HELP_TOPICS: HelpTopic[] = [
       'compare this file with clipboard',
       'compare with auth',
       'next difference',
+      'list env keys',
+      'compare env with env example',
     ],
   },
   {
@@ -361,6 +363,15 @@ export const HELP_TOPICS: HelpTopic[] = [
       'colors',
       'contrast',
       'rang',
+      'convert',
+      'converter',
+      'numbers',
+      'number',
+      'hex',
+      'binary',
+      'units',
+      'timestamp',
+      'bytes',
     ],
     examples: [
       'make the text bigger',
@@ -370,6 +381,10 @@ export const HELP_TOPICS: HelpTopic[] = [
       'what colour is this',
       'contrast of this colour with white',
       'list colours in this file',
+      'what is this number in hex',
+      'convert 255 to hex',
+      'convert 90 minutes to hours',
+      'what is this timestamp',
     ],
   },
   {
@@ -383,6 +398,9 @@ export const HELP_TOPICS: HelpTopic[] = [
       'install',
       'outdated',
       'npm',
+      'cron',
+      'crontab',
+      'schedule',
     ],
     examples: [
       'list dependencies',
@@ -391,6 +409,8 @@ export const HELP_TOPICS: HelpTopic[] = [
       'install package lodash',
       'install lodash as a dev dependency',
       'check for outdated packages',
+      'explain this cron',
+      'when does this cron run next',
     ],
   },
   {
