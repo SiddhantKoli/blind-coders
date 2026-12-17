@@ -11148,6 +11148,87 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('listening-budget summariser: budget, continuation, time, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/src/listen-auth.ts'] = [
+      '// Handles sign in, sessions and password resets for users.',
+      "import { db } from './db';",
+      "import { mailer } from './mailer';",
+      "import { hash } from './hash';",
+      "import { tokens } from './tokens';",
+      "import { audit } from './audit';",
+      'export class AuthService {}',
+      'export function login() {}',
+      'export function logout() {}',
+      'export function refreshSession() {}',
+      'export function resetPassword() {}',
+      'export function verifyEmail() {}',
+      'export function lockAccount() {}',
+      'export function unlockAccount() {}',
+      'export function currentUser() {}',
+      'export function requireRole() {}',
+      'function helperOne() {}',
+      'function helperTwo() {}',
+      'const password = "e2e-listen-secret";',
+      '// TODO add rate limiting',
+      '// FIXME session expiry is wrong',
+      'function risky() { try { eval(input); } catch { throw new Error(); } }',
+      "describe('auth', () => { it('logs in', () => {}); });",
+    ];
+    try {
+      // No summary yet: continuing says so honestly.
+      await dispatch('continue the summary');
+      assert.match(spoken.at(-1), /^No summary is in progress\./);
+      await dispatch('open file listen-auth.ts');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/src/listen-auth.ts',
+      );
+      await dispatch('summarise this file in 30 seconds');
+      assert.match(
+        spoken.at(-1),
+        /^30-second summary of listen-auth\.ts, assuming 150 words per minute\./,
+      );
+      assert.ok(
+        spoken.at(-1).trim().split(/\s+/).length <= 75,
+        'first chunk fits the 30-second word budget',
+      );
+      assert.match(spoken.at(-1), /Say continue the summary for more\.$/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-listen-secret/);
+      await dispatch('continue the summary');
+      assert.match(spoken.at(-1), /^Continuing the summary of listen-auth\.ts\./);
+      assert.match(spoken.at(-1), /Open markers: 1 TODO/);
+      assert.ok(
+        spoken.at(-1).trim().split(/\s+/).length <= 75,
+        'continuation chunk fits the same budget',
+      );
+      assert.doesNotMatch(spoken.at(-1), /e2e-listen-secret/);
+      await dispatch('continue the summary');
+      assert.match(spoken.at(-1), /^That was everything/);
+      await dispatch('how long will this file take to hear');
+      assert.match(spoken.at(-1), /would take about .* to hear:/);
+      assert.match(spoken.at(-1), /assuming 150 words per minute/);
+      // Hindi ask, Devanagari answer, slower stated rate.
+      await dispatch('30 second mein summary do');
+      assert.match(spoken.at(-1), /120 शब्द प्रति मिनट मानकर/);
+      assert.ok(
+        spoken.at(-1).trim().split(/\s+/).length <= 60,
+        'Hindi chunk fits the 30-second word budget',
+      );
+      assert.doesNotMatch(spoken.at(-1), /e2e-listen-secret/);
+      // Negations summarise nothing; neighbours keep theirs.
+      await dispatch('do not summarise this file in 30 seconds');
+      assert.doesNotMatch(spoken.at(-1), /30-second summary of listen-auth/);
+      await dispatch('summarize this file');
+      assert.doesNotMatch(spoken.at(-1), /30-second summary of listen-auth/);
+      await dispatch('project summary');
+      assert.doesNotMatch(spoken.at(-1), /30-second summary of listen-auth/);
+      await dispatch('help with listening budget');
+      assert.match(spoken.at(-1), /Help with summary/);
+    } finally {
+      delete FAKE_FILES['/workspace/src/listen-auth.ts'];
+    }
+  });
+
   await check('jenkinsfile reader: explain, stages, stage (english + hindi)', async () => {
     FAKE_FILES['/workspace/Jenkinsfile'] = [
       "@Library('my-lib@v1.2') _",

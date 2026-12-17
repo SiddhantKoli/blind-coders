@@ -666,7 +666,25 @@ export const HELP_TOPICS: HelpTopic[] = [
     // still reaches the semver phrases under packages.
     id: 'summary',
     label: 'summary',
-    aliases: ['summary', 'project', 'workspace', 'overview', 'stats', 'statistics', 'changelog', 'changes', 'release notes', 'versions'],
+    aliases: [
+      'summary',
+      'project',
+      'workspace',
+      'overview',
+      'stats',
+      'statistics',
+      'changelog',
+      'changes',
+      'release notes',
+      'versions',
+      // Listening-budget summariser aliases (aliases only, no
+      // new topic label and no example, so the overview and
+      // this topic stay under the 500-char cap).
+      'listening budget',
+      'timed summary',
+      'brief summary',
+      'listening time',
+    ],
     examples: [
       'project summary',
       'summarize this workspace',
