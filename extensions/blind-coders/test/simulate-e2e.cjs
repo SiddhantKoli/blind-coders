@@ -6546,6 +6546,101 @@ let stopSpeakingCancelled = 0;
     await dispatch('help with brackets');
     assert.match(spoken.at(-1), /expand selection/);
   });
+  await check('document reading: paragraph/sentence stepping, counts, hindi (markdown + code)', async () => {
+    FAKE_FILES['/workspace/guide.md'] = [
+      '# Guide',
+      '',
+      'Dr. Rao paid 3.14 lakh, e.g. in cash. See [the docs](https://example.com/a.b) now!',
+      '',
+      '- first item',
+      '- [ ] ship it',
+      '',
+      '```ts',
+      'const x = 1;',
+      '```',
+      '',
+      '## Next section',
+      '',
+      'यह पहला वाक्य है। यह दूसरा वाक्य है।',
+    ];
+    await dispatch('open file guide');
+    assert.equal(currentEditor.document.fileName, '/workspace/guide.md');
+    // Counts first: 7 paragraphs (heading/list/fence included),
+    // 2 headings, 9 sentences; the heading list itself stays
+    // with the outline, and the answer points at it.
+    await dispatch('how many paragraphs in this document');
+    assert.match(
+      spoken.at(-1),
+      /^This document has 7 paragraphs, 2 headings, 9 sentences and about \d+ words\. Say what's in this file to hear the headings\.$/,
+    );
+    // Paragraph stepping moves the cursor and cleans markdown.
+    currentEditor.selection = new Selection(new Position(2, 5), new Position(2, 5));
+    await dispatch('read this paragraph');
+    assert.match(
+      spoken.at(-1),
+      /^Paragraph 2 of 7, line 3: Dr\. Rao paid 3\.14 lakh, e\.g\. in cash\. See the docs now!$/,
+    );
+    assert.equal(currentEditor.selection.active.line, 2);
+    assert.equal(currentEditor.selection.active.character, 0);
+    await dispatch('next paragraph');
+    assert.match(spoken.at(-1), /^Paragraph 3 of 7, line 5: List item: first item$/);
+    await dispatch('next paragraph');
+    assert.match(spoken.at(-1), /^Paragraph 4 of 7, line 6: Unchecked item: ship it$/);
+    // The code fence is announced, never dumped.
+    await dispatch('next paragraph');
+    assert.match(
+      spoken.at(-1),
+      /^Paragraph 5 of 7, lines 8 to 10: Code block, ts, 3 lines, not read aloud\.$/,
+    );
+    assert.equal(currentEditor.selection.active.line, 7);
+    await dispatch('previous paragraph');
+    assert.match(spoken.at(-1), /^Paragraph 4 of 7/);
+    // Sentence stepping: abbreviations/decimals do not split,
+    // and the Hindi paragraph splits on the danda.
+    currentEditor.selection = new Selection(new Position(2, 0), new Position(2, 0));
+    await dispatch('read this sentence');
+    assert.match(spoken.at(-1), /^Sentence 2 of 9, line 3: Dr\. Rao paid 3\.14 lakh, e\.g\. in cash\.$/);
+    await dispatch('next sentence');
+    assert.match(spoken.at(-1), /^Sentence 3 of 9, line 3: See the docs now!$/);
+    assert.ok(currentEditor.selection.active.character > 0);
+    currentEditor.selection = new Selection(new Position(13, 0), new Position(13, 0));
+    await dispatch('read this sentence');
+    assert.match(spoken.at(-1), /^Sentence 8 of 9, line 14: यह पहला वाक्य है।$/);
+    await dispatch('next sentence');
+    assert.match(spoken.at(-1), /^Sentence 9 of 9, line 14: यह दूसरा वाक्य है।$/);
+    // Past the end: said plainly, cursor stays.
+    const endLine = currentEditor.selection.active.line;
+    await dispatch('next sentence');
+    assert.match(spoken.at(-1), /^That was the last sentence, 9 of 9\./);
+    assert.equal(currentEditor.selection.active.line, endLine);
+    // Hindi asks get Hindi answers.
+    currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+    await dispatch('agla paragraph padho');
+    assert.match(spoken.at(-1), /^पैराग्राफ़ 2 \/ 7, लाइन 3: Dr\. Rao/);
+    await dispatch('अगला वाक्य पढ़ो');
+    assert.match(spoken.at(-1), /^वाक्य 3 \/ 9, लाइन 3: See the docs now!$/);
+    await dispatch('kitne paragraph hain');
+    assert.match(spoken.at(-1), /7 पैराग्राफ़, 2 हेडिंग, 9 वाक्य/);
+    // A negated ask never moves the cursor; neighbours keep
+    // their intents (the preview page keeps "list headings").
+    const beforeNegation = currentEditor.selection.active.line;
+    await dispatch('do not read the next paragraph');
+    assert.doesNotMatch(spoken.at(-1), /^Paragraph \d+ of/);
+    assert.equal(currentEditor.selection.active.line, beforeNegation);
+    await dispatch('list headings');
+    assert.doesNotMatch(spoken.at(-1), /paragraphs, 2 headings/);
+    await dispatch('help with paragraph');
+    assert.match(spoken.at(-1), /read this paragraph/);
+    assert.match(spoken.at(-1), /how many paragraphs in this document/);
+    // In a code file the units are blank-line blocks, said so.
+    FAKE_FILES['/workspace/src/auth.js'] = [...AUTH_LINES];
+    await dispatch('open file auth');
+    currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+    await dispatch('read this paragraph');
+    assert.match(spoken.at(-1), /^Block 1 of \d+, lines 1 to \d+: function login/);
+    await dispatch('how many headings in this document');
+    assert.match(spoken.at(-1), /^This is a code file: \d+ blank-line blocks?/);
+  });
   await check('git blame: who wrote this line/function, when, hindi, refusals', async () => {
     FAKE_FILES['/workspace/src/auth.js'] = [...AUTH_LINES];
     await dispatch('open file auth');
