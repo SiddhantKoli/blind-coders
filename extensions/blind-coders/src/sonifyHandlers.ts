@@ -47,11 +47,6 @@ let activeMap:
   | { fileName: string; uri: string; session: SonifySession }
   | undefined;
 
-/** Forget the active map (used when a new file's structure is played). */
-export function resetSonifyMap(): void {
-  activeMap = undefined;
-}
-
 /** True when a sonified map is active for exactly this document. */
 export function hasActiveMapFor(uri: string): boolean {
   return activeMap !== undefined && activeMap.uri === uri;

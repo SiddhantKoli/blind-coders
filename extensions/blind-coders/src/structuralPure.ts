@@ -463,10 +463,6 @@ const PAIR_SINGULAR: Record<PairKind, string> = {
   quotes: 'quote',
 };
 
-export function pairLabel(kind: PairKind): string {
-  return PAIR_LABEL[kind];
-}
-
 /** What a candidate is called when spoken, in either language. */
 export function candidateLabel(
   candidate: StructuralCandidate,

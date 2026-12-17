@@ -712,7 +712,7 @@ function baseName(p: string): string {
 }
 
 async function startConflictSession(
-  deps: GitHubDeps,
+  _deps: GitHubDeps,
   folder: string,
   files: string[],
   speak: SpeakFn,

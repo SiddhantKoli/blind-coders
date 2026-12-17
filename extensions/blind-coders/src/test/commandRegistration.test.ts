@@ -46,6 +46,24 @@ test('every declared command is registered exactly once, and vice versa', () => 
     [...declared].sort(),
     'package.json commands and extension.ts registrations differ',
   );
+  // The extraction above only sees register('…') with single quotes:
+  // a double-quoted or computed registration would slip past it and
+  // break parity silently, so every register( call must be captured.
+  const registerCalls = extensionSource.match(/\bregister\(/g) ?? [];
+  assert.equal(
+    registerCalls.length,
+    registered.length,
+    'every register( call uses a single-quoted literal id',
+  );
+  // Palette titles are what a screen reader announces: unique and
+  // uniformly prefixed, so no two entries sound identical.
+  const titles: string[] = pkg.contributes.commands.map(
+    (c: { title: string }) => c.title,
+  );
+  assert.equal(new Set(titles).size, titles.length, 'duplicate titles');
+  for (const title of titles) {
+    assert.ok(title.startsWith('Blind Coders: '), `title prefix: ${title}`);
+  }
 });
 
 test('sidebar view id and keybinding match package.json', () => {
@@ -133,6 +151,19 @@ test('README command count and settings match package.json', () => {
     readme.includes(`${count} commands`),
     `README states the real command count (${count})`,
   );
+  // EVERY stated total must be the real one, not just one of them:
+  // a stale "324 commands in total" left behind by a merge once sat
+  // alongside correct counts and the includes() check above passed.
+  // Counts wrap across lines, so collapse whitespace first.
+  const flat = readme.replace(/\s+/g, ' ');
+  const stated = [
+    ...flat.matchAll(/(\d+) commands in total/g),
+    ...flat.matchAll(/There are (\d+) commands/g),
+  ].map((m) => Number(m[1]));
+  assert.ok(stated.length > 0, 'README states a command total');
+  for (const total of stated) {
+    assert.equal(total, count, `stale README command total ${total}`);
+  }
   // Every setting is documented by its exact name.
   for (const key of Object.keys(pkg.contributes.configuration.properties)) {
     assert.ok(readme.includes(key), `README documents ${key}`);
