@@ -1,16 +1,24 @@
 name: Smoke test - Windows installer
 
-# Downloads the latest successful "Build - Windows installer" artifact,
-# installs the MSI silently, launches the editor, and verifies the bundled
-# blind-coders extension is present. See docs/PLAN.md ("Windows smoke test").
+# Downloads the "Build - Windows installer" artifact, installs the MSI
+# silently, launches the editor, and verifies the bundled blind-coders
+# extension is present. See docs/PLAN.md ("Windows smoke test").
 #
-# NOTE: workflow files cannot be pushed via the GitHub API (GitHub Apps get
-# 403 on .github/workflows), so this file must reach master via the web UI
-# (browser upload). It can only be proven by a real Actions run after that.
+# Triggered by workflow_run, NOT push: a push trigger races the build
+# workflow started by the same push and smoke-tests the *previous*
+# successful artifact, passing even when the new build is broken (or
+# failing when no earlier build exists). workflow_run fires after the
+# build completes and hands us that exact run id. Note workflow_run
+# only triggers when this file is on the default branch.
+# workflow_dispatch remains for re-testing the latest successful build.
 
 on:
   workflow_dispatch:
-  push:
+  workflow_run:
+    workflows:
+      - Build - Windows installer
+    types:
+      - completed
     branches:
       - master
 
@@ -24,6 +32,11 @@ concurrency:
 
 jobs:
   smoke-test:
+    # workflow_run also fires for failed/cancelled builds; only smoke
+    # a successful one. Manual dispatch always runs.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success'
     runs-on: windows-latest
     timeout-minutes: 30
     env:
@@ -33,24 +46,35 @@ jobs:
         shell: pwsh
 
     steps:
-      - name: Find latest successful Windows build
+      - name: Find the Windows build to smoke-test
         id: find-run
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          $runs = gh run list --repo ${{ github.repository }} --workflow build-windows.yml --branch master `
-            --status success --limit 1 --json databaseId | ConvertFrom-Json
-          if (-not $runs -or $runs.Count -eq 0) {
-            Write-Error "SMOKE TEST FAILED: no successful run of 'Build - Windows installer' (build-windows.yml) on master found. Run that workflow first."
-            exit 1
+          if ($env:EVENT_NAME -eq 'workflow_run' -and $env:WORKFLOW_RUN_ID) {
+            # The exact build that just succeeded — never an older one.
+            $runId = $env:WORKFLOW_RUN_ID
+            Write-Host "Smoke-testing the build run that triggered this workflow: $runId"
+          } else {
+            $runs = gh run list --repo $env:GH_REPO --workflow build-windows.yml --branch master `
+              --status success --limit 1 --json databaseId | ConvertFrom-Json
+            if (-not $runs -or $runs.Count -eq 0) {
+              Write-Error "SMOKE TEST FAILED: no successful run of 'Build - Windows installer' (build-windows.yml) on master found. Run that workflow first."
+              exit 1
+            }
+            $runId = $runs[0].databaseId
+            Write-Host "Latest successful Windows build run: $runId"
           }
-          $runId = $runs[0].databaseId
-          Write-Host "Latest successful Windows build run: $runId"
           "run-id=$runId" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       - name: Download Windows installer artifact
         env:
           RUN_ID: ${{ steps.find-run.outputs.run-id }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          gh run download "$env:RUN_ID" --repo ${{ github.repository }} `
+          gh run download "$env:RUN_ID" --repo $env:GH_REPO `
             --name blindcoders-windows-x64 --dir artifacts
           Get-ChildItem -Recurse artifacts | Select-Object FullName, Length
 
@@ -137,7 +161,7 @@ jobs:
           Write-Host "Installed editor found: $exe"
 
           $extensionDir = Join-Path $installDir 'resources\app\extensions\blind-coders'
-          foreach ($file in @('package.json', 'out\extension.js')) {
+          foreach ($file in @('package.json', 'out\extension.js', 'media\voice.svg')) {
             $path = Join-Path $extensionDir $file
             if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
               Write-Error "SMOKE TEST FAILED: bundled blind-coders extension file missing: $path."
@@ -145,6 +169,35 @@ jobs:
             }
             Write-Host "Extension file present: $path"
           }
+
+          # Presence is not enough: the installed manifest must declare
+          # the Gemini key command + startup activation, the compiled
+          # entry point must register it, and runtime deps must be on
+          # disk. Otherwise the installer ships a silently dead voice
+          # extension and this smoke test still passes.
+          $manifest = Get-Content -LiteralPath (Join-Path $extensionDir 'package.json') -Raw | ConvertFrom-Json
+          $commands = @($manifest.contributes.commands | ForEach-Object { $_.command })
+          if ($commands -notcontains 'blindCoders.setGeminiApiKey') {
+            Write-Error "SMOKE TEST FAILED: blindCoders.setGeminiApiKey not declared in installed manifest."
+            exit 1
+          }
+          if (@($manifest.activationEvents) -notcontains 'onStartupFinished') {
+            Write-Error "SMOKE TEST FAILED: onStartupFinished activation missing in installed manifest."
+            exit 1
+          }
+          $entry = Get-Content -LiteralPath (Join-Path $extensionDir 'out\extension.js') -Raw
+          if ($entry -notmatch 'setGeminiApiKey') {
+            Write-Error "SMOKE TEST FAILED: out/extension.js has no setGeminiApiKey registration."
+            exit 1
+          }
+          foreach ($dep in $manifest.dependencies.PSObject.Properties.Name) {
+            $depManifest = Join-Path $extensionDir "node_modules\$dep\package.json"
+            if (-not (Test-Path -LiteralPath $depManifest -PathType Leaf)) {
+              Write-Error "SMOKE TEST FAILED: runtime dependency missing from installed extension: $dep"
+              exit 1
+            }
+          }
+          Write-Host "Installed extension verified: $($commands.Count) commands, Gemini key command present, deps on disk."
           "exe=$exe" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       - name: Launch editor and check it stays alive
