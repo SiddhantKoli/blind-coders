@@ -7770,6 +7770,75 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/Makefile'];
     }
   });
+  await check('cmake reader: explain, targets, links (english + hindi)', async () => {
+    FAKE_FILES['/workspace/CMakeLists.txt'] = [
+      'cmake_minimum_required(VERSION 3.20)',
+      'project(demo VERSION 1.2.3 LANGUAGES CXX)',
+      'set(CMAKE_CXX_STANDARD 17)',
+      'set(API_TOKEN e2e-secret-value)',
+      'option(BUILD_TESTS "Build tests" ON)',
+      'find_package(Boost REQUIRED COMPONENTS system)',
+      'add_library(core STATIC src/core.cpp src/util.cpp)',
+      'add_executable(app src/main.cpp)',
+      'target_link_libraries(app PRIVATE core Boost::system $<CONFIG:Debug>)',
+      'target_include_directories(app PUBLIC include)',
+      'add_subdirectory(lib)',
+      'install(TARGETS app)',
+      'enable_testing()',
+      'add_test(NAME smoke COMMAND app)',
+    ];
+    FAKE_FILES['/workspace/lib/CMakeLists.txt'] = [
+      'add_library(widget SHARED widget.cpp)',
+      'target_link_libraries(widget PUBLIC core)',
+    ];
+    try {
+      // Found from a file in the workspace root; cmake not run,
+      // secret values and generator expressions never spoken raw,
+      // subdirectory targets named as such.
+      await dispatch('open file script.py');
+      await dispatch('explain this cmake');
+      assert.match(spoken.at(-1), /did not run cmake; this is read-only/);
+      assert.match(spoken.at(-1), /project is demo, version 1\.2\.3/);
+      assert.match(spoken.at(-1), /2 targets \(1 executable, 1 library\)/);
+      assert.match(spoken.at(-1), /API_TOKEN \(value hidden\)/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      assert.match(spoken.at(-1), /Subdirectory lib defines 1 target: widget/);
+      assert.match(spoken.at(-1), /Testing is enabled/);
+      await dispatch('what targets does this cmake have');
+      assert.match(spoken.at(-1), /has 3 targets:/);
+      assert.match(spoken.at(-1), /widget \(shared library, 1 source file\) in subdirectory lib/);
+      await dispatch('what does the app target link');
+      assert.match(spoken.at(-1), /It links: private: core, Boost::system, generator expression/);
+      assert.doesNotMatch(spoken.at(-1), /\$</);
+      assert.match(spoken.at(-1), /Include directories: public: include/);
+      await dispatch('what libraries does the widget target use');
+      assert.match(spoken.at(-1), /in subdirectory lib/);
+      assert.match(spoken.at(-1), /It links: public: core/);
+      // The open CMakeLists.txt itself is read too.
+      await dispatch('open file CMakeLists.txt');
+      await dispatch('explain this cmakelists');
+      assert.match(spoken.at(-1), /project is demo/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('cmake samjhao');
+      assert.match(spoken.at(-1), /यह CMakeLists\.txt है। मैंने cmake नहीं चलाया/);
+      await dispatch('cmake ke targets batao');
+      assert.match(spoken.at(-1), /targets हैं/);
+      await dispatch('do not explain this cmake');
+      assert.doesNotMatch(spoken.at(-1), /project is demo/);
+      await dispatch('cmake mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /project demo/);
+      // Neighbours keep their intents.
+      await dispatch('list tasks');
+      assert.doesNotMatch(spoken.at(-1), /targets:/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /project is demo/);
+      await dispatch('help with cmake');
+      assert.match(spoken.at(-1), /explain this makefile/);
+    } finally {
+      delete FAKE_FILES['/workspace/CMakeLists.txt'];
+      delete FAKE_FILES['/workspace/lib/CMakeLists.txt'];
+    }
+  });
   await check('tsconfig reader: explain, strict, target (english + hindi)', async () => {
     FAKE_FILES['/workspace/tsconfig.base.json'] = [
       '{',
