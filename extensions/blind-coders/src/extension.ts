@@ -45,6 +45,7 @@ import { parseVoiceCommand } from './parser';
 import { TeachSession } from './macros';
 import { TerminalReader } from './terminalReader';
 import { CueTracker, taskEndCue } from './cues';
+import { redactSecrets } from './redact';
 import type { EarconKind } from './earcons';
 
 let voice: GradiumVoice | undefined;
@@ -57,6 +58,12 @@ let localModel: LocalModel | undefined;
 /** Cached at activation: is OS text-to-speech available for readback? */
 let offlineTtsAvailable = false;
 let listening = false;
+/** True while a listening/translation session is still connecting. */
+let startingListening = false;
+let startingTranslation = false;
+/** Offline capture cap: 5 minutes at 24 kHz 16-bit mono. */
+const MAX_OFFLINE_PCM_BYTES = 24000 * 2 * 300;
+let offlinePcmBytes = 0;
 /** True while listening through the offline path (no Gradium session). */
 let offlineListening = false;
 /** Mic PCM captured during an offline listening session (24 kHz mono). */
@@ -79,7 +86,9 @@ let lastSpeechAt = 0;
 let heardFinal = false;
 
 function log(message: string): void {
-  output?.appendLine(`[blind-coders] ${message}`);
+  // Last line of defence: a Bearer token quoted by any SDK error
+  // must never land in the output channel.
+  output?.appendLine(`[blind-coders] ${redactSecrets(message, [])}`);
 }
 
 function updateStatus(speaking = false): void {
@@ -281,14 +290,21 @@ async function startTeachSession(): Promise<void> {
 }
 
 async function startListening(): Promise<void> {
-  if (listening) {
+  // Guard the connect window too: a double toggle while the session
+  // is still connecting must not open two mics / two sessions.
+  if (listening || startingListening) {
     return;
   }
-  if (voice!.hasKey()) {
-    await startGradiumListening();
-    return;
+  startingListening = true;
+  try {
+    if (voice!.hasKey()) {
+      await startGradiumListening();
+      return;
+    }
+    await startOfflineListening();
+  } finally {
+    startingListening = false;
   }
-  await startOfflineListening();
 }
 
 async function startGradiumListening(): Promise<void> {
@@ -385,8 +401,17 @@ async function startOfflineListening(): Promise<void> {
     return;
   }
   offlinePcm = [];
+  offlinePcmBytes = 0;
   micHandle = startMicCapture(
     (chunk) => {
+      offlinePcmBytes += chunk.length;
+      if (offlinePcmBytes > MAX_OFFLINE_PCM_BYTES) {
+        // Forgotten mic: stop and transcribe what we have rather
+        // than growing memory without bound.
+        log('offline listen: 5 minute cap reached, stopping');
+        stopListening('Stopped listening after five minutes. Transcribing what I heard.');
+        return;
+      }
       offlinePcm.push(chunk);
     },
     (message) => {
@@ -413,6 +438,7 @@ function stopListening(message = 'Stopped listening.'): void {
     offlineListening = false;
     const pcm = offlinePcm;
     offlinePcm = [];
+    offlinePcmBytes = 0;
     const language = readVoiceSettings().sourceLanguage;
     void (async () => {
       // Streamed: partial transcripts reach the sidebar as each window
@@ -447,12 +473,13 @@ function stopListening(message = 'Stopped listening.'): void {
   * sidebar shows the active pair (source = STT language).
   */
 async function startTranslation(targetLanguage?: string): Promise<void> {
-  if (translating) {
+  if (translating || startingTranslation) {
     return;
   }
   if (!requireVoice()) {
     return;
   }
+  startingTranslation = true;
   try {
     const settings = readVoiceSettings();
     const effectiveTarget = (targetLanguage ?? '').trim() || settings.targetLanguage;
@@ -484,6 +511,8 @@ async function startTranslation(targetLanguage?: string): Promise<void> {
     void vscode.window.showErrorMessage(
       `Blind Coders: could not start translation (${err instanceof Error ? err.message : String(err)})`,
     );
+  } finally {
+    startingTranslation = false;
   }
 }
 
@@ -1226,8 +1255,13 @@ export function deactivate(): void {
   sttSession?.stop();
   s2sSession?.stop();
   listening = false;
+  startingListening = false;
+  startingTranslation = false;
   offlineListening = false;
   offlinePcm = [];
+  offlinePcmBytes = 0;
   translating = false;
+  teachSession = undefined;
+  sidebar = undefined;
   audioPlayer?.dispose();
 }
