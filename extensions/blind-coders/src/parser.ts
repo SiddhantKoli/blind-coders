@@ -2525,7 +2525,7 @@ function parseEnglishNotesCommand(
   return undefined;
 }
 
-export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Intent {
+function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent {
   const raw = input.trim();
   const text = normalizeTranscript(raw);
   if (!text) {
@@ -4580,4 +4580,73 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   }
 
   return { type: 'unknown', raw };
+}
+
+/**
+ * Intents that mutate or destroy. A trailing negation must veto
+ * these even when a free-text capture swallowed it: "replace foo
+ * with bar mat karo" used to parse as replace foo -> "bar mat
+ * karo", "install package lodash mat karo" as installing a package
+ * literally named "lodash mat karo", and "delete bookmark login
+ * mat karo" as a delete. The exact cancel phrases ("paste mat
+ * karo", "install mat karo", "band mat karo") are cancel* intents,
+ * not in this set, so they still cancel a pending confirmation.
+ * Content intents are deliberately absent: "dictate hello mat
+ * karo" and "add note hello mat karo" are the user dictating those
+ * words, not negating a command.
+ */
+const NEGATION_VETOED_INTENTS = new Set([
+  'replace',
+  'renameSymbol',
+  'renameFile',
+  'deleteFile',
+  'deleteLine',
+  'deleteBookmark',
+  'deleteNote',
+  'installPackage',
+  'forgetMacro',
+  'createFile',
+  'generateCode',
+  'insertSnippet',
+  'extractFunction',
+  'organizeImports',
+  'applyQuickFix',
+  'approveDiffHunk',
+  'undoDiffHunk',
+  'pasteClipboard',
+  'duplicateLine',
+  'moveLine',
+  'gitCommit',
+  'gitPush',
+  'gitCheckout',
+  'mergePullRequest',
+  'createPullRequest',
+  'runTerminalCommand',
+  'killTerminal',
+  'closeTab',
+  'closeEditor',
+]);
+
+/** Trailing Hindi/English negation: "… mat karo", "… do not". */
+const TRAILING_NEGATION =
+  /(?:^|\s)(?:(?:mat|nahi|nahin)\s+karo|(?:मत|नहीं|नही)\s+करो|do\s+not|dont|don't)$/;
+
+/**
+ * Parse one (already transcribed) voice command into an Intent,
+ * with a final negation veto (see NEGATION_VETOED_INTENTS) so a
+ * negated destructive command is refused as unknown, never read
+ * as the command it negates.
+ */
+export function parseVoiceCommand(
+  input: string,
+  macros: MacroLike[] = [],
+): Intent {
+  const intent = parseVoiceCommandInner(input, macros);
+  if (
+    NEGATION_VETOED_INTENTS.has(intent.type) &&
+    TRAILING_NEGATION.test(normalizeTranscript(input.trim()))
+  ) {
+    return { type: 'unknown', raw: input.trim() };
+  }
+  return intent;
 }
