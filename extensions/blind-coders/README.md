@@ -15,7 +15,7 @@ Palette, but you do not need to memorise them:
    In the Blind Coders Voice sidebar you can instead **hold Space to
    talk and release to stop** (Space still types normally in the
    editor). The sidebar also has a **Where am I** button, and
-   `Ctrl+Alt+L` (`Cmd+Alt+L` on macOS) speaks your file, line and
+   `F9` speaks your file, line and
    function breadcrumb from anywhere.
 2. Say **"help"** to hear the topics (reading, errors, editing, folding, finding and replacing text, files and folders, bookmarks, notes, running, git
    and GitHub, debugging, AI explanations, building apps, display and
@@ -64,7 +64,7 @@ cut off by a text-to-speech time limit.
    If you press it and say nothing for ~2.5 s, listening stops by itself
    (VAD silence auto-stop). In the Voice sidebar, **hold Space to talk,
    release to stop** — true hold-to-talk, scoped to that view so editor
-   typing is untouched. **Where am I** (sidebar button or `Ctrl+Alt+L`)
+   typing is untouched. **Where am I** (sidebar button or `F9`)
    speaks file, line and function breadcrumb.
 - **Speech never overlaps** — confirmations, readback and announcements
    queue one at a time instead of talking over each other. A failed

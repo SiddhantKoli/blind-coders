@@ -2442,8 +2442,7 @@
       },
       {
         "command": "blindCoders.whereAmI",
-        "key": "ctrl+alt+l",
-        "mac": "cmd+alt+l"
+        "key": "f9"
       }
     ]
   },

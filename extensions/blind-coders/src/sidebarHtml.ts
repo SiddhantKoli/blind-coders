@@ -76,7 +76,7 @@ export function voiceSidebarHtml(): string {
   <h1>Voice status</h1>
   <div class="status" id="status" data-status="idle" role="status" aria-live="polite" aria-atomic="true">${VOICE_STATUS_TEXT.idle}</div>
   <p class="pair" id="pair" hidden></p>
-  <p class="hint">Hold <strong>Space</strong> in this view to talk, release to stop. Press <strong>Ctrl+Alt+L</strong> any time to hear where you are.</p>
+  <p class="hint">Hold <strong>Space</strong> in this view to talk, release to stop. Press <strong>F9</strong> any time to hear where you are.</p>
   <h2 id="transcript-heading">Transcript</h2>
   <div class="transcript" id="transcript" role="region" aria-labelledby="transcript-heading">Nothing heard yet.</div>
   <div class="visually-hidden" id="announcer" role="status" aria-live="polite" aria-atomic="true"></div>
