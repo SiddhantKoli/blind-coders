@@ -491,6 +491,24 @@ function parseList(
       }
       continue;
     }
+    if (/^[|>][+-]?\d?\s*(?:#.*)?$/.test(content)) {
+      // Block scalar list item, e.g. an inline
+      // patchesStrategicMerge entry: consume the
+      // deeper-indented lines as one string.
+      const folded = content.startsWith('>');
+      const parts: string[] = [];
+      i++;
+      while (i < parser.lines.length) {
+        const part = parser.lines[i];
+        if (part.text && part.indent <= indent) {
+          break;
+        }
+        parts.push(part.text);
+        i++;
+      }
+      items.push(parts.join(folded ? ' ' : '\n').trim());
+      continue;
+    }
     // Rewrite "- name: redis" as a virtual line aligned with
     // its continuation lines, then parse the item as a block.
     const contentIndent = indent + (line.text.length - content.length);
