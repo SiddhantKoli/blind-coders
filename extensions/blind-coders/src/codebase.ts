@@ -306,11 +306,36 @@ export function buildWorkspaceIndex(files: CodebaseFile[]): CodebaseEntry[] {
 /** How many hits a spoken answer names. */
 export const RETRIEVAL_LIMIT = 3;
 
+/**
+ * Per-entry search tokens, computed once. Scoring used to re-split
+ * every entry's name, summary and path on every question — thousands
+ * of entries times every ask, for values that never change.
+ */
+const entryTokens = new WeakMap<
+  CodebaseEntry,
+  { nameTokens: string[]; summaryTokens: string[]; pathTokens: string[] }
+>();
+
+function tokensFor(entry: CodebaseEntry): {
+  nameTokens: string[];
+  summaryTokens: string[];
+  pathTokens: string[];
+} {
+  let cached = entryTokens.get(entry);
+  if (!cached) {
+    cached = {
+      nameTokens: splitName(entry.name),
+      summaryTokens: tokenize(entry.summary),
+      pathTokens: splitName(entry.path),
+    };
+    entryTokens.set(entry, cached);
+  }
+  return cached;
+}
+
 function scoreEntry(entry: CodebaseEntry, tokens: string[]): number {
   let score = 0;
-  const nameTokens = splitName(entry.name);
-  const summaryTokens = tokenize(entry.summary);
-  const pathTokens = splitName(entry.path);
+  const { nameTokens, summaryTokens, pathTokens } = tokensFor(entry);
   for (const token of tokens) {
     if (nameTokens.includes(token)) {
       score += 10;

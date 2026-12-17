@@ -43,6 +43,17 @@ import * as display from './display';
 import * as braille from './braille';
 import * as sonify from './sonifyHandlers';
 import { parseVoiceCommand } from './parser';
+import { formatHelp } from './help';
+import {
+  WELCOME_SEEN_KEY,
+  formatWelcome,
+  shouldSpeakWelcome,
+} from './onboarding';
+import {
+  listeningPrompt,
+  resolveVerbosity,
+  splitSpokenText,
+} from './spoken';
 import { TeachSession } from './macros';
 import { TerminalReader } from './terminalReader';
 import { CueTracker, taskEndCue } from './cues';
@@ -140,22 +151,39 @@ function updateStatus(speaking = false): void {
   * fallback after it fails.
   */
 async function speak(text: string): Promise<void> {
-  try {
-    await voice!.speak(text, (chunk) => audioPlayer?.play(chunk));
-    return;
-  } catch (err) {
-    log(`speak via Gradium failed: ${err instanceof Error ? err.message : String(err)}`);
-  }
-  if (offlineFallbackEnabled() && offline) {
-    const voiceName = resolveTtsVoice(readVoiceSettings().sourceLanguage);
-    if ((await offline.speak(text, voiceName)) === 'ok') {
-      return;
+  // One utterance per chunk: both TTS paths cap a single utterance at
+  // 30 s, so a long readback spoken whole is killed mid-sentence and
+  // then re-spoken from the start by the fallback (see spoken.ts).
+  const unspoken: string[] = [];
+  let gradiumFailed = false;
+  for (const chunk of splitSpokenText(text)) {
+    if (!gradiumFailed) {
+      try {
+        await voice!.speak(chunk, (audio) => audioPlayer?.play(audio));
+        continue;
+      } catch (err) {
+        // Do not retry Gradium for every later chunk of this same
+        // message: a dead network would add a stall per chunk.
+        gradiumFailed = true;
+        log(`speak via Gradium failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
     }
+    if (offlineFallbackEnabled() && offline) {
+      const voiceName = resolveTtsVoice(readVoiceSettings().sourceLanguage);
+      if ((await offline.speak(chunk, voiceName)) === 'ok') {
+        continue;
+      }
+    }
+    unspoken.push(chunk);
   }
-  // Keyless mode (or every voice path down): the confirmation is still
-  // shown, so the simulate path and all command handlers stay testable
-  // without a key.
-  void vscode.window.showInformationMessage(`Blind Coders: ${text}`);
+  if (unspoken.length > 0) {
+    // Keyless mode (or every voice path down): the confirmation is
+    // still shown once, so the simulate path and all command handlers
+    // stay testable without a key.
+    void vscode.window.showInformationMessage(
+      `Blind Coders: ${unspoken.join('\n')}`,
+    );
+  }
 }
 
 /** `blindCoders.offlineFallback` (default true) gates the on-device path. */
@@ -357,7 +385,14 @@ async function startGradiumListening(): Promise<void> {
     listening = true;
     updateStatus();
     playCue('listeningStarted');
-    await speak('Listening. Say a command — for example, open file, go to line, or read selection.');
+    await speak(
+      listeningPrompt(
+        resolveVerbosity(
+          vscode.workspace.getConfiguration('blindCoders').get('verbosity'),
+        ),
+        false,
+      ),
+    );
   } catch (err) {
     if (err instanceof NoApiKeyError) {
       void vscode.window.showWarningMessage(
@@ -423,7 +458,14 @@ async function startOfflineListening(): Promise<void> {
   offlineListening = true;
   listening = true;
   updateStatus();
-  await speak('Listening offline. Say a command, then press Ctrl Alt Space again to stop.');
+  await speak(
+    listeningPrompt(
+      resolveVerbosity(
+        vscode.workspace.getConfiguration('blindCoders').get('verbosity'),
+      ),
+      true,
+    ),
+  );
 }
 
 function stopListening(message = 'Stopped listening.'): void {
@@ -1235,6 +1277,15 @@ export function activate(context: vscode.ExtensionContext): void {
   register('run', () => void cmd.runTask('run', speak));
   register('teachCommand', () => void startTeachSession());
   register('listCommands', () => void cmd.listMacros(speak, {}));
+  register('help', () => void speak(formatHelp()));
+  register('welcome', () =>
+    void speak(
+      formatWelcome({
+        hasGradiumKey: voice!.hasKey(),
+        offlineTtsAvailable,
+      }),
+    ),
+  );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
   register('forgetCommand', async () => {
@@ -1261,6 +1312,19 @@ export function activate(context: vscode.ExtensionContext): void {
     );
     updateStatus();
   }
+  // First run only: a new user cannot discover the push-to-talk key,
+  // "help", or which keys are optional from a silent editor. Mark
+  // seen before speaking so a crash cannot loop the welcome, and
+  // never speak it again — "getting started" replays it on demand.
+  if (shouldSpeakWelcome(context.globalState.get(WELCOME_SEEN_KEY))) {
+    void context.globalState.update(WELCOME_SEEN_KEY, true);
+    void speak(
+      formatWelcome({
+        hasGradiumKey: voice.hasKey(),
+        offlineTtsAvailable,
+      }),
+    );
+  }
 }
 
 export function deactivate(): void {
@@ -1281,5 +1345,6 @@ export function deactivate(): void {
   translating = false;
   teachSession = undefined;
   sidebar = undefined;
+  pairProgrammer.disposeIndexCache();
   audioPlayer?.dispose();
 }

@@ -269,7 +269,10 @@ function makeDoc(fsPath, lines) {
       return { text: lines[i] ?? '', range: new Range(new Position(i, 0), new Position(i, (lines[i] ?? '').length)) };
     },
     getText(selection) {
-      if (!selection || selection.isEmpty) {
+      if (!selection) {
+        return lines.join('\n');
+      }
+      if (selection.isEmpty) {
         return '';
       }
       if (selection.start.line === selection.end.line) {
@@ -410,6 +413,15 @@ const FAKE_TASKS = [
 // Shell-integration event listeners, so tests can simulate a terminal
 // command starting / finishing (auto-announce) without a live terminal.
 const shellExecutionListeners = { start: [], end: [] };
+// Workspace document/file change listeners (index-cache invalidation).
+const workspaceChangeListeners = [];
+function fireWorkspaceChange() {
+  for (const fn of workspaceChangeListeners) fn({});
+}
+function onWorkspaceChange(fn) {
+  workspaceChangeListeners.push(fn);
+  return { dispose() {} };
+}
 // --- Fake debug session + fake git API (for the debug/git handlers) ------
 const debugBreakpoints = [];
 let activeDebugSession;
@@ -534,6 +546,15 @@ const vscodeStub = {
   },
   workspace: {
     workspaceFolders: [{ uri: Uri.file('/workspace'), name: 'workspace', index: 0 }],
+    get textDocuments() {
+      return currentEditor ? [currentEditor.document] : [];
+    },
+    onDidChangeTextDocument: onWorkspaceChange,
+    onDidSaveTextDocument: onWorkspaceChange,
+    onDidCreateFiles: onWorkspaceChange,
+    onDidDeleteFiles: onWorkspaceChange,
+    onDidRenameFiles: onWorkspaceChange,
+    onDidChangeWorkspaceFolders: onWorkspaceChange,
     // Fake workspace file system for the app builder and conflict
     // resolution (operates on FAKE_FILES, the same store the editor
     // stub reads from): stat throws when a file is missing (like
@@ -559,6 +580,7 @@ const vscodeStub = {
           ? content
           : Buffer.from(content).toString('utf8');
         FAKE_FILES[uri.fsPath] = text.split('\n');
+        fireWorkspaceChange();
       },
     },
     // Fake workspace configuration: a stateful store so display commands
@@ -641,6 +663,7 @@ const vscodeStub = {
           }
         }
       }
+      fireWorkspaceChange();
       return true;
     },
 

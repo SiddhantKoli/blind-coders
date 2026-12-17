@@ -123,3 +123,21 @@ test('packaging: VSIX build compiles first and ships an icon', () => {
     );
   }
 });
+
+test('README command count and settings match package.json', () => {
+  const readme = fs.readFileSync(path.join(EXT_ROOT, 'README.md'), 'utf8');
+  // The stated palette count must be the real one — a blind user
+  // cannot count a menu to check it.
+  const count = pkg.contributes.commands.length;
+  assert.ok(
+    readme.includes(`${count} commands`),
+    `README states the real command count (${count})`,
+  );
+  // Every setting is documented by its exact name.
+  for (const key of Object.keys(pkg.contributes.configuration.properties)) {
+    assert.ok(readme.includes(key), `README documents ${key}`);
+  }
+  // Help and the welcome are discoverable from the README too.
+  assert.match(readme, /Blind Coders: Help/);
+  assert.match(readme, /getting started/);
+});
