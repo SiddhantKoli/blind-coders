@@ -157,6 +157,9 @@ const workspaceSearchHandlers = lazyNamespace<
 const jsonNavHandlers = lazyNamespace<
   typeof import('./jsonNavHandlers')
 >(() => require('./jsonNavHandlers'));
+const importVoiceHandlers = lazyNamespace<
+  typeof import('./importVoiceHandlers')
+>(() => require('./importVoiceHandlers'));
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2307,6 +2310,13 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('previousDataKey', () =>
     void jsonNavHandlers.stepToDataKey('previous', speak),
+  );
+  register('listImports', () => void importVoiceHandlers.listImports(speak));
+  register('goToImport', () =>
+    void importVoiceHandlers.goToImport(undefined, speak),
+  );
+  register('checkUnusedImports', () =>
+    void importVoiceHandlers.checkUnusedImports(speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));

@@ -14,6 +14,7 @@ import type { RequestedPair } from './structuralPure';
 import { parseDocReadPhrase } from './docReadPhrase';
 import type { DocDirection } from './docReadPure';
 import { parseBlamePhrase } from './blamePhrase';
+import { parseImportPhrase } from './importPhrase';
 import { isUsableNoteText } from './notes';
 import { parsePackagePhrase } from './packagePhrase';
 import {
@@ -174,6 +175,9 @@ export type Intent =
   | { type: 'readParagraph'; direction: DocDirection; language?: 'hi' | 'en' }
   | { type: 'readSentence'; direction: DocDirection; language?: 'hi' | 'en' }
   | { type: 'documentStats'; language?: 'hi' | 'en' }
+  | { type: 'listImports'; language?: 'hi' | 'en' }
+  | { type: 'goToImport'; name?: string; language?: 'hi' | 'en' }
+  | { type: 'checkUnusedImports'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -2918,6 +2922,16 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const blameIntent = parseBlamePhrase(text);
   if (blameIntent) {
     return blameIntent;
+  }
+  // Imports by voice (list / go to one / any unused) — exact
+  // phrases in importPhrase.ts. Before the Hindi tables, "go to
+  // symbol" and voice search, so "go to import react" is never a
+  // symbol; neighbours ("organize imports", "remove unused
+  // imports", "list dependencies", "go to definition") match
+  // nothing there and keep their intents.
+  const importIntent = parseImportPhrase(text, raw);
+  if (importIntent) {
+    return importIntent;
   }
   // Workspace-wide search and result navigation — phrases in
   // workspaceSearchPhrase.ts. Before the Hindi tables, the repo
