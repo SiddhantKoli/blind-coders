@@ -553,5 +553,5 @@ test('README states the real command total everywhere', () => {
   for (const total of stated) {
     assert.equal(total, pkg.contributes.commands.length);
   }
-  assert.match(readme, /issue templates does this repo have/);
+  assert.match(flat, /issue templates does this repo have/);
 });
