@@ -40,8 +40,11 @@ import { parseIssueTemplatePhrase } from './issueTemplatePhrase';
 import { parseMdLinksPhrase } from './mdLinksPhrase';
 import { parseChangelogPhrase } from './changelogPhrase';
 import { parseTerraformPhrase } from './terraformPhrase';
+import { parsePulumiPhrase } from './pulumiPhrase';
+import { parsePackerPhrase } from './packerPhrase';
 import { parseK8sPhrase } from './k8sPhrase';
 import { parseHelmPhrase } from './helmPhrase';
+import { parseKustomizePhrase } from './kustomizePhrase';
 import { parseNixPhrase } from './nixPhrase';
 import { parseVagrantPhrase } from './vagrantPhrase';
 import { parseDenoPhrase } from './denoPhrase';
@@ -414,12 +417,21 @@ export type Intent =
   | { type: 'terraformExplain'; language?: 'hi' | 'en' }
   | { type: 'terraformListResources'; language?: 'hi' | 'en' }
   | { type: 'terraformVariables'; language?: 'hi' | 'en' }
+  | { type: 'pulumiExplain'; language?: 'hi' | 'en' }
+  | { type: 'pulumiListStacks'; language?: 'hi' | 'en' }
+  | { type: 'pulumiConfig'; language?: 'hi' | 'en' }
+  | { type: 'packerExplain'; language?: 'hi' | 'en' }
+  | { type: 'packerListProvisioners'; language?: 'hi' | 'en' }
+  | { type: 'packerVariables'; language?: 'hi' | 'en' }
   | { type: 'k8sExplain'; language?: 'hi' | 'en' }
   | { type: 'k8sContainers'; language?: 'hi' | 'en' }
   | { type: 'k8sListResources'; language?: 'hi' | 'en' }
   | { type: 'helmExplain'; language?: 'hi' | 'en' }
   | { type: 'helmValues'; language?: 'hi' | 'en' }
   | { type: 'helmTemplates'; language?: 'hi' | 'en' }
+  | { type: 'kustomizeExplain'; language?: 'hi' | 'en' }
+  | { type: 'kustomizeImages'; language?: 'hi' | 'en' }
+  | { type: 'kustomizePatches'; language?: 'hi' | 'en' }
   | { type: 'nixExplain'; language?: 'hi' | 'en' }
   | { type: 'nixShellPackages'; language?: 'hi' | 'en' }
   | { type: 'nixFlakeInputs'; language?: 'hi' | 'en' }
@@ -2935,6 +2947,32 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   if (terraformIntent) {
     return terraformIntent;
   }
+  // Pulumi project reader (explain this pulumi project / list
+  // pulumi stacks / what config does this pulumi project
+  // need) — exact phrases in pulumiPhrase.ts, scanner in
+  // pulumiPure.ts. Before the ask-codebase catch-all and the
+  // AI explain phrases, so "what does this pulumi project do"
+  // is the static reader while "explain this terraform",
+  // "explain this file", "what keys are here" (JSON/YAML
+  // navigation) and "explain this pulumi project with ai"
+  // keep their intents. Read-only: pulumi is never run.
+  const pulumiIntent = parsePulumiPhrase(text, raw);
+  if (pulumiIntent) {
+    return pulumiIntent;
+  }
+  // Packer template reader (explain this packer template /
+  // list packer provisioners / what variables does this packer
+  // template need) — exact phrases in packerPhrase.ts, scanner
+  // in packerPure.ts. Before the ask-codebase catch-all and the
+  // AI explain phrases, so "what does this packer template
+  // build" is the static reader while "explain this packer
+  // template with ai", "explain this terraform", "list vagrant
+  // provisioners" and "explain this file" keep their intents.
+  // Read-only: packer is never run and no image is built.
+  const packerIntent = parsePackerPhrase(text, raw);
+  if (packerIntent) {
+    return packerIntent;
+  }
   // Kubernetes manifest reader (explain this kubernetes manifest /
   // what containers does this run / list kubernetes resources) —
   // exact phrases in k8sPhrase.ts, scanner in k8sPure.ts. Before
@@ -2960,6 +2998,21 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const helmIntent = parseHelmPhrase(text, raw);
   if (helmIntent) {
     return helmIntent;
+  }
+  // Kustomize reader (explain this kustomization / what
+  // images does this kustomization override / what patches
+  // does this kustomization apply) — exact phrases in
+  // kustomizePhrase.ts, scanner in kustomizePure.ts. After
+  // the Kubernetes and Helm phrases, so "explain this
+  // manifest" stays Kubernetes and "explain this helm chart"
+  // stays Helm, and before the ask-codebase catch-all and
+  // the AI explain phrases, so "explain this file" and "what
+  // keys are here" (JSON/YAML navigation) keep their
+  // intents. Read-only: kustomize and kubectl are never run
+  // and nothing is rendered.
+  const kustomizeIntent = parseKustomizePhrase(text, raw);
+  if (kustomizeIntent) {
+    return kustomizeIntent;
   }
   // Nix flake / shell reader (explain this flake / what packages
   // does this shell provide / list flake inputs) — exact phrases

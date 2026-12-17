@@ -214,12 +214,21 @@ const changelogHandlers = lazyNamespace<
 const terraformHandlers = lazyNamespace<
   typeof import('./terraformHandlers')
 >(() => require('./terraformHandlers'));
+const pulumiHandlers = lazyNamespace<
+  typeof import('./pulumiHandlers')
+>(() => require('./pulumiHandlers'));
+const packerHandlers = lazyNamespace<
+  typeof import('./packerHandlers')
+>(() => require('./packerHandlers'));
 const k8sHandlers = lazyNamespace<typeof import('./k8sHandlers')>(() =>
   require('./k8sHandlers'),
 );
 const helmHandlers = lazyNamespace<typeof import('./helmHandlers')>(() =>
   require('./helmHandlers'),
 );
+const kustomizeHandlers = lazyNamespace<
+  typeof import('./kustomizeHandlers')
+>(() => require('./kustomizeHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3414,6 +3423,33 @@ async function executeIntentInner(
         intent.language ?? 'en',
       );
       return;
+    case 'pulumiExplain':
+      await pulumiHandlers.explainPulumiProject(speak, intent.language ?? 'en');
+      return;
+    case 'packerExplain':
+      await packerHandlers.explainPackerTemplate(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'pulumiListStacks':
+      await pulumiHandlers.listPulumiStacks(speak, intent.language ?? 'en');
+      return;
+    case 'packerListProvisioners':
+      await packerHandlers.listPackerProvisioners(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'pulumiConfig':
+      await pulumiHandlers.readPulumiConfig(speak, intent.language ?? 'en');
+      return;
+    case 'packerVariables':
+      await packerHandlers.readPackerVariables(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
     case 'k8sExplain':
       await k8sHandlers.explainKubernetesManifest(
         speak,
@@ -3440,6 +3476,24 @@ async function executeIntentInner(
       return;
     case 'helmTemplates':
       await helmHandlers.listHelmTemplates(speak, intent.language ?? 'en');
+      return;
+    case 'kustomizeExplain':
+      await kustomizeHandlers.explainKustomization(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'kustomizeImages':
+      await kustomizeHandlers.kustomizationImages(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'kustomizePatches':
+      await kustomizeHandlers.kustomizationPatches(
+        speak,
+        intent.language ?? 'en',
+      );
       return;
     case 'nixExplain':
       await nixHandlers.explainNixFlake(speak, intent.language ?? 'en');

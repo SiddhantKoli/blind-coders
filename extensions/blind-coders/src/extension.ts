@@ -229,12 +229,21 @@ const changelogHandlers = lazyNamespace<
 const terraformHandlers = lazyNamespace<
   typeof import('./terraformHandlers')
 >(() => require('./terraformHandlers'));
+const pulumiHandlers = lazyNamespace<
+  typeof import('./pulumiHandlers')
+>(() => require('./pulumiHandlers'));
+const packerHandlers = lazyNamespace<
+  typeof import('./packerHandlers')
+>(() => require('./packerHandlers'));
 const k8sHandlers = lazyNamespace<typeof import('./k8sHandlers')>(() =>
   require('./k8sHandlers'),
 );
 const helmHandlers = lazyNamespace<typeof import('./helmHandlers')>(() =>
   require('./helmHandlers'),
 );
+const kustomizeHandlers = lazyNamespace<
+  typeof import('./kustomizeHandlers')
+>(() => require('./kustomizeHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3038,6 +3047,24 @@ export function activate(context: vscode.ExtensionContext): void {
   register('terraformVariablesAloud', () =>
     void terraformHandlers.readTerraformVariables(speak),
   );
+  register('explainPulumiProjectAloud', () =>
+    void pulumiHandlers.explainPulumiProject(speak),
+  );
+  register('listPulumiStacksAloud', () =>
+    void pulumiHandlers.listPulumiStacks(speak),
+  );
+  register('pulumiConfigAloud', () =>
+    void pulumiHandlers.readPulumiConfig(speak),
+  );
+  register('explainPackerTemplateAloud', () =>
+    void packerHandlers.explainPackerTemplate(speak),
+  );
+  register('listPackerProvisionersAloud', () =>
+    void packerHandlers.listPackerProvisioners(speak),
+  );
+  register('packerVariablesAloud', () =>
+    void packerHandlers.readPackerVariables(speak),
+  );
   register('explainKubernetesManifestAloud', () =>
     void k8sHandlers.explainKubernetesManifest(speak),
   );
@@ -3055,6 +3082,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('listHelmTemplatesAloud', () =>
     void helmHandlers.listHelmTemplates(speak),
+  );
+  register('explainKustomizationAloud', () =>
+    void kustomizeHandlers.explainKustomization(speak),
+  );
+  register('kustomizationImagesAloud', () =>
+    void kustomizeHandlers.kustomizationImages(speak),
+  );
+  register('kustomizationPatchesAloud', () =>
+    void kustomizeHandlers.kustomizationPatches(speak),
   );
   register('explainNixFlakeAloud', () =>
     void nixHandlers.explainNixFlake(speak),

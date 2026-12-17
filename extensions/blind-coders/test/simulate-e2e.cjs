@@ -10256,6 +10256,212 @@ let stopSpeakingCancelled = 0;
   });
 
 
+  await check('pulumi reader: discovery, explain, stacks, config, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/pulumi-app/program.ts'] = [
+      'import * as aws from "@pulumi/aws";',
+      'export const bucket = new aws.s3.Bucket("my-bucket");',
+    ];
+    FAKE_FILES['/workspace/pulumi-app/Pulumi.yaml'] = [
+      'name: my-app',
+      'runtime: nodejs',
+      'description: A small web app.',
+      'backend:',
+      '  url: https://user:backend-pass@api.example.com/state',
+      'config:',
+      '  aws:region:',
+      '    type: string',
+      '    default: us-east-1',
+      '  dbPassword:',
+      '    type: string',
+      '    secret: true',
+      '    default: hunter2',
+      '  greeting:',
+      '    type: string',
+    ];
+    FAKE_FILES['/workspace/pulumi-app/Pulumi.dev.yaml'] = [
+      'encryptionsalt: v1:salt-secret',
+      'config:',
+      '  aws:region: eu-west-1',
+      '  my-app:dbPassword:',
+      '    secure: v1:ciphertext-secret',
+    ];
+    FAKE_FILES['/workspace/pulumi-app/Pulumi.prod.yaml'] = [
+      'config:',
+      '  aws:region: us-west-2',
+    ];
+    const assertNoPulumiSecrets = () => {
+      assert.doesNotMatch(
+        spoken.at(-1),
+        /hunter2|backend-pass|ciphertext-secret|salt-secret|eu-west-1/,
+      );
+    };
+    try {
+      // Discovery: Pulumi.yaml beside the open program file.
+      await dispatch('open file program.ts');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/pulumi-app/program.ts',
+      );
+      await dispatch('explain this pulumi project');
+      assert.match(
+        spoken.at(-1),
+        /^Pulumi project my-app in pulumi-app: runtime nodejs\./,
+      );
+      assert.match(spoken.at(-1), /Backend host is api\.example\.com/);
+      assert.match(spoken.at(-1), /dbPassword \(type string, marked secret, default hidden\)/);
+      assert.match(spoken.at(-1), /2 Pulumi stacks in pulumi-app: dev \(2 config keys, 1 secret\), prod \(1 config key\)/);
+      assert.match(spoken.at(-1), /program code .* was not evaluated/);
+      assert.match(spoken.at(-1), /pulumi was not run and no backend was contacted/);
+      assertNoPulumiSecrets();
+      await dispatch('list pulumi stacks');
+      assert.match(spoken.at(-1), /^2 Pulumi stacks in pulumi-app:/);
+      assert.match(spoken.at(-1), /Only stack config key names were read, never their values/);
+      assertNoPulumiSecrets();
+      await dispatch('what config does this pulumi project need');
+      assert.match(spoken.at(-1), /^This Pulumi project declares 3 config keys\./);
+      assert.match(spoken.at(-1), /Required, with no default: greeting/);
+      assert.match(spoken.at(-1), /aws:region \(type string, default us-east-1\)/);
+      assertNoPulumiSecrets();
+      // The open stack file itself counts for discovery.
+      await dispatch('open file Pulumi.dev.yaml');
+      await dispatch('list pulumi stacks');
+      assert.match(spoken.at(-1), /^2 Pulumi stacks in pulumi-app:/);
+      assertNoPulumiSecrets();
+      // Hindi ask, Devanagari answer.
+      await dispatch('pulumi project samjhao');
+      assert.match(spoken.at(-1), /Pulumi project my-app/);
+      assert.match(spoken.at(-1), /pulumi नहीं चलाया गया/);
+      assertNoPulumiSecrets();
+      await dispatch('यह pulumi समझाओ');
+      assert.match(spoken.at(-1), /Pulumi project my-app/);
+      await dispatch('pulumi stacks batao');
+      assert.match(spoken.at(-1), /Pulumi stacks मिले/);
+      assertNoPulumiSecrets();
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this pulumi project');
+      assert.doesNotMatch(spoken.at(-1), /^Pulumi project my-app/);
+      await dispatch('pulumi project mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /Pulumi project my-app/);
+      await dispatch('explain this terraform');
+      assert.doesNotMatch(spoken.at(-1), /^Pulumi project my-app/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /^Pulumi project my-app/);
+      await dispatch('what keys are here');
+      assert.doesNotMatch(spoken.at(-1), /config keys घोषित|declares 3 config/);
+      await dispatch('help with pulumi');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+      await dispatch('help with stacks');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+    } finally {
+      delete FAKE_FILES['/workspace/pulumi-app/program.ts'];
+      delete FAKE_FILES['/workspace/pulumi-app/Pulumi.yaml'];
+      delete FAKE_FILES['/workspace/pulumi-app/Pulumi.dev.yaml'];
+      delete FAKE_FILES['/workspace/pulumi-app/Pulumi.prod.yaml'];
+    }
+    // No Pulumi.yaml anywhere up to the root: honest no.
+    await dispatch('open file scratch.js');
+    await dispatch('explain this pulumi project');
+    assert.match(
+      spoken.at(-1),
+      /^No Pulumi project found: no Pulumi\.yaml in any folder from src up to the workspace root\./,
+    );
+  });
+
+  await check('packer reader: folder discovery, explain, provisioners, variables, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/image/aws.pkr.hcl'] = [
+      'packer {',
+      '  required_plugins {',
+      '    amazon = { version = ">= 1.2.8", source = "github.com/hashicorp/amazon" }',
+      '  }',
+      '}',
+      'source "amazon-ebs" "ubuntu" {',
+      '  region = "us-east-1"',
+      '  instance_type = "t3.micro"',
+      '  ami_name = "packer-ubuntu-{{timestamp}}"',
+      '  access_key = "AKIA-SECRET"',
+      '}',
+      'build {',
+      '  sources = ["source.amazon-ebs.ubuntu"]',
+      '  provisioner "shell" {',
+      '    inline = ["sudo apt-get update", "echo secret-inline-arg"]',
+      '  }',
+      '  provisioner "file" {',
+      '    source = "app/config.yml"',
+      '    destination = "/etc/app/config.yml"',
+      '  }',
+      '  provisioner "ansible" { playbook_file = "ansible/site.yml" }',
+      '  post-processor "manifest" {}',
+      '}',
+    ];
+    FAKE_FILES['/workspace/image/variables.pkr.hcl'] = [
+      'variable "region" { type = string default = "us-east-1" }',
+      'variable "db_password" { type = string sensitive = true default = "hunter2" }',
+      'variable "image_name" { type = string }',
+    ];
+    // Names only: values must never be spoken.
+    FAKE_FILES['/workspace/image/prod.pkrvars.hcl'] = [
+      'image_name = "prod-image"',
+      'db_password = "pkrvars-secret"',
+    ];
+    // Legacy JSON: named as seen, never opened.
+    FAKE_FILES['/workspace/image/packer.json'] = ['{"builders": [{"access_key": "json-secret"}]}'];
+    try {
+      await dispatch('open file aws.pkr.hcl');
+      assert.equal(currentEditor.document.fileName, '/workspace/image/aws.pkr.hcl');
+      // The whole folder is the template: both .pkr.hcl files read.
+      await dispatch('explain this packer template');
+      assert.match(spoken.at(-1), /^Packer template in image: 2 \.pkr\.hcl files read \(aws\.pkr\.hcl, variables\.pkr\.hcl\)\./);
+      assert.match(spoken.at(-1), /amazon \(version >= 1\.2\.8, source github\.com\/hashicorp\/amazon, host github\.com\)/);
+      assert.match(spoken.at(-1), /amazon-ebs\.ubuntu \(region us-east-1, instance_type t3\.micro, ami_name packer-ubuntu-expression\)/);
+      assert.match(spoken.at(-1), /3 provisioners: shell, file, ansible; post-processors: manifest/);
+      assert.match(spoken.at(-1), /db_password \(type string, sensitive, default hidden/);
+      assert.match(spoken.at(-1), /prod\.pkrvars\.hcl sets: db_password, image_name/);
+      assert.match(spoken.at(-1), /legacy JSON template packer\.json but did not open it/);
+      assert.match(spoken.at(-1), /packer was not run, no image was built/);
+      assert.doesNotMatch(spoken.at(-1), /hunter2|pkrvars-secret|json-secret|AKIA|prod-image/);
+      await dispatch('list packer provisioners');
+      assert.match(spoken.at(-1), /^3 packer provisioners in image, in order: 1\. shell \(2 inline commands, first program apt-get\), 2\. file \(app\/config\.yml -> \/etc\/app\/config\.yml\), 3\. ansible \(playbook ansible\/site\.yml\)\./);
+      assert.doesNotMatch(spoken.at(-1), /secret-inline-arg/);
+      await dispatch('what variables does this packer template need');
+      assert.match(spoken.at(-1), /^This packer template needs 1 variable with no default: image_name/);
+      assert.match(spoken.at(-1), /set in a \.pkrvars file, value not read/);
+      assert.doesNotMatch(spoken.at(-1), /hunter2|pkrvars-secret/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('packer template samjhao');
+      assert.match(spoken.at(-1), /packer template है/);
+      assert.match(spoken.at(-1), /packer चलाया नहीं गया/);
+      await dispatch('यह packer समझाओ');
+      assert.match(spoken.at(-1), /packer template है/);
+      await dispatch('packer provisioners batao');
+      assert.match(spoken.at(-1), /packer provisioner हैं, इसी क्रम में/);
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this packer template');
+      assert.doesNotMatch(spoken.at(-1), /^Packer template in image/);
+      await dispatch('packer template mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /packer template है/);
+      await dispatch('explain this terraform');
+      assert.doesNotMatch(spoken.at(-1), /^Packer template in image/);
+      await dispatch('list vagrant provisioners');
+      assert.doesNotMatch(spoken.at(-1), /packer provisioners in image/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /^Packer template in image/);
+      await dispatch('explain this packer template with ai');
+      assert.doesNotMatch(spoken.at(-1), /^Packer template in image/);
+      await dispatch('help with packer');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+      // Beside a non-packer file with no .pkr.hcl neighbours: honest no.
+      await dispatch('open file scratch.js');
+      await dispatch('explain this packer template');
+      assert.match(spoken.at(-1), /^No \.pkr\.hcl files found in src\./);
+    } finally {
+      delete FAKE_FILES['/workspace/image/aws.pkr.hcl'];
+      delete FAKE_FILES['/workspace/image/variables.pkr.hcl'];
+      delete FAKE_FILES['/workspace/image/prod.pkrvars.hcl'];
+      delete FAKE_FILES['/workspace/image/packer.json'];
+    }
+  });
+
+
   await check('runtime version reader: discovery, disagreement, hindi, negation, neighbours', async () => {
     // Nearest .nvmrc (src/, beside scratch.js) wins over the root
     // one; package.json and the other version files are found by
@@ -10541,6 +10747,114 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/charts/web/templates/_helpers.tpl'];
       delete FAKE_FILES['/workspace/charts/web/templates/NOTES.txt'];
       delete FAKE_FILES['/workspace/charts/web/templates/tests/test-connection.yaml'];
+    }
+  });
+
+  await check('kustomize reader: walk-up discovery, images, patches, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/overlays/prod/kustomization.yaml'] = [
+      'apiVersion: kustomize.config.k8s.io/v1beta1',
+      'kind: Kustomization',
+      'namespace: prod',
+      'namePrefix: prod-',
+      'resources:',
+      '  - ../../base',
+      '  - https://user:remote-pass@github.com/org/base?ref=v1.0.0',
+      'images:',
+      '  - name: nginx',
+      '    newName: registry.example.com/nginx',
+      '    newTag: "1.25"',
+      'patches:',
+      '  - patch: |-',
+      '      apiVersion: apps/v1',
+      '      kind: Deployment',
+      '      metadata:',
+      '        name: web',
+      '      spec:',
+      '        replicas: 5',
+      '    target:',
+      '      kind: Deployment',
+      '      name: web',
+      '  - path: patch-svc.yaml',
+      '    target:',
+      '      kind: Service',
+      '      name: api',
+      'secretGenerator:',
+      '  - name: app-secret',
+      '    literals:',
+      '      - password=e2e-kustomize-secret',
+      '    envs:',
+      '      - secret.env',
+    ];
+    FAKE_FILES['/workspace/overlays/prod/patch-svc.yaml'] = [
+      'apiVersion: v1',
+      'kind: Service',
+      'metadata:',
+      '  name: api',
+    ];
+    FAKE_FILES['/workspace/overlays/prod/nested/overlay-notes.txt'] = [
+      'notes',
+    ];
+    try {
+      // Open a nested file: discovery walks up to the overlay.
+      await dispatch('open file overlay-notes.txt');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/overlays/prod/nested/overlay-notes.txt',
+      );
+      await dispatch('explain this kustomization');
+      assert.match(spoken.at(-1), /^Kustomization at overlays\/prod\/kustomization\.yaml: namespace prod, name prefix prod-\./);
+      assert.match(spoken.at(-1), /2 resources \(1 local, 1 remote\): \.\.\/\.\.\/base \(local\), remote from github\.com \(never fetched\)\./);
+      assert.match(spoken.at(-1), /1 image override: nginx becomes registry\.example\.com\/nginx, tag 1\.25\./);
+      assert.match(spoken.at(-1), /It generates 1 Secret: app-secret \(env file secret\.env; 1 literal, values not read\)\./);
+      assert.match(spoken.at(-1), /kustomize and kubectl were not run, nothing was rendered — the rendered output is not produced here/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-kustomize-secret|remote-pass/);
+      await dispatch('what images does this kustomization override');
+      assert.match(spoken.at(-1), /overrides 1 image: nginx becomes registry\.example\.com\/nginx, tag 1\.25\./);
+      await dispatch('what patches does this kustomization apply');
+      assert.match(spoken.at(-1), /applies 2 patches: inline patch targeting Deployment web, patch file patch-svc\.yaml targeting Service api\./);
+      assert.match(spoken.at(-1), /Patch content is never read out/);
+      // The open kustomization file itself is read too.
+      await dispatch('open file kustomization.yaml');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/overlays/prod/kustomization.yaml',
+      );
+      await dispatch('explain this kustomization');
+      assert.match(spoken.at(-1), /^Kustomization at overlays\/prod\/kustomization\.yaml:/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('kustomization samjhao');
+      assert.match(spoken.at(-1), /में kustomization: namespace prod/);
+      assert.match(spoken.at(-1), /kustomize या kubectl नहीं चलाया गया/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-kustomize-secret/);
+      await dispatch('यह kustomize समझाओ');
+      assert.match(spoken.at(-1), /में kustomization: namespace prod/);
+      await dispatch('kustomize ke patches batao');
+      assert.match(spoken.at(-1), /2 patches लगाती है:/);
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this kustomization');
+      assert.doesNotMatch(spoken.at(-1), /Kustomization at overlays/);
+      await dispatch('kustomization mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /में kustomization:/);
+      await dispatch('open file patch-svc.yaml');
+      await dispatch('explain this manifest');
+      assert.match(spoken.at(-1), /Kubernetes manifest/);
+      assert.doesNotMatch(spoken.at(-1), /Kustomization at overlays/);
+      await dispatch('explain this helm chart');
+      assert.doesNotMatch(spoken.at(-1), /Kustomization at overlays/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /Kustomization at overlays/);
+      await dispatch('what keys are here');
+      assert.doesNotMatch(spoken.at(-1), /Kustomization at overlays/);
+      await dispatch('help with kustomize');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+      // Outside any overlay: honest no.
+      await dispatch('open file scratch.js');
+      await dispatch('explain this kustomization');
+      assert.match(spoken.at(-1), /^No kustomization\.yaml, kustomization\.yml or Kustomization file found beside the open file/);
+    } finally {
+      delete FAKE_FILES['/workspace/overlays/prod/kustomization.yaml'];
+      delete FAKE_FILES['/workspace/overlays/prod/patch-svc.yaml'];
+      delete FAKE_FILES['/workspace/overlays/prod/nested/overlay-notes.txt'];
     }
   });
 
