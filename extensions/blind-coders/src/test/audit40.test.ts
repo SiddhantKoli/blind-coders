@@ -32,6 +32,9 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { parseVoiceCommand } from '../parser';
+import { REPAIR_CATALOGUE } from '../intentRepairPure';
+import { WORKFLOWS } from '../workflowPlanPure';
+import { HELP_TOPICS, formatHelp, resolveHelpTopic } from '../help';
 import {
   analyseHotFiles,
   formatCoChange,
@@ -361,4 +364,191 @@ test('audit40: credential-shaped test file names and names never reach speech', 
   );
   assert.ok(speakableTestFileName(`${'a'.repeat(10_000)}.test.ts`).length <= 80);
   assert.equal(speakableTestFileName('auth.test.ts'), 'auth.test.ts');
+});
+
+test('audit40: both pure modules survive malformed and huge input in bounded time', () => {
+  const inputs = [
+    '',
+    ' ',
+    '\0\0\0',
+    TOKEN,
+    `api_key=${TOKEN}`,
+    'x'.repeat(2_000_000),
+    '// comment\n'.repeat(150_000),
+    '{'.repeat(500_000),
+    'describe('.repeat(50_000),
+    "it('".repeat(50_000),
+    'class TestX:\n'.repeat(30_000),
+    '#[test]\nfn a() {}\n'.repeat(30_000),
+    'func TestA(t *testing.T) { t.Run("x", func(t *testing.T) {}) }\n'.repeat(
+      20_000,
+    ),
+    `${MARKER}h\n1\t1\tsrc/${TOKEN}.ts\n`,
+  ];
+  const runs: Array<[string, (s: string) => unknown]> = [
+    ['analyseHotFiles', (s) => analyseHotFiles(s)],
+    ['formatHotFiles', (s) => formatHotFiles(analyseHotFiles(s))],
+    ['formatHotFolders.hi', (s) => formatHotFolders(analyseHotFiles(s), {}, 'hi')],
+    ['formatCoChange', (s) => formatCoChange(analyseHotFiles(s))],
+    ['numstatPath', (s) => numstatPath(s)],
+    ['speakableTestName', (s) => speakableTestName(s)],
+    ['speakableTestFileName', (s) => speakableTestFileName(s)],
+  ];
+  for (const fileName of ['a.test.ts', 'test_a.py', 'a_test.go', 'a.rs']) {
+    runs.push([
+      `testNames.${fileName}`,
+      (s) => {
+        const report = analyseTestNames(s, fileName);
+        return (
+          formatTestOutline(report, fileName) +
+          formatTestCount(report, fileName) +
+          formatSkippedFocused(report, fileName)
+        );
+      },
+    ]);
+  }
+  for (const [name, run] of runs) {
+    for (const input of inputs) {
+      const start = Date.now();
+      const out = run(input);
+      assert.ok(
+        Date.now() - start < 3_000,
+        `${name} bounded on ${input.length}-char input`,
+      );
+      // numstatPath is a raw path helper; analyseHotFiles
+      // sanitises its result before anything is spoken.
+      if (name === 'numstatPath') {
+        continue;
+      }
+      const rendered =
+        typeof out === 'string' ? out : (JSON.stringify(out) ?? '');
+      assert.ok(
+        !rendered.includes(TOKEN),
+        `${name} never echoes the token (input ${input.length} chars)`,
+      );
+    }
+  }
+});
+
+test('audit40: intent-repair catalogue phrases still parse', () => {
+  // Templates are completed with an argument by the user;
+  // pin a real completion for each instead of the bare form.
+  const completions: Record<string, string> = {
+    'open file': 'open file auth',
+    'replace in file': 'replace token with auth token',
+    'commit with message': 'commit with message fix login',
+    'run command': 'run command npm test',
+  };
+  let checked = 0;
+  for (const entry of REPAIR_CATALOGUE) {
+    const phrase = entry.template
+      ? completions[entry.phrase]
+      : entry.phrase;
+    assert.ok(phrase, `template "${entry.phrase}" has a pinned completion`);
+    assert.notEqual(
+      parseVoiceCommand(phrase).type,
+      'unknown',
+      `repair catalogue "${phrase}" must parse`,
+    );
+    checked++;
+  }
+  assert.ok(checked >= 54, `checked ${checked} catalogue phrases`);
+});
+
+test('audit40: workflow-plan step and fallback phrases still parse', () => {
+  let checked = 0;
+  for (const workflow of WORKFLOWS) {
+    for (const step of workflow.steps) {
+      for (const phrase of [step.phrase, step.fallbackPhrase]) {
+        if (!phrase) {
+          continue;
+        }
+        assert.notEqual(
+          parseVoiceCommand(phrase).type,
+          'unknown',
+          `workflow ${workflow.id} step "${phrase}" must parse`,
+        );
+        checked++;
+      }
+    }
+  }
+  assert.equal(WORKFLOWS.length, 6);
+  assert.ok(checked >= 50, `checked ${checked} workflow phrases`);
+});
+
+test('audit40: every help example parses, aliases unique, caps hold', () => {
+  let examples = 0;
+  for (const topic of HELP_TOPICS) {
+    for (const example of topic.examples) {
+      assert.notEqual(
+        parseVoiceCommand(example).type,
+        'unknown',
+        `help example "${example}" (${topic.id}) must not be unknown`,
+      );
+      examples++;
+    }
+    assert.ok(
+      formatHelp(topic.id).length < 500,
+      `${topic.id} help stays under the spoken cap`,
+    );
+  }
+  assert.ok(examples >= 280, `checked ${examples} help examples`);
+  assert.ok(formatHelp().length < 500, 'overview under the spoken cap');
+  assert.ok(
+    formatHelp('x'.repeat(500)).length < 500,
+    'unknown-topic help under the spoken cap',
+  );
+  const owner = new Map<string, string>();
+  for (const topic of HELP_TOPICS) {
+    for (const alias of [topic.id, ...topic.aliases]) {
+      const key = alias.toLowerCase();
+      assert.ok(
+        !owner.has(key) || owner.get(key) === topic.id,
+        `alias "${alias}" claimed by ${owner.get(key)} and ${topic.id}`,
+      );
+      owner.set(key, topic.id);
+      assert.equal(
+        resolveHelpTopic(alias)?.id,
+        topic.id,
+        `"help with ${alias}" reaches ${topic.id}`,
+      );
+    }
+  }
+});
+
+test('audit40: palette stays 561 with registration parity and true README totals', () => {
+  const extRoot = path.join(__dirname, '..', '..');
+  const pkg = JSON.parse(
+    fs.readFileSync(path.join(extRoot, 'package.json'), 'utf8'),
+  );
+  const declared: string[] = pkg.contributes.commands.map(
+    (c: { command: string }) => c.command,
+  );
+  assert.equal(declared.length, 561, 'no new palette commands in audit40');
+  assert.equal(new Set(declared).size, declared.length, 'no duplicates');
+  const extensionSource = fs.readFileSync(
+    path.join(SRC, 'extension.ts'),
+    'utf8',
+  );
+  const registered = [...extensionSource.matchAll(/register\('([^']+)'/g)].map(
+    (m) => `blindCoders.${m[1]}`,
+  );
+  assert.deepEqual(
+    [...registered].sort(),
+    [...declared].sort(),
+    'declared and registered commands match 1:1',
+  );
+  const readme = fs.readFileSync(path.join(extRoot, 'README.md'), 'utf8');
+  const flat = readme.replace(/\s+/g, ' ');
+  const stated = [
+    ...flat.matchAll(/(\d+) commands in total/g),
+    ...flat.matchAll(/There are (\d+) commands/g),
+  ].map((m) => Number(m[1]));
+  assert.ok(stated.length >= 90, `README states ${stated.length} totals`);
+  for (const total of stated) {
+    assert.equal(total, 561, `stale README command total ${total}`);
+  }
+  const helpSource = fs.readFileSync(path.join(SRC, 'help.ts'), 'utf8');
+  assert.match(helpSource, /There are 561 palette commands/);
+  assert.doesNotMatch(helpSource, /There are (?:397|398|399) palette/);
 });
