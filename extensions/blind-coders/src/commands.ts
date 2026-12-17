@@ -151,6 +151,9 @@ const csvTableHandlers = lazyNamespace<
 const fileFormatHandlers = lazyNamespace<
   typeof import('./fileFormatHandlers')
 >(() => require('./fileFormatHandlers'));
+const compareHandlers = lazyNamespace<
+  typeof import('./compareHandlers')
+>(() => require('./compareHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2675,6 +2678,23 @@ async function executeIntentInner(
       return;
     case 'cancelFileFormatConversion':
       await fileFormatHandlers.cancelConversion(speak, intent.language ?? 'en');
+      return;
+    case 'compareWithClipboard':
+      await compareHandlers.compareWithClipboard(speak, intent.language ?? 'en');
+      return;
+    case 'compareWithOpenFile':
+      await compareHandlers.compareWithOpenFile(
+        intent.name,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'stepDifference':
+      await compareHandlers.stepDifference(
+        intent.direction,
+        speak,
+        intent.language ?? 'en',
+      );
       return;
     case 'documentStats':
       await docReadHandlers.documentStats(speak, intent.language ?? 'en');
