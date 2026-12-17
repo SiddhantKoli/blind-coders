@@ -1236,8 +1236,7 @@
       {
         "command": "blindCoders.toggleVoice",
         "key": "ctrl+alt+space",
-        "mac": "cmd+alt+space",
-        "when": "editorTextFocus"
+        "mac": "cmd+alt+space"
       }
     ]
   },
