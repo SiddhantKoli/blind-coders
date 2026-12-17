@@ -9,6 +9,7 @@ import { parseFoldPhrase } from './foldPhrase';
 import { parseGitPhrase } from './gitPhrase';
 import { parseMultiCursorPhrase } from './multiCursorPhrase';
 import { parseHoverPhrase } from './hoverPhrase';
+import { parseBlamePhrase } from './blamePhrase';
 import { isUsableNoteText } from './notes';
 import { parsePackagePhrase } from './packagePhrase';
 import {
@@ -159,6 +160,12 @@ export type Intent =
   | { type: 'goToDefinition'; name?: string; language?: 'hi' | 'en' }
   | { type: 'peekDefinition'; name?: string; language?: 'hi' | 'en' }
   | { type: 'findReferences'; name?: string; language?: 'hi' | 'en' }
+  | {
+      type: 'gitBlame';
+      scope: 'line' | 'function';
+      when?: boolean;
+      language?: 'hi' | 'en';
+    }
   | { type: 'explainError' }
   | { type: 'explainWithMuse' }
   | { type: 'askMuseAboutError' }
@@ -622,6 +629,45 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'क्या स्टैश है': { type: 'gitStashList' },
   'पिछले कमिट दिखाओ': { type: 'gitLastCommits' },
   'आखिरी कमिट दिखाओ': { type: 'gitLastCommits' },
+  // Git blame (asked in Hindi, answered in Hindi)
+  'यह लाइन किसने लिखी': { type: 'gitBlame', scope: 'line', language: 'hi' },
+  'इस लाइन को किसने लिखा': { type: 'gitBlame', scope: 'line', language: 'hi' },
+  'लाइन किसने लिखी': { type: 'gitBlame', scope: 'line', language: 'hi' },
+  'इस लाइन का ब्लेम बताओ': { type: 'gitBlame', scope: 'line', language: 'hi' },
+  'ब्लेम बताओ': { type: 'gitBlame', scope: 'line', language: 'hi' },
+  'यह लाइन कब बदली': {
+    type: 'gitBlame',
+    scope: 'line',
+    when: true,
+    language: 'hi',
+  },
+  'इस लाइन को आखिरी बार कब बदला गया': {
+    type: 'gitBlame',
+    scope: 'line',
+    when: true,
+    language: 'hi',
+  },
+  'यह फंक्शन किसने लिखा': {
+    type: 'gitBlame',
+    scope: 'function',
+    language: 'hi',
+  },
+  'इस फंक्शन को किसने लिखा': {
+    type: 'gitBlame',
+    scope: 'function',
+    language: 'hi',
+  },
+  'इस फंक्शन का ब्लेम बताओ': {
+    type: 'gitBlame',
+    scope: 'function',
+    language: 'hi',
+  },
+  'यह फंक्शन कब बदला': {
+    type: 'gitBlame',
+    scope: 'function',
+    when: true,
+    language: 'hi',
+  },
   // Diff review
   'बदलाव देखो': { type: 'reviewDiff' },
   'डिफ़ देखो': { type: 'reviewDiff' },
@@ -2772,6 +2818,15 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const hoverIntent = parseHoverPhrase(text);
   if (hoverIntent) {
     return hoverIntent;
+  }
+  // Git blame ("who wrote this line / this function", "when was
+  // this line last changed") — exact phrases in blamePhrase.ts,
+  // before the Hindi tables and the generic git phrases far below,
+  // so a blame ask is never a commit message or a branch name, and
+  // "git status" / "last commits" are never hijacked by it.
+  const blameIntent = parseBlamePhrase(text);
+  if (blameIntent) {
+    return blameIntent;
   }
   if (
     text === 'walk me through this repo' ||

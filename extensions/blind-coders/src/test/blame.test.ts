@@ -192,3 +192,77 @@ test('error classification and honest refusals, English and Hindi', () => {
   assert.match(blameFailure('untracked', 'hi', 'notes.js'), /notes\.js अभी गिट में ट्रैक नहीं है/);
   assert.match(blameFailure('noEditor', 'hi'), /कोई फ़ाइल खुली नहीं है/);
 });
+
+import { parseBlamePhrase } from '../blamePhrase';
+import { parseVoiceCommand } from '../parser';
+
+test('english blame phrases: line, when, function', () => {
+  for (const phrase of [
+    'who wrote this line',
+    'blame this line',
+    'who authored this line',
+    'who last changed this line',
+    'git blame this line',
+  ]) {
+    assert.deepEqual(parseVoiceCommand(phrase), { type: 'gitBlame', scope: 'line' }, phrase);
+  }
+  assert.deepEqual(parseVoiceCommand('when was this line last changed'), {
+    type: 'gitBlame', scope: 'line', when: true,
+  });
+  assert.deepEqual(parseVoiceCommand('who wrote this function'), {
+    type: 'gitBlame', scope: 'function',
+  });
+  assert.deepEqual(parseVoiceCommand('blame this function'), {
+    type: 'gitBlame', scope: 'function',
+  });
+  assert.deepEqual(parseVoiceCommand('when was this function last changed'), {
+    type: 'gitBlame', scope: 'function', when: true,
+  });
+});
+
+test('hindi and hinglish blame phrases answer in hindi', () => {
+  assert.deepEqual(parseVoiceCommand('यह लाइन किसने लिखी'), {
+    type: 'gitBlame', scope: 'line', language: 'hi',
+  });
+  assert.deepEqual(parseVoiceCommand('यह लाइन कब बदली'), {
+    type: 'gitBlame', scope: 'line', when: true, language: 'hi',
+  });
+  assert.deepEqual(parseVoiceCommand('यह फंक्शन किसने लिखा'), {
+    type: 'gitBlame', scope: 'function', language: 'hi',
+  });
+  assert.deepEqual(parseVoiceCommand('yeh line kisne likhi'), {
+    type: 'gitBlame', scope: 'line', language: 'hi',
+  });
+  assert.deepEqual(parseVoiceCommand('is function ko kisne likha'), {
+    type: 'gitBlame', scope: 'function', language: 'hi',
+  });
+  assert.deepEqual(parseVoiceCommand('yeh line kab badli'), {
+    type: 'gitBlame', scope: 'line', when: true, language: 'hi',
+  });
+});
+
+test('negated blame asks are refused, never acted on', () => {
+  for (const phrase of [
+    'do not blame this line',
+    "don't tell me who wrote this line",
+    'never blame this function',
+    'blame mat batao',
+    'yeh line mat batao',
+  ]) {
+    assert.equal(parseBlamePhrase(phrase), undefined, phrase);
+    assert.notEqual(parseVoiceCommand(phrase).type, 'gitBlame', phrase);
+  }
+});
+
+test('neighbouring git phrases are not hijacked by blame', () => {
+  assert.deepEqual(parseVoiceCommand('git status'), { type: 'gitStatus' });
+  assert.deepEqual(parseVoiceCommand('what changed'), { type: 'gitStatus' });
+  assert.deepEqual(parseVoiceCommand('detailed git status'), { type: 'gitStatusDetailed' });
+  assert.deepEqual(parseVoiceCommand('diff summary'), { type: 'gitDiffSummary' });
+  assert.deepEqual(parseVoiceCommand('last commits'), { type: 'gitLastCommits' });
+  assert.deepEqual(parseVoiceCommand('last 3 commits'), { type: 'gitLastCommits', count: 3 });
+  assert.deepEqual(parseVoiceCommand('list branches'), { type: 'gitListBranches' });
+  assert.deepEqual(parseVoiceCommand('review changes'), { type: 'reviewDiff' });
+  assert.equal(parseVoiceCommand('who uses login').type, 'findUsages');
+  assert.equal(parseVoiceCommand('who wrote the login function').type, 'unknown');
+});
