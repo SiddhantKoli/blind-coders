@@ -975,6 +975,14 @@ const vscodeStub = {
       shellExecutionListeners.end.push(fn);
       return { dispose() {} };
     },
+    // Proposed API (terminalDataWriteEvent): accessing it throws on
+    // a host that has not granted the proposal — exactly what killed
+    // activation on real Windows. TerminalReader must probe guarded.
+    get onDidWriteTerminalData() {
+      throw new Error(
+        "Extension 'SiddhantKoli.blind-coders' CANNOT use API proposal: terminalDataWriteEvent.",
+      );
+    },
   },
   workspace: {
     asRelativePath(uri) {

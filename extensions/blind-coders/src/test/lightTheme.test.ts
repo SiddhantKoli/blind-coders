@@ -31,6 +31,7 @@ const theme = JSON.parse(
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
   contributes: {
     themes: { label: string; uiTheme: string; path: string }[];
+    configurationDefaults?: Record<string, string>;
     configuration: { properties: Record<string, { default?: unknown }> };
   };
 };
@@ -58,6 +59,11 @@ test('theme is contributed as a light theme', () => {
   ]);
   assert.equal(theme.name, 'Blind Coders Light');
   assert.equal(theme.type, 'light');
+  // First launch is light, not plain dark VS Code.
+  assert.equal(
+    pkg.contributes.configurationDefaults?.['workbench.colorTheme'],
+    'Blind Coders Light',
+  );
 });
 
 test('entire UI is a white base: editor, sidebar, terminal, bars', () => {
