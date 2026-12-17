@@ -2,6 +2,7 @@ import { resolveSpokenTemplateName } from './appTemplates';
 import { pendingConfirmKind } from './pendingConfirm';
 import { isUsableBookmarkName } from './bookmarks';
 import { normalizeSpokenFileName } from './fileExplorer';
+import { parseHindiTaskPhrase, parseTaskPhrase } from './taskPhrase';
 import type { AppTemplateId } from './appTemplates';
 
 /**
@@ -233,6 +234,11 @@ export type Intent =
   | { type: 'confirmInstallPackage' }
   | { type: 'cancelInstallPackage' }
   | { type: 'checkOutdatedPackages' }
+  | { type: 'listTasks' }
+  | { type: 'runNamedTask'; name: string; kind?: 'task' | 'script' }
+  | { type: 'confirmRunTask' }
+  | { type: 'cancelRunTask' }
+  | { type: 'stopTask'; name?: string }
   | { type: 'addCommentAbove'; text: string }
   | { type: 'addTodo'; text?: string }
   | { type: 'listTodos'; scope: 'file' | 'workspace' }
@@ -691,6 +697,19 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'इंस्टॉल पक्का करो': { type: 'confirmInstallPackage' },
   'इंस्टॉल मत करो': { type: 'cancelInstallPackage' },
   'इंस्टॉल रद्द करो': { type: 'cancelInstallPackage' },
+  // Tasks and scripts by voice (named forms are regexes below)
+  'टास्क दिखाओ': { type: 'listTasks' },
+  'टास्क्स दिखाओ': { type: 'listTasks' },
+  'टास्क की सूची': { type: 'listTasks' },
+  'कौन से टास्क हैं': { type: 'listTasks' },
+  'टास्क और स्क्रिप्ट दिखाओ': { type: 'listTasks' },
+  'टास्क बंद करो': { type: 'stopTask' },
+  'टास्क रोको': { type: 'stopTask' },
+  'चलता टास्क बंद करो': { type: 'stopTask' },
+  'बिल्ड बंद करो': { type: 'stopTask', name: 'build' },
+  'बिल्ड रोको': { type: 'stopTask', name: 'build' },
+  'हाँ टास्क चलाओ': { type: 'confirmRunTask' },
+  'टास्क मत चलाओ': { type: 'cancelRunTask' },
   // Comments / TODOs / docstrings (parameterized forms are regexes)
   'टूडू सूची': { type: 'listTodos', scope: 'file' },
   'टूडू की सूची': { type: 'listTodos', scope: 'file' },
@@ -1050,6 +1069,20 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'install pakka karo': { type: 'confirmInstallPackage' },
   'install mat karo': { type: 'cancelInstallPackage' },
   'install radd karo': { type: 'cancelInstallPackage' },
+  // Tasks and scripts by voice (named forms are regexes below)
+  'task dikhao': { type: 'listTasks' },
+  'tasks dikhao': { type: 'listTasks' },
+  'task ki soochi': { type: 'listTasks' },
+  'kaun se task hain': { type: 'listTasks' },
+  'task aur scripts dikhao': { type: 'listTasks' },
+  'tasks aur scripts dikhao': { type: 'listTasks' },
+  'task band karo': { type: 'stopTask' },
+  'task rok do': { type: 'stopTask' },
+  'chalta task band karo': { type: 'stopTask' },
+  'build band karo': { type: 'stopTask', name: 'build' },
+  'build rok do': { type: 'stopTask', name: 'build' },
+  'haan task chalao': { type: 'confirmRunTask' },
+  'task mat chalao': { type: 'cancelRunTask' },
   // Comments / TODOs / docstrings (parameterized forms are regexes)
   'todo soochi': { type: 'listTodos', scope: 'file' },
   'todo ki soochi': { type: 'listTodos', scope: 'file' },
@@ -1539,6 +1572,20 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'install pakka karo': { type: 'confirmInstallPackage' },
   'install mat karo': { type: 'cancelInstallPackage' },
   'install radd karo': { type: 'cancelInstallPackage' },
+  // Tasks and scripts by voice (named forms are regexes below)
+  'task dikhao': { type: 'listTasks' },
+  'tasks dikhao': { type: 'listTasks' },
+  'task ki soochi': { type: 'listTasks' },
+  'kaun se task hain': { type: 'listTasks' },
+  'task aur scripts dikhao': { type: 'listTasks' },
+  'tasks aur scripts dikhao': { type: 'listTasks' },
+  'task band karo': { type: 'stopTask' },
+  'task rok do': { type: 'stopTask' },
+  'chalta task band karo': { type: 'stopTask' },
+  'build band karo': { type: 'stopTask', name: 'build' },
+  'build rok do': { type: 'stopTask', name: 'build' },
+  'haan task chalao': { type: 'confirmRunTask' },
+  'task mat chalao': { type: 'cancelRunTask' },
   // Comments / TODOs / docstrings (parameterized forms are regexes)
   'todo soochi': { type: 'listTodos', scope: 'file' },
   'todo ki soochi': { type: 'listTodos', scope: 'file' },
@@ -2919,6 +2966,41 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'cancelInstallPackage' };
     }
   }
+  if (pending === 'runTask') {
+    // An unknown task name was answered with the closest known
+    // entry (or "build" with no build task was answered with the
+    // npm fallback) and read back — bare yes/no, Hindi included,
+    // answers it. Nothing has run yet.
+    if (
+      isYes ||
+      text === 'yes run it' ||
+      text === 'yes run the task' ||
+      text === 'run it' ||
+      text === 'go ahead' ||
+      text === 'confirm' ||
+      text === 'confirm task' ||
+      text === 'confirm run task' ||
+      text === 'हाँ टास्क चलाओ' ||
+      text === 'haan task chalao'
+    ) {
+      return { type: 'confirmRunTask' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel task run' ||
+      text === "don't run it" ||
+      text === 'do not run it' ||
+      text === 'टास्क मत चलाओ' ||
+      text === 'task mat chalao' ||
+      text === 'रद्द करो' ||
+      text === 'radd karo'
+    ) {
+      return { type: 'cancelRunTask' };
+    }
+  }
   if (pending === 'deleteLine') {
     // A line was read back ("Delete line 5: …? Say yes to delete
     // it, or no to keep it") — bare yes/no, Hindi included, answers
@@ -3540,6 +3622,10 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'killTerminal', name: target };
     }
     return { type: 'unknown', raw };
+  }
+  const hindiTaskIntent = parseHindiTaskPhrase(text, raw);
+  if (hindiTaskIntent) {
+    return hindiTaskIntent;
   }
   // Parameterized Hindi test runner: tests in a named file
   // ("auth फ़ाइल में टेस्ट चलाओ", "file auth mein test chalao") and one
@@ -6356,10 +6442,16 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   ) {
     return { type: 'runTests' };
   }
+  const taskIntent = parseTaskPhrase(text, raw);
+  if (taskIntent) {
+    return taskIntent;
+  }
   if (
     text === 'build' ||
     text === 'build project' ||
-    text === 'build the project'
+    text === 'build the project' ||
+    text === 'run build' ||
+    text === 'run the build'
   ) {
     return { type: 'build' };
   }

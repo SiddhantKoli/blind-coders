@@ -208,3 +208,167 @@ test('task confirm proposals expire', () => {
     true,
   );
 });
+
+import { parseVoiceCommand } from '../parser';
+import {
+  clearAllPendingConfirms,
+  setPendingConfirm,
+} from '../pendingConfirm';
+
+test('parser: list tasks and scripts phrases', () => {
+  for (const phrase of [
+    'list tasks',
+    'show tasks',
+    'what tasks do i have',
+    'list tasks and scripts',
+    'tasks and scripts',
+    'what can i run',
+    'run task',
+    'run a script',
+  ]) {
+    assert.deepEqual(parseVoiceCommand(phrase), { type: 'listTasks' }, phrase);
+  }
+  // The older scripts-only listing keeps its phrase.
+  assert.deepEqual(parseVoiceCommand('list scripts'), {
+    type: 'listPackageScripts',
+  });
+});
+
+test('parser: run a task or script by name', () => {
+  assert.deepEqual(parseVoiceCommand('run task lint'), {
+    type: 'runNamedTask',
+    name: 'lint',
+    kind: 'task',
+  });
+  assert.deepEqual(parseVoiceCommand('run the lint task'), {
+    type: 'runNamedTask',
+    name: 'lint',
+    kind: 'task',
+  });
+  assert.deepEqual(parseVoiceCommand('run task named compile dash watch'), {
+    type: 'runNamedTask',
+    name: 'compile dash watch',
+    kind: 'task',
+  });
+  assert.deepEqual(parseVoiceCommand('run script dev'), {
+    type: 'runNamedTask',
+    name: 'dev',
+    kind: 'script',
+  });
+  assert.deepEqual(parseVoiceCommand('run the dev script'), {
+    type: 'runNamedTask',
+    name: 'dev',
+    kind: 'script',
+  });
+  assert.deepEqual(parseVoiceCommand('start task bundle'), {
+    type: 'runNamedTask',
+    name: 'bundle',
+    kind: 'task',
+  });
+  // Neighbours are untouched: plain run/tests/build keep theirs.
+  assert.deepEqual(parseVoiceCommand('run'), { type: 'run' });
+  assert.deepEqual(parseVoiceCommand('run tests'), { type: 'runTests' });
+  assert.deepEqual(parseVoiceCommand('build'), { type: 'build' });
+  assert.deepEqual(parseVoiceCommand('run build'), { type: 'build' });
+  assert.equal(parseVoiceCommand("don't run task lint").type, 'unknown');
+});
+
+test('parser: stop a task, named or the running one', () => {
+  assert.deepEqual(parseVoiceCommand('stop task'), { type: 'stopTask' });
+  assert.deepEqual(parseVoiceCommand('stop the running task'), {
+    type: 'stopTask',
+  });
+  assert.deepEqual(parseVoiceCommand('stop task build'), {
+    type: 'stopTask',
+    name: 'build',
+  });
+  assert.deepEqual(parseVoiceCommand('stop the build task'), {
+    type: 'stopTask',
+    name: 'build',
+  });
+  assert.deepEqual(parseVoiceCommand('kill the dev task'), {
+    type: 'stopTask',
+    name: 'dev',
+  });
+  // Stop neighbours keep their meanings.
+  assert.deepEqual(parseVoiceCommand('stop'), { type: 'stopListening' });
+  assert.deepEqual(parseVoiceCommand('stop debugging'), {
+    type: 'stopDebugging',
+  });
+});
+
+test('parser: unknown-task proposal is answered by yes/no', () => {
+  clearAllPendingConfirms();
+  setPendingConfirm('runTask');
+  try {
+    assert.deepEqual(parseVoiceCommand('yes'), { type: 'confirmRunTask' });
+    assert.deepEqual(parseVoiceCommand('हाँ'), { type: 'confirmRunTask' });
+    assert.deepEqual(parseVoiceCommand('run it'), { type: 'confirmRunTask' });
+    assert.deepEqual(parseVoiceCommand('no'), { type: 'cancelRunTask' });
+    assert.deepEqual(parseVoiceCommand('नहीं'), { type: 'cancelRunTask' });
+    assert.deepEqual(parseVoiceCommand('task mat chalao'), {
+      type: 'cancelRunTask',
+    });
+  } finally {
+    clearAllPendingConfirms();
+  }
+  assert.deepEqual(parseVoiceCommand('confirm task'), {
+    type: 'confirmRunTask',
+  });
+  assert.deepEqual(parseVoiceCommand('cancel task run'), {
+    type: 'cancelRunTask',
+  });
+});
+
+test('parser: Hindi and Hinglish task phrases', () => {
+  for (const phrase of [
+    'टास्क दिखाओ',
+    'टास्क की सूची',
+    'टास्क और स्क्रिप्ट दिखाओ',
+    'task dikhao',
+    'tasks dikhao',
+    'task aur scripts dikhao',
+  ]) {
+    assert.deepEqual(parseVoiceCommand(phrase), { type: 'listTasks' }, phrase);
+  }
+  assert.deepEqual(parseVoiceCommand('lint टास्क चलाओ'), {
+    type: 'runNamedTask',
+    name: 'lint',
+    kind: 'task',
+  });
+  assert.deepEqual(parseVoiceCommand('task chalao lint'), {
+    type: 'runNamedTask',
+    name: 'lint',
+    kind: 'task',
+  });
+  assert.deepEqual(parseVoiceCommand('dev script chalao'), {
+    type: 'runNamedTask',
+    name: 'dev',
+    kind: 'script',
+  });
+  assert.deepEqual(parseVoiceCommand('टास्क बंद करो'), { type: 'stopTask' });
+  assert.deepEqual(parseVoiceCommand('task band karo'), { type: 'stopTask' });
+  assert.deepEqual(parseVoiceCommand('lint task band karo'), {
+    type: 'stopTask',
+    name: 'lint',
+  });
+  assert.deepEqual(parseVoiceCommand('बिल्ड बंद करो'), {
+    type: 'stopTask',
+    name: 'build',
+  });
+  assert.deepEqual(parseVoiceCommand('build rok do'), {
+    type: 'stopTask',
+    name: 'build',
+  });
+  assert.deepEqual(parseVoiceCommand('हाँ टास्क चलाओ'), {
+    type: 'confirmRunTask',
+  });
+  assert.deepEqual(parseVoiceCommand('haan task chalao'), {
+    type: 'confirmRunTask',
+  });
+  // A negation is never a task name.
+  assert.equal(parseVoiceCommand('lint task mat chalao').type, 'unknown');
+  assert.deepEqual(parseVoiceCommand('task mat chalao'), {
+    type: 'cancelRunTask',
+  });
+});
