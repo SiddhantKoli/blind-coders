@@ -205,6 +205,9 @@ const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
 const tokenHandlers = lazyNamespace<typeof import('./tokenHandlers')>(() =>
   require('./tokenHandlers'),
 );
+const manifestHandlers = lazyNamespace<
+  typeof import('./manifestHandlers')
+>(() => require('./manifestHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2824,6 +2827,33 @@ async function executeIntentInner(
         speak,
         intent.language ?? 'en',
         intent.range,
+      );
+      return;
+    case 'explainGoModule':
+      await manifestHandlers.explainGoModule(speak, intent.language ?? 'en');
+      return;
+    case 'goVersionNeeded':
+      await manifestHandlers.goVersionNeeded(speak, intent.language ?? 'en');
+      return;
+    case 'listGoDependencies':
+      await manifestHandlers.listGoDependencies(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'explainCargoFile':
+      await manifestHandlers.explainCargoFile(speak, intent.language ?? 'en');
+      return;
+    case 'cargoVersionNeeded':
+      await manifestHandlers.cargoVersionNeeded(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'listRustDependencies':
+      await manifestHandlers.listRustDependencies(
+        speak,
+        intent.language ?? 'en',
       );
       return;
     case 'explainCron':
