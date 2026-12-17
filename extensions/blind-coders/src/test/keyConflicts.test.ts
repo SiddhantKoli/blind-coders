@@ -468,3 +468,21 @@ test('README: every stated command total matches package.json', () => {
   }
   assert.match(readme, /Keybinding conflict reader by voice/);
 });
+
+test('audit39: many bindings on one key stay bounded and deduped', () => {
+  const entries = Array.from({ length: 20000 }, (_, i) => ({
+    key: 'ctrl+a',
+    command: `cmd${i}`,
+  }));
+  entries.push({ key: 'ctrl+a', command: 'cmd0' });
+  const start = Date.now();
+  const report = analyseKeybindingSources([
+    { label: 'user', kind: 'keybindings', text: JSON.stringify(entries) },
+  ]);
+  assert.ok(Date.now() - start < 3000, 'bounded time');
+  assert.equal(report.bindings.length, 20000);
+  assert.equal(report.conflicts.length, 1);
+  assert.equal(report.conflicts[0].commands.length, 20000);
+  assert.equal(report.duplicates.length, 1);
+  assert.equal(report.duplicates[0].extraCopies, 1);
+});
