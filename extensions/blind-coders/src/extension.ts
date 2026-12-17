@@ -133,6 +133,9 @@ const taskVoiceHandlers = lazyNamespace<typeof import('./taskVoiceHandlers')>(()
 const workspaceSummaryHandlers = lazyNamespace<
   typeof import('./workspaceSummaryHandlers')
 >(() => require('./workspaceSummaryHandlers'));
+const foldHandlers = lazyNamespace<typeof import('./foldHandlers')>(() =>
+  require('./foldHandlers'),
+);
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2136,6 +2139,24 @@ export function activate(context: vscode.ExtensionContext): void {
   register('workspaceSummary', () =>
     void workspaceSummaryHandlers.workspaceSummary(speak),
   );
+  register('foldThisFunction', () =>
+    void foldHandlers.foldOrUnfold('fold', 'function', speak),
+  );
+  register('unfoldThisFunction', () =>
+    void foldHandlers.foldOrUnfold('unfold', 'function', speak),
+  );
+  register('foldThisBlock', () =>
+    void foldHandlers.foldOrUnfold('fold', 'block', speak),
+  );
+  register('unfoldThisBlock', () =>
+    void foldHandlers.foldOrUnfold('unfold', 'block', speak),
+  );
+  register('foldAll', () => void foldHandlers.foldOrUnfold('fold', 'all', speak));
+  register('unfoldAll', () =>
+    void foldHandlers.foldOrUnfold('unfold', 'all', speak),
+  );
+  register('toggleFold', () => void foldHandlers.toggleFoldHere(speak));
+  register('listFoldedRegions', () => void foldHandlers.listFoldedRegions(speak));
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
   register('forgetCommand', async () => {
