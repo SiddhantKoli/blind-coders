@@ -43,6 +43,7 @@ import * as display from './display';
 import * as braille from './braille';
 import * as sonify from './sonifyHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
+import { formatHelp } from './help';
 import {
   describeMacro,
   findMacro,
@@ -1803,9 +1804,12 @@ export async function executeIntent(
     case 'importSettings':
       await importSettings(speak, hooks);
       return;
+    case 'help':
+      await speak(formatHelp(intent.topic));
+      return;
     case 'unknown':
       await speak(
-        `I heard "${intent.raw}" but I don't know that command yet.`,
+        `I heard "${intent.raw}" but I don't know that command yet. Say help for what I can do.`,
       );
       return;
   }

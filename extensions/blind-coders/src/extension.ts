@@ -43,6 +43,7 @@ import * as display from './display';
 import * as braille from './braille';
 import * as sonify from './sonifyHandlers';
 import { parseVoiceCommand } from './parser';
+import { formatHelp } from './help';
 import { TeachSession } from './macros';
 import { TerminalReader } from './terminalReader';
 import { CueTracker, taskEndCue } from './cues';
@@ -1235,6 +1236,7 @@ export function activate(context: vscode.ExtensionContext): void {
   register('run', () => void cmd.runTask('run', speak));
   register('teachCommand', () => void startTeachSession());
   register('listCommands', () => void cmd.listMacros(speak, {}));
+  register('help', () => void speak(formatHelp()));
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
   register('forgetCommand', async () => {
