@@ -33,6 +33,8 @@
   * run `go test -v` for full counts.
   */
 
+import { stripAnsi } from './terminal';
+
 export interface TestFailure {
   /** Test name, as printed by the runner. */
   name: string;
@@ -61,8 +63,10 @@ export interface TestRunSummary {
 const MAX_FAILURES = 10;
 
 /** `Tests: 2 failed, 3 passed, 5 total` (jest summary line). */
-const JEST_SUMMARY =
-  /tests:\s*(?:(\d+)\s+failed,?\s*)?(?:(\d+)\s+passed,?\s*)?(?:(\d+)\s+total)?/i;
+const JEST_SUMMARY = /^\s*tests:?\s+(.+)$/i;
+/** One `N failed|passed|skipped|todo|total` pair in a jest summary. */
+const JEST_SUMMARY_PART =
+  /(\d+)\s+(failed|passed|skipped|todo|total)\b/gi;
 /** `  5 passing (12ms)` / `  2 failing` / `  1 pending` (mocha). */
 const MOCHA_COUNT = /^\s*(\d+)\s+(passing|failing|pending)\b/;
 /** `FAIL src/foo.test.ts` (jest suite line). */
@@ -71,7 +75,7 @@ const JEST_FAIL_FILE = /^\s*FAIL\s+(\S+)/;
 const JEST_PASS_FILE = /^\s*PASS\s+(\S+)/;
 /** `  ✓ name` / `  ✕ name` / `  ○ name` (jest per-test markers). */
 const JEST_TEST =
-  /^\s*[✓✕○✔✗]\s+(.+?)(?:\s+\(\d+\s*m?s\))?\s*$/;
+  /^\s*[✓✕○✔✗×✎↓]\s+(.+?)(?:\s+\(\d+\s*m?s\))?\s*$/;
 /** `  ● suite › name` (jest failure header). */
 const JEST_FAILURE_HEADER = /^\s*●\s+(.+?)\s*$/;
 /** `  1) test name:` (mocha numbered failure block). */
@@ -102,17 +106,17 @@ const PYTEST_ASSERT_LINE = /^E\s+(.+)$/;
 /** `file.py:12: message` / `file_test.go:12: message` (detail line with reason). */
 const FILE_LINE_MESSAGE = /^\s*([^\s:]+\.[a-z]+):(\d+):\s*(.+)$/i;
 /** `--- PASS|FAIL|SKIP: TestName (0.00s)` (go test, also indented subtests). */
-const GO_TEST = /^---\s+(PASS|FAIL|SKIP):\s+(\S+)(?:\s+\(.*\))?\s*$/;
+const GO_TEST = /^\s*---\s+(PASS|FAIL|SKIP):\s+(\S+)(?:\s+\(.*\))?\s*$/;
 /** `ok  \tpkg\t0.045s` / `FAIL\tpkg\t0.123s` / `?  \tpkg [no test files]` (go test). */
 const GO_PACKAGE = /^(ok|FAIL|\?)\s+(\S+)(?:\s+[\d.]+s|\s+\[no test files\])?\s*$/;
 /** `test path::name ... ok|FAILED|ignored` (cargo test). */
-const CARGO_TEST = /^test\s+(\S+)\s+\.\.\.\s+(ok|FAILED|ignored)\b/;
+const CARGO_TEST = /^test\s+(.+?)\s+\.\.\.\s+(ok|FAILED|ignored)\b/;
 /** `---- path::name stdout ----` (cargo test failure detail block). */
 const CARGO_FAILURE_HEADER = /^----\s+(\S+)\s+stdout\s+----$/;
 /** `test result: FAILED. 1 passed; 1 failed; 0 ignored; …` (cargo test). */
 const CARGO_RESULT = /^test result:\s+(ok|FAILED|failed)\.\s*(.+)$/;
 /** One `N passed|failed|ignored` pair inside a cargo `test result:` line. */
-const CARGO_RESULT_PART = /(\d+)\s+(passed|failed|ignored)\b/gi;
+const CARGO_RESULT_PART = /(\d+)\s+(passed|failed|ignored|measured)\b/gi;
 
 function cleanName(raw: string): string {
   return raw
@@ -142,6 +146,8 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
   let sawSummaryCounts = false;
   /** Cargo prints one `test result:` line per test target; accumulate them. */
   let sawCargoResult = false;
+  /** Cargo benchmarks: in the total, but neither passed nor skipped. */
+  let cargoMeasured = 0;
 
   const addFailure = (name: string): TestFailure => {
     const failure: TestFailure = { name: cleanName(name) };
@@ -161,31 +167,71 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
     * with the detail name carrying a suite prefix the marker lacks.
     * Match on either exact equality or one name ending with the other.
     */
-  const findFailure = (name: string): TestFailure | undefined =>
-    summary.failures.find(
-      (f) =>
-        f.name === name ||
-        name.endsWith(f.name) ||
-        f.name.endsWith(name),
-    );
+  // Failures a per-test marker already claimed. A second marker with the
+  // same name is a second failing test (two suites, same test name),
+  // not the detail block of the first — detail blocks reuse any match,
+  // markers only reuse an unclaimed one.
+  const markerClaimed = new Set<TestFailure>();
+  const detailClaimed = new Set<TestFailure>();
+  const findFailure = (
+    name: string,
+    exclude?: Set<TestFailure>,
+  ): TestFailure | undefined => {
+    // Boundary-aware suffix match: `suite › login` matches `login`,
+    // but `user login` does not — it is a different test.
+    const boundary = (longer: string, shorter: string): boolean =>
+      longer === shorter ||
+      longer.endsWith(` ${shorter}`) ||
+      longer.endsWith(`› ${shorter}`) ||
+      longer.endsWith(`::${shorter}`);
+    return summary.failures
+      .filter(
+        (f) =>
+          !exclude?.has(f) &&
+          (boundary(name, f.name) || boundary(f.name, name)),
+      )
+      .sort((a, b) => b.name.length - a.name.length)[0];
+  };
 
   for (const rawLine of lines) {
-    const line = rawLine.trimEnd();
+    const line = stripAnsi(rawLine).trimEnd();
     if (!line.trim()) {
       continue;
     }
 
+    // Jest `Tests: 1 failed, 1 skipped, 2 passed, 4 total` (any order,
+    // skipped/todo included) and vitest `Tests 1 failed | 3 passed (4)`.
     const jestSummary = line.match(JEST_SUMMARY);
-    if (jestSummary && /tests:/i.test(line)) {
-      summary.detected = true;
-      sawSummaryCounts = true;
-      summary.failed = jestSummary[1] ? parseInt(jestSummary[1], 10) : 0;
-      summary.passed = jestSummary[2] ? parseInt(jestSummary[2], 10) : 0;
-      summary.total = jestSummary[3]
-        ? parseInt(jestSummary[3], 10)
-        : summary.failed + summary.passed;
-      openFailure = undefined;
-      continue;
+    if (jestSummary) {
+      const parts = [...jestSummary[1].matchAll(JEST_SUMMARY_PART)];
+      const parenTotal = jestSummary[1].match(/\((\d+)\)\s*$/);
+      if (parts.length > 0) {
+        summary.detected = true;
+        sawSummaryCounts = true;
+        let passed = 0;
+        let failed = 0;
+        let skipped = 0;
+        let total = 0;
+        for (const [, n, kind] of parts) {
+          const count = parseInt(n, 10);
+          if (kind.toLowerCase() === 'failed') {
+            failed = count;
+          } else if (kind.toLowerCase() === 'passed') {
+            passed = count;
+          } else if (kind.toLowerCase() === 'total') {
+            total = count;
+          } else {
+            skipped += count;
+          }
+        }
+        summary.passed = passed;
+        summary.failed = failed;
+        summary.skipped = skipped;
+        summary.total =
+          total || (parenTotal ? parseInt(parenTotal[1], 10) : 0);
+        openFailure = undefined;
+        continue;
+      }
     }
 
     const mochaCount = line.match(MOCHA_COUNT);
@@ -213,21 +259,34 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
       if (parts.length > 0) {
         summary.detected = true;
         sawSummaryCounts = true;
+        // Accumulate within this line (`1 failed, 1 error` is 2 failed),
+        // then assign: a repeated summary replaces, never doubles.
+        let passed = 0;
+        let failed = 0;
+        let skipped = 0;
         for (const [, n, kind] of parts) {
           const count = parseInt(n, 10);
           if (kind === 'failed' || kind === 'error' || kind === 'errors') {
-            summary.failed = count;
+            failed += count;
           } else if (kind === 'passed') {
-            summary.passed = count;
-          } else if (
-            kind === 'skipped' ||
-            kind === 'deselected' ||
-            kind === 'xfailed' ||
-            kind === 'xpassed'
-          ) {
-            summary.skipped += count;
+            passed = count;
+          } else {
+            skipped += count;
           }
         }
+        summary.passed = passed;
+        summary.failed = failed;
+        summary.skipped = skipped;
+        openFailure = undefined;
+        continue;
+      }
+      if (/no tests ran/i.test(pytestSummary[1])) {
+        summary.detected = true;
+        sawSummaryCounts = true;
+        summary.passed = 0;
+        summary.failed = 0;
+        summary.skipped = 0;
+        summary.total = 0;
         openFailure = undefined;
         continue;
       }
@@ -253,8 +312,12 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
             summary.passed += count;
           } else if (kind === 'failed') {
             summary.failed += count;
-          } else {
+          } else if (kind === 'ignored') {
             summary.skipped += count;
+          } else {
+            // Benchmarks (`measured`) ran but neither passed nor failed;
+            // they belong in the total, not in "skipped".
+            cargoMeasured += count;
           }
         }
         openFailure = undefined;
@@ -342,15 +405,17 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
       const outcome = pytestTest[3];
       if (outcome === 'FAILED' || outcome === 'ERROR') {
         talliedFailed += 1;
-        const existing = findFailure(name);
+        const existing = findFailure(name, markerClaimed);
         if (existing) {
           if (!existing.file) {
             existing.file = pytestTest[1];
           }
+          markerClaimed.add(existing);
           openFailure = existing;
         } else {
           const failure = addFailure(name);
           failure.file = pytestTest[1];
+          markerClaimed.add(failure);
         }
       } else if (outcome === 'SKIPPED' || outcome === 'XFAIL') {
         // XFAIL is a test expected to fail — it did not pass, and it
@@ -394,14 +459,15 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
     if (pytestHeader) {
       summary.detected = true;
       const raw = pytestHeader[1].trim();
-      const name = raw.includes('::') ? raw.split('::').pop()! : raw;
+      const bare = raw.replace(/^ERROR at (?:setup|teardown) of /, '');
+      const name = bare.includes('::') ? bare.split('::').pop()! : bare;
       const existing = findFailure(name);
       if (existing) {
         openFailure = existing;
       } else {
         const failure = addFailure(name);
-        if (raw.includes('::')) {
-          failure.file = raw.split('::')[0];
+        if (bare.includes('::')) {
+          failure.file = bare.split('::')[0];
         }
         openFailure = failure;
       }
@@ -415,8 +481,9 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
       const name = goTest[2];
       if (goTest[1] === 'FAIL') {
         talliedFailed += 1;
-        const existing = findFailure(name);
+        const existing = findFailure(name, markerClaimed);
         openFailure = existing ?? addFailure(name);
+        markerClaimed.add(openFailure);
       } else if (goTest[1] === 'SKIP') {
         talliedSkipped += 1;
         openFailure = undefined;
@@ -434,8 +501,9 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
       const name = cargoTest[1];
       if (cargoTest[2] === 'FAILED') {
         talliedFailed += 1;
-        const existing = findFailure(name);
+        const existing = findFailure(name, markerClaimed);
         openFailure = existing ?? addFailure(name);
+        markerClaimed.add(openFailure);
       } else if (cargoTest[2] === 'ignored') {
         talliedSkipped += 1;
         openFailure = undefined;
@@ -464,15 +532,16 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
     if (mochaBlock) {
       summary.detected = true;
       const name = cleanName(mochaBlock[1]);
-      const existing = findFailure(name);
+      const existing = findFailure(name, detailClaimed);
       if (existing) {
         // The ✗ marker already tallied this failure; the block adds
         // the fuller name and the reason lines that follow it.
         existing.name = name;
+        detailClaimed.add(existing);
         openFailure = existing;
       } else {
         talliedFailed += 1;
-        addFailure(name);
+        detailClaimed.add(addFailure(name));
       }
       continue;
     }
@@ -484,11 +553,17 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
       // record the header when no ✕ line already opened this failure.
       // The header carries a `suite › ` prefix the ✕ line does not.
       const name = cleanName(jestHeader[1]).split('›').pop()!.trim();
-      const already = findFailure(name);
+      if (name === 'Console') {
+        // `● Console` heads captured console output, not a failure.
+        openFailure = undefined;
+        continue;
+      }
+      const already = findFailure(name, detailClaimed);
       if (!already) {
         talliedFailed += 1;
-        addFailure(name);
+        detailClaimed.add(addFailure(name));
       } else {
+        detailClaimed.add(already);
         openFailure = already;
       }
       continue;
@@ -499,16 +574,18 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
       summary.detected = true;
       const marker = line.trim()[0];
       const name = cleanName(jestTest[1]);
-      if (marker === '✕' || marker === '✗') {
+      if (marker === '✕' || marker === '✗' || marker === '×') {
         // A ● header may already have opened this failure (with a
         // `suite › ` prefix on its name); only tally a newly seen one,
-        // so the same failure is not counted twice without a summary line.
-        const existing = findFailure(name);
+        // so the same failure is not counted twice without a summary
+        // line. A second identical marker is a second failure.
+        const existing = findFailure(name, markerClaimed);
         if (!existing) {
           talliedFailed += 1;
         }
         openFailure = existing ?? addFailure(name);
-      } else if (marker === '○') {
+        markerClaimed.add(openFailure);
+      } else if (marker === '○' || marker === '✎' || marker === '↓') {
         talliedSkipped += 1;
         openFailure = undefined;
       } else {
@@ -529,11 +606,12 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
         const name = cleanName(mochaTest[1]);
         // A numbered failure block may already have opened this failure;
         // only tally a newly seen one.
-        const existing = findFailure(name);
+        const existing = findFailure(name, markerClaimed);
         if (!existing) {
           talliedFailed += 1;
         }
         openFailure = existing ?? addFailure(name);
+        markerClaimed.add(openFailure);
       } else if (marker === '-') {
         talliedSkipped += 1;
         openFailure = undefined;
@@ -596,9 +674,10 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
   }
   // Mocha prints counts but no total; jest prints a total. Derive it
   // whenever the runner did not give one.
-  if (summary.total === 0) {
-    summary.total = summary.passed + summary.failed + summary.skipped;
-  }
+  summary.total = Math.max(
+    summary.total,
+    summary.passed + summary.failed + summary.skipped + cargoMeasured,
+  );
   // The summary line is authoritative for counts; the tallied failures
   // list is authoritative for names. If the runner reported failures
   // but no failure line was captured, say so via the count alone.
@@ -611,6 +690,9 @@ export function formatTestSummary(summary: TestRunSummary): string {
     return 'I could not find any test results in the terminal output. Run the tests first, then ask again.';
   }
   const total = summary.total || summary.passed + summary.failed + summary.skipped;
+  if (total === 0) {
+    return 'No tests ran. Check the test command and try again.';
+  }
   const parts = [`${summary.failed} failed`, `${summary.passed} passed`];
   if (summary.skipped > 0) {
     parts.push(`${summary.skipped} skipped`);
@@ -631,7 +713,9 @@ export function formatTestSummary(summary: TestRunSummary): string {
   } else if (summary.suitesFailed.length > 0) {
     out += ` Failing suites: ${summary.suitesFailed.map((f) => f.split(/[\\/]/).pop()).join(', ')}.`;
   }
-  const extra = summary.failures.length - named.length;
+  // Failures are capped for speech, but the count spoken must be the
+  // runner's failed count, not just the named ones we kept.
+  const extra = Math.max(summary.failed, summary.failures.length) - named.length;
   if (extra > 0) {
     out += ` And ${extra} more.`;
   }

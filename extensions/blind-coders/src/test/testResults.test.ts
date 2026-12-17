@@ -312,3 +312,139 @@ test('parseTestOutput counts a jest failure once without a summary line', () => 
   assert.equal(summary.total, 2);
   assert.equal(summary.failures.length, 1);
 });
+
+test('parseTestOutput reads jest skipped/todo counts in any order', () => {
+  const summary = parseTestOutput([
+    'Tests:       1 skipped, 1 todo, 2 passed, 4 total',
+  ]);
+  assert.equal(summary.passed, 2);
+  assert.equal(summary.failed, 0);
+  assert.equal(summary.skipped, 2);
+  assert.equal(summary.total, 4);
+  const failedFirst = parseTestOutput([
+    'Tests:       1 failed, 1 skipped, 2 passed, 4 total',
+  ]);
+  assert.equal(failedFirst.failed, 1);
+  assert.equal(failedFirst.skipped, 1);
+  assert.equal(failedFirst.total, 4);
+});
+
+test('parseTestOutput reads a vitest summary line', () => {
+  const summary = parseTestOutput([
+    ' Test Files  1 failed | 1 passed (2)',
+    '      Tests  1 failed | 3 passed (4)',
+  ]);
+  assert.equal(summary.failed, 1);
+  assert.equal(summary.passed, 3);
+  assert.equal(summary.total, 4);
+});
+
+test('pytest failed plus error both count, and a repeated summary replaces', () => {
+  const summary = parseTestOutput([
+    '===== 1 failed, 1 error, 2 passed, 1 skipped in 0.10s =====',
+  ]);
+  assert.equal(summary.failed, 2);
+  assert.equal(summary.passed, 2);
+  assert.equal(summary.skipped, 1);
+  assert.equal(summary.total, 5);
+  const repeated = parseTestOutput([
+    '===== 1 failed, 1 skipped in 0.10s =====',
+    '===== 1 failed, 1 skipped in 0.10s =====',
+  ]);
+  assert.equal(repeated.failed, 1);
+  assert.equal(repeated.skipped, 1);
+});
+
+test('pytest no tests ran is detected and spoken as such', () => {
+  const summary = parseTestOutput(['===== no tests ran in 0.01s =====']);
+  assert.equal(summary.detected, true);
+  assert.equal(summary.total, 0);
+  assert.match(formatTestSummary(summary), /No tests ran/);
+  assert.doesNotMatch(formatTestSummary(summary), /All tests passed/);
+});
+
+test('cargo measured benchmarks count in the total, not as skipped', () => {
+  const summary = parseTestOutput([
+    'test result: ok. 1 passed; 0 failed; 0 ignored; 2 measured; 0 filtered out; finished in 0.01s',
+  ]);
+  assert.equal(summary.passed, 1);
+  assert.equal(summary.skipped, 0);
+  assert.equal(summary.total, 3);
+});
+
+test('formatTestSummary extra count uses the runner failed count', () => {
+  const lines = Array.from({ length: 12 }, (_, i) => `  ✕ fail ${i}`);
+  lines.push('Tests: 12 failed, 0 passed, 12 total');
+  const spoken = formatTestSummary(parseTestOutput(lines));
+  assert.match(spoken, /And 7 more\./);
+});
+
+test('go subtests are captured with their reason, parent included', () => {
+  const summary = parseTestOutput([
+    '=== RUN   TestAuth',
+    '=== RUN   TestAuth/bad_password',
+    '    --- FAIL: TestAuth/bad_password (0.00s)',
+    '        auth_test.go:12: expected false, got true',
+    '--- FAIL: TestAuth (0.00s)',
+    'FAIL',
+    'FAIL\texample.com/auth\t0.123s',
+  ]);
+  const sub = summary.failures.find((f) => f.name === 'TestAuth/bad_password');
+  assert.ok(sub, 'subtest failure captured');
+  assert.equal(sub.reason, 'expected false, got true');
+  assert.equal(sub.file, 'auth_test.go');
+  assert.equal(sub.line, 12);
+});
+
+test('cargo doc-test failures keep their spaced name', () => {
+  const summary = parseTestOutput([
+    'test src/lib.rs - foo (line 5) ... FAILED',
+    'test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; finished in 0.10s',
+  ]);
+  assert.equal(summary.failed, 1);
+  assert.equal(summary.failures[0].name, 'src/lib.rs - foo (line 5)');
+});
+
+test('duplicate and substring test names are distinct failures', () => {
+  const dup = parseTestOutput(['  ✕ same name', '  ✕ same name', '  ✓ ok']);
+  assert.equal(dup.failed, 2);
+  assert.equal(dup.failures.length, 2);
+  const sub = parseTestOutput([
+    '  ✕ login',
+    '  ✕ user login',
+    '  ✓ ok',
+  ]);
+  assert.equal(sub.failed, 2);
+  assert.deepEqual(
+    sub.failures.map((f) => f.name),
+    ['login', 'user login'],
+  );
+});
+
+test('jest Console section is not a failure and ANSI codes are stripped', () => {
+  const summary = parseTestOutput([
+    '\x1b[31mFAIL\x1b[39m src/auth.test.ts',
+    '  ● Console',
+    '    console.log hello',
+    '  ● auth › rejects a bad password',
+    '    Expected: false',
+    '  ✕ rejects a bad password (5 ms)',
+    'Tests: 1 failed, 1 total',
+  ]);
+  assert.equal(summary.failed, 1);
+  assert.equal(summary.failures.length, 1);
+  assert.equal(summary.failures[0].name, 'rejects a bad password');
+  assert.deepEqual(summary.suitesFailed, ['src/auth.test.ts']);
+});
+
+test('pytest ERROR at setup names the test, not the section', () => {
+  const summary = parseTestOutput([
+    '_____ ERROR at setup of test_login _____',
+    'E       fixture not found',
+    'ERROR test_auth.py::test_login - fixture not found',
+    '===== 1 error in 0.10s =====',
+  ]);
+  assert.equal(summary.failed, 1);
+  assert.equal(summary.failures[0].name, 'test_login');
+  assert.equal(summary.failures[0].reason, 'fixture not found');
+});

@@ -66,16 +66,19 @@ export function earconDurationMs(kind: EarconKind): number {
   */
 export function earconPcm(kind: EarconKind): Uint8Array {
   const notes = EARCON_PATTERNS[kind];
-  const totalSamples = Math.round(
-    (earconDurationMs(kind) / 1000) * EARCON_SAMPLE_RATE,
+  // Size from the per-note sample counts actually written, so a
+  // fractional duration can never overflow the buffer by rounding.
+  const noteSamplesList = notes.map((note) =>
+    Math.max(0, Math.round((note.durationMs / 1000) * EARCON_SAMPLE_RATE)),
   );
+  const totalSamples = noteSamplesList.reduce((sum, n) => sum + n, 0);
   const pcm = new Uint8Array(totalSamples * 2);
   const view = new DataView(pcm.buffer);
   const attackSamples = Math.round(0.005 * EARCON_SAMPLE_RATE);
   const releaseSamples = Math.round(0.01 * EARCON_SAMPLE_RATE);
   let offset = 0;
-  for (const note of notes) {
-    const noteSamples = Math.round((note.durationMs / 1000) * EARCON_SAMPLE_RATE);
+  notes.forEach((note, noteIndex) => {
+    const noteSamples = noteSamplesList[noteIndex];
     for (let i = 0; i < noteSamples; i++) {
       const t = i / EARCON_SAMPLE_RATE;
       let envelope = 1;
@@ -91,6 +94,6 @@ export function earconPcm(kind: EarconKind): Uint8Array {
       view.setInt16(offset * 2, Math.round(value * 32767), true);
       offset++;
     }
-  }
+  });
   return pcm;
 }
