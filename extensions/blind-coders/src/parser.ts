@@ -286,6 +286,13 @@ export type Intent =
   | { type: 'repeatAnnouncement' }
   | { type: 'help'; topic?: string }
   | { type: 'welcome' }
+  | { type: 'startTutorial' }
+  | { type: 'nextTutorialLesson' }
+  | { type: 'previousTutorialLesson' }
+  | { type: 'repeatTutorialLesson' }
+  | { type: 'tutorialPractice' }
+  | { type: 'tutorialProgress' }
+  | { type: 'restartTutorial' }
   | { type: 'unknown'; raw: string };
 
 /**
@@ -2138,6 +2145,74 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const helpTopicMatch = /^help (?:with|on|for) (.+)$/.exec(text);
   if (helpTopicMatch) {
     return { type: 'help', topic: helpTopicMatch[1].trim() };
+  }
+
+  // --- Guided tutorial ---------------------------------------------------
+  // Exact phrases only, like help: "start tutorial" teaches, but a
+  // sentence merely containing the word must not hijack the lesson
+  // state. "Continue tutorial" resumes the persisted lesson.
+  if (
+    text === 'start tutorial' ||
+    text === 'start the tutorial' ||
+    text === 'begin tutorial' ||
+    text === 'begin the tutorial' ||
+    text === 'guided tutorial' ||
+    text === 'start guided tutorial' ||
+    text === 'take the tutorial' ||
+    text === 'resume tutorial' ||
+    text === 'continue tutorial' ||
+    text === 'tutorial'
+  ) {
+    return { type: 'startTutorial' };
+  }
+  if (
+    text === 'next lesson' ||
+    text === 'next tutorial lesson' ||
+    text === 'go to next lesson' ||
+    text === 'go to the next lesson'
+  ) {
+    return { type: 'nextTutorialLesson' };
+  }
+  if (
+    text === 'previous lesson' ||
+    text === 'prev lesson' ||
+    text === 'previous tutorial lesson' ||
+    text === 'go to previous lesson' ||
+    text === 'go back a lesson'
+  ) {
+    return { type: 'previousTutorialLesson' };
+  }
+  if (
+    text === 'repeat lesson' ||
+    text === 'repeat the lesson' ||
+    text === 'repeat this lesson' ||
+    text === 'current lesson' ||
+    text === 'what lesson am i on'
+  ) {
+    return { type: 'repeatTutorialLesson' };
+  }
+  if (
+    text === 'tutorial practice' ||
+    text === 'practice prompt' ||
+    text === 'what is the practice' ||
+    text === 'repeat practice'
+  ) {
+    return { type: 'tutorialPractice' };
+  }
+  if (
+    text === 'tutorial progress' ||
+    text === 'my tutorial progress' ||
+    text === 'how far am i in the tutorial'
+  ) {
+    return { type: 'tutorialProgress' };
+  }
+  if (
+    text === 'restart tutorial' ||
+    text === 'restart the tutorial' ||
+    text === 'start tutorial over' ||
+    text === 'redo tutorial'
+  ) {
+    return { type: 'restartTutorial' };
   }
 
   // --- Session recap / undo history / repeat ---------------------------
