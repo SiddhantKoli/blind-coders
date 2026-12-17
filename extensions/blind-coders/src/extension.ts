@@ -157,16 +157,25 @@ function updateStatus(speaking = false): void {
     }
   } else if (translating) {
     statusBar.text = '$(globe) Blind Coders: translating';
-    statusBar.tooltip = 'Blind Coders is translating speech — click to stop';
+    statusBar.tooltip = 'Blind Coders is translating speech — activate to stop';
   } else if (listening) {
     statusBar.text = speaking
       ? '$(mic-filled) Blind Coders: hearing you…'
       : '$(mic-filled) Blind Coders: listening';
-    statusBar.tooltip = 'Blind Coders is listening — click to stop';
+    statusBar.tooltip = speaking
+      ? 'Blind Coders is hearing you — activate to stop listening'
+      : 'Blind Coders is listening — activate to stop';
   } else {
     statusBar.text = '$(mic) Blind Coders';
-    statusBar.tooltip = 'Blind Coders — click to start listening';
+    statusBar.tooltip = 'Blind Coders — activate to start listening';
   }
+  // Screen readers do not read the $(icon) text or the tooltip of a
+  // status-bar item; give it an explicit name, label and button role
+  // that track the same state the tooltip describes.
+  statusBar.accessibilityInformation = {
+    label: String(statusBar.tooltip),
+    role: 'button',
+  };
 }
 
 /**
@@ -968,6 +977,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.StatusBarAlignment.Right,
     100,
   );
+  statusBar.name = 'Blind Coders voice';
   statusBar.command = 'blindCoders.toggleVoice';
   statusBar.show();
   updateStatus();

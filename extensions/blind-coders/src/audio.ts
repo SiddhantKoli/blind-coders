@@ -188,9 +188,15 @@ export function startMicCapture(
 
 function audioPanelHtml(): string {
   return `<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'"></head>
+<html lang="en">
+<head><meta charset="utf-8"><title>Blind Coders Audio</title><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'"></head>
 <body>
+<main>
+  <h1>Blind Coders Audio</h1>
+  <p>Background speaker playback for Blind Coders speech, earcons and
+  sonified code maps. There is nothing to operate here; you can close
+  this panel or return to the editor and speech keeps working.</p>
+</main>
 <script>
   // Queues 48 kHz 16-bit mono PCM chunks from the extension host and plays
   // them gaplessly through the Web Audio API.
@@ -270,7 +276,10 @@ export class AudioPlayer {
       this.panel = vscode.window.createWebviewPanel(
         'blindCodersAudio',
         'Blind Coders Audio',
-        vscode.ViewColumn.Beside,
+        // preserveFocus: this panel is created lazily on the first
+        // spoken chunk — without it, first speech would yank keyboard
+        // and screen-reader focus out of the editor into a blank panel.
+        { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
         { enableScripts: true, retainContextWhenHidden: true },
       );
       this.panel.webview.html = audioPanelHtml();
