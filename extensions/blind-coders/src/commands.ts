@@ -74,6 +74,9 @@ export type SpeakFn = (text: string) => Promise<void>;
 /** Hooks for intents that need the voice session (owned by extension.ts). */
 export interface IntentHooks {
   onStopListening?: () => void;
+  /** Stop speaking now (owned by extension.ts speech queue).
+   *  Returns how many utterances were cancelled. */
+  onStopSpeaking?: () => number;
   onStartTranslation?: (targetLanguage?: string) => Promise<void>;
   onStopTranslation?: () => void;
   /** Terminal output reader (owned by extension.ts); absent in keyless tests. */
@@ -1771,6 +1774,17 @@ export async function executeIntent(
     case 'stopListening':
       hooks.onStopListening?.();
       return;
+    case 'stopSpeaking': {
+      // Silence is the confirmation when something was cut off —
+      // speaking "stopped" right after "stop speaking" defeats it.
+      // Only when nothing was speaking does the user need words,
+      // so they know the command was heard at all.
+      const cancelled = hooks.onStopSpeaking?.() ?? 0;
+      if (cancelled === 0) {
+        await speak('Nothing is speaking.');
+      }
+      return;
+    }
     case 'startTranslation':
       if (hooks.onStartTranslation) {
         await hooks.onStartTranslation(intent.targetLanguage);

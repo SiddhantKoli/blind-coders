@@ -489,6 +489,47 @@ test('stop listening', () => {
   assert.deepEqual(parseVoiceCommand('stop'), { type: 'stopListening' });
 });
 
+test('stop speaking silences speech without ending the session', () => {
+  for (const phrase of [
+    'stop speaking',
+    'stop talking',
+    'stop reading',
+    'stop speech',
+    'cancel speech',
+    'stop the voice',
+    'be quiet',
+    'quiet',
+    'shut up',
+    'silence',
+    'please stop speaking',
+    'बोलना बंद करो',
+    'पढ़ना बंद करो',
+    'चुप करो',
+    'चुप रहो',
+    'bolna band karo',
+    'padhna band karo',
+    'chup karo',
+    'chup raho',
+  ]) {
+    assert.deepEqual(
+      parseVoiceCommand(phrase),
+      { type: 'stopSpeaking' },
+      phrase,
+    );
+  }
+  // Neighbours keep their meanings: bare stop ends listening,
+  // stop debugging / stop translating are their own sessions, and
+  // dictating the words is still dictation.
+  assert.deepEqual(parseVoiceCommand('stop'), { type: 'stopListening' });
+  assert.deepEqual(parseVoiceCommand('stop debugging'), {
+    type: 'stopDebugging',
+  });
+  assert.deepEqual(parseVoiceCommand('stop translating'), {
+    type: 'stopTranslation',
+  });
+  assert.equal(parseVoiceCommand('type stop speaking').type, 'dictate');
+});
+
 test('codegen intents: functions, variables, if and for', () => {
   assert.deepEqual(
     parseVoiceCommand('make a function called login that takes username and password'),
