@@ -965,7 +965,7 @@ const translateTargets = [];
     await dispatch('open file auth');
     await dispatch('play the structure of this file');
     assert.match(spoken[1], /auth\.js has 2 functions, deepest nesting 2 levels, 50 lines/);
-    assert.match(spoken.at(-1), /Sonified walkthrough done: 50 tones/);
+    assert.match(spoken.at(-1), /Playing sonified walkthrough: 50 tones/);
     assert.match(spoken.at(-1), /Say next function to move through the map/);
     assert.equal(playedTones.length, 1, 'exactly one PCM chunk for the walkthrough');
     // The played chunk is exactly the deterministic PCM for these lines.
