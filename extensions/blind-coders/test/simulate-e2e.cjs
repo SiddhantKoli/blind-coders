@@ -1076,11 +1076,32 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /function login, line 1/);
   });
 
-  await check('next function with no sonified map asks to play the structure first', async () => {
+  await check('symbol navigation: list, step and go-to without a sonified map', async () => {
     await dispatch('open file auth');
+    await dispatch('list functions');
+    assert.match(spoken.at(-1), /auth\.js has 2 functions/);
+    assert.match(spoken.at(-1), /function login, line 1; function logout, line 9/);
+    await dispatch('list classes');
+    assert.match(spoken.at(-1), /No classes found in auth\.js/);
+    // Cursor is on login (line 1): next steps to logout, then stops.
     await dispatch('next function');
-    assert.match(spoken.at(-1), /No sonified map yet/);
-    assert.match(spoken.at(-1), /play the structure of this file first/);
+    assert.equal(currentEditor.selection.active.line, 8);
+    assert.match(spoken.at(-1), /Function 2 of 2: logout, line 9/);
+    await dispatch('next function');
+    assert.match(spoken.at(-1), /Already at the last function: logout, line 9/);
+    await dispatch('previous function');
+    assert.equal(currentEditor.selection.active.line, 0);
+    assert.match(spoken.at(-1), /Function 1 of 2: login, line 1/);
+    await dispatch('previous function');
+    assert.match(spoken.at(-1), /Already at the first function: login, line 1/);
+    // Wrong kind: login exists, but not as a class.
+    await dispatch('go to class login');
+    assert.match(spoken.at(-1), /No class named login in auth\.js/);
+    assert.match(spoken.at(-1), /function login, line 1/);
+    // Hindi stepping works the same way.
+    await dispatch('अगला फंक्शन');
+    assert.equal(currentEditor.selection.active.line, 8);
+    assert.match(spoken.at(-1), /Function 2 of 2: logout, line 9/);
     assert.equal(playedTones.length, 0, 'no tones without a map');
   });
 

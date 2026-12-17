@@ -61,6 +61,12 @@ export const HELP_TOPICS: HelpTopic[] = [
     examples: [
       'open file auth',
       'go to line 42',
+      "what's in this file",
+      'list functions',
+      'list classes',
+      'go to function login',
+      'next function',
+      'previous function',
       'save',
       'make a function called login',
       'dictate hello',
