@@ -1713,6 +1713,18 @@
         "command": "blindCoders.kustomizationPatchesAloud",
         "title": "Blind Coders: What Patches Does This Kustomization Apply Aloud"
       },
+      {
+        "command": "blindCoders.explainSkaffoldConfigAloud",
+        "title": "Blind Coders: Explain This Skaffold Config Aloud"
+      },
+      {
+        "command": "blindCoders.skaffoldArtifactsAloud",
+        "title": "Blind Coders: What Artifacts Does Skaffold Build Aloud"
+      },
+      {
+        "command": "blindCoders.skaffoldProfilesAloud",
+        "title": "Blind Coders: What Profiles Does This Skaffold Config Have Aloud"
+      },
         {
           "command": "blindCoders.explainNixFlakeAloud",
           "title": "Blind Coders: Explain This Nix Flake Aloud"

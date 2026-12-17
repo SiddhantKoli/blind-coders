@@ -229,6 +229,9 @@ const helmHandlers = lazyNamespace<typeof import('./helmHandlers')>(() =>
 const kustomizeHandlers = lazyNamespace<
   typeof import('./kustomizeHandlers')
 >(() => require('./kustomizeHandlers'));
+const skaffoldHandlers = lazyNamespace<
+  typeof import('./skaffoldHandlers')
+>(() => require('./skaffoldHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3491,6 +3494,24 @@ async function executeIntentInner(
       return;
     case 'kustomizePatches':
       await kustomizeHandlers.kustomizationPatches(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'skaffoldExplain':
+      await skaffoldHandlers.explainSkaffoldConfig(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'skaffoldArtifacts':
+      await skaffoldHandlers.skaffoldArtifacts(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'skaffoldProfiles':
+      await skaffoldHandlers.skaffoldProfiles(
         speak,
         intent.language ?? 'en',
       );
