@@ -664,7 +664,24 @@ export const HELP_TOPICS: HelpTopic[] = [
     // still reaches the semver phrases under packages.
     id: 'summary',
     label: 'summary',
-    aliases: ['summary', 'project', 'workspace', 'overview', 'stats', 'statistics', 'changelog', 'changes', 'release notes', 'versions'],
+    aliases: [
+      'summary',
+      'project',
+      'workspace',
+      'overview',
+      'stats',
+      'statistics',
+      'changelog',
+      'changes',
+      'release notes',
+      'versions',
+      // Workflow planner aliases (aliases only, no example:
+      // the overview is 492/500 chars, so no new topic label,
+      // and this topic's spoken help stays unchanged;
+      // 'workflow'/'workflows' already belong to git).
+      'workflow planner',
+      'planner',
+    ],
     examples: [
       'project summary',
       'summarize this workspace',
