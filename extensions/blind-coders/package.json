@@ -505,7 +505,7 @@
         },
         "blindCoders.geminiModel": {
           "default": "gemini-flash-latest",
-          "description": "Gemini model used for spoken AI explanations. A free key from aistudio.google.com covers the Flash models.",
+          "description": "Gemini model used for spoken AI explanations. A free key from aistudio.google.com covers the Flash models. If this model is busy or does not answer, Blind Coders retries once on gemini-flash-lite-latest and never waits more than 18 seconds in total.",
           "type": "string"
         },
         "blindCoders.museModel": {
