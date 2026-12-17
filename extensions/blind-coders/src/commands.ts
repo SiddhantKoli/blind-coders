@@ -256,6 +256,9 @@ const complexityHandlers = lazyNamespace<
 const errorMemoryHandlers = lazyNamespace<
   typeof import('./errorMemoryHandlers')
 >(() => require('./errorMemoryHandlers'));
+const diffRiskHandlers = lazyNamespace<
+  typeof import('./diffRiskHandlers')
+>(() => require('./diffRiskHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3680,6 +3683,21 @@ async function executeIntentInner(
       await errorMemoryHandlers.rememberFix(
         speak,
         intent.note,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'diffRiskReview':
+      await diffRiskHandlers.reviewDiffRisks(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'diffRiskFlags':
+      await diffRiskHandlers.diffRiskFlags(speak, intent.language ?? 'en');
+      return;
+    case 'diffRiskBiggest':
+      await diffRiskHandlers.biggestChangedFilesAloud(
+        speak,
         intent.language ?? 'en',
       );
       return;
