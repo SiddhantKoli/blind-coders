@@ -2318,6 +2318,31 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /Inserted: hello world/);
   });
 
+  await check('dictation code speak: punctuation, case, spell mode, Hindi', async () => {
+    await dispatch(
+      'dictate console dot log open paren double quote hi double quote close paren semicolon',
+    );
+    assert.match(spoken.at(-1), /Inserted: console\.log\("hi"\);/);
+    await dispatch('camel case user name');
+    assert.match(spoken.at(-1), /Inserted: userName/);
+    await dispatch('snake case user name');
+    assert.match(spoken.at(-1), /Inserted: user_name/);
+    await dispatch('dictate spell a u t h capital t o k e n');
+    assert.match(spoken.at(-1), /Inserted: authToken/);
+    await dispatch('spell mode on');
+    assert.match(spoken.at(-1), /Spell mode on/);
+    await dispatch('dictate x y z');
+    assert.match(spoken.at(-1), /Inserted: xyz/);
+    await dispatch('spell mode off');
+    assert.match(spoken.at(-1), /Spell mode off/);
+    await dispatch('dictate hello world');
+    assert.match(spoken.at(-1), /Inserted: hello world/);
+    await dispatch('लिखो नमस्ते अल्पविराम दुनिया पूर्ण विराम');
+    assert.match(spoken.at(-1), /Inserted: नमस्ते, दुनिया\./);
+    await dispatch('user name camel case mein');
+    assert.match(spoken.at(-1), /Inserted: userName/);
+  });
+
   await check('codegen inserts JS function, variable, if and for at the cursor', async () => {
     await dispatch('open file scratch.js');
     assert.equal(currentEditor.document.fileName, '/workspace/src/scratch.js');
