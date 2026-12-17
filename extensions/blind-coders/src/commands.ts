@@ -193,6 +193,9 @@ const stashHandlers = lazyNamespace<typeof import('./stashHandlers')>(() =>
 const licenseHandlers = lazyNamespace<
   typeof import('./licenseHandlers')
 >(() => require('./licenseHandlers'));
+const gitignoreHandlers = lazyNamespace<
+  typeof import('./gitignoreHandlers')
+>(() => require('./gitignoreHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2935,8 +2938,27 @@ async function executeIntentInner(
         intent.language ?? 'en',
       );
       return;
+    case 'gitignoreCheck':
+      await gitignoreHandlers.checkFileIgnored(
+        speak,
+        intent.target,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'gitignoreSummary':
+      await gitignoreHandlers.readGitignoreSummary(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
     case 'dependencyLicenses':
       await licenseHandlers.readDependencyLicenses(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'gitignoreTrackedSecrets':
+      await gitignoreHandlers.checkTrackedSecrets(
         speak,
         intent.language ?? 'en',
       );
