@@ -657,6 +657,7 @@
     "typescript": "^5.4.0"
   },
   "displayName": "Blind Coders — Voice Coding",
+  "icon": "media/icon.png",
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -670,6 +671,7 @@
   },
   "scripts": {
     "compile": "tsc -p ./",
+    "vscode:prepublish": "npm run compile",
     "package": "vsce package",
     "test": "npm run test:unit && npm run test:e2e",
     "watch": "tsc -watch -p ./",
