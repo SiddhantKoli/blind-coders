@@ -30,6 +30,8 @@ import { parseKeysPhrase } from './keysPhrase';
 import { parseDockerPhrase } from './dockerPhrase';
 import { parseActionsPhrase } from './actionsPhrase';
 import { parseCoveragePhrase } from './coveragePhrase';
+import { parseStashPhrase } from './stashPhrase';
+import type { StashMutation } from './stashPure';
 import type { NumberBase } from './convertPure';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
@@ -162,7 +164,9 @@ export type Intent =
   | { type: 'gitDiffSummary' }
   | { type: 'gitLastCommits'; count?: number }
   | { type: 'gitListBranches' }
-  | { type: 'gitStashList' }
+  | { type: 'gitStashList'; countOnly?: boolean; language?: 'hi' | 'en' }
+  | { type: 'gitStashShow'; index: number; language?: 'hi' | 'en' }
+  | { type: 'gitStashRefused'; action: StashMutation; language?: 'hi' | 'en' }
   | { type: 'gitConfirmCheckout' }
   | { type: 'gitCancelCheckout' }
   | { type: 'fileOutline' }
@@ -756,9 +760,9 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'ब्रांच की सूची': { type: 'gitListBranches' },
   'ब्रांचेस दिखाओ': { type: 'gitListBranches' },
   'सारी ब्रांच दिखाओ': { type: 'gitListBranches' },
-  'स्टैश की सूची': { type: 'gitStashList' },
-  'स्टैश दिखाओ': { type: 'gitStashList' },
-  'क्या स्टैश है': { type: 'gitStashList' },
+  'स्टैश की सूची': { type: 'gitStashList', language: 'hi' },
+  'स्टैश दिखाओ': { type: 'gitStashList', language: 'hi' },
+  'क्या स्टैश है': { type: 'gitStashList', language: 'hi' },
   'पिछले कमिट दिखाओ': { type: 'gitLastCommits' },
   'आखिरी कमिट दिखाओ': { type: 'gitLastCommits' },
   // Git blame (asked in Hindi, answered in Hindi)
@@ -1835,9 +1839,9 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'branch ki soochi': { type: 'gitListBranches' },
   'branches dikhao': { type: 'gitListBranches' },
   'saari branch dikhao': { type: 'gitListBranches' },
-  'stash ki soochi': { type: 'gitStashList' },
-  'stash dikhao': { type: 'gitStashList' },
-  'kya stash hai': { type: 'gitStashList' },
+  'stash ki soochi': { type: 'gitStashList', language: 'hi' },
+  'stash dikhao': { type: 'gitStashList', language: 'hi' },
+  'kya stash hai': { type: 'gitStashList', language: 'hi' },
   'pichhle commit dikhao': { type: 'gitLastCommits' },
   'aakhiri commit dikhao': { type: 'gitLastCommits' },
   // Git blame (transliterated twins of the Devanagari entries;
@@ -2677,6 +2681,16 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const coverageIntent = parseCoveragePhrase(text, raw);
   if (coverageIntent) {
     return coverageIntent;
+  }
+
+  // Git stash reader (list stashes / how many stashes / what is
+  // in stash 0) — every phrase carries "stash", so "git status",
+  // "last commits" and "list branches" keep their intents, and
+  // apply/pop/drop asks are claimed only to be refused aloud.
+  // Read-only: phrases in stashPhrase.ts, parsers in stashPure.ts.
+  const stashIntent = parseStashPhrase(text, raw);
+  if (stashIntent) {
+    return stashIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------
