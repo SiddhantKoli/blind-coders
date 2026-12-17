@@ -202,6 +202,9 @@ const mdLinksHandlers = lazyNamespace<
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
+const tokenHandlers = lazyNamespace<typeof import('./tokenHandlers')>(() =>
+  require('./tokenHandlers'),
+);
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2992,7 +2995,10 @@ async function executeIntentInner(
       );
       return;
     case 'mdCheckLinks':
-      await mdLinksHandlers.checkLinksInThisFile(
+      await mdLinksHandlers.checkLinksInThisFile(speak, intent.language ?? 'en');
+      return;
+    case 'identifyToken':
+      await tokenHandlers.identifyTokenAtCursor(
         speak,
         intent.language ?? 'en',
       );

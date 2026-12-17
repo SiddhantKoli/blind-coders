@@ -3,6 +3,7 @@
  *
  * There are 398 palette commands and over a hundred voice phrases; a
  * There are 399 palette commands and over a hundred voice phrases; a
+ * There are 397 palette commands and over a hundred voice phrases; a
  * blind user cannot scan a menu to discover them, so "help" must work
  * by voice and must not dump everything at once. The overview names
  * the topics only (one short utterance); "help with git" then speaks
@@ -386,13 +387,20 @@ export const HELP_TOPICS: HelpTopic[] = [
       'shortcut',
       'keyboard',
       'keybindings',
+      'token',
+      'tokens',
+      'jwt',
+      'hash',
+      'uuid',
+      'base64',
+      'url',
     ],
     examples: [
       'make the text bigger',
       'show braille',
       'sonify this file',
       'what colour is this',
-      'contrast of this colour with white',
+      'what is this token',
       'list colours in this file',
       'what is this number in hex',
       'convert 90 minutes to hours',
