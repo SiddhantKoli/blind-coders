@@ -35,8 +35,6 @@ import {
   formatLastCommits,
   parseBranchList,
   formatBranchList,
-  parseStashList,
-  formatStashList,
   dirtyCount,
 } from './gitDetailPure';
 import type { GitStatusDetail } from './gitDetailPure';
@@ -250,11 +248,11 @@ export async function gitStatus(speak: SpeakFn): Promise<void> {
 
 
 // --- Spoken git detail (read-only) ---------------------------------------
-// Detailed status, per-file diff summary, last commits, branch list and
-// stash list. Every command here only reads: the stash is listed, never
-// applied/popped/dropped, and branches are listed, never created or
-// deleted. The CLI is preferred (it carries upstream distance, numstat
-// and stash data the git API does not); status and branch list fall
+// Detailed status, per-file diff summary, last commits and branch
+// list (stashes are read in stashHandlers.ts). Every command here
+// only reads: branches are listed, never created or deleted. The
+// CLI is preferred (it carries upstream distance and numstat data
+// the git API does not); status and branch list fall
 // back to the git API when the CLI cannot run in the folder.
 
 /** Detailed status built from the git API state (CLI fallback). */
@@ -435,24 +433,6 @@ export async function gitListBranches(speak: SpeakFn): Promise<void> {
         // Speak the CLI failure below.
       }
     }
-    await speak(gitFailureMessage(err));
-  }
-}
-
-/** "list stashes" — read-only; never applies, pops or drops a stash. */
-export async function gitStashList(speak: SpeakFn): Promise<void> {
-  const folder = workspaceFolder();
-  if (!folder) {
-    await speak('No folder is open.');
-    return;
-  }
-  try {
-    const { stdout } = await runGit(
-      ['stash', 'list', '--format=%gd%x1f%gs%x1f%ar'],
-      folder.uri.fsPath,
-    );
-    await speak(formatStashList(parseStashList(stdout)));
-  } catch (err) {
     await speak(gitFailureMessage(err));
   }
 }

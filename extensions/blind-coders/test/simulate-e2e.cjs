@@ -174,7 +174,27 @@ const CANNED_DIFF = [
   '+  clearSession("user");',
   '',
 ].join('\n');
-const gitCliCalls = { diff: 0, apply: [], add: [], blame: [] };
+const gitCliCalls = { diff: 0, apply: [], add: [], blame: [], stash: [], checkIgnore: [], lsFiles: [] };
+/** Stash reader fixture: list output + show output per ref/kind. */
+let stashListFixture = '';
+let stashNotRepo = false;
+const STASH_SHOW_FIXTURE = {
+  'stash@{0}': {
+    'name-status': 'M\0src/auth.ts\0A\0.env\0',
+    numstat: '3\t1\tsrc/auth.ts\0' + '2\t0\t.env\0',
+    stat: ' .env        | 2 ++\n src/auth.ts | 4 +++-\n 2 files changed, 5 insertions(+), 1 deletion(-)\n',
+  },
+  'stash@{1}': {
+    'name-status': 'M\0README.md\0',
+    numstat: '1\t1\tREADME.md\0',
+    stat: ' README.md | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)\n',
+  },
+};
+// Gitignore checker stub: a tiny fake repo whose .gitignore is
+// node_modules/ (1), *.log (2), !keep.log (3), .env (4), /dist (5).
+// `mode: 'norepo'` makes check-ignore/ls-files fail like git
+// outside a repository, exercising the estimate fallback.
+const gitignoreStub = { mode: 'repo', tracked: ['src/auth.js'] };
 /** Files `git diff --name-only --diff-filter=U` reports; set by the GitHub checks. */
 const conflictedFiles = [];
 function fakeExecFile(file, args, options, callback) {
@@ -278,6 +298,78 @@ function fakeExecFile(file, args, options, callback) {
     }
     return process.nextTick(() =>
       callback(null, { stdout: out.join('\n') + '\n', stderr: '' }),
+    );
+  }
+  if (args[0] === 'stash') {
+    gitCliCalls.stash.push({ args, cwd: options?.cwd });
+    if (stashNotRepo) {
+      const err = new Error('fatal: not a git repository');
+      err.stderr =
+        'fatal: not a git repository (or any of the parent directories): .git\n';
+      return process.nextTick(() => callback(err));
+    }
+    if (args[1] === 'list') {
+      return process.nextTick(() =>
+        callback(null, { stdout: stashListFixture, stderr: '' }),
+      );
+    }
+    if (args[1] === 'show') {
+      const ref = args[args.length - 1];
+      const kind = args.includes('--name-status')
+        ? 'name-status'
+        : args.includes('--numstat')
+          ? 'numstat'
+          : 'stat';
+      const stdout = STASH_SHOW_FIXTURE[ref]?.[kind];
+      if (stdout === undefined) {
+        const err = new Error(`error: ${ref} is not a valid reference`);
+        err.stderr = `error: ${ref} is not a valid reference\n`;
+        return process.nextTick(() => callback(err));
+      }
+      return process.nextTick(() => callback(null, { stdout, stderr: '' }));
+    }
+    return process.nextTick(() =>
+      callback(new Error(`unexpected git stash ${args[1]}`)),
+    );
+  }
+  if (args[0] === 'check-ignore') {
+    gitCliCalls.checkIgnore.push(args);
+    if (gitignoreStub.mode === 'norepo') {
+      const err = new Error('fatal: not a git repository');
+      err.stderr = 'fatal: not a git repository (or any of the parent directories): .git\n';
+      return process.nextTick(() => callback(err));
+    }
+    const query = args[args.length - 1];
+    const name = query.replace(/\/$/, '');
+    const base = name.split('/').pop();
+    let line;
+    if (name === '.env') line = `.gitignore:4:.env\t${query}`;
+    else if (name === 'node_modules' || name.startsWith('node_modules/')) line = `.gitignore:1:node_modules/\t${query}`;
+    else if (base === 'keep.log') line = `.gitignore:3:!keep.log\t${query}`;
+    else if (base.endsWith('.log')) line = `.gitignore:2:*.log\t${query}`;
+    else if (name === 'dist' || name.startsWith('dist/')) line = `.gitignore:5:/dist\t${query}`;
+    if (line) {
+      return process.nextTick(() => callback(null, { stdout: line + '\n', stderr: '' }));
+    }
+    // Not ignored: git exits 1 but --non-matching still prints.
+    const err = new Error('exit 1');
+    err.stdout = `::\t${query}\n`;
+    err.stderr = '';
+    return process.nextTick(() => callback(err));
+  }
+  if (args[0] === 'ls-files') {
+    gitCliCalls.lsFiles.push(args);
+    if (gitignoreStub.mode === 'norepo') {
+      const err = new Error('fatal: not a git repository');
+      err.stderr = 'fatal: not a git repository (or any of the parent directories): .git\n';
+      return process.nextTick(() => callback(err));
+    }
+    const target = args[1] === '--' ? args[2] : undefined;
+    const listed = target
+      ? gitignoreStub.tracked.filter((f) => f === target || f.startsWith(target + '/'))
+      : gitignoreStub.tracked;
+    return process.nextTick(() =>
+      callback(null, { stdout: listed.length ? listed.join('\n') + '\n' : '', stderr: '' }),
     );
   }
   if (args[0] === 'log') {
@@ -7956,6 +8048,232 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/coverage/coverage-summary.json'];
       delete FAKE_FILES['/workspace/coverage/lcov.info'];
       delete FAKE_FILES['/workspace/src/auth.js'];
+    }
+  });
+
+  await check('git stash reader: list, count, show, hindi, refusals (read-only)', async () => {
+    stashListFixture = [
+      'stash@{0}\x1fOn feature/login: wip login fix\x1f5 minutes ago',
+      'stash@{1}\x1fWIP on main: abc1234 add login page\x1f2 days ago',
+      '',
+    ].join('\n');
+    gitCliCalls.stash.length = 0;
+    try {
+      await dispatch('list stashes');
+      assert.match(
+        spoken.at(-1),
+        /^2 stashes, newest first\. Stash 0: on branch feature\/login, wip login fix, 5 minutes ago\. Stash 1: on branch main, WIP: add login page, 2 days ago\./,
+      );
+      assert.match(spoken.at(-1), /I only read stashes/);
+      // Exact read-only argument array, run in the workspace folder.
+      assert.deepEqual(gitCliCalls.stash.at(-1).args, [
+        'stash', 'list', '--format=%gd%x1f%gs%x1f%ar',
+      ]);
+      assert.equal(gitCliCalls.stash.at(-1).cwd, '/workspace');
+      await dispatch('how many stashes');
+      assert.match(spoken.at(-1), /^There are 2 stashes\./);
+      // Show: files + insertions/deletions; the secret file is
+      // named, its contents never requested (summaries only).
+      gitCliCalls.stash.length = 0;
+      await dispatch('what is in stash 0');
+      assert.match(
+        spoken.at(-1),
+        /^Stash 0: on branch feature\/login, wip login fix, 5 minutes ago\. 2 files changed, 5 insertions, 1 deletion\./,
+      );
+      assert.match(spoken.at(-1), /Modified src\/auth\.ts, plus 3 minus 1/);
+      assert.match(
+        spoken.at(-1),
+        /Added \.env, plus 2 minus 0 \(secret-looking file; its contents were not read\)/,
+      );
+      const showCalls = gitCliCalls.stash.filter((c) => c.args[1] === 'show');
+      assert.deepEqual(
+        showCalls.map((c) => c.args).sort(),
+        [
+          ['stash', 'show', '--include-untracked', '--name-status', '-z', 'stash@{0}'],
+          ['stash', 'show', '--include-untracked', '--numstat', '-z', 'stash@{0}'],
+          ['stash', 'show', '--include-untracked', '--stat=200', 'stash@{0}'],
+        ].sort(),
+      );
+      await dispatch('show stash 1');
+      assert.match(spoken.at(-1), /1 file changed, 1 insertion, 1 deletion/);
+      // A number that does not exist: honest, with the real count.
+      await dispatch('show stash 5');
+      assert.match(
+        spoken.at(-1),
+        /^There is no stash 5; there are 2 stashes, 0 to 1\./,
+      );
+      // Hindi ask, Hinglish answer.
+      await dispatch('kitne stash hain');
+      assert.match(spoken.at(-1), /^2 stash hain\./);
+      await dispatch('stash 0 mein kya hai');
+      assert.match(spoken.at(-1), /2 files badli, 5 insertions, 1 deletion/);
+      await dispatch('स्टैश बताओ');
+      assert.match(spoken.at(-1), /^2 stash hain, sabse naya pehle\./);
+      // Mutation asks are refused aloud and run no git at all.
+      const stashCalls = gitCliCalls.stash.length;
+      await dispatch('pop the stash');
+      assert.match(spoken.at(-1), /^I only read stashes by voice, so I will not pop a stash\./);
+      await dispatch('stash my changes');
+      assert.match(spoken.at(-1), /will not create a stash/);
+      assert.equal(gitCliCalls.stash.length, stashCalls);
+      // Negation reads nothing; neighbours keep their intents.
+      await dispatch('do not list stashes');
+      assert.doesNotMatch(spoken.at(-1), /^2 stashes/);
+      assert.equal(gitCliCalls.stash.length, stashCalls);
+      await dispatch('git status');
+      assert.match(spoken.at(-1), /On branch/);
+      await dispatch('help with stash');
+      assert.match(spoken.at(-1), /what is in stash 0/);
+      // No repository: said plainly, never guessed at.
+      stashNotRepo = true;
+      await dispatch('list stashes');
+      assert.match(spoken.at(-1), /^This folder is not a git repository/);
+      stashNotRepo = false;
+      // No stashes at all.
+      stashListFixture = '';
+      await dispatch('list stashes');
+      assert.match(spoken.at(-1), /^No stashes\. Nothing is stashed\./);
+      await dispatch('what is in stash 0');
+      assert.match(spoken.at(-1), /^No stashes\./);
+    } finally {
+      stashListFixture = '';
+      stashNotRepo = false;
+    }
+  });
+  await check('license reader: project license, current file, declared dependency licenses (english + hindi)', async () => {
+    try {
+      // No license file anywhere: honest, no guessing.
+      await dispatch('what license is this project');
+      assert.match(spoken.at(-1), /no LICENSE, LICENCE or COPYING file/);
+      // No declared dependency license fields: honest, no network.
+      await dispatch('what licenses do my dependencies use');
+      assert.match(spoken.at(-1), /will not guess/);
+      assert.match(spoken.at(-1), /do not check the network/);
+      // A root MIT license is identified and summarized plainly.
+      FAKE_FILES['/workspace/LICENSE'] = [
+        'MIT License',
+        'Copyright (c) 2024 Jane Doe',
+        'Permission is hereby granted, free of charge, to any person obtaining a copy to deal in the Software without restriction.',
+        'The above copyright notice and this permission notice shall be included in all copies.',
+      ];
+      await dispatch('open file auth.js');
+      await dispatch('what license is this project');
+      assert.match(spoken.at(-1), /^Read LICENSE\. This is the MIT license\./);
+      assert.match(spoken.at(-1), /use it commercially/);
+      assert.match(spoken.at(-1), /not copyleft/);
+      assert.match(spoken.at(-1), /Copyright 2024, Jane Doe\./);
+      assert.match(spoken.at(-1), /not legal advice/);
+      // The current file wins when it is itself a license file.
+      FAKE_FILES['/workspace/docs/LICENSE'] = [
+        'Apache License',
+        'Version 2.0, January 2004',
+      ];
+      await dispatch('open file docs/LICENSE');
+      await dispatch('explain this license');
+      assert.match(spoken.at(-1), /Apache License 2\.0/);
+      assert.match(spoken.at(-1), /explicit patent grant/);
+      // Declared lockfile fields only, counted and capped.
+      FAKE_FILES['/workspace/package-lock.json'] = [JSON.stringify({
+        packages: {
+          '': { name: 'demo', license: 'MIT' },
+          'node_modules/lodash': { license: 'MIT' },
+          'node_modules/@scope/pkg': { license: 'Apache-2.0' },
+          'node_modules/mystery': {},
+        },
+      })];
+      await dispatch('what licenses do my dependencies use');
+      assert.match(spoken.at(-1), /of 3 dependency entries: 1 entry declares Apache-2\.0, 1 entry declares MIT/);
+      assert.match(spoken.at(-1), /declared fields only, not verified/);
+      // Hindi ask, Hindi answer.
+      await dispatch('is project ka license kya hai');
+      assert.match(spoken.at(-1), /Yeh Apache License 2\.0 hai/);
+      assert.match(spoken.at(-1), /legal advice nahi/);
+      await dispatch('dependencies ke licenses batao');
+      assert.match(spoken.at(-1), /declared licenses hain/);
+      // Negation reads nothing; neighbours keep their intents.
+      await dispatch('do not explain this license');
+      assert.doesNotMatch(spoken.at(-1), /Apache License 2\.0 hai|This is the/);
+      await dispatch('list dependencies');
+      assert.doesNotMatch(spoken.at(-1), /declared fields only/);
+      await dispatch('help with license');
+      assert.match(spoken.at(-1), /explain this license/);
+    } finally {
+      delete FAKE_FILES['/workspace/LICENSE'];
+      delete FAKE_FILES['/workspace/docs/LICENSE'];
+      delete FAKE_FILES['/workspace/package-lock.json'];
+    }
+  });
+  await check('gitignore checker: ignored, summary, tracked secrets, estimate fallback (english + hindi)', async () => {
+    FAKE_FILES['/workspace/.gitignore'] = [
+      'node_modules/', '*.log', '!keep.log', '.env', '/dist',
+    ];
+    try {
+      gitignoreStub.mode = 'repo';
+      // Tracked .env: pattern matches, but tracked wins the warning.
+      gitignoreStub.tracked = ['src/auth.js', '.env'];
+      await dispatch('is .env ignored');
+      assert.match(spoken.at(-1), /^Careful: \.env is already tracked by git/);
+      assert.match(spoken.at(-1), /pattern "\.env" in \.gitignore line 4 matches/);
+      // Untracked .env: plain yes, with pattern, source and line.
+      gitignoreStub.tracked = ['src/auth.js'];
+      await dispatch('is .env ignored');
+      assert.match(spoken.at(-1), /^Yes, \.env is ignored\. Pattern "\.env" in \.gitignore line 4/);
+      await dispatch('would node modules be committed');
+      assert.match(spoken.at(-1), /^Yes, node_modules is ignored\. Pattern "node_modules\/" in \.gitignore line 1/);
+      // Negation: explicitly un-ignored.
+      await dispatch('is keep dot log ignored');
+      assert.match(spoken.at(-1), /^No, keep\.log is not ignored\. Pattern "!keep\.log" in \.gitignore line 3 explicitly un-ignores/);
+      // This file, no pattern matches.
+      await dispatch('open file scratch.js');
+      await dispatch('is this file ignored');
+      assert.match(spoken.at(-1), /^No, src\/scratch\.js is not ignored\. No gitignore pattern matches/);
+      // Grouped summary, capped, exceptions counted.
+      await dispatch('what does gitignore cover');
+      assert.match(spoken.at(-1), /^Gitignore covers 5 patterns: dependencies 1 \(node_modules\/\)/);
+      assert.match(spoken.at(-1), /env and secrets 1 \(\.env\)/);
+      assert.match(spoken.at(-1), /build output 1 \(\/dist\)/);
+      assert.match(spoken.at(-1), /logs 1 \(\*\.log\)/);
+      assert.match(spoken.at(-1), /Plus 1 exception pattern starting with !\./);
+      // Tracked secrets: names only, .env.example spared.
+      gitignoreStub.tracked = ['src/auth.js', '.env', 'keys/id_rsa', '.env.example'];
+      await dispatch('is anything secret tracked');
+      assert.match(spoken.at(-1), /^Warning: 2 secret-looking files are tracked by git: \.env, keys\/id_rsa\./);
+      assert.match(spoken.at(-1), /checked names only, never contents/);
+      gitignoreStub.tracked = ['src/auth.js'];
+      await dispatch('is anything secret tracked');
+      assert.match(spoken.at(-1), /^Good news: no secret-looking files are tracked/);
+      // Hindi ask, Hindi answer.
+      await dispatch('kya .env ignored hai');
+      assert.match(spoken.at(-1), /^Haan, \.env ignored hai\. Pattern "\.env" \.gitignore ki line 4 par/);
+      await dispatch('gitignore mein kya hai');
+      assert.match(spoken.at(-1), /kul 5 patterns cover karta hai/);
+      await dispatch('kya koi secret tracked hai');
+      assert.match(spoken.at(-1), /^Achhi khabar: koi secret jaisi file git mein tracked nahi hai/);
+      // The git calls were argument arrays with -- and --no-index.
+      const checkArgs = gitCliCalls.checkIgnore.at(-1);
+      assert.ok(checkArgs.includes('--no-index') && checkArgs.includes('--'));
+      assert.ok(gitCliCalls.lsFiles.length > 0);
+      // No repository: labelled estimate from the pure matcher.
+      gitignoreStub.mode = 'norepo';
+      await dispatch('is dist ignored');
+      assert.match(spoken.at(-1), /^This is only an estimate, because this folder is not a git repository\. Yes, dist is ignored\. Pattern "\/dist" in \.gitignore line 5/);
+      await dispatch('is anything secret tracked');
+      assert.match(spoken.at(-1), /^I could not check tracked secrets/);
+      gitignoreStub.mode = 'repo';
+      // Negation reads nothing; neighbours keep their intents.
+      await dispatch('do not check gitignore');
+      assert.doesNotMatch(spoken.at(-1), /^Gitignore covers/);
+      await dispatch('list env files');
+      assert.doesNotMatch(spoken.at(-1), /^Gitignore covers/);
+      await dispatch('git status');
+      assert.doesNotMatch(spoken.at(-1), /is ignored|Gitignore covers/);
+      await dispatch('help with gitignore');
+      assert.match(spoken.at(-1), /is this file ignored/);
+      assert.match(spoken.at(-1), /is anything secret tracked/);
+    } finally {
+      delete FAKE_FILES['/workspace/.gitignore'];
+      gitignoreStub.mode = 'repo';
+      gitignoreStub.tracked = ['src/auth.js'];
     }
   });
 

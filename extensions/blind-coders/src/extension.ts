@@ -202,6 +202,15 @@ const actionsHandlers = lazyNamespace<
 const coverageHandlers = lazyNamespace<
   typeof import('./coverageHandlers')
 >(() => require('./coverageHandlers'));
+const stashHandlers = lazyNamespace<typeof import('./stashHandlers')>(() =>
+  require('./stashHandlers'),
+);
+const licenseHandlers = lazyNamespace<
+  typeof import('./licenseHandlers')
+>(() => require('./licenseHandlers'));
+const gitignoreHandlers = lazyNamespace<
+  typeof import('./gitignoreHandlers')
+>(() => require('./gitignoreHandlers'));
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -1589,7 +1598,7 @@ export function activate(context: vscode.ExtensionContext): void {
   register('gitDiffSummary', () => void git.gitDiffSummary(speak));
   register('gitLastCommits', () => void git.gitLastCommits(undefined, speak));
   register('gitListBranches', () => void git.gitListBranches(speak));
-  register('gitStashList', () => void git.gitStashList(speak));
+  register('gitStashList', () => void stashHandlers.listStashes(speak));
   register('gitPush', () => void git.gitPush(speak));
   register('gitCommit', async () => {
     const message = await vscode.window.showInputBox({
@@ -2579,6 +2588,50 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('filesWithNoCoverageAloud', () =>
     void coverageHandlers.readCoverageNoFiles(speak),
+  );
+  register('stashCountAloud', () =>
+    void stashHandlers.listStashes(speak, 'en', true),
+  );
+  register('showStashAloud', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Stash number to read aloud (0 is the newest; read-only)',
+      placeHolder: '0',
+    });
+    if (text === undefined) {
+      return;
+    }
+    const index = text.trim() === '' ? 0 : Number(text.trim());
+    if (!Number.isInteger(index) || index < 0) {
+      await speak(
+        'That is not a stash number. Say a whole number, like 0 for the newest stash.',
+      );
+      return;
+    }
+    await stashHandlers.showStash(speak, index);
+  });
+  register('licenseSummaryAloud', () =>
+    void licenseHandlers.readLicenseSummary(speak),
+  );
+  register('dependencyLicensesAloud', () =>
+    void licenseHandlers.readDependencyLicenses(speak),
+  );
+  register('isThisFileIgnoredAloud', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'File or folder to check (blank for the open file)',
+      placeHolder: '.env, node_modules, dist',
+    });
+    if (text !== undefined) {
+      await gitignoreHandlers.checkFileIgnored(
+        speak,
+        text.trim() || undefined,
+      );
+    }
+  });
+  register('whatGitignoreCoversAloud', () =>
+    void gitignoreHandlers.readGitignoreSummary(speak),
+  );
+  register('checkTrackedSecretsAloud', () =>
+    void gitignoreHandlers.checkTrackedSecrets(speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));

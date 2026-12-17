@@ -30,6 +30,10 @@ import { parseKeysPhrase } from './keysPhrase';
 import { parseDockerPhrase } from './dockerPhrase';
 import { parseActionsPhrase } from './actionsPhrase';
 import { parseCoveragePhrase } from './coveragePhrase';
+import { parseStashPhrase } from './stashPhrase';
+import type { StashMutation } from './stashPure';
+import { parseLicensePhrase } from './licensePhrase';
+import { parseGitignorePhrase } from './gitignorePhrase';
 import type { NumberBase } from './convertPure';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
@@ -162,7 +166,9 @@ export type Intent =
   | { type: 'gitDiffSummary' }
   | { type: 'gitLastCommits'; count?: number }
   | { type: 'gitListBranches' }
-  | { type: 'gitStashList' }
+  | { type: 'gitStashList'; countOnly?: boolean; language?: 'hi' | 'en' }
+  | { type: 'gitStashShow'; index: number; language?: 'hi' | 'en' }
+  | { type: 'gitStashRefused'; action: StashMutation; language?: 'hi' | 'en' }
   | { type: 'gitConfirmCheckout' }
   | { type: 'gitCancelCheckout' }
   | { type: 'fileOutline' }
@@ -277,6 +283,11 @@ export type Intent =
   | { type: 'coverageSummary'; language?: 'hi' | 'en' }
   | { type: 'coverageThisFile'; language?: 'hi' | 'en' }
   | { type: 'coverageNoFiles'; language?: 'hi' | 'en' }
+  | { type: 'licenseSummary'; language?: 'hi' | 'en' }
+  | { type: 'dependencyLicenses'; language?: 'hi' | 'en' }
+  | { type: 'gitignoreCheck'; target?: string; language?: 'hi' | 'en' }
+  | { type: 'gitignoreSummary'; language?: 'hi' | 'en' }
+  | { type: 'gitignoreTrackedSecrets'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -756,9 +767,9 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'ब्रांच की सूची': { type: 'gitListBranches' },
   'ब्रांचेस दिखाओ': { type: 'gitListBranches' },
   'सारी ब्रांच दिखाओ': { type: 'gitListBranches' },
-  'स्टैश की सूची': { type: 'gitStashList' },
-  'स्टैश दिखाओ': { type: 'gitStashList' },
-  'क्या स्टैश है': { type: 'gitStashList' },
+  'स्टैश की सूची': { type: 'gitStashList', language: 'hi' },
+  'स्टैश दिखाओ': { type: 'gitStashList', language: 'hi' },
+  'क्या स्टैश है': { type: 'gitStashList', language: 'hi' },
   'पिछले कमिट दिखाओ': { type: 'gitLastCommits' },
   'आखिरी कमिट दिखाओ': { type: 'gitLastCommits' },
   // Git blame (asked in Hindi, answered in Hindi)
@@ -1835,9 +1846,9 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'branch ki soochi': { type: 'gitListBranches' },
   'branches dikhao': { type: 'gitListBranches' },
   'saari branch dikhao': { type: 'gitListBranches' },
-  'stash ki soochi': { type: 'gitStashList' },
-  'stash dikhao': { type: 'gitStashList' },
-  'kya stash hai': { type: 'gitStashList' },
+  'stash ki soochi': { type: 'gitStashList', language: 'hi' },
+  'stash dikhao': { type: 'gitStashList', language: 'hi' },
+  'kya stash hai': { type: 'gitStashList', language: 'hi' },
   'pichhle commit dikhao': { type: 'gitLastCommits' },
   'aakhiri commit dikhao': { type: 'gitLastCommits' },
   // Git blame (transliterated twins of the Devanagari entries;
@@ -2677,6 +2688,37 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const coverageIntent = parseCoveragePhrase(text, raw);
   if (coverageIntent) {
     return coverageIntent;
+  }
+
+  // Git stash reader (list stashes / how many stashes / what is
+  // in stash 0) — every phrase carries "stash", so "git status",
+  // "last commits" and "list branches" keep their intents, and
+  // apply/pop/drop asks are claimed only to be refused aloud.
+  // Read-only: phrases in stashPhrase.ts, parsers in stashPure.ts.
+  const stashIntent = parseStashPhrase(text, raw);
+  if (stashIntent) {
+    return stashIntent;
+  }
+  // License reader (what license is this project / explain this
+  // license / what licenses do my dependencies use) — every phrase
+  // carries "license", so "project summary" and "list
+  // dependencies" keep their intents; phrases in
+  // licensePhrase.ts, fingerprints in licensePure.ts. It only
+  // reads local files and never checks the network.
+  const licenseIntent = parseLicensePhrase(text, raw);
+  if (licenseIntent) {
+    return licenseIntent;
+  }
+  // Gitignore checker (is this file ignored / is .env ignored /
+  // would node_modules be committed / what does gitignore cover /
+  // is anything secret tracked) — every phrase carries "ignored",
+  // "gitignore", "be committed" or "secret tracked", so "list env
+  // files", "is database_url set" and "git status" keep their
+  // intents; phrases in gitignorePhrase.ts, matcher in
+  // gitignorePure.ts. Read-only: it never edits .gitignore.
+  const gitignoreIntent = parseGitignorePhrase(text, raw);
+  if (gitignoreIntent) {
+    return gitignoreIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------

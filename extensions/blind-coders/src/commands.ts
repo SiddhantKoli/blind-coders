@@ -187,6 +187,15 @@ const actionsHandlers = lazyNamespace<
 const coverageHandlers = lazyNamespace<
   typeof import('./coverageHandlers')
 >(() => require('./coverageHandlers'));
+const stashHandlers = lazyNamespace<typeof import('./stashHandlers')>(() =>
+  require('./stashHandlers'),
+);
+const licenseHandlers = lazyNamespace<
+  typeof import('./licenseHandlers')
+>(() => require('./licenseHandlers'));
+const gitignoreHandlers = lazyNamespace<
+  typeof import('./gitignoreHandlers')
+>(() => require('./gitignoreHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2546,7 +2555,25 @@ async function executeIntentInner(
       await git.gitListBranches(speak);
       return;
     case 'gitStashList':
-      await git.gitStashList(speak);
+      await stashHandlers.listStashes(
+        speak,
+        intent.language ?? 'en',
+        intent.countOnly ?? false,
+      );
+      return;
+    case 'gitStashShow':
+      await stashHandlers.showStash(
+        speak,
+        intent.index,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'gitStashRefused':
+      await stashHandlers.refuseStashMutation(
+        speak,
+        intent.action,
+        intent.language ?? 'en',
+      );
       return;
     case 'gitBlame':
       if (intent.scope === 'function') {
@@ -2901,6 +2928,37 @@ async function executeIntentInner(
       return;
     case 'coverageNoFiles':
       await coverageHandlers.readCoverageNoFiles(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'licenseSummary':
+      await licenseHandlers.readLicenseSummary(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'gitignoreCheck':
+      await gitignoreHandlers.checkFileIgnored(
+        speak,
+        intent.target,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'gitignoreSummary':
+      await gitignoreHandlers.readGitignoreSummary(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'dependencyLicenses':
+      await licenseHandlers.readDependencyLicenses(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'gitignoreTrackedSecrets':
+      await gitignoreHandlers.checkTrackedSecrets(
         speak,
         intent.language ?? 'en',
       );
