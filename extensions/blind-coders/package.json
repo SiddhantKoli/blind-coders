@@ -1340,6 +1340,34 @@
       {
         "command": "blindCoders.checkUnusedImports",
         "title": "Blind Coders: Check Unused Imports Aloud (Diagnostics First, Then Name Scan)"
+      },
+      {
+        "command": "blindCoders.tableStats",
+        "title": "Blind Coders: How Many Rows and Columns in This Table Aloud (CSV/TSV)"
+      },
+      {
+        "command": "blindCoders.readTableRow",
+        "title": "Blind Coders: Read This Row Aloud (CSV/TSV)"
+      },
+      {
+        "command": "blindCoders.nextTableRow",
+        "title": "Blind Coders: Next Row Aloud (CSV/TSV)"
+      },
+      {
+        "command": "blindCoders.previousTableRow",
+        "title": "Blind Coders: Previous Row Aloud (CSV/TSV)"
+      },
+      {
+        "command": "blindCoders.goToTableRow",
+        "title": "Blind Coders: Go to Row Aloud (CSV/TSV)"
+      },
+      {
+        "command": "blindCoders.readTableColumn",
+        "title": "Blind Coders: Read Column Aloud (CSV/TSV)"
+      },
+      {
+        "command": "blindCoders.findTableRow",
+        "title": "Blind Coders: Find Row by Column Value Aloud (CSV/TSV)"
       }
     ],
     "configuration": {
