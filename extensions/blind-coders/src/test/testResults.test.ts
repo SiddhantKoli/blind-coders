@@ -312,3 +312,69 @@ test('parseTestOutput counts a jest failure once without a summary line', () => 
   assert.equal(summary.total, 2);
   assert.equal(summary.failures.length, 1);
 });
+
+test('parseTestOutput reads jest skipped/todo counts in any order', () => {
+  const summary = parseTestOutput([
+    'Tests:       1 skipped, 1 todo, 2 passed, 4 total',
+  ]);
+  assert.equal(summary.passed, 2);
+  assert.equal(summary.failed, 0);
+  assert.equal(summary.skipped, 2);
+  assert.equal(summary.total, 4);
+  const failedFirst = parseTestOutput([
+    'Tests:       1 failed, 1 skipped, 2 passed, 4 total',
+  ]);
+  assert.equal(failedFirst.failed, 1);
+  assert.equal(failedFirst.skipped, 1);
+  assert.equal(failedFirst.total, 4);
+});
+
+test('parseTestOutput reads a vitest summary line', () => {
+  const summary = parseTestOutput([
+    ' Test Files  1 failed | 1 passed (2)',
+    '      Tests  1 failed | 3 passed (4)',
+  ]);
+  assert.equal(summary.failed, 1);
+  assert.equal(summary.passed, 3);
+  assert.equal(summary.total, 4);
+});
+
+test('pytest failed plus error both count, and a repeated summary replaces', () => {
+  const summary = parseTestOutput([
+    '===== 1 failed, 1 error, 2 passed, 1 skipped in 0.10s =====',
+  ]);
+  assert.equal(summary.failed, 2);
+  assert.equal(summary.passed, 2);
+  assert.equal(summary.skipped, 1);
+  assert.equal(summary.total, 5);
+  const repeated = parseTestOutput([
+    '===== 1 failed, 1 skipped in 0.10s =====',
+    '===== 1 failed, 1 skipped in 0.10s =====',
+  ]);
+  assert.equal(repeated.failed, 1);
+  assert.equal(repeated.skipped, 1);
+});
+
+test('pytest no tests ran is detected and spoken as such', () => {
+  const summary = parseTestOutput(['===== no tests ran in 0.01s =====']);
+  assert.equal(summary.detected, true);
+  assert.equal(summary.total, 0);
+  assert.match(formatTestSummary(summary), /No tests ran/);
+  assert.doesNotMatch(formatTestSummary(summary), /All tests passed/);
+});
+
+test('cargo measured benchmarks count in the total, not as skipped', () => {
+  const summary = parseTestOutput([
+    'test result: ok. 1 passed; 0 failed; 0 ignored; 2 measured; 0 filtered out; finished in 0.01s',
+  ]);
+  assert.equal(summary.passed, 1);
+  assert.equal(summary.skipped, 0);
+  assert.equal(summary.total, 3);
+});
+
+test('formatTestSummary extra count uses the runner failed count', () => {
+  const lines = Array.from({ length: 12 }, (_, i) => `  ✕ fail ${i}`);
+  lines.push('Tests: 12 failed, 0 passed, 12 total');
+  const spoken = formatTestSummary(parseTestOutput(lines));
+  assert.match(spoken, /And 7 more\./);
+});

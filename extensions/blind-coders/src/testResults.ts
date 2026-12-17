@@ -61,8 +61,10 @@ export interface TestRunSummary {
 const MAX_FAILURES = 10;
 
 /** `Tests: 2 failed, 3 passed, 5 total` (jest summary line). */
-const JEST_SUMMARY =
-  /tests:\s*(?:(\d+)\s+failed,?\s*)?(?:(\d+)\s+passed,?\s*)?(?:(\d+)\s+total)?/i;
+const JEST_SUMMARY = /^\s*tests:?\s+(.+)$/i;
+/** One `N failed|passed|skipped|todo|total` pair in a jest summary. */
+const JEST_SUMMARY_PART =
+  /(\d+)\s+(failed|passed|skipped|todo|total)\b/gi;
 /** `  5 passing (12ms)` / `  2 failing` / `  1 pending` (mocha). */
 const MOCHA_COUNT = /^\s*(\d+)\s+(passing|failing|pending)\b/;
 /** `FAIL src/foo.test.ts` (jest suite line). */
@@ -112,7 +114,7 @@ const CARGO_FAILURE_HEADER = /^----\s+(\S+)\s+stdout\s+----$/;
 /** `test result: FAILED. 1 passed; 1 failed; 0 ignored; …` (cargo test). */
 const CARGO_RESULT = /^test result:\s+(ok|FAILED|failed)\.\s*(.+)$/;
 /** One `N passed|failed|ignored` pair inside a cargo `test result:` line. */
-const CARGO_RESULT_PART = /(\d+)\s+(passed|failed|ignored)\b/gi;
+const CARGO_RESULT_PART = /(\d+)\s+(passed|failed|ignored|measured)\b/gi;
 
 function cleanName(raw: string): string {
   return raw
@@ -142,6 +144,8 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
   let sawSummaryCounts = false;
   /** Cargo prints one `test result:` line per test target; accumulate them. */
   let sawCargoResult = false;
+  /** Cargo benchmarks: in the total, but neither passed nor skipped. */
+  let cargoMeasured = 0;
 
   const addFailure = (name: string): TestFailure => {
     const failure: TestFailure = { name: cleanName(name) };
@@ -175,17 +179,39 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
       continue;
     }
 
+    // Jest `Tests: 1 failed, 1 skipped, 2 passed, 4 total` (any order,
+    // skipped/todo included) and vitest `Tests 1 failed | 3 passed (4)`.
     const jestSummary = line.match(JEST_SUMMARY);
-    if (jestSummary && /tests:/i.test(line)) {
-      summary.detected = true;
-      sawSummaryCounts = true;
-      summary.failed = jestSummary[1] ? parseInt(jestSummary[1], 10) : 0;
-      summary.passed = jestSummary[2] ? parseInt(jestSummary[2], 10) : 0;
-      summary.total = jestSummary[3]
-        ? parseInt(jestSummary[3], 10)
-        : summary.failed + summary.passed;
-      openFailure = undefined;
-      continue;
+    if (jestSummary) {
+      const parts = [...jestSummary[1].matchAll(JEST_SUMMARY_PART)];
+      const parenTotal = jestSummary[1].match(/\((\d+)\)\s*$/);
+      if (parts.length > 0) {
+        summary.detected = true;
+        sawSummaryCounts = true;
+        let passed = 0;
+        let failed = 0;
+        let skipped = 0;
+        let total = 0;
+        for (const [, n, kind] of parts) {
+          const count = parseInt(n, 10);
+          if (kind.toLowerCase() === 'failed') {
+            failed = count;
+          } else if (kind.toLowerCase() === 'passed') {
+            passed = count;
+          } else if (kind.toLowerCase() === 'total') {
+            total = count;
+          } else {
+            skipped += count;
+          }
+        }
+        summary.passed = passed;
+        summary.failed = failed;
+        summary.skipped = skipped;
+        summary.total =
+          total || (parenTotal ? parseInt(parenTotal[1], 10) : 0);
+        openFailure = undefined;
+        continue;
+      }
     }
 
     const mochaCount = line.match(MOCHA_COUNT);
@@ -213,21 +239,34 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
       if (parts.length > 0) {
         summary.detected = true;
         sawSummaryCounts = true;
+        // Accumulate within this line (`1 failed, 1 error` is 2 failed),
+        // then assign: a repeated summary replaces, never doubles.
+        let passed = 0;
+        let failed = 0;
+        let skipped = 0;
         for (const [, n, kind] of parts) {
           const count = parseInt(n, 10);
           if (kind === 'failed' || kind === 'error' || kind === 'errors') {
-            summary.failed = count;
+            failed += count;
           } else if (kind === 'passed') {
-            summary.passed = count;
-          } else if (
-            kind === 'skipped' ||
-            kind === 'deselected' ||
-            kind === 'xfailed' ||
-            kind === 'xpassed'
-          ) {
-            summary.skipped += count;
+            passed = count;
+          } else {
+            skipped += count;
           }
         }
+        summary.passed = passed;
+        summary.failed = failed;
+        summary.skipped = skipped;
+        openFailure = undefined;
+        continue;
+      }
+      if (/no tests ran/i.test(pytestSummary[1])) {
+        summary.detected = true;
+        sawSummaryCounts = true;
+        summary.passed = 0;
+        summary.failed = 0;
+        summary.skipped = 0;
+        summary.total = 0;
         openFailure = undefined;
         continue;
       }
@@ -253,8 +292,12 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
             summary.passed += count;
           } else if (kind === 'failed') {
             summary.failed += count;
-          } else {
+          } else if (kind === 'ignored') {
             summary.skipped += count;
+          } else {
+            // Benchmarks (`measured`) ran but neither passed nor failed;
+            // they belong in the total, not in "skipped".
+            cargoMeasured += count;
           }
         }
         openFailure = undefined;
@@ -596,9 +639,10 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
   }
   // Mocha prints counts but no total; jest prints a total. Derive it
   // whenever the runner did not give one.
-  if (summary.total === 0) {
-    summary.total = summary.passed + summary.failed + summary.skipped;
-  }
+  summary.total = Math.max(
+    summary.total,
+    summary.passed + summary.failed + summary.skipped + cargoMeasured,
+  );
   // The summary line is authoritative for counts; the tallied failures
   // list is authoritative for names. If the runner reported failures
   // but no failure line was captured, say so via the count alone.
@@ -611,6 +655,9 @@ export function formatTestSummary(summary: TestRunSummary): string {
     return 'I could not find any test results in the terminal output. Run the tests first, then ask again.';
   }
   const total = summary.total || summary.passed + summary.failed + summary.skipped;
+  if (total === 0) {
+    return 'No tests ran. Check the test command and try again.';
+  }
   const parts = [`${summary.failed} failed`, `${summary.passed} passed`];
   if (summary.skipped > 0) {
     parts.push(`${summary.skipped} skipped`);
@@ -631,7 +678,9 @@ export function formatTestSummary(summary: TestRunSummary): string {
   } else if (summary.suitesFailed.length > 0) {
     out += ` Failing suites: ${summary.suitesFailed.map((f) => f.split(/[\\/]/).pop()).join(', ')}.`;
   }
-  const extra = summary.failures.length - named.length;
+  // Failures are capped for speech, but the count spoken must be the
+  // runner's failed count, not just the named ones we kept.
+  const extra = Math.max(summary.failed, summary.failures.length) - named.length;
   if (extra > 0) {
     out += ` And ${extra} more.`;
   }
