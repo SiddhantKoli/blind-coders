@@ -35,6 +35,7 @@ import type { StashMutation } from './stashPure';
 import { parseLicensePhrase } from './licensePhrase';
 import { parseGitignorePhrase } from './gitignorePhrase';
 import { parseMdLinksPhrase } from './mdLinksPhrase';
+import { parseSemverPhrase } from './semverPhrase';
 import type { NumberBase } from './convertPure';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
@@ -249,6 +250,14 @@ export type Intent =
       language?: 'hi' | 'en';
     }
   | { type: 'listColoursInFile'; language?: 'hi' | 'en' }
+  | { type: 'explainVersionRange'; range?: string; language?: 'hi' | 'en' }
+  | {
+      type: 'checkVersionRange';
+      version: string;
+      range?: string;
+      language?: 'hi' | 'en';
+    }
+  | { type: 'latestAllowedVersion'; range?: string; language?: 'hi' | 'en' }
   | { type: 'explainCron'; expression?: string; language?: 'hi' | 'en' }
   | { type: 'cronNextRuns'; expression?: string; language?: 'hi' | 'en' }
   | { type: 'explainSql'; language?: 'hi' | 'en' }
@@ -3183,6 +3192,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const cronIntent = parseCronPhrase(text, raw);
   if (cronIntent) {
     return cronIntent;
+  }
+  // Semver range reader (explain this version range / does
+  // version 1.5.0 satisfy this range / is 2.0.0 allowed by
+  // ^1.2.3 / what is the latest allowed version) — deterministic,
+  // no registry, phrases in semverPhrase.ts. Before the Hindi
+  // tables, package phrases and the AI explain phrases;
+  // neighbours ("list dependencies", "check for outdated
+  // packages", "what is the latest version", "convert this
+  // number") match nothing there.
+  const semverIntent = parseSemverPhrase(text, raw);
+  if (semverIntent) {
+    return semverIntent;
   }
   // SQL query reader (explain this query / what tables does this
   // query use / is this query destructive) — deterministic, no AI,
