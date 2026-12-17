@@ -1,5 +1,6 @@
 import { resolveSpokenTemplateName } from './appTemplates';
 import { pendingConfirmKind } from './pendingConfirm';
+import { isUsableBookmarkName } from './bookmarks';
 import type { AppTemplateId } from './appTemplates';
 
 /**
@@ -154,6 +155,16 @@ export type Intent =
   | { type: 'exportSettings' }
   | { type: 'importSettings' }
   | { type: 'offlineStatus' }
+  | { type: 'addBookmark'; name?: string }
+  | { type: 'goToBookmark'; name: string }
+  | { type: 'listBookmarks' }
+  | { type: 'deleteBookmark'; name?: string }
+  | { type: 'copyLine' }
+  | { type: 'copySelection' }
+  | { type: 'readClipboard' }
+  | { type: 'pasteClipboard' }
+  | { type: 'confirmPaste' }
+  | { type: 'cancelPaste' }
   | { type: 'help'; topic?: string }
   | { type: 'welcome' }
   | { type: 'unknown'; raw: string };
@@ -427,6 +438,31 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'ब्रेल दिखाओ': { type: 'showBraille' },
   'ब्रेल आगे': { type: 'braillePanForward' },
   'ब्रेल पीछे': { type: 'braillePanBack' },
+  // Bookmarks + clipboard
+  'बुकमार्क लगाओ': { type: 'addBookmark' },
+  'यहाँ बुकमार्क लगाओ': { type: 'addBookmark' },
+  'यहां बुकमार्क लगाओ': { type: 'addBookmark' },
+  'इस लाइन पर बुकमार्क लगाओ': { type: 'addBookmark' },
+  'बुकमार्क दिखाओ': { type: 'listBookmarks' },
+  'बुकमार्क की सूची': { type: 'listBookmarks' },
+  'मेरे बुकमार्क': { type: 'listBookmarks' },
+  'बुकमार्क हटाओ': { type: 'deleteBookmark' },
+  'यह बुकमार्क हटाओ': { type: 'deleteBookmark' },
+  'यह लाइन कॉपी करो': { type: 'copyLine' },
+  'लाइन कॉपी करो': { type: 'copyLine' },
+  'इस लाइन को कॉपी करो': { type: 'copyLine' },
+  'चयन कॉपी करो': { type: 'copySelection' },
+  'चुना हुआ कॉपी करो': { type: 'copySelection' },
+  'इसे कॉपी करो': { type: 'copySelection' },
+  'क्लिपबोर्ड पढ़ो': { type: 'readClipboard' },
+  'क्लिपबोर्ड में क्या है': { type: 'readClipboard' },
+  'क्लिपबोर्ड चिपकाओ': { type: 'pasteClipboard' },
+  'पेस्ट करो': { type: 'pasteClipboard' },
+  'यहाँ चिपकाओ': { type: 'pasteClipboard' },
+  'यहां चिपकाओ': { type: 'pasteClipboard' },
+  'हाँ पेस्ट करो': { type: 'confirmPaste' },
+  'पेस्ट मत करो': { type: 'cancelPaste' },
+  'पेस्ट रद्द करो': { type: 'cancelPaste' },
 };
 
 /**
@@ -506,6 +542,30 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'braille dikhao': { type: 'showBraille' },
   'braille aage': { type: 'braillePanForward' },
   'braille peechhe': { type: 'braillePanBack' },
+  // Bookmarks + clipboard
+  'bookmark lagao': { type: 'addBookmark' },
+  'yahan bookmark lagao': { type: 'addBookmark' },
+  'is line par bookmark lagao': { type: 'addBookmark' },
+  'bookmark dikhao': { type: 'listBookmarks' },
+  'bookmarks ki soochi': { type: 'listBookmarks' },
+  'mere bookmarks': { type: 'listBookmarks' },
+  'bookmark hatao': { type: 'deleteBookmark' },
+  'yeh bookmark hatao': { type: 'deleteBookmark' },
+  'yeh line copy karo': { type: 'copyLine' },
+  'line copy karo': { type: 'copyLine' },
+  'is line ko copy karo': { type: 'copyLine' },
+  'chayan copy karo': { type: 'copySelection' },
+  'chune hue ko copy karo': { type: 'copySelection' },
+  'ise copy karo': { type: 'copySelection' },
+  'clipboard padho': { type: 'readClipboard' },
+  'clipboard mein kya hai': { type: 'readClipboard' },
+  'clipboard chipkao': { type: 'pasteClipboard' },
+  'paste karo': { type: 'pasteClipboard' },
+  'yahan chipkao': { type: 'pasteClipboard' },
+  'yahan paste karo': { type: 'pasteClipboard' },
+  'haan paste karo': { type: 'confirmPaste' },
+  'paste mat karo': { type: 'cancelPaste' },
+  'paste radd karo': { type: 'cancelPaste' },
 };
 
 /**
@@ -691,6 +751,30 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'braille dikhao': { type: 'showBraille' },
   'braille aage': { type: 'braillePanForward' },
   'braille peechhe': { type: 'braillePanBack' },
+  // Bookmarks + clipboard
+  'bookmark lagao': { type: 'addBookmark' },
+  'yahan bookmark lagao': { type: 'addBookmark' },
+  'is line par bookmark lagao': { type: 'addBookmark' },
+  'bookmark dikhao': { type: 'listBookmarks' },
+  'bookmarks ki soochi': { type: 'listBookmarks' },
+  'mere bookmarks': { type: 'listBookmarks' },
+  'bookmark hatao': { type: 'deleteBookmark' },
+  'yeh bookmark hatao': { type: 'deleteBookmark' },
+  'yeh line copy karo': { type: 'copyLine' },
+  'line copy karo': { type: 'copyLine' },
+  'is line ko copy karo': { type: 'copyLine' },
+  'chayan copy karo': { type: 'copySelection' },
+  'chune hue ko copy karo': { type: 'copySelection' },
+  'ise copy karo': { type: 'copySelection' },
+  'clipboard padho': { type: 'readClipboard' },
+  'clipboard mein kya hai': { type: 'readClipboard' },
+  'clipboard chipkao': { type: 'pasteClipboard' },
+  'paste karo': { type: 'pasteClipboard' },
+  'yahan chipkao': { type: 'pasteClipboard' },
+  'yahan paste karo': { type: 'pasteClipboard' },
+  'haan paste karo': { type: 'confirmPaste' },
+  'paste mat karo': { type: 'cancelPaste' },
+  'paste radd karo': { type: 'cancelPaste' },
 };
 
 const ONES: Record<string, number> = {
@@ -1234,6 +1318,39 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'cancelFix' };
     }
   }
+  if (pending === 'pasteClipboard') {
+    // A proposed paste ("clipboard has … say yes to paste") claims
+    // bare yes/no while it is pending — otherwise "yes" would jump
+    // to a pair target and "paste it" would re-propose forever.
+    if (
+      isYes ||
+      text === 'yes paste' ||
+      text === 'yes paste it' ||
+      text === 'yes paste that' ||
+      text === 'paste it' ||
+      text === 'confirm paste' ||
+      text === 'confirm the paste' ||
+      text === 'go ahead' ||
+      text === 'हाँ पेस्ट करो' ||
+      text === 'haan paste karo'
+    ) {
+      return { type: 'confirmPaste' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel paste' ||
+      text === 'cancel the paste' ||
+      text === "don't paste" ||
+      text === 'do not paste' ||
+      text === 'पेस्ट मत करो' ||
+      text === 'paste mat karo'
+    ) {
+      return { type: 'cancelPaste' };
+    }
+  }
   if (
     text === 'confirm fix' ||
     text === 'confirm the fix' ||
@@ -1511,6 +1628,48 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const hinglishHit = ownValue(HINGLISH_COMMANDS, text);
   if (hinglishHit) {
     return hinglishHit;
+  }
+  // Parameterized Hindi bookmarks: named add / go to / delete, in
+  // Devanagari and Roman spelling. These run before the open-by-name
+  // patterns below, whose object-first form ("<name> खोलो") would
+  // otherwise read "बुकमार्क login खोलो" as a file to open. Exact
+  // table entries above ("बुकमार्क हटाओ", "bookmark hatao") still win.
+  const hindiAddBookmarkMatch =
+    text.match(
+      /^(?:इस लाइन पर|यहाँ|यहां)?\s*बुकमार्क लगाओ नाम (.+)$/,
+    ) ||
+    text.match(/^(.+?) नाम का बुकमार्क लगाओ$/) ||
+    text.match(/^(?:is line par|yahan)?\s*bookmark lagao naam (.+)$/) ||
+    text.match(/^(.+?) naam ka bookmark lagao$/);
+  if (hindiAddBookmarkMatch) {
+    const name = hindiAddBookmarkMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (isUsableBookmarkName(name)) {
+      return { type: 'addBookmark', name };
+    }
+  }
+  const hindiGoBookmarkMatch =
+    text.match(/^बुकमार्क (.+?) (?:पर जाओ|खोलो)$/) ||
+    text.match(/^(.+?) बुकमार्क पर जाओ$/) ||
+    text.match(/^bookmark (.+?) (?:par jao|kholo)$/) ||
+    text.match(/^(.+?) bookmark par jao$/);
+  if (hindiGoBookmarkMatch) {
+    const name = hindiGoBookmarkMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (isUsableBookmarkName(name)) {
+      return { type: 'goToBookmark', name };
+    }
+  }
+  const hindiDeleteBookmarkMatch =
+    text.match(/^बुकमार्क (.+?) हटाओ$/) ||
+    text.match(/^(.+?) बुकमार्क हटाओ$/) ||
+    text.match(/^bookmark (.+?) hatao$/) ||
+    text.match(/^(.+?) bookmark hatao$/);
+  if (hindiDeleteBookmarkMatch) {
+    const name = hindiDeleteBookmarkMatch[1]
+      .replace(/^["']|["']$/g, '')
+      .trim();
+    if (isUsableBookmarkName(name)) {
+      return { type: 'deleteBookmark', name };
+    }
   }
   // Parameterized Hindi: "फ़ाइल खोलो auth" / "खोलो auth" /
   // "file kholo auth" / "kholo auth" (open by name).
@@ -2279,6 +2438,160 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     if (cell !== undefined && cell >= 1) {
       return { type: 'brailleRouteToCell', cell };
     }
+  }
+
+  // --- Bookmarks + clipboard ----------------------------------------------
+  // Named places ("bookmark this line named login", "go to bookmark
+  // login") and voice copy/read/paste. This block sits before "open
+  // file" and "go to line" so "go to bookmark login" is never read as
+  // a line number or a symbol. A captured name that is really the
+  // command's own scaffolding ("bookmark this line named", name
+  // missing) falls through to unknown instead of creating a bookmark
+  // called "named". Paste is two-step: "paste clipboard" only
+  // proposes (the handler reads the clipboard back and asks), and
+  // "confirm paste" / a bare "yes" while it is pending applies it.
+  if (
+    text === 'list bookmarks' ||
+    text === 'list my bookmarks' ||
+    text === 'show bookmarks' ||
+    text === 'show my bookmarks' ||
+    text === 'my bookmarks' ||
+    text === 'what bookmarks do i have' ||
+    text === 'read bookmarks' ||
+    text === 'read my bookmarks'
+  ) {
+    return { type: 'listBookmarks' };
+  }
+  const goBookmarkMatch = text.match(
+    /^(?:go to|goto|jump to|open) bookmark (.+)$/,
+  );
+  if (goBookmarkMatch) {
+    const name = goBookmarkMatch[1]
+      .replace(/^(?:named|called)\s+/, '')
+      .replace(/^["']|["']$/g, '')
+      .trim();
+    if (isUsableBookmarkName(name)) {
+      return { type: 'goToBookmark', name };
+    }
+  }
+  if (
+    text === 'delete bookmark' ||
+    text === 'remove bookmark' ||
+    text === 'delete this bookmark' ||
+    text === 'remove this bookmark' ||
+    text === 'delete the bookmark on this line' ||
+    text === 'remove the bookmark on this line'
+  ) {
+    return { type: 'deleteBookmark' };
+  }
+  const deleteBookmarkMatch = text.match(
+    /^(?:delete|remove|clear|forget) bookmark (.+)$/,
+  );
+  if (deleteBookmarkMatch) {
+    const name = deleteBookmarkMatch[1]
+      .replace(/^(?:named|called)\s+/, '')
+      .replace(/^["']|["']$/g, '')
+      .trim();
+    if (isUsableBookmarkName(name)) {
+      return { type: 'deleteBookmark', name };
+    }
+  }
+  if (
+    text === 'bookmark this line' ||
+    text === 'bookmark this' ||
+    text === 'bookmark here' ||
+    text === 'bookmark' ||
+    text === 'add a bookmark' ||
+    text === 'add bookmark' ||
+    text === 'set a bookmark' ||
+    text === 'add a bookmark here' ||
+    text === 'add bookmark here' ||
+    text === 'bookmark this line here'
+  ) {
+    return { type: 'addBookmark' };
+  }
+  const addBookmarkMatch =
+    text.match(
+      /^bookmark (?:this line|this|here|the current line|current line) (?:named|called|as) (.+)$/,
+    ) ||
+    text.match(
+      /^(?:add|set|create|make) (?:a )?bookmark (?:named|called|as) (.+)$/,
+    ) ||
+    text.match(/^bookmark (?:named|called) (.+)$/) ||
+    text.match(/^bookmark (.+)$/);
+  if (addBookmarkMatch) {
+    const name = addBookmarkMatch[1].replace(/^["']|["']$/g, '').trim();
+    // "bookmark this line named" (name missing) reaches the bare
+    // "bookmark <name>" pattern as "this line named" — scaffolding,
+    // not a name.
+    if (
+      isUsableBookmarkName(name) &&
+      !/^(?:this|here|the current line|current line)\b/.test(name)
+    ) {
+      return { type: 'addBookmark', name };
+    }
+  }
+  if (
+    text === 'copy this line' ||
+    text === 'copy line' ||
+    text === 'copy the line' ||
+    text === 'copy current line' ||
+    text === 'copy the current line'
+  ) {
+    return { type: 'copyLine' };
+  }
+  if (
+    text === 'copy selection' ||
+    text === 'copy the selection' ||
+    text === 'copy selected text' ||
+    text === 'copy what i selected' ||
+    text === 'copy this' ||
+    text === 'copy'
+  ) {
+    return { type: 'copySelection' };
+  }
+  if (
+    text === 'read clipboard' ||
+    text === 'read the clipboard' ||
+    text === 'what is in the clipboard' ||
+    text === "what's in the clipboard" ||
+    text === 'what is on the clipboard' ||
+    text === "what's on the clipboard" ||
+    text === 'clipboard contents' ||
+    text === 'read copied text' ||
+    text === 'what did i copy'
+  ) {
+    return { type: 'readClipboard' };
+  }
+  if (
+    text === 'confirm paste' ||
+    text === 'confirm the paste' ||
+    text === 'yes paste' ||
+    text === 'yes paste it' ||
+    text === 'yes paste that'
+  ) {
+    return { type: 'confirmPaste' };
+  }
+  if (
+    text === 'cancel paste' ||
+    text === 'cancel the paste' ||
+    text === "don't paste" ||
+    text === 'do not paste'
+  ) {
+    return { type: 'cancelPaste' };
+  }
+  if (
+    text === 'paste clipboard' ||
+    text === 'paste the clipboard' ||
+    text === 'paste from clipboard' ||
+    text === 'paste from the clipboard' ||
+    text === 'paste' ||
+    text === 'paste here' ||
+    text === 'paste it' ||
+    text === 'paste it here' ||
+    text === 'paste that here'
+  ) {
+    return { type: 'pasteClipboard' };
   }
 
   // --- Open a file ------------------------------------------------------

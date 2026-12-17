@@ -52,6 +52,19 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: 'bookmarks',
+    label: 'bookmarks and clipboard',
+    aliases: ['bookmarks', 'bookmark', 'clipboard', 'copy', 'paste'],
+    examples: [
+      'bookmark this line named login',
+      'go to bookmark login',
+      'list bookmarks',
+      'copy this line',
+      'read clipboard',
+      'paste clipboard',
+    ],
+  },
+  {
     id: 'running',
     label: 'running and testing',
     aliases: ['running', 'run', 'testing', 'tests', 'building'],

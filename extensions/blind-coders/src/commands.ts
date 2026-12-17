@@ -43,6 +43,8 @@ import * as pairProgrammer from './pairProgrammer';
 import * as display from './display';
 import * as braille from './braille';
 import * as sonify from './sonifyHandlers';
+import * as bookmarkHandlers from './bookmarkHandlers';
+import type { BookmarkStore } from './bookmarkHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
 import {
   displayPath,
@@ -112,6 +114,8 @@ export interface IntentHooks {
     * extension.ts). When absent, the static matrix speaks on its own.
     */
   offlineStatus?: () => Promise<string>;
+  /** Bookmark persistence (context.workspaceState, owned by extension.ts). */
+  bookmarkStore?: BookmarkStore;
   /** Macro store overrides; when absent the blindCoders.macros setting is used. */
   getMacros?: () => Macro[];
   saveMacros?: (macros: Macro[]) => Promise<void>;
@@ -2076,6 +2080,36 @@ export async function executeIntent(
       return;
     case 'importSettings':
       await importSettings(speak, hooks);
+      return;
+    case 'addBookmark':
+      await bookmarkHandlers.addBookmark(intent.name, speak, hooks.bookmarkStore);
+      return;
+    case 'goToBookmark':
+      await bookmarkHandlers.goToBookmark(intent.name, speak, hooks.bookmarkStore);
+      return;
+    case 'listBookmarks':
+      await bookmarkHandlers.listBookmarks(speak, hooks.bookmarkStore);
+      return;
+    case 'deleteBookmark':
+      await bookmarkHandlers.deleteBookmark(intent.name, speak, hooks.bookmarkStore);
+      return;
+    case 'copyLine':
+      await bookmarkHandlers.copyLine(speak);
+      return;
+    case 'copySelection':
+      await bookmarkHandlers.copySelection(speak);
+      return;
+    case 'readClipboard':
+      await bookmarkHandlers.readClipboard(speak);
+      return;
+    case 'pasteClipboard':
+      await bookmarkHandlers.pasteClipboard(speak);
+      return;
+    case 'confirmPaste':
+      await bookmarkHandlers.confirmPaste(speak);
+      return;
+    case 'cancelPaste':
+      await bookmarkHandlers.cancelPaste(speak);
       return;
     case 'help':
       await speak(formatHelp(intent.topic));

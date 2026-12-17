@@ -33,6 +33,7 @@ const calls = {
   git: { add: [], commit: [], push: 0, checkout: [], status: 0 },
   configUpdates: [],
   webviewMessages: [],
+  clipboardWrites: [],
 };
 
 class Uri {
@@ -43,6 +44,15 @@ class Uri {
   }
   static file(fsPath) {
     return new Uri(fsPath);
+  }
+  static parse(value) {
+    const match = /^([a-z][a-z0-9+.-]*):\/\/(.*)$/i.exec(value);
+    if (!match) {
+      return new Uri(value);
+    }
+    const uri = new Uri(match[2].startsWith('/') ? match[2] : `/${match[2]}`);
+    uri.scheme = match[1];
+    return uri;
   }
   static joinPath(uri, ...parts) {
     const joined = [uri.fsPath, ...parts].join('/').replace(/\/+/g, '/');
@@ -263,6 +273,7 @@ function makeDoc(fsPath, lines) {
     uri,
     fileName: fsPath,
     languageId: /\.py$/i.test(fsPath) ? 'python' : 'javascript',
+    version: 1,
     lineCount: lines.length,
     _lines: lines,
     lineAt(i) {
@@ -397,6 +408,8 @@ function makeEditor(doc) {
           }
         }
       }
+      doc.version += 1;
+      doc.lineCount = doc._lines.length;
       return Promise.resolve(true);
     },
   };
@@ -404,6 +417,8 @@ function makeEditor(doc) {
 
 let currentEditor;
 let currentTerminal;
+// Fake system clipboard (vscode.env.clipboard).
+let clipboardText = '';
 
 const FAKE_TASKS = [
   Object.assign(new Task({ type: 'npm', script: 'test' }, TaskScope.Workspace, 'test', 'npm'), { group: TaskGroup.Test }),
@@ -545,6 +560,11 @@ const vscodeStub = {
     },
   },
   workspace: {
+    asRelativePath(uri) {
+      return uri.fsPath.startsWith('/workspace/')
+        ? uri.fsPath.slice('/workspace/'.length)
+        : uri.fsPath;
+    },
     workspaceFolders: [{ uri: Uri.file('/workspace'), name: 'workspace', index: 0 }],
     get textDocuments() {
       return currentEditor ? [currentEditor.document] : [];
@@ -818,6 +838,17 @@ const vscodeStub = {
       return undefined;
     },
   },
+  env: {
+    clipboard: {
+      async readText() {
+        return clipboardText;
+      },
+      async writeText(text) {
+        clipboardText = text;
+        calls.clipboardWrites.push(text);
+      },
+    },
+  },
   authentication: {
     // No VS Code GitHub session in this harness: token comes from the
     // fake SecretStorage the GitHub checks pass in.
@@ -903,12 +934,27 @@ async function dispatch(phrase, extraHooks = {}) {
     saveMacros: async (macros) => { macroStore = macros; },
     onTeachCommand: async () => { await teachSession.start(); },
     onPlaySonify: (pcm) => { playedTones.push(pcm); },
+    bookmarkStore,
     ...extraHooks,
     onCloneVoice: async () => {
       // No API key in this harness: the flow must explain and stop.
       await voiceclone.cloneVoiceFlow({ hasKey: () => false }, speak);
     },
   });
+}
+
+// Fake workspaceState for the bookmark checks: a Map behind the
+// Memento get/update shape, so persistence is observable across
+// dispatches exactly as workspaceState would keep it.
+const bookmarkState = new Map();
+const bookmarkStore = {
+  get: (key) => bookmarkState.get(key),
+  update: async (key, value) => { bookmarkState.set(key, value); },
+};
+function resetBookmarks() {
+  bookmarkState.clear();
+  clipboardText = '';
+  calls.clipboardWrites.length = 0;
 }
 
 // In-memory macro store for the macro checks (stands in for the
@@ -3817,6 +3863,156 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /Nothing is waiting to be replaced/);
     await dispatch('no, keep it');
     assert.match(spoken.at(-1), /Nothing is waiting to be replaced/);
+  });
+
+
+  await check('bookmarks: add named, persist, list, go to from another file, delete', async () => {
+    resetBookmarks();
+    await dispatch('open file auth');
+    await dispatch('go to line 2');
+    await dispatch('bookmark this line named login start');
+    assert.match(spoken.at(-1), /Bookmarked "login start" at src\/auth\.js line 2/);
+    // Persisted in the fake workspaceState, not just spoken.
+    const stored = bookmarkState.get('blindCoders.bookmarks');
+    assert.equal(stored.length, 1);
+    assert.equal(stored[0].name, 'login start');
+    assert.equal(stored[0].line, 2);
+    await dispatch('list bookmarks');
+    assert.match(spoken.at(-1), /1 bookmark: login start, src\/auth\.js line 2/);
+    await dispatch('open file math');
+    assert.equal(currentEditor.document.fileName, '/workspace/src/math.js');
+    // A unique partial name still finds it.
+    await dispatch('go to bookmark login');
+    assert.equal(currentEditor.document.fileName, '/workspace/src/auth.js');
+    assert.equal(currentEditor.selection.active.line, 1);
+    assert.match(spoken.at(-1), /Bookmark "login start", src\/auth\.js line 2: const token/);
+    await dispatch('delete bookmark login start');
+    assert.match(spoken.at(-1), /Deleted bookmark "login start"/);
+    assert.equal(bookmarkState.get('blindCoders.bookmarks').length, 0);
+    await dispatch('list bookmarks');
+    assert.match(spoken.at(-1), /No bookmarks yet/);
+    await dispatch('go to bookmark login');
+    assert.match(spoken.at(-1), /No bookmarks yet/);
+  });
+
+  await check('bookmarks: unnamed auto-name, ambiguous partial, delete on this line', async () => {
+    resetBookmarks();
+    await dispatch('open file auth');
+    await dispatch('go to line 9');
+    await dispatch('bookmark this line');
+    assert.match(spoken.at(-1), /Bookmarked "auth line 9" at src\/auth\.js line 9/);
+    await dispatch('bookmark this line named login start');
+    await dispatch('go to line 10');
+    await dispatch('bookmark this line named login end');
+    await dispatch('go to bookmark login');
+    assert.match(spoken.at(-1), /matches 2 bookmarks: "login start", "login end"/);
+    // Cursor is still on line 10, which holds "login end".
+    await dispatch('delete this bookmark');
+    assert.match(spoken.at(-1), /Deleted bookmark "login end"/);
+    await dispatch('delete this bookmark');
+    assert.match(spoken.at(-1), /No bookmark on line 10/);
+    // Re-bookmarking the same name moves it instead of duplicating.
+    await dispatch('go to line 3');
+    await dispatch('bookmark this line named login start');
+    assert.match(spoken.at(-1), /Moved bookmark "login start" to src\/auth\.js line 3/);
+    assert.equal(bookmarkState.get('blindCoders.bookmarks').length, 2);
+  });
+
+  await check('clipboard: copy line and selection, read back, blank line keeps clipboard', async () => {
+    resetBookmarks();
+    await dispatch('open file auth');
+    await dispatch('go to line 2');
+    await dispatch('copy this line');
+    assert.equal(clipboardText, '  const token = authenticate(user);');
+    assert.match(spoken.at(-1), /Copied line 2:/);
+    await dispatch('read clipboard');
+    assert.match(spoken.at(-1), /Clipboard, 1 line, 35 characters: const token/);
+    currentEditor.selection = new Selection(new Position(0, 9), new Position(0, 14));
+    await dispatch('copy selection');
+    assert.equal(clipboardText, 'login');
+    assert.match(spoken.at(-1), /Copied selection, 1 line, 5 characters: login/);
+    // Nothing selected: falls back to the current line, and says so.
+    currentEditor.selection = new Selection(new Position(8, 0), new Position(8, 0));
+    await dispatch('copy selection');
+    assert.equal(clipboardText, 'function logout() {');
+    assert.match(spoken.join(' '), /Nothing is selected, so I will copy line 9 instead/);
+    // A blank line must not wipe the clipboard.
+    FAKE_FILES['/workspace/src/scratch.js'] = Array.from({ length: 8 }, () => '');
+    await dispatch('open file scratch');
+    await dispatch('copy this line');
+    assert.equal(clipboardText, 'function logout() {');
+    assert.match(spoken.at(-1), /blank, so I copied nothing/);
+  });
+
+  await check('paste: proposes first, no cancels, yes inserts at the cursor', async () => {
+    resetBookmarks();
+    FAKE_FILES['/workspace/src/scratch.js'] = Array.from({ length: 8 }, () => '');
+    clipboardText = 'const pasted = true;';
+    await dispatch('open file scratch');
+    await dispatch('paste clipboard');
+    assert.match(spoken.at(-1), /Clipboard has 1 line, 20 characters: const pasted = true;/);
+    assert.match(spoken.at(-1), /Paste it in src\/scratch\.js at line 1\? Say yes to paste, or no to cancel/);
+    assert.equal(currentEditor.document._lines[0], '', 'nothing inserted before yes');
+    await dispatch('no');
+    assert.match(spoken.at(-1), /Paste cancelled/);
+    assert.equal(currentEditor.document._lines[0], '');
+    await dispatch('paste clipboard');
+    await dispatch('yes');
+    assert.match(spoken.at(-1), /Pasted 1 line, 20 characters in src\/scratch\.js at line 1/);
+    assert.equal(currentEditor.document._lines[0], 'const pasted = true;');
+    assert.equal(currentEditor.selection.active.character, 20);
+    await dispatch('confirm paste');
+    assert.match(spoken.at(-1), /Nothing is waiting to be pasted/);
+  });
+
+  await check('paste: stale proposal (file or clipboard changed) inserts nothing', async () => {
+    resetBookmarks();
+    FAKE_FILES['/workspace/src/scratch.js'] = Array.from({ length: 8 }, () => '');
+    clipboardText = 'const stale = 1;';
+    await dispatch('open file scratch');
+    await dispatch('paste clipboard');
+    // The file changes under the proposal.
+    await currentEditor.edit((b) => b.insert(new Position(0, 0), '// typed meanwhile\n'));
+    await dispatch('yes');
+    assert.match(spoken.at(-1), /file changed since I proposed that paste, so I pasted nothing/);
+    assert.ok(!currentEditor.document._lines.join('\n').includes('const stale'));
+    // The clipboard changes under the proposal.
+    await dispatch('paste clipboard');
+    clipboardText = 'something else entirely';
+    await dispatch('yes');
+    assert.match(spoken.at(-1), /clipboard changed since I proposed that paste, so I pasted nothing/);
+    assert.ok(!currentEditor.document._lines.join('\n').includes('something else'));
+    // Empty clipboard proposes nothing.
+    clipboardText = '';
+    await dispatch('paste clipboard');
+    assert.match(spoken.at(-1), /clipboard is empty/);
+    await dispatch('read clipboard');
+    assert.match(spoken.at(-1), /clipboard is empty/i);
+  });
+
+  await check('bookmarks and clipboard work in hindi and hinglish', async () => {
+    resetBookmarks();
+    FAKE_FILES['/workspace/src/scratch.js'] = Array.from({ length: 8 }, () => '');
+    await dispatch('open file auth');
+    await dispatch('go to line 2');
+    await dispatch('bookmark lagao naam login');
+    assert.match(spoken.at(-1), /Bookmarked "login"/);
+    await dispatch('open file math');
+    await dispatch('bookmark login par jao');
+    assert.equal(currentEditor.document.fileName, '/workspace/src/auth.js');
+    assert.equal(currentEditor.selection.active.line, 1);
+    await dispatch('yeh line copy karo');
+    assert.equal(clipboardText, '  const token = authenticate(user);');
+    await dispatch('clipboard mein kya hai');
+    assert.match(spoken.at(-1), /Clipboard, 1 line/);
+    await dispatch('open file scratch');
+    await dispatch('paste karo');
+    assert.match(spoken.at(-1), /Say yes to paste/);
+    await dispatch('हाँ');
+    assert.match(spoken.at(-1), /Pasted 1 line/);
+    assert.equal(currentEditor.document._lines[0], '  const token = authenticate(user);');
+    await dispatch('बुकमार्क login हटाओ');
+    assert.match(spoken.at(-1), /Deleted bookmark "login"/);
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);
