@@ -1708,6 +1708,46 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'kya stash hai': { type: 'gitStashList' },
   'pichhle commit dikhao': { type: 'gitLastCommits' },
   'aakhiri commit dikhao': { type: 'gitLastCommits' },
+  // Git blame (transliterated twins of the Devanagari entries;
+  // blamePhrase.ts carries the same phrases for the early route)
+  'yeh line kisne likhi': { type: 'gitBlame', scope: 'line', language: 'hi' },
+  'is line ko kisne likha': { type: 'gitBlame', scope: 'line', language: 'hi' },
+  'line kisne likhi': { type: 'gitBlame', scope: 'line', language: 'hi' },
+  'is line ka blame batao': { type: 'gitBlame', scope: 'line', language: 'hi' },
+  'blame batao': { type: 'gitBlame', scope: 'line', language: 'hi' },
+  'yeh line kab badli': {
+    type: 'gitBlame',
+    scope: 'line',
+    when: true,
+    language: 'hi',
+  },
+  'is line ko aakhiri baar kab badla gaya': {
+    type: 'gitBlame',
+    scope: 'line',
+    when: true,
+    language: 'hi',
+  },
+  'yeh function kisne likha': {
+    type: 'gitBlame',
+    scope: 'function',
+    language: 'hi',
+  },
+  'is function ko kisne likha': {
+    type: 'gitBlame',
+    scope: 'function',
+    language: 'hi',
+  },
+  'is function ka blame batao': {
+    type: 'gitBlame',
+    scope: 'function',
+    language: 'hi',
+  },
+  'yeh function kab badla': {
+    type: 'gitBlame',
+    scope: 'function',
+    when: true,
+    language: 'hi',
+  },
   // Diff review
   'badlav dekho': { type: 'reviewDiff' },
   'diff dekho': { type: 'reviewDiff' },
