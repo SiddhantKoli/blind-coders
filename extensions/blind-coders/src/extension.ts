@@ -1345,5 +1345,6 @@ export function deactivate(): void {
   translating = false;
   teachSession = undefined;
   sidebar = undefined;
+  pairProgrammer.disposeIndexCache();
   audioPlayer?.dispose();
 }
