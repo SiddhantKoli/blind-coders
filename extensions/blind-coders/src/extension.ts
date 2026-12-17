@@ -130,6 +130,9 @@ const tutorialHandlers = lazyNamespace<typeof import('./tutorialHandlers')>(() =
 const taskVoiceHandlers = lazyNamespace<typeof import('./taskVoiceHandlers')>(() =>
   require('./taskVoiceHandlers'),
 );
+const workspaceSummaryHandlers = lazyNamespace<
+  typeof import('./workspaceSummaryHandlers')
+>(() => require('./workspaceSummaryHandlers'));
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2129,6 +2132,9 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('restartTutorial', () =>
     void tutorialHandlers.restartTutorialLesson(speak, context.globalState),
+  );
+  register('workspaceSummary', () =>
+    void workspaceSummaryHandlers.workspaceSummary(speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));

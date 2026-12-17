@@ -20,6 +20,7 @@ import { parseSearchPhrase } from './searchPhrase';
 import { parseSelectionPhrase } from './selectionPhrase';
 import { parseSettingsPhrase } from './settingsPhrase';
 import { parseHindiSnippetPhrase, parseSnippetPhrase } from './snippetPhrase';
+import { parseSummaryPhrase } from './summaryPhrase';
 import { parseTabPhrase } from './tabPhrase';
 import { parseHindiTaskPhrase } from './taskPhrase';
 import { parseTerminalPhrase } from './terminalPhrase';
@@ -333,6 +334,7 @@ export type Intent =
       keyword?: string;
       thisLine?: boolean;
     }
+  | { type: 'workspaceSummary'; language?: 'hi' | 'en' }
   | { type: 'sessionRecap' }
   | { type: 'undoHistory' }
   | { type: 'undoEdit' }
@@ -879,6 +881,16 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'इस लाइन का नोट पढ़ो': { type: 'readNote', thisLine: true },
   'आखिरी नोट हटाओ': { type: 'deleteNote', latest: true },
   'इस लाइन का नोट हटाओ': { type: 'deleteNote', thisLine: true },
+  // Workspace summary (spoken back in Hindi)
+  'प्रोजेक्ट का सारांश': { type: 'workspaceSummary', language: 'hi' },
+  'प्रोजेक्ट सारांश सुनाओ': { type: 'workspaceSummary', language: 'hi' },
+  'प्रोजेक्ट का सारांश सुनाओ': { type: 'workspaceSummary', language: 'hi' },
+  'प्रोजेक्ट सारांश बताओ': { type: 'workspaceSummary', language: 'hi' },
+  'वर्कस्पेस का सारांश': { type: 'workspaceSummary', language: 'hi' },
+  'वर्कस्पेस सारांश सुनाओ': { type: 'workspaceSummary', language: 'hi' },
+  'वर्कस्पेस का सारांश सुनाओ': { type: 'workspaceSummary', language: 'hi' },
+  'इस प्रोजेक्ट के बारे में बताओ': { type: 'workspaceSummary', language: 'hi' },
+  'प्रोजेक्ट की जानकारी दो': { type: 'workspaceSummary', language: 'hi' },
   // File explorer: list / recent / delete-this / confirm-cancel.
   // Parameterized forms (create, rename, delete by name, list in a
   // folder) are regexes in parseVoiceCommand, like open-by-name.
@@ -1296,6 +1308,17 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'is line ka note padho': { type: 'readNote', thisLine: true },
   'aakhri note hatao': { type: 'deleteNote', latest: true },
   'is line ka note hatao': { type: 'deleteNote', thisLine: true },
+  // Workspace summary (spoken back in Hindi)
+  'project ka summary': { type: 'workspaceSummary', language: 'hi' },
+  'project summary sunao': { type: 'workspaceSummary', language: 'hi' },
+  'project ka summary sunao': { type: 'workspaceSummary', language: 'hi' },
+  'project summary batao': { type: 'workspaceSummary', language: 'hi' },
+  'workspace ka summary': { type: 'workspaceSummary', language: 'hi' },
+  'workspace summary sunao': { type: 'workspaceSummary', language: 'hi' },
+  'workspace ka summary sunao': { type: 'workspaceSummary', language: 'hi' },
+  'project ke baare mein batao': { type: 'workspaceSummary', language: 'hi' },
+  'is project ke baare mein batao': { type: 'workspaceSummary', language: 'hi' },
+  'project ki jaankari do': { type: 'workspaceSummary', language: 'hi' },
   // File explorer (parameterized forms are regexes below)
   'files dikhao': { type: 'listFiles' },
   'filein dikhao': { type: 'listFiles' },
@@ -1831,6 +1854,17 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'is line ka note padho': { type: 'readNote', thisLine: true },
   'aakhri note hatao': { type: 'deleteNote', latest: true },
   'is line ka note hatao': { type: 'deleteNote', thisLine: true },
+  // Workspace summary (spoken back in Hindi)
+  'project ka summary': { type: 'workspaceSummary', language: 'hi' },
+  'project summary sunao': { type: 'workspaceSummary', language: 'hi' },
+  'project ka summary sunao': { type: 'workspaceSummary', language: 'hi' },
+  'project summary batao': { type: 'workspaceSummary', language: 'hi' },
+  'workspace ka summary': { type: 'workspaceSummary', language: 'hi' },
+  'workspace summary sunao': { type: 'workspaceSummary', language: 'hi' },
+  'workspace ka summary sunao': { type: 'workspaceSummary', language: 'hi' },
+  'project ke baare mein batao': { type: 'workspaceSummary', language: 'hi' },
+  'is project ke baare mein batao': { type: 'workspaceSummary', language: 'hi' },
+  'project ki jaankari do': { type: 'workspaceSummary', language: 'hi' },
   // File explorer (parameterized forms are regexes below)
   'files dikhao': { type: 'listFiles' },
   'filein dikhao': { type: 'listFiles' },
@@ -2618,6 +2652,13 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const whatDoesMatch = text.match(/^what does\s+(?!this\b)(.+?)\s+do$/);
   if (whatDoesMatch) {
     return { type: 'askCodebase', question: text };
+  }
+  // Workspace summary (languages/lines/TODOs/errors/branch/tests/
+  // dependencies) — exact phrases in summaryPhrase.ts, beside the
+  // repo tour it must not swallow ("repo overview" stays walkRepo).
+  const summaryIntent = parseSummaryPhrase(text);
+  if (summaryIntent) {
+    return summaryIntent;
   }
   if (
     text === 'walk me through this repo' ||
