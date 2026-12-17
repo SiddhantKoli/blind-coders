@@ -18,6 +18,10 @@ export type Intent =
   | { type: 'goToSymbol'; name: string }
   | { type: 'readLine' }
   | { type: 'readSelection' }
+  | { type: 'whereAmI' }
+  | { type: 'spellWord' }
+  | { type: 'readCharacters' }
+  | { type: 'whatIsSelected' }
   | { type: 'readFile' }
   | { type: 'continueReading' }
   | { type: 'readTerminal' }
@@ -268,6 +272,21 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'चुने हुए को पढ़ो': { type: 'readSelection' },
   'यह पढ़ो': { type: 'readSelection' },
   'इसे पढ़ो': { type: 'readSelection' },
+  // Where am I / spell-check / selection
+  'मैं कहाँ हूँ': { type: 'whereAmI' },
+  'मैं कहां हूं': { type: 'whereAmI' },
+  'मैं किस फंक्शन में हूँ': { type: 'whereAmI' },
+  'मैं किस फ़ाइल में हूँ': { type: 'whereAmI' },
+  'मैं किस फाइल में हूँ': { type: 'whereAmI' },
+  'इस शब्द की वर्तनी बताओ': { type: 'spellWord' },
+  'यह शब्द कैसे लिखा है': { type: 'spellWord' },
+  'शब्द की वर्तनी': { type: 'spellWord' },
+  'अक्षर अक्षर पढ़ो': { type: 'readCharacters' },
+  'एक एक अक्षर पढ़ो': { type: 'readCharacters' },
+  'अक्षर दर अक्षर पढ़ो': { type: 'readCharacters' },
+  'क्या चुना है': { type: 'whatIsSelected' },
+  'क्या चयनित है': { type: 'whatIsSelected' },
+  'चयन क्या है': { type: 'whatIsSelected' },
   'फ़ाइल पढ़ो': { type: 'readFile' },
   'फाइल पढ़ो': { type: 'readFile' },
   'पूरी फ़ाइल पढ़ो': { type: 'readFile' },
@@ -420,6 +439,11 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'is line ko padho': { type: 'readLine' },
   'chayan padho': { type: 'readSelection' },
   'chune hue ko padho': { type: 'readSelection' },
+  'main kahan hoon': { type: 'whereAmI' },
+  'main kis function mein hoon': { type: 'whereAmI' },
+  'is shabd ki vartani batao': { type: 'spellWord' },
+  'akshar akshar padho': { type: 'readCharacters' },
+  'kya chuna hai': { type: 'whatIsSelected' },
   'file padho': { type: 'readFile' },
   'poori file padho': { type: 'readFile' },
   'aage padho': { type: 'continueReading' },
@@ -511,6 +535,18 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'chune hue ko padho': { type: 'readSelection' },
   'yeh padho': { type: 'readSelection' },
   'ise padho': { type: 'readSelection' },
+  // Where am I / spell-check / selection
+  'main kahan hoon': { type: 'whereAmI' },
+  'main kahaan hoon': { type: 'whereAmI' },
+  'main kis function mein hoon': { type: 'whereAmI' },
+  'main kis file mein hoon': { type: 'whereAmI' },
+  'is shabd ki vartani batao': { type: 'spellWord' },
+  'yeh shabd kaise likha hai': { type: 'spellWord' },
+  'shabd ki vartani': { type: 'spellWord' },
+  'akshar akshar padho': { type: 'readCharacters' },
+  'ek ek akshar padho': { type: 'readCharacters' },
+  'kya chuna hai': { type: 'whatIsSelected' },
+  'chayan kya hai': { type: 'whatIsSelected' },
   'file padho': { type: 'readFile' },
   'poori file padho': { type: 'readFile' },
   'saari file padho': { type: 'readFile' },
@@ -2214,6 +2250,56 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   }
 
   // --- Reading -----------------------------------------------------------
+  // Where am I / spell-check / selection. Exact phrases, checked
+  // before the read-* phrases below so "read character by character"
+  // is never read as a plain read, and "what is selected" never as
+  // read-selection (which reads the text but not its extent).
+  if (
+    text === 'where am i' ||
+    text === 'where am i in this file' ||
+    text === 'where am i in the file' ||
+    text === 'what function am i in' ||
+    text === 'which function am i in' ||
+    text === 'what class am i in' ||
+    text === 'which file am i in' ||
+    text === 'what file am i in' ||
+    text === 'tell me where i am'
+  ) {
+    return { type: 'whereAmI' };
+  }
+  if (
+    text === 'spell this word' ||
+    text === 'spell the word' ||
+    text === 'spell current word' ||
+    text === 'spell the current word' ||
+    text === 'spell word' ||
+    text === 'how is this word spelled' ||
+    text === 'how do you spell this word'
+  ) {
+    return { type: 'spellWord' };
+  }
+  if (
+    text === 'read character by character' ||
+    text === 'read this character by character' ||
+    text === 'read it character by character' ||
+    text === 'character by character' ||
+    text === 'spell this out' ||
+    text === 'spell it out' ||
+    text === 'spell selection' ||
+    text === 'spell the selection'
+  ) {
+    return { type: 'readCharacters' };
+  }
+  if (
+    text === 'what is selected' ||
+    text === "what's selected" ||
+    text === 'what have i selected' ||
+    text === 'what did i select' ||
+    text === 'describe selection' ||
+    text === 'describe the selection'
+  ) {
+    return { type: 'whatIsSelected' };
+  }
   if (
     text === 'read line' ||
     text === 'read this line' ||
