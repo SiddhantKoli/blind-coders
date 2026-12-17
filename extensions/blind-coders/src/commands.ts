@@ -127,6 +127,9 @@ const foldHandlers = lazyNamespace<typeof import('./foldHandlers')>(() =>
 const hoverHandlers = lazyNamespace<typeof import('./hoverHandlers')>(() =>
   require('./hoverHandlers'),
 );
+const blameHandlers = lazyNamespace<typeof import('./blameHandlers')>(() =>
+  require('./blameHandlers'),
+);
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2418,6 +2421,17 @@ async function executeIntentInner(
       return;
     case 'gitStashList':
       await git.gitStashList(speak);
+      return;
+    case 'gitBlame':
+      if (intent.scope === 'function') {
+        await blameHandlers.blameThisFunction(speak, intent.language ?? 'en');
+      } else {
+        await blameHandlers.blameThisLine(
+          speak,
+          intent.language ?? 'en',
+          intent.when ?? false,
+        );
+      }
       return;
     case 'gitConfirmCheckout':
       await git.gitConfirmCheckout(speak);

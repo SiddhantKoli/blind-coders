@@ -142,6 +142,9 @@ const foldHandlers = lazyNamespace<typeof import('./foldHandlers')>(() =>
 const hoverHandlers = lazyNamespace<typeof import('./hoverHandlers')>(() =>
   require('./hoverHandlers'),
 );
+const blameHandlers = lazyNamespace<typeof import('./blameHandlers')>(() =>
+  require('./blameHandlers'),
+);
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2185,6 +2188,13 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('findReferences', () =>
     void hoverHandlers.findReferences(undefined, speak),
+  );
+  register('blameThisLine', () => void blameHandlers.blameThisLine(speak));
+  register('blameLineWhenChanged', () =>
+    void blameHandlers.blameThisLine(speak, 'en', true),
+  );
+  register('blameThisFunction', () =>
+    void blameHandlers.blameThisFunction(speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
