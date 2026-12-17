@@ -1726,6 +1726,18 @@
         "title": "Blind Coders: Explain a Makefile Target Aloud"
       },
       {
+        "command": "blindCoders.explainCMake",
+        "title": "Blind Coders: Explain This CMake Aloud"
+      },
+      {
+        "command": "blindCoders.listCMakeTargets",
+        "title": "Blind Coders: List CMake Targets Aloud"
+      },
+      {
+        "command": "blindCoders.cmakeTargetLinks",
+        "title": "Blind Coders: What a CMake Target Links Aloud"
+      },
+      {
         "command": "blindCoders.readLatestChangelogAloud",
         "title": "Blind Coders: Read the Changelog Aloud (Latest Release)"
       },

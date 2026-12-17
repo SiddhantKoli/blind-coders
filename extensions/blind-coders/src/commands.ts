@@ -226,6 +226,9 @@ const manifestHandlers = lazyNamespace<
 const makefileHandlers = lazyNamespace<
   typeof import('./makefileHandlers')
 >(() => require('./makefileHandlers'));
+const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
+  require('./cmakeHandlers'),
+);
 const editorconfigHandlers = lazyNamespace<
   typeof import('./editorconfigHandlers')
 >(() => require('./editorconfigHandlers'));
@@ -2900,6 +2903,19 @@ async function executeIntentInner(
       return;
     case 'explainMakefileTarget':
       await makefileHandlers.explainMakefileTarget(
+        speak,
+        intent.target,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'explainCMake':
+      await cmakeHandlers.explainCMake(speak, intent.language ?? 'en');
+      return;
+    case 'listCMakeTargets':
+      await cmakeHandlers.listCMakeTargets(speak, intent.language ?? 'en');
+      return;
+    case 'cmakeTargetLinks':
+      await cmakeHandlers.cmakeTargetLinks(
         speak,
         intent.target,
         intent.language ?? 'en',
