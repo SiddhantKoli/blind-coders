@@ -56,6 +56,7 @@ import * as terminalVoiceHandlers from './terminalVoiceHandlers';
 import * as refactorHandlers from './refactorHandlers';
 import * as testRunnerHandlers from './testRunnerHandlers';
 import * as settingsVoiceHandlers from './settingsVoiceHandlers';
+import * as packageVoiceHandlers from './packageVoiceHandlers';
 import { parseVoiceCommand } from './parser';
 import { sessionTracker } from './sessionRecap';
 import { formatHelp } from './help';
@@ -1657,6 +1658,51 @@ export function activate(context: vscode.ExtensionContext): void {
   register('languageHindi', () => void settingsVoiceHandlers.setLanguage('hi', speak));
   register('languageEnglish', () => void settingsVoiceHandlers.setLanguage('en', speak));
   register('readSettings', () => void settingsVoiceHandlers.readSettings(speak));
+  register('listDependencies', () =>
+    void packageVoiceHandlers.listDependencies('all', speak),
+  );
+  register('listDevDependencies', () =>
+    void packageVoiceHandlers.listDependencies('devDependencies', speak),
+  );
+  register('listPackageScripts', () =>
+    void packageVoiceHandlers.listPackageScripts(speak),
+  );
+  register('installPackage', async (...args: unknown[]) => {
+    const given = typeof args[0] === 'string' ? args[0] : undefined;
+    const input =
+      given?.trim() ||
+      (await vscode.window.showInputBox({
+        prompt:
+          'Package to install (the exact command is read back and you confirm before anything runs)',
+        placeHolder: 'lodash, or lodash as a dev dependency',
+      }));
+    if (!input?.trim()) {
+      return;
+    }
+    // Reuse the voice parser so typed and spoken installs share the
+    // dev-dependency phrasing and the same denylist downstream.
+    const intent = parseVoiceCommand(`install package ${input.trim()}`);
+    if (intent.type === 'installPackage') {
+      await packageVoiceHandlers.proposeInstallPackage(
+        intent.name,
+        intent.dev,
+        speak,
+      );
+    } else {
+      await speak(
+        'I could not understand that package name. Try a plain name like lodash, or "lodash as a dev dependency".',
+      );
+    }
+  });
+  register('confirmInstallPackage', () =>
+    void packageVoiceHandlers.confirmInstallPackage(speak),
+  );
+  register('cancelInstallPackage', () =>
+    void packageVoiceHandlers.cancelInstallPackage(speak),
+  );
+  register('checkOutdatedPackages', () =>
+    void packageVoiceHandlers.checkOutdatedPackages(speak),
+  );
   register('readForBraille', () => void braille.readForBraille(speak));
   register('showBraille', () => void braille.showBraille(speak));
   register('braillePanForward', () => void braille.panBraille('forward', speak));
@@ -1901,6 +1947,7 @@ export function deactivate(): void {
   terminalReader = undefined;
   terminalVoiceHandlers.clearPendingTerminalVoice();
   testRunnerHandlers.clearPendingTestCommand();
+  packageVoiceHandlers.clearPendingPackageInstall();
   micHandle?.stop();
   sttSession?.stop();
   s2sSession?.stop();

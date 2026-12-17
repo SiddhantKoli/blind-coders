@@ -851,6 +851,34 @@
       {
         "command": "blindCoders.cancelFileOperation",
         "title": "Blind Coders: Cancel File Create, Rename or Delete"
+      },
+      {
+        "command": "blindCoders.listDependencies",
+        "title": "Blind Coders: List Dependencies Aloud"
+      },
+      {
+        "command": "blindCoders.listDevDependencies",
+        "title": "Blind Coders: List Dev Dependencies Aloud"
+      },
+      {
+        "command": "blindCoders.listPackageScripts",
+        "title": "Blind Coders: List Package Scripts Aloud"
+      },
+      {
+        "command": "blindCoders.installPackage",
+        "title": "Blind Coders: Install Package (Reads the Command Back First)"
+      },
+      {
+        "command": "blindCoders.confirmInstallPackage",
+        "title": "Blind Coders: Confirm Package Install"
+      },
+      {
+        "command": "blindCoders.cancelInstallPackage",
+        "title": "Blind Coders: Cancel Package Install"
+      },
+      {
+        "command": "blindCoders.checkOutdatedPackages",
+        "title": "Blind Coders: Check for Outdated Packages Aloud"
       }
     ],
     "configuration": {
