@@ -34,6 +34,7 @@ import { parseStashPhrase } from './stashPhrase';
 import type { StashMutation } from './stashPure';
 import { parseLicensePhrase } from './licensePhrase';
 import { parseGitignorePhrase } from './gitignorePhrase';
+import { parseCodeownersPhrase } from './codeownersPhrase';
 import { parseMdLinksPhrase } from './mdLinksPhrase';
 import { parseSemverPhrase } from './semverPhrase';
 import { parseManifestPhrase } from './manifestPhrase';
@@ -314,6 +315,9 @@ export type Intent =
   | { type: 'gitignoreCheck'; target?: string; language?: 'hi' | 'en' }
   | { type: 'gitignoreSummary'; language?: 'hi' | 'en' }
   | { type: 'gitignoreTrackedSecrets'; language?: 'hi' | 'en' }
+  | { type: 'codeownersWhoOwns'; language?: 'hi' | 'en' }
+  | { type: 'codeownersListOwners'; language?: 'hi' | 'en' }
+  | { type: 'codeownersExplain'; language?: 'hi' | 'en' }
   | { type: 'mdCheckLinks'; language?: 'hi' | 'en' }
   | { type: 'mdNextBrokenLink'; language?: 'hi' | 'en' }
   | { type: 'identifyToken'; language?: 'hi' | 'en' }
@@ -2748,6 +2752,17 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const gitignoreIntent = parseGitignorePhrase(text, raw);
   if (gitignoreIntent) {
     return gitignoreIntent;
+  }
+  // CODEOWNERS reader (who owns this file / list code owners /
+  // explain the codeowners file) — exact phrases carrying "own",
+  // "owner" or "codeowners", before blame so ownership is never
+  // authorship: "who wrote this line", "who owns this repo",
+  // "list contributors" and "explain this file" keep their
+  // intents; phrases in codeownersPhrase.ts, matcher in
+  // codeownersPure.ts. Read-only and offline.
+  const codeownersIntent = parseCodeownersPhrase(text, raw);
+  if (codeownersIntent) {
+    return codeownersIntent;
   }
   // Markdown link checker (check links in this file / are there
   // broken links / next broken link) — every phrase carries
