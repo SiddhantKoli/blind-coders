@@ -108,6 +108,9 @@ const aiSelectionHandlers = lazyNamespace<typeof import('./aiSelectionHandlers')
 const tutorialHandlers = lazyNamespace<typeof import('./tutorialHandlers')>(() =>
   require('./tutorialHandlers'),
 );
+const taskVoiceHandlers = lazyNamespace<typeof import('./taskVoiceHandlers')>(() =>
+  require('./taskVoiceHandlers'),
+);
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
@@ -2057,7 +2060,22 @@ async function executeIntentInner(
       await tdd.cancelTddFix(speak);
       return;
     case 'build':
-      await runTask('build', speak);
+      await taskVoiceHandlers.runBuildTask(speak);
+      return;
+    case 'listTasks':
+      await taskVoiceHandlers.listTasks(speak);
+      return;
+    case 'runNamedTask':
+      await taskVoiceHandlers.runNamedTask(intent.name, intent.kind, speak);
+      return;
+    case 'confirmRunTask':
+      await taskVoiceHandlers.confirmRunTask(speak);
+      return;
+    case 'cancelRunTask':
+      await taskVoiceHandlers.cancelRunTask(speak);
+      return;
+    case 'stopTask':
+      await taskVoiceHandlers.stopTask(intent.name, speak);
       return;
     case 'save':
       await saveFile(speak);
