@@ -10256,6 +10256,101 @@ let stopSpeakingCancelled = 0;
   });
 
 
+  await check('packer reader: folder discovery, explain, provisioners, variables, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/image/aws.pkr.hcl'] = [
+      'packer {',
+      '  required_plugins {',
+      '    amazon = { version = ">= 1.2.8", source = "github.com/hashicorp/amazon" }',
+      '  }',
+      '}',
+      'source "amazon-ebs" "ubuntu" {',
+      '  region = "us-east-1"',
+      '  instance_type = "t3.micro"',
+      '  ami_name = "packer-ubuntu-{{timestamp}}"',
+      '  access_key = "AKIA-SECRET"',
+      '}',
+      'build {',
+      '  sources = ["source.amazon-ebs.ubuntu"]',
+      '  provisioner "shell" {',
+      '    inline = ["sudo apt-get update", "echo secret-inline-arg"]',
+      '  }',
+      '  provisioner "file" {',
+      '    source = "app/config.yml"',
+      '    destination = "/etc/app/config.yml"',
+      '  }',
+      '  provisioner "ansible" { playbook_file = "ansible/site.yml" }',
+      '  post-processor "manifest" {}',
+      '}',
+    ];
+    FAKE_FILES['/workspace/image/variables.pkr.hcl'] = [
+      'variable "region" { type = string default = "us-east-1" }',
+      'variable "db_password" { type = string sensitive = true default = "hunter2" }',
+      'variable "image_name" { type = string }',
+    ];
+    // Names only: values must never be spoken.
+    FAKE_FILES['/workspace/image/prod.pkrvars.hcl'] = [
+      'image_name = "prod-image"',
+      'db_password = "pkrvars-secret"',
+    ];
+    // Legacy JSON: named as seen, never opened.
+    FAKE_FILES['/workspace/image/packer.json'] = ['{"builders": [{"access_key": "json-secret"}]}'];
+    try {
+      await dispatch('open file aws.pkr.hcl');
+      assert.equal(currentEditor.document.fileName, '/workspace/image/aws.pkr.hcl');
+      // The whole folder is the template: both .pkr.hcl files read.
+      await dispatch('explain this packer template');
+      assert.match(spoken.at(-1), /^Packer template in image: 2 \.pkr\.hcl files read \(aws\.pkr\.hcl, variables\.pkr\.hcl\)\./);
+      assert.match(spoken.at(-1), /amazon \(version >= 1\.2\.8, source github\.com\/hashicorp\/amazon, host github\.com\)/);
+      assert.match(spoken.at(-1), /amazon-ebs\.ubuntu \(region us-east-1, instance_type t3\.micro, ami_name packer-ubuntu-expression\)/);
+      assert.match(spoken.at(-1), /3 provisioners: shell, file, ansible; post-processors: manifest/);
+      assert.match(spoken.at(-1), /db_password \(type string, sensitive, default hidden/);
+      assert.match(spoken.at(-1), /prod\.pkrvars\.hcl sets: db_password, image_name/);
+      assert.match(spoken.at(-1), /legacy JSON template packer\.json but did not open it/);
+      assert.match(spoken.at(-1), /packer was not run, no image was built/);
+      assert.doesNotMatch(spoken.at(-1), /hunter2|pkrvars-secret|json-secret|AKIA|prod-image/);
+      await dispatch('list packer provisioners');
+      assert.match(spoken.at(-1), /^3 packer provisioners in image, in order: 1\. shell \(2 inline commands, first program apt-get\), 2\. file \(app\/config\.yml -> \/etc\/app\/config\.yml\), 3\. ansible \(playbook ansible\/site\.yml\)\./);
+      assert.doesNotMatch(spoken.at(-1), /secret-inline-arg/);
+      await dispatch('what variables does this packer template need');
+      assert.match(spoken.at(-1), /^This packer template needs 1 variable with no default: image_name/);
+      assert.match(spoken.at(-1), /set in a \.pkrvars file, value not read/);
+      assert.doesNotMatch(spoken.at(-1), /hunter2|pkrvars-secret/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('packer template samjhao');
+      assert.match(spoken.at(-1), /packer template है/);
+      assert.match(spoken.at(-1), /packer चलाया नहीं गया/);
+      await dispatch('यह packer समझाओ');
+      assert.match(spoken.at(-1), /packer template है/);
+      await dispatch('packer provisioners batao');
+      assert.match(spoken.at(-1), /packer provisioner हैं, इसी क्रम में/);
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this packer template');
+      assert.doesNotMatch(spoken.at(-1), /^Packer template in image/);
+      await dispatch('packer template mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /packer template है/);
+      await dispatch('explain this terraform');
+      assert.doesNotMatch(spoken.at(-1), /^Packer template in image/);
+      await dispatch('list vagrant provisioners');
+      assert.doesNotMatch(spoken.at(-1), /packer provisioners in image/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /^Packer template in image/);
+      await dispatch('explain this packer template with ai');
+      assert.doesNotMatch(spoken.at(-1), /^Packer template in image/);
+      await dispatch('help with packer');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+      // Beside a non-packer file with no .pkr.hcl neighbours: honest no.
+      await dispatch('open file scratch.js');
+      await dispatch('explain this packer template');
+      assert.match(spoken.at(-1), /^No \.pkr\.hcl files found in src\./);
+    } finally {
+      delete FAKE_FILES['/workspace/image/aws.pkr.hcl'];
+      delete FAKE_FILES['/workspace/image/variables.pkr.hcl'];
+      delete FAKE_FILES['/workspace/image/prod.pkrvars.hcl'];
+      delete FAKE_FILES['/workspace/image/packer.json'];
+    }
+  });
+
+
   await check('runtime version reader: discovery, disagreement, hindi, negation, neighbours', async () => {
     // Nearest .nvmrc (src/, beside scratch.js) wins over the root
     // one; package.json and the other version files are found by
