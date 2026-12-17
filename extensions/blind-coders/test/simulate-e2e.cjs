@@ -12286,6 +12286,55 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /Help with git and GitHub/);
   });
 
+  await check('env usage reader: used, missing, unused, hindi, negation, neighbours, secrets never spoken', async () => {
+    FAKE_FILES['/workspace/src/env-usage.ts'] = [
+      'const db = process.env.DATABASE_URL;',
+      "const key = process.env['API_KEY'] || 'e2e-fallback-secret';",
+      'const mode = import.meta.env.VITE_MODE;',
+    ];
+    FAKE_FILES['/workspace/.env.example'] = [
+      'DATABASE_URL=e2e-example-secret',
+      'UNUSED_DOCUMENTED=',
+    ];
+    FAKE_FILES['/workspace/.env'] = ['REAL_SECRET=e2e-real-secret'];
+    const spokenFrom = spoken.length;
+    try {
+      await dispatch('open file env-usage.ts');
+      await dispatch('what environment variables does this code use');
+      assert.match(spoken.at(-1), /^env-usage\.ts reads 3 environment variables \(3 references\): DATABASE_URL \(1 use, fallback: no\); API_KEY \(1 use, fallback: yes\); VITE_MODE \(1 use, fallback: no\)\./);
+      assert.match(spoken.at(-1), /Names only; I never read or speak values\./);
+      // Workspace scan against the example file's key names only.
+      await dispatch('which env vars are missing from the example file');
+      assert.match(spoken.at(-1), /missing from \.env\.example:/);
+      assert.match(spoken.at(-1), /API_KEY/);
+      assert.match(spoken.at(-1), /VITE_MODE/);
+      await dispatch('which documented env vars are unused');
+      assert.match(spoken.at(-1), /never used in code: UNUSED_DOCUMENTED\./);
+      // Hindi ask, Devanagari answer.
+      await dispatch('ye code kaun se environment variables use karta hai');
+      assert.match(spoken.at(-1), /env-usage\.ts कुल 3 environment variables पढ़ता है/);
+      assert.match(spoken.at(-1), /सिर्फ़ नाम/);
+      // Negations scan nothing; neighbours keep theirs.
+      await dispatch('do not list env vars used in this code');
+      assert.doesNotMatch(spoken.at(-1), /^env-usage\.ts reads/);
+      await dispatch('list env keys');
+      assert.match(spoken.at(-1), /^env-usage\.ts is not an env file/);
+      await dispatch('help with env usage');
+      assert.match(spoken.at(-1), /Help with files and folders/);
+      // The hard rule, across everything spoken in this scenario:
+      // no fallback default, no example value, no real .env content.
+      const everything = spoken.slice(spokenFrom).join('\n');
+      assert.ok(!everything.includes('e2e-fallback-secret'), 'fallback never spoken');
+      assert.ok(!everything.includes('e2e-example-secret'), 'example value never spoken');
+      assert.ok(!everything.includes('e2e-real-secret'), 'real .env never opened');
+      assert.ok(!everything.includes('REAL_SECRET'), 'real .env keys never spoken');
+    } finally {
+      delete FAKE_FILES['/workspace/src/env-usage.ts'];
+      delete FAKE_FILES['/workspace/.env.example'];
+      delete FAKE_FILES['/workspace/.env'];
+    }
+  });
+
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
