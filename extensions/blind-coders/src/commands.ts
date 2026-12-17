@@ -178,6 +178,9 @@ const a11yHandlers = lazyNamespace<typeof import('./a11yHandlers')>(
 const keysHandlers = lazyNamespace<typeof import('./keysHandlers')>(() =>
   require('./keysHandlers'),
 );
+const keyConflictsHandlers = lazyNamespace<
+  typeof import('./keyConflictsHandlers')
+>(() => require('./keyConflictsHandlers'));
 const dockerHandlers = lazyNamespace<typeof import('./dockerHandlers')>(() =>
   require('./dockerHandlers'),
 );
@@ -3315,6 +3318,25 @@ async function executeIntentInner(
       return;
     case 'a11yNextIssue':
       await a11yHandlers.nextAccessibilityIssue(speak, intent.language ?? 'en');
+      return;
+    case 'keybindingConflicts':
+      await keyConflictsHandlers.checkKeybindingConflicts(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'whichShortcutsConflict':
+      await keyConflictsHandlers.whichShortcutsConflict(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'boundToKey':
+      await keyConflictsHandlers.whatIsBoundToKey(
+        speak,
+        intent.key,
+        intent.language ?? 'en',
+      );
       return;
     case 'shortcutFor':
       await keysHandlers.shortcutForAction(
