@@ -241,6 +241,9 @@ const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
 const vagrantHandlers = lazyNamespace<
   typeof import('./vagrantHandlers')
 >(() => require('./vagrantHandlers'));
+const denoHandlers = lazyNamespace<typeof import('./denoHandlers')>(() =>
+  require('./denoHandlers'),
+);
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -265,6 +268,9 @@ const bazelHandlers = lazyNamespace<typeof import('./bazelHandlers')>(() =>
 const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
   require('./cmakeHandlers'),
 );
+const conanHandlers = lazyNamespace<typeof import('./conanHandlers')>(() =>
+  require('./conanHandlers'),
+);
 const gitlabCiHandlers = lazyNamespace<
   typeof import('./gitlabCiHandlers')
 >(() => require('./gitlabCiHandlers'));
@@ -277,6 +283,9 @@ const circleCiHandlers = lazyNamespace<
 const ansibleHandlers = lazyNamespace<
   typeof import('./ansibleHandlers')
 >(() => require('./ansibleHandlers'));
+const dbtHandlers = lazyNamespace<typeof import('./dbtHandlers')>(() =>
+  require('./dbtHandlers'),
+);
 const jenkinsHandlers = lazyNamespace<typeof import('./jenkinsHandlers')>(
   () => require('./jenkinsHandlers'),
 );
@@ -2662,6 +2671,15 @@ export function activate(context: vscode.ExtensionContext): void {
       await speak('Type a target name, like app.');
     }
   });
+  register('explainConanfile', () =>
+    void conanHandlers.explainConanfile(speak),
+  );
+  register('listConanDependencies', () =>
+    void conanHandlers.listConanDependencies(speak),
+  );
+  register('explainVcpkgManifest', () =>
+    void conanHandlers.explainVcpkgManifest(speak),
+  );
   register('explainGitlabCi', () =>
     void gitlabCiHandlers.explainGitlabCi(speak),
   );
@@ -2713,6 +2731,13 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('listAnsibleRoles', () =>
     void ansibleHandlers.listAnsibleRoles(speak),
+  );
+  register('explainDbtProject', () =>
+    void dbtHandlers.explainDbtProject(speak),
+  );
+  register('listDbtModels', () => void dbtHandlers.listDbtModels(speak));
+  register('listDbtPackages', () =>
+    void dbtHandlers.listDbtPackages(speak),
   );
   register('explainJenkinsfile', () =>
     void jenkinsHandlers.explainJenkinsfile(speak),
@@ -3003,6 +3028,13 @@ export function activate(context: vscode.ExtensionContext): void {
   register('vagrantProvisionersAloud', () =>
     void vagrantHandlers.vagrantProvisioners(speak),
   );
+  register('explainDenoConfigAloud', () =>
+    void denoHandlers.explainDenoConfig(speak),
+  );
+  register('listDenoTasksAloud', () =>
+    void denoHandlers.listDenoTasks(speak),
+  );
+  register('denoImportsAloud', () => void denoHandlers.denoImports(speak));
   register('checkLinksInThisFileAloud', () =>
     void mdLinksHandlers.checkLinksInThisFile(speak),
   );

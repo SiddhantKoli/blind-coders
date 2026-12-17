@@ -7839,6 +7839,91 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/lib/CMakeLists.txt'];
     }
   });
+  await check('conan and vcpkg reader: explain, deps (english + hindi)', async () => {
+    FAKE_FILES['/workspace/conanfile.txt'] = [
+      '[requires]',
+      'fmt/10.2.1',
+      'spdlog/1.12.0',
+      '[tool_requires]',
+      'cmake/3.27.0',
+      '[generators]',
+      'CMakeDeps',
+      '[options]',
+      'fmt:shared=True',
+      'fmt:api_key=e2e-secret-value',
+    ];
+    FAKE_FILES['/workspace/vcpkg.json'] = [
+      JSON.stringify({
+        name: 'demo',
+        version: '1.0.0',
+        'builtin-baseline': 'e2e-full-baseline-hash',
+        dependencies: [
+          'fmt',
+          { name: 'boost-asio', features: ['ssl'], platform: 'windows' },
+        ],
+        overrides: [{ name: 'fmt', version: '10.2.1' }],
+      }),
+    ];
+    FAKE_FILES['/workspace/vcpkg-configuration.json'] = [
+      JSON.stringify({
+        'default-registry': {
+          kind: 'git',
+          repository: 'https://github.com/microsoft/vcpkg',
+        },
+      }),
+    ];
+    try {
+      // Discovered beside a file in the workspace root; conan
+      // and vcpkg are not run, secret option values hidden.
+      await dispatch('open file script.py');
+      await dispatch('explain this conanfile');
+      assert.match(spoken.at(-1), /did not run conan or vcpkg or download anything; this is read-only/);
+      assert.match(spoken.at(-1), /requires 2 packages: fmt version 10\.2\.1, spdlog version 1\.12\.0/);
+      assert.match(spoken.at(-1), /tool requirements \(1\) are separate: cmake version 3\.27\.0/);
+      assert.match(spoken.at(-1), /fmt:api_key \(value hidden\)/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      await dispatch('list conan dependencies');
+      assert.match(spoken.at(-1), /Conan dependencies from conanfile\.txt/);
+      // vcpkg manifest plus neighbouring registry config, host
+      // only, baseline never read out in full.
+      await dispatch('explain this vcpkg manifest');
+      assert.match(spoken.at(-1), /vcpkg manifest for package demo, version 1\.0\.0/);
+      assert.match(spoken.at(-1), /boost-asio \(with features ssl; on platform windows\)/);
+      assert.match(spoken.at(-1), /Overrides: fmt pinned to version 10\.2\.1/);
+      assert.match(spoken.at(-1), /builtin-baseline is pinned/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-full-baseline-hash/);
+      assert.match(spoken.at(-1), /Registries \(host only\): default git registry at host github\.com/);
+      assert.doesNotMatch(spoken.at(-1), /microsoft\/vcpkg/);
+      // The open conanfile itself is read too.
+      await dispatch('open file conanfile.txt');
+      await dispatch('explain this conanfile');
+      assert.match(spoken.at(-1), /requires 2 packages/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('conanfile samjhao');
+      assert.match(spoken.at(-1), /यह conanfile\.txt है/);
+      await dispatch('conan dependencies batao');
+      assert.match(spoken.at(-1), /packages चाहिए/);
+      await dispatch('यह vcpkg समझाओ');
+      assert.match(spoken.at(-1), /यह vcpkg\.json है/);
+      await dispatch('do not explain this conanfile');
+      assert.doesNotMatch(spoken.at(-1), /requires 2 packages/);
+      await dispatch('conanfile mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /packages चाहिए/);
+      // Neighbours keep their intents.
+      await dispatch('list dependencies');
+      assert.doesNotMatch(spoken.at(-1), /Conan dependencies/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /requires 2 packages/);
+      await dispatch('help with conan');
+      assert.match(spoken.at(-1), /list dependencies/);
+      await dispatch('help with vcpkg');
+      assert.match(spoken.at(-1), /list dependencies/);
+    } finally {
+      delete FAKE_FILES['/workspace/conanfile.txt'];
+      delete FAKE_FILES['/workspace/vcpkg.json'];
+      delete FAKE_FILES['/workspace/vcpkg-configuration.json'];
+    }
+  });
   await check('bazel reader: explain, targets, deps (english + hindi)', async () => {
     FAKE_FILES['/workspace/src/BUILD.bazel'] = [
       'load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")',
@@ -10492,6 +10577,225 @@ let stopSpeakingCancelled = 0;
     await dispatch('open file scratch.js');
     await dispatch('explain this vagrantfile');
     assert.match(spoken.at(-1), /no Vagrantfile beside it or up to the project folder/);
+  });
+
+
+  await check('deno reader: walk-up discovery, explain, tasks, imports, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/deno.jsonc'] = [
+      '{',
+      '  // comment allowed in jsonc',
+      '  "name": "@scope/my-lib",',
+      '  "version": "1.2.3",',
+      '  "exports": "./mod.ts",',
+      '  "tasks": {',
+      '    "dev": "deno run --watch --allow-net main.ts",',
+      '    "build": { "command": "API_TOKEN=sekrit-token deno compile main.ts", "dependencies": ["dev"] }',
+      '  },',
+      '  "imports": { "@std/path": "jsr:@std/path@^1.0.0", "secret-lib": "https://user:pass@cdn.example.com/lib.ts?token=sekrit" },',
+      '  "compilerOptions": { "strict": true },',
+      '  "fmt": { "lineWidth": 100 },',
+      '  "unstable": ["kv"],',
+      '  "nodeModulesDir": "auto",',
+      '  "importMap": "./import_map.json",',
+      '}',
+    ];
+    FAKE_FILES['/workspace/import_map.json'] = [
+      '{ "imports": { "react": "https://esm.sh/react@18" },',
+      '  "scopes": { "https://esm.sh/": { "scheduler": "https://esm.sh/scheduler" } } }',
+    ];
+    try {
+      // Walk-up discovery: scratch.js is in src/, the config
+      // and its import map are at the workspace root.
+      await dispatch('open file scratch.js');
+      await dispatch('explain this deno config');
+      assert.match(spoken.at(-1), /^deno\.jsonc is a Deno config\./);
+      assert.match(spoken.at(-1), /Package @scope\/my-lib, version 1\.2\.3\./);
+      assert.match(spoken.at(-1), /It defines 2 tasks: dev, build\./);
+      assert.match(spoken.at(-1), /references the import map import_map\.json, with 1 mapping\./);
+      assert.match(spoken.at(-1), /compilerOptions: strict on\./);
+      assert.match(spoken.at(-1), /Permissions are not in the config/);
+      assert.match(spoken.at(-1), /I did not run deno or fetch anything; this is read-only\./);
+      assert.doesNotMatch(spoken.at(-1), /sekrit|user:pass/);
+      await dispatch('list deno tasks');
+      assert.match(spoken.at(-1), /^deno\.jsonc defines 2 tasks: dev: runs deno with 4 arguments/);
+      assert.match(spoken.at(-1), /build: runs deno with 2 arguments, sets env API_TOKEN \(values not spoken\), depends on dev/);
+      assert.doesNotMatch(spoken.at(-1), /--watch|sekrit-token|main\.ts/);
+      await dispatch('what imports does this deno project map');
+      assert.match(spoken.at(-1), /^It maps 3 imports: @std\/path maps to jsr:@std\/path@\^1\.0\.0/);
+      assert.match(spoken.at(-1), /secret-lib maps to cdn\.example\.com\/lib\.ts/);
+      assert.match(spoken.at(-1), /react maps to esm\.sh\/react@18/);
+      assert.match(spoken.at(-1), /1 scope: esm\.sh \(1 mapping\)/);
+      assert.doesNotMatch(spoken.at(-1), /sekrit|user:pass|token=/);
+      // The active config itself wins.
+      await dispatch('open file deno.jsonc');
+      assert.equal(currentEditor.document.fileName, '/workspace/deno.jsonc');
+      await dispatch('explain this deno config');
+      assert.match(spoken.at(-1), /^deno\.jsonc is a Deno config/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('open file scratch.js');
+      await dispatch('deno config samjhao');
+      assert.match(spoken.at(-1), /एक Deno config है/);
+      assert.match(spoken.at(-1), /मैंने deno नहीं चलाया/);
+      await dispatch('यह deno समझाओ');
+      assert.match(spoken.at(-1), /एक Deno config है/);
+      await dispatch('deno tasks batao');
+      assert.match(spoken.at(-1), /tasks हैं: dev:/);
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this deno config');
+      assert.doesNotMatch(spoken.at(-1), /^deno\.jsonc is a Deno config/);
+      await dispatch('deno config mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /एक Deno config है/);
+      await dispatch('list tasks');
+      assert.doesNotMatch(spoken.at(-1), /deno\.jsonc defines/);
+      await dispatch('list scripts');
+      assert.doesNotMatch(spoken.at(-1), /deno\.jsonc defines/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /^deno\.jsonc is a Deno config/);
+      await dispatch('what keys are here');
+      assert.doesNotMatch(spoken.at(-1), /^deno\.jsonc is a Deno config/);
+      await dispatch('help with deno');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+    } finally {
+      delete FAKE_FILES['/workspace/deno.jsonc'];
+      delete FAKE_FILES['/workspace/import_map.json'];
+    }
+    // No deno config anywhere up to the root: honest no.
+    await dispatch('open file scratch.js');
+    await dispatch('explain this deno config');
+    assert.match(spoken.at(-1), /No deno\.json or deno\.jsonc found beside scratch\.js/);
+  });
+  await check('dbt reader: discovery, models, packages, profiles never read (english + hindi)', async () => {
+    FAKE_FILES['/workspace/dbt_project.yml'] = [
+      'name: analytics',
+      "version: '1.0.0'",
+      'profile: warehouse',
+      'model-paths: [models]',
+      "require-dbt-version: ['>=1.7.0', '<2.0.0']",
+      'vars:',
+      "  start_date: 'e2e-var-secret'",
+      'models:',
+      '  analytics:',
+      '    staging:',
+      '      +materialized: view',
+      '    marts:',
+      '      +materialized: table',
+    ];
+    // Sitting right beside the project: must never be opened.
+    FAKE_FILES['/workspace/profiles.yml'] = [
+      'warehouse:',
+      '  target: dev',
+      '  outputs:',
+      '    dev:',
+      '      type: postgres',
+      '      password: e2e-profile-secret',
+    ];
+    FAKE_FILES['/workspace/packages.yml'] = [
+      'packages:',
+      '  - package: dbt-labs/dbt_utils',
+      '    version: 1.1.1',
+      "  - git: 'https://e2e-git-token@github.com/org/private-repo.git'",
+      '    revision: abc123',
+    ];
+    FAKE_FILES['/workspace/models/staging/stg_orders.sql'] = [
+      "{{ config(materialized='view') }}",
+      'select e2e_secret_col from raw_orders',
+    ];
+    FAKE_FILES['/workspace/models/marts/fct_orders.sql'] = [
+      "{{ config(materialized='table') }}",
+      "select * from {{ ref('stg_orders') }}",
+    ];
+    FAKE_FILES['/workspace/models/marts/dim_customers.sql'] = [
+      'select * from raw_customers',
+    ];
+    FAKE_FILES['/workspace/seeds/country_codes.csv'] = ['code,name'];
+    FAKE_FILES['/workspace/snapshots/orders_snapshot.sql'] = [
+      'select * from raw_orders',
+    ];
+    FAKE_FILES['/workspace/tests/assert_positive.sql'] = [
+      'select * from fct_orders where amount < 0',
+    ];
+    FAKE_FILES['/workspace/tests/schema.yml'] = ['version: 2'];
+    FAKE_FILES['/workspace/analyses/weekly.sql'] = ['select 1'];
+    const dbtFiles = [
+      '/workspace/dbt_project.yml',
+      '/workspace/profiles.yml',
+      '/workspace/packages.yml',
+      '/workspace/models/staging/stg_orders.sql',
+      '/workspace/models/marts/fct_orders.sql',
+      '/workspace/models/marts/dim_customers.sql',
+      '/workspace/seeds/country_codes.csv',
+      '/workspace/snapshots/orders_snapshot.sql',
+      '/workspace/tests/assert_positive.sql',
+      '/workspace/tests/schema.yml',
+      '/workspace/analyses/weekly.sql',
+    ];
+    const assertNoDbtSecrets = () => {
+      assert.doesNotMatch(
+        spoken.at(-1),
+        /e2e-var-secret|e2e-profile-secret|e2e-git-token|private-repo|e2e_secret_col/,
+      );
+    };
+    try {
+      // Found walking up from src/script.py; profile named,
+      // credentials file never read, dbt never run.
+      await dispatch('open file script.py');
+      await dispatch('explain this dbt project');
+      assert.match(spoken.at(-1), /dbt_project\.yml is a dbt project named analytics, version 1\.0\.0\./);
+      assert.match(spoken.at(-1), /It uses profile warehouse; that profile's credentials live in profiles\.yml, which I never open or read\./);
+      assert.match(spoken.at(-1), /Materialization defaults: analytics\/staging is view and analytics\/marts is table\./);
+      assert.match(spoken.at(-1), /Var names: start_date \(values not read\)\./);
+      assert.match(spoken.at(-1), /Models found: 3\./);
+      assert.match(spoken.at(-1), /Counts by directory: seeds \(seeds\): 1; snapshots \(snapshots\): 1; tests \(tests\): 2; analyses \(analyses\): 1\./);
+      assert.match(spoken.at(-1), /It requires dbt version >=1\.7\.0, <2\.0\.0\./);
+      assert.match(spoken.at(-1), /I did not run dbt or connect to a warehouse; Jinja is never evaluated\. This is read-only and offline\./);
+      assertNoDbtSecrets();
+      await dispatch('list dbt models');
+      assert.match(spoken.at(-1), /3 dbt models, grouped by folder: models\/marts: dim_customers and fct_orders \(table\); models\/staging: stg_orders \(view\)\./);
+      assertNoDbtSecrets();
+      await dispatch('what packages does this dbt project use');
+      assert.match(spoken.at(-1), /packages\.yml declares 2 dbt packages: dbt-labs\/dbt_utils version 1\.1\.1 and git package from github\.com version abc123\./);
+      assertNoDbtSecrets();
+      // The open project file itself is read too, and YAML key
+      // navigation on it keeps its own intent.
+      await dispatch('open file dbt_project.yml');
+      await dispatch('explain this dbt project');
+      assert.match(spoken.at(-1), /a dbt project named analytics/);
+      assertNoDbtSecrets();
+      await dispatch('what keys are here');
+      assert.doesNotMatch(spoken.at(-1), /a dbt project named/);
+      // Hindi ask, Hindi answer.
+      await dispatch('open file script.py');
+      await dispatch('dbt project samjhao');
+      assert.match(spoken.at(-1), /dbt_project\.yml एक dbt project है, नाम analytics/);
+      assert.match(spoken.at(-1), /मैंने dbt नहीं चलाया और किसी warehouse से connect नहीं किया/);
+      assertNoDbtSecrets();
+      await dispatch('यह dbt समझाओ');
+      assert.match(spoken.at(-1), /एक dbt project है, नाम analytics/);
+      await dispatch('dbt models batao');
+      assert.match(spoken.at(-1), /3 dbt models हैं, folder के हिसाब से:/);
+      assertNoDbtSecrets();
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this dbt project');
+      assert.doesNotMatch(spoken.at(-1), /a dbt project named analytics/);
+      await dispatch('dbt models mat batao');
+      assert.doesNotMatch(spoken.at(-1), /grouped by folder/);
+      await dispatch('explain this query');
+      assert.doesNotMatch(spoken.at(-1), /a dbt project named/);
+      await dispatch('what tables does this query use');
+      assert.doesNotMatch(spoken.at(-1), /dbt models/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /a dbt project named/);
+      await dispatch('help with dbt');
+      assert.match(spoken.at(-1), /list dependencies/);
+    } finally {
+      for (const file of dbtFiles) {
+        delete FAKE_FILES[file];
+      }
+    }
+    // No dbt_project.yml anywhere up to the root: honest no.
+    await dispatch('open file scratch.js');
+    await dispatch('explain this dbt project');
+    assert.match(spoken.at(-1), /No dbt project found: no dbt_project\.yml beside scratch\.js or up to the workspace root\./);
   });
 
 

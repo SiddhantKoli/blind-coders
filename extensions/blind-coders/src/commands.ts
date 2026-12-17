@@ -226,6 +226,9 @@ const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
 const vagrantHandlers = lazyNamespace<
   typeof import('./vagrantHandlers')
 >(() => require('./vagrantHandlers'));
+const denoHandlers = lazyNamespace<typeof import('./denoHandlers')>(() =>
+  require('./denoHandlers'),
+);
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -250,6 +253,9 @@ const bazelHandlers = lazyNamespace<typeof import('./bazelHandlers')>(() =>
 const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
   require('./cmakeHandlers'),
 );
+const conanHandlers = lazyNamespace<typeof import('./conanHandlers')>(() =>
+  require('./conanHandlers'),
+);
 const gitlabCiHandlers = lazyNamespace<
   typeof import('./gitlabCiHandlers')
 >(() => require('./gitlabCiHandlers'));
@@ -262,6 +268,9 @@ const circleCiHandlers = lazyNamespace<
 const ansibleHandlers = lazyNamespace<
   typeof import('./ansibleHandlers')
 >(() => require('./ansibleHandlers'));
+const dbtHandlers = lazyNamespace<typeof import('./dbtHandlers')>(() =>
+  require('./dbtHandlers'),
+);
 const jenkinsHandlers = lazyNamespace<typeof import('./jenkinsHandlers')>(
   () => require('./jenkinsHandlers'),
 );
@@ -2988,6 +2997,21 @@ async function executeIntentInner(
         intent.language ?? 'en',
       );
       return;
+    case 'explainConanfile':
+      await conanHandlers.explainConanfile(speak, intent.language ?? 'en');
+      return;
+    case 'listConanDependencies':
+      await conanHandlers.listConanDependencies(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'explainVcpkgManifest':
+      await conanHandlers.explainVcpkgManifest(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
     case 'explainGitlabCi':
       await gitlabCiHandlers.explainGitlabCi(speak, intent.language ?? 'en');
       return;
@@ -3042,6 +3066,15 @@ async function executeIntentInner(
       return;
     case 'listAnsibleRoles':
       await ansibleHandlers.listAnsibleRoles(speak, intent.language ?? 'en');
+      return;
+    case 'explainDbtProject':
+      await dbtHandlers.explainDbtProject(speak, intent.language ?? 'en');
+      return;
+    case 'listDbtModels':
+      await dbtHandlers.listDbtModels(speak, intent.language ?? 'en');
+      return;
+    case 'listDbtPackages':
+      await dbtHandlers.listDbtPackages(speak, intent.language ?? 'en');
       return;
     case 'explainJenkinsfile':
       await jenkinsHandlers.explainJenkinsfile(speak, intent.language ?? 'en');
@@ -3384,6 +3417,15 @@ async function executeIntentInner(
         speak,
         intent.language ?? 'en',
       );
+      return;
+    case 'explainDenoConfig':
+      await denoHandlers.explainDenoConfig(speak, intent.language ?? 'en');
+      return;
+    case 'listDenoTasks':
+      await denoHandlers.listDenoTasks(speak, intent.language ?? 'en');
+      return;
+    case 'denoImports':
+      await denoHandlers.denoImports(speak, intent.language ?? 'en');
       return;
     case 'mdCheckLinks':
       await mdLinksHandlers.checkLinksInThisFile(speak, intent.language ?? 'en');

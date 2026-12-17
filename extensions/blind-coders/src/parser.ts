@@ -44,16 +44,19 @@ import { parseK8sPhrase } from './k8sPhrase';
 import { parseHelmPhrase } from './helmPhrase';
 import { parseNixPhrase } from './nixPhrase';
 import { parseVagrantPhrase } from './vagrantPhrase';
+import { parseDenoPhrase } from './denoPhrase';
 import { parseSemverPhrase } from './semverPhrase';
 import { parseManifestPhrase } from './manifestPhrase';
 import { parseRuntimePhrase } from './runtimePhrase';
 import { parseMakefilePhrase } from './makefilePhrase';
 import { parseBazelPhrase } from './bazelPhrase';
 import { parseCMakePhrase } from './cmakePhrase';
+import { parseConanPhrase } from './conanPhrase';
 import { parseGitlabCiPhrase } from './gitlabCiPhrase';
 import { parsePrecommitPhrase } from './precommitPhrase';
 import { parseCircleCiPhrase } from './circleCiPhrase';
 import { parseAnsiblePhrase } from './ansiblePhrase';
+import { parseDbtPhrase } from './dbtPhrase';
 import { parseAzurePhrase } from './azurePhrase';
 import { parseJenkinsPhrase } from './jenkinsPhrase';
 import { parseGradlePhrase } from './gradlePhrase';
@@ -301,6 +304,9 @@ export type Intent =
   | { type: 'explainCMake'; language?: 'hi' | 'en' }
   | { type: 'listCMakeTargets'; language?: 'hi' | 'en' }
   | { type: 'cmakeTargetLinks'; target?: string; language?: 'hi' | 'en' }
+  | { type: 'explainConanfile'; language?: 'hi' | 'en' }
+  | { type: 'listConanDependencies'; language?: 'hi' | 'en' }
+  | { type: 'explainVcpkgManifest'; language?: 'hi' | 'en' }
   | { type: 'explainGitlabCi'; language?: 'hi' | 'en' }
   | { type: 'listGitlabJobs'; language?: 'hi' | 'en' }
   | { type: 'explainGitlabJob'; job?: string; language?: 'hi' | 'en' }
@@ -313,6 +319,9 @@ export type Intent =
   | { type: 'explainAnsiblePlaybook'; language?: 'hi' | 'en' }
   | { type: 'listAnsibleTasks'; language?: 'hi' | 'en' }
   | { type: 'listAnsibleRoles'; language?: 'hi' | 'en' }
+  | { type: 'explainDbtProject'; language?: 'hi' | 'en' }
+  | { type: 'listDbtModels'; language?: 'hi' | 'en' }
+  | { type: 'listDbtPackages'; language?: 'hi' | 'en' }
   | { type: 'explainJenkinsfile'; language?: 'hi' | 'en' }
   | { type: 'listJenkinsStages'; language?: 'hi' | 'en' }
   | { type: 'explainJenkinsStage'; stage?: string; language?: 'hi' | 'en' }
@@ -400,6 +409,9 @@ export type Intent =
   | { type: 'explainVagrantfile'; language?: 'hi' | 'en' }
   | { type: 'vagrantPorts'; language?: 'hi' | 'en' }
   | { type: 'vagrantProvisioners'; language?: 'hi' | 'en' }
+  | { type: 'explainDenoConfig'; language?: 'hi' | 'en' }
+  | { type: 'listDenoTasks'; language?: 'hi' | 'en' }
+  | { type: 'denoImports'; language?: 'hi' | 'en' }
   | { type: 'identifyToken'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
@@ -2959,6 +2971,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   if (vagrantIntent) {
     return vagrantIntent;
   }
+  // Deno config reader (explain this deno config / list deno
+  // tasks / what imports does this deno project map) — exact
+  // phrases in denoPhrase.ts, scanner in denoPure.ts. Before
+  // the ask-codebase catch-all and the AI explain phrases, so
+  // "what does this deno config do" is the static reader while
+  // "list tasks" (tasks voice), "list scripts" (package.json),
+  // "list imports", "explain this file" and "what keys are
+  // here" (JSON/YAML navigation) keep their intents. Read-only:
+  // deno is never run and nothing is fetched.
+  const denoIntent = parseDenoPhrase(text, raw);
+  if (denoIntent) {
+    return denoIntent;
+  }
 
   // --- Guided tutorial ---------------------------------------------------
   // Exact phrases only, like help: "start tutorial" teaches, but a
@@ -3354,6 +3379,17 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   if (ansibleIntent) {
     return ansibleIntent;
   }
+  // dbt project reader (explain this dbt project / list dbt
+  // models / what packages does this dbt project use) — static
+  // parsing, dbt is never run and no warehouse is connected to,
+  // phrases in dbtPhrase.ts. Before the ask-codebase catch-all
+  // below and the package phrases; every phrase names dbt, so
+  // neighbours ("explain this query", "explain this file",
+  // "what keys are here", "list dependencies") keep theirs.
+  const dbtIntent = parseDbtPhrase(text, raw);
+  if (dbtIntent) {
+    return dbtIntent;
+  }
   // Gradle reader (explain this gradle build / list gradle
   // dependencies / what gradle tasks are defined) — static
   // parsing, gradle is never run, phrases in gradlePhrase.ts.
@@ -3383,6 +3419,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const cmakeIntent = parseCMakePhrase(text, raw);
   if (cmakeIntent) {
     return cmakeIntent;
+  }
+  // Conan + vcpkg reader (explain this conanfile / list
+  // conan dependencies / explain this vcpkg manifest) —
+  // static parsing, conan and vcpkg are never run and
+  // nothing is downloaded, phrases in conanPhrase.ts.
+  // Before the ask-codebase catch-all below; every phrase
+  // names conan or vcpkg, so neighbours ("explain this
+  // cmake", "list dependencies", "explain this file") keep
+  // their intents.
+  const conanIntent = parseConanPhrase(text, raw);
+  if (conanIntent) {
+    return conanIntent;
   }
   const editorconfigIntent = parseEditorconfigPhrase(text, raw);
   if (editorconfigIntent) {
