@@ -50,8 +50,6 @@ export const BRAILLE_CAPITAL_SIGN = '⠠';
 export const BRAILLE_NUMBER_SIGN = '⠼';
 /** Grade-1 indicator, dots 56. */
 export const BRAILLE_GRADE1_SIGN = '⠰';
-/** Computer-braille shift prefix, dots 456. */
-export const BRAILLE_SHIFT_PREFIX = '⠸';
 
 /**
   * Dot bitmask -> Unicode braille cell. `dots` uses bit 0 = dot 1

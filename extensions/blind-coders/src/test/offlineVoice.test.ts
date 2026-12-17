@@ -163,14 +163,19 @@ test('whisperDownloadInfo points at the pinned b5907 prebuilts, macOS unsupporte
   assert.ok('unsupported' in mac);
 });
 
-test('probeTts finds espeak-ng on this machine', () => {
-  // This VM has espeak-ng installed (see PLAN.md proof); on a machine
-  // without it the probe must report unavailable, never throw.
+test('probeTts agrees with espeak-ng presence on this machine', () => {
+  // The probe must report unavailable (never throw) on a machine
+  // without espeak-ng, and available on one with it. Asserting
+  // "linux means available" made the suite fail on any Linux box
+  // or CI image that simply lacks the binary.
   const result = probeTts(process.platform);
   assert.equal(typeof result.available, 'boolean');
   assert.ok(result.detail.length > 0);
   if (process.platform === 'linux') {
-    assert.equal(result.available, true);
+    const onPath = (process.env.PATH ?? '')
+      .split(path.delimiter)
+      .some((dir) => dir && fs.existsSync(path.join(dir, 'espeak-ng')));
+    assert.equal(result.available, onPath);
   }
 });
 

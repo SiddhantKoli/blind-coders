@@ -1,7 +1,7 @@
 /**
  * Spoken help — pure TypeScript, no VS Code dependency.
  *
- * There are 120+ palette commands and over a hundred voice phrases; a
+ * There are 333 palette commands and over a hundred voice phrases; a
  * blind user cannot scan a menu to discover them, so "help" must work
  * by voice and must not dump everything at once. The overview names
  * the topics only (one short utterance); "help with git" then speaks
@@ -250,7 +250,11 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'running',
     label: 'running and testing',
-    aliases: ['running', 'run', 'testing', 'tests', 'building', 'tasks', 'task'],
+    // No 'building' alias here: it is the building-apps topic's id,
+    // and this topic comes first, so it shadowed that topic entirely
+    // ("help with building" spoke running/testing). The build phrase
+    // itself stays in the examples below.
+    aliases: ['running', 'run', 'testing', 'tests', 'tasks', 'task'],
     examples: [
       'run tests',
       'run tests in this file',
@@ -325,7 +329,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'building',
     label: 'building apps',
-    aliases: ['apps', 'app builder', 'scaffolding'],
+    aliases: ['building', 'apps', 'app builder', 'scaffolding'],
     examples: ['build me a login page', 'what did you just build'],
   },
   {
@@ -499,7 +503,14 @@ export function formatHelp(rawTopic?: string): string {
   if (rawTopic?.trim()) {
     const topic = resolveHelpTopic(rawTopic);
     if (!topic) {
-      return `I don't have help on "${rawTopic.trim()}". Topics are: ${topicList}. Say help with git.`;
+      // Re-list by sayable id, not label: the label list plus the
+      // echoed topic pushed this past the 500-char utterance cap
+      // (519 chars for "cooking", unbounded for a long topic), and
+      // ids are what the user actually says after "help with".
+      const said = rawTopic.trim();
+      const echo = said.length > 40 ? `${said.slice(0, 40)}…` : said;
+      const ids = HELP_TOPICS.map((t) => t.id).join(', ');
+      return `I don't have help on "${echo}". Say help with git, or help with one of: ${ids}.`;
     }
     const examples = topic.examples.map((example) => `"${example}"`).join(', ');
     return `Help with ${topic.label}. Try saying: ${examples}. Say help for the other topics.`;

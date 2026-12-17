@@ -54,6 +54,38 @@ test('topic aliases resolve, unknown topics re-list instead of failing', () => {
   assert.match(spoken, /help with git/);
 });
 
+test('aliases are unique across topics and every id resolves to itself', () => {
+  // Regression: 'building' was an alias of running/testing AND the
+  // id of building-apps; running comes first, so "help with
+  // building" could never reach the building-apps topic.
+  const owner = new Map<string, string>();
+  for (const topic of HELP_TOPICS) {
+    for (const alias of [topic.id, ...topic.aliases]) {
+      const key = alias.toLowerCase();
+      assert.ok(
+        !owner.has(key) || owner.get(key) === topic.id,
+        `alias "${alias}" claimed by ${owner.get(key)} and ${topic.id}`,
+      );
+      owner.set(key, topic.id);
+      assert.equal(
+        resolveHelpTopic(alias)?.id,
+        topic.id,
+        `"help with ${alias}" reaches ${topic.id}`,
+      );
+    }
+  }
+  assert.equal(resolveHelpTopic('building')?.id, 'building');
+});
+
+test('unknown-topic help stays one utterance, however long the topic', () => {
+  for (const topic of ['cooking', 'x'.repeat(500), 'help '.repeat(100)]) {
+    const spoken = formatHelp(topic);
+    assert.ok(spoken.length < 500, `unknown help is ${spoken.length} chars`);
+    assert.match(spoken, /don't have help on/);
+    assert.match(spoken, /help with git/);
+  }
+});
+
 test('parser understands help phrases and does not hijack other speech', () => {
   assert.deepEqual(parseVoiceCommand('help'), { type: 'help' });
   assert.deepEqual(parseVoiceCommand('what can i say'), { type: 'help' });

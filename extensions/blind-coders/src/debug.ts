@@ -666,11 +666,6 @@ export async function debugVariables(speak: SpeakFn): Promise<void> {
 // active debug session whenever the list is read aloud.
 let watchExpressions: string[] = [];
 
-/** Current watch expressions (for tests and diagnostics). */
-export function getWatchExpressions(): string[] {
-  return [...watchExpressions];
-}
-
 /** "watch count" — add an expression to the watch list. */
 export async function addWatch(
   expression: string,
