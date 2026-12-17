@@ -227,6 +227,32 @@ cut off by a text-to-speech time limit.
    Command Palette (**Blind Coders: Check Links in This File
    Aloud**, **Next Broken Link Aloud**; 417 commands in total),
    and "help with links" lists the phrases.
+- **Changelog reader by voice** — "read the changelog" (or "what
+   changed in the latest version") reads the open file when it is
+   a changelog, otherwise CHANGELOG.md, HISTORY.md, CHANGES.md
+   or NEWS.md beside the current file, walking up to the
+   workspace root, and speaks the latest release: its version,
+   its date when the file states one, and its Added / Changed /
+   Deprecated / Removed / Fixed / Security sections with entry
+   counts, entries capped per section with the rest counted.
+   An Unreleased section is named as unreleased, never presented
+   as a release. "What changed in version 1.2.0" speaks that
+   version, or honestly names the versions available when it is
+   not there; "list versions in the changelog" lists the
+   version headings, capped. Keep-a-Changelog headings and
+   common variants (## v1.2.0, # 1.2.0 (2026-01-01), underline
+   headings) are understood, markdown links are spoken as their
+   link text only — URLs are never read aloud — and a changelog
+   over 1 MB is refused by name instead of half-read. Nothing
+   is edited and nothing is fetched. Hindi works too:
+   "changelog padho", "latest version mein kya badla", "यह
+   changelog पढ़ो". The same three commands are in the Command
+   Palette (**Blind Coders: Read the Changelog Aloud (Latest
+   Release)**, **What Changed in a Changelog Version Aloud**,
+   **List Changelog Versions Aloud**; 417 commands in total),
+   and "help with changelog" (or "help with changes" / "help
+   with release notes" / "help with versions") lists the
+   phrases.
 - **Chunked long-file reading** — "read file" reads from the top in
    ~40-line chunks; "continue reading" / "keep reading" speaks the next
    chunk, and the end of the file is announced before restarting.

@@ -437,7 +437,6 @@ export const HELP_TOPICS: HelpTopic[] = [
       'licenses',
       'licence',
       'version',
-      'versions',
       'semver',
       'range',
       'ranges',
@@ -575,15 +574,23 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    // The changelog reader lives here, not under files: it
+    // summarizes what changed in a release, and this topic had
+    // room for its example phrases. 'versions' moved here from
+    // packages (aliases stay unique across topics); 'version'
+    // still reaches the semver phrases under packages.
     id: 'summary',
     label: 'summary',
-    aliases: ['summary', 'project', 'workspace', 'overview', 'stats', 'statistics'],
+    aliases: ['summary', 'project', 'workspace', 'overview', 'stats', 'statistics', 'changelog', 'changes', 'release notes', 'versions'],
     examples: [
       'project summary',
       'summarize this workspace',
       'tell me about this project',
       'how many lines of code',
       'walk me through this repo',
+      'read the changelog',
+      'what changed in the latest version',
+      'list versions in the changelog',
     ],
   },
   {
