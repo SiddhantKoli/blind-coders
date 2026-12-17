@@ -1760,3 +1760,23 @@ test('find/replace accept "in the file" as the file scope', () => {
     type: 'replace', from: 'foo', to: 'bar', scope: 'workspace',
   });
 });
+
+test('politeness and wake words do not break commands', () => {
+  assert.deepEqual(parseVoiceCommand('save please'), { type: 'save' });
+  assert.deepEqual(parseVoiceCommand('save, please'), { type: 'save' });
+  assert.deepEqual(parseVoiceCommand('no please'), { type: 'dismissPending' });
+  assert.deepEqual(parseVoiceCommand('cancel replace please'), {
+    type: 'cancelReplace',
+  });
+  assert.deepEqual(parseVoiceCommand('go to line 42 please'), {
+    type: 'goToLine', line: 42,
+  });
+  assert.deepEqual(parseVoiceCommand('hey blind coders, please save'), {
+    type: 'save',
+  });
+  assert.deepEqual(parseVoiceCommand('please please save'), { type: 'save' });
+  // Dictated text keeps its "please".
+  assert.deepEqual(parseVoiceCommand('type please'), {
+    type: 'dictate', text: 'please',
+  });
+});

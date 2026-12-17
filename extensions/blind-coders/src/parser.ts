@@ -890,9 +890,20 @@ export function parseCondition(text: string): string | undefined {
 export function normalizeTranscript(input: string): string {
   let text = input.trim().toLowerCase();
   text = text.replace(/[.!?]+$/, '');
-  text = text.replace(/^(hey|okay|ok)\s+/, '');
-  text = text.replace(/^blind coders\s+/, '');
-  text = text.replace(/^please\s+/, '');
+  // Wake words and politeness, in any order and repeated ("hey blind
+  // coders, please save", "please please save"), with the comma STT
+  // often puts after them.
+  let previous: string;
+  do {
+    previous = text;
+    text = text.replace(/^(?:hey|okay|ok|blind coders|please)[,\s]+/, '');
+  } while (text !== previous);
+  // Trailing politeness ("save please", "go to line 42 please",
+  // "cancel replace please") — but not after a dictate verb, where
+  // "please" may be the text being dictated ("type please").
+  if (!/^(?:dictate|type|insert|likho|bolo|लिखो|बोलो)\s/.test(text)) {
+    text = text.replace(/[,\s]+please$/, '');
+  }
   text = text.replace(/\s+/g, ' ').trim();
   return text;
 }
