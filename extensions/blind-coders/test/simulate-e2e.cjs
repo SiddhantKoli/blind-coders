@@ -7708,6 +7708,68 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/requirements.txt'];
     }
   });
+  await check('makefile reader: explain, targets, target (english + hindi)', async () => {
+    FAKE_FILES['/workspace/Makefile'] = [
+      'CC = gcc',
+      'API_TOKEN = e2e-secret-value',
+      'include common.mk',
+      '.PHONY: all clean',
+      'all: build test',
+      'build: CFLAGS = -O3',
+      'build: main.o util.o | dist',
+      '\t$(CC) -o app main.o util.o',
+      '\tAPI_TOKEN=xyzsecret ./deploy.sh --flag',
+      'test: build',
+      '\t./run-tests.sh',
+      '%.o: %.c',
+      '\t$(CC) -c $<',
+      'clean::',
+      '\trm -rf dist',
+    ];
+    try {
+      // Found from a file in a subfolder, walking up; make not run,
+      // secret values never spoken.
+      await dispatch('open file script.py');
+      await dispatch('explain this makefile');
+      assert.match(spoken.at(-1), /did not run make; this is read-only/);
+      assert.match(spoken.at(-1), /default target is all/);
+      assert.match(spoken.at(-1), /5 targets: all \(default, \.PHONY\), build/);
+      assert.match(spoken.at(-1), /API_TOKEN \(value hidden\)/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      assert.match(spoken.at(-1), /includes common\.mk — named only, not followed/);
+      await dispatch('what targets does this makefile have');
+      assert.match(spoken.at(-1), /has 5 targets:/);
+      assert.match(spoken.at(-1), /%\.o \(pattern rule\)/);
+      await dispatch('what does the build target do');
+      assert.match(spoken.at(-1), /build is a target/);
+      assert.match(spoken.at(-1), /depends on: main\.o, util\.o/);
+      assert.match(spoken.at(-1), /Order-only prerequisites: dist/);
+      assert.match(spoken.at(-1), /recipe has 2 commands, starting with: variable CC, deploy\.sh/);
+      assert.doesNotMatch(spoken.at(-1), /xyzsecret|--flag/);
+      // The open Makefile itself is read too.
+      await dispatch('open file Makefile');
+      await dispatch('explain this makefile');
+      assert.match(spoken.at(-1), /default target is all/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('makefile samjhao');
+      assert.match(spoken.at(-1), /यह Makefile है। मैंने make नहीं चलाया/);
+      await dispatch('makefile ke targets batao');
+      assert.match(spoken.at(-1), /targets हैं/);
+      await dispatch('do not explain this makefile');
+      assert.doesNotMatch(spoken.at(-1), /default target is all/);
+      await dispatch('makefile mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /default target/);
+      // Neighbours keep their intents.
+      await dispatch('list tasks');
+      assert.doesNotMatch(spoken.at(-1), /targets: all/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /default target is all/);
+      await dispatch('help with makefile');
+      assert.match(spoken.at(-1), /explain this makefile/);
+    } finally {
+      delete FAKE_FILES['/workspace/Makefile'];
+    }
+  });
   await check('tsconfig reader: explain, strict, target (english + hindi)', async () => {
     FAKE_FILES['/workspace/tsconfig.base.json'] = [
       '{',
