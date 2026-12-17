@@ -139,7 +139,7 @@ const CHECK_HI = new Set([
 ]);
 
 const KEYWORD =
-  /\bdocker ?file\b|\bbase image\b|\bports? does this\b|\bports? (?:are )?exposed\b|डॉकरफाइल|बेस इमेज/;
+  /\bdocker ?file\b|\bbase image\b|\bports? does this\b|\bports? (?:are )?exposed\b|\bports? expose\b|डॉकरफाइल|बेस इमेज/;
 
 export function parseDockerPhrase(
   text: string,
