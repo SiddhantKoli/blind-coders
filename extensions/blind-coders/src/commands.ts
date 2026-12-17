@@ -196,6 +196,9 @@ const licenseHandlers = lazyNamespace<
 const gitignoreHandlers = lazyNamespace<
   typeof import('./gitignoreHandlers')
 >(() => require('./gitignoreHandlers'));
+const gitattributesHandlers = lazyNamespace<
+  typeof import('./gitattributesHandlers')
+>(() => require('./gitattributesHandlers'));
 const codeownersHandlers = lazyNamespace<
   typeof import('./codeownersHandlers')
 >(() => require('./codeownersHandlers'));
@@ -3106,6 +3109,24 @@ async function executeIntentInner(
       return;
     case 'dependencyLicenses':
       await licenseHandlers.readDependencyLicenses(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'gitattributesFile':
+      await gitattributesHandlers.readFileAttributes(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'gitattributesExplain':
+      await gitattributesHandlers.explainGitattributes(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'gitattributesLfs':
+      await gitattributesHandlers.readLfsPatterns(
         speak,
         intent.language ?? 'en',
       );
