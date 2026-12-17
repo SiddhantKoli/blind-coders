@@ -49,6 +49,7 @@ import * as pairProgrammer from './pairProgrammer';
 import * as display from './display';
 import * as braille from './braille';
 import * as sonify from './sonifyHandlers';
+import * as symbolHandlers from './symbolHandlers';
 import * as bookmarkHandlers from './bookmarkHandlers';
 import { parseVoiceCommand } from './parser';
 import { sessionTracker } from './sessionRecap';
@@ -1035,7 +1036,22 @@ export function activate(context: vscode.ExtensionContext): void {
   register('readCharacters', () => void cmd.readCharacters(speak));
   register('whatIsSelected', () => void cmd.whatIsSelected(speak));
   register('readErrors', () => void cmd.readProblems(speak));
-  register('fileOutline', () => void understand.fileOutline(speak));
+  register('fileOutline', () => void symbolHandlers.spokenFileOutline(speak));
+  register('listFunctions', () => void symbolHandlers.listSymbols('function', speak));
+  register('listClasses', () => void symbolHandlers.listSymbols('class', speak));
+  register('goToFunction', async () => {
+    const name = await vscode.window.showInputBox({
+      prompt: 'Function to jump to (spoken names work, e.g. fetch user)',
+      placeHolder: 'fetch user',
+    });
+    if (name?.trim()) {
+      await symbolHandlers.goToNamedSymbol(name.trim(), 'function', speak);
+    }
+  });
+  register('nextFunction', () => void symbolHandlers.stepSymbol('function', 1, speak));
+  register('previousFunction', () => void symbolHandlers.stepSymbol('function', -1, speak));
+  register('nextClass', () => void symbolHandlers.stepSymbol('class', 1, speak));
+  register('previousClass', () => void symbolHandlers.stepSymbol('class', -1, speak));
   register('explainFunction', () => void understand.explainFunction(speak));
   register('generateTests', () =>
     void testgen.generateTestsForFunction(speak, context.secrets, false),

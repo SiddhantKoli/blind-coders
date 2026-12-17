@@ -53,6 +53,34 @@
         "title": "Blind Coders: What's in This File (Outline)"
       },
       {
+        "command": "blindCoders.listFunctions",
+        "title": "Blind Coders: List Functions in This File"
+      },
+      {
+        "command": "blindCoders.listClasses",
+        "title": "Blind Coders: List Classes in This File"
+      },
+      {
+        "command": "blindCoders.goToFunction",
+        "title": "Blind Coders: Go to Function by Name"
+      },
+      {
+        "command": "blindCoders.nextFunction",
+        "title": "Blind Coders: Next Function"
+      },
+      {
+        "command": "blindCoders.previousFunction",
+        "title": "Blind Coders: Previous Function"
+      },
+      {
+        "command": "blindCoders.nextClass",
+        "title": "Blind Coders: Next Class"
+      },
+      {
+        "command": "blindCoders.previousClass",
+        "title": "Blind Coders: Previous Class"
+      },
+      {
         "command": "blindCoders.explainFunction",
         "title": "Blind Coders: Explain This Function"
       },
