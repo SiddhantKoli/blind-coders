@@ -14,6 +14,7 @@
 import * as vscode from 'vscode';
 import { lazyNamespace } from './lazyModule';
 import type { Intent } from './parser';
+import type { SnippetKind } from './codegen';
 import type { TerminalReaderLike } from './terminal';
 // Handler/heavy modules load lazily on first use (see
 // lazyModule.ts): dispatching "save" must not load GitHub, TDD,
@@ -1140,7 +1141,7 @@ export async function generateCodeAtCursor(
   * instead of getting the wrong code.
   */
 export async function insertSnippetAtCursor(
-  kind: codegen.SnippetKind,
+  kind: SnippetKind,
   name: string | undefined,
   speak: SpeakFn,
 ): Promise<void> {

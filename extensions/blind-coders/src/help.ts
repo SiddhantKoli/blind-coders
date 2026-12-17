@@ -390,7 +390,7 @@ export function formatHelp(rawTopic?: string): string {
   }
   return (
     `I can help with: ${topicList}. ` +
-    'Say help with reading, or help with git. ' +
+    'Say help with git. ' +
     'Try "read this line" or "what changed".'
   );
 }
