@@ -7708,6 +7708,81 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/requirements.txt'];
     }
   });
+  await check('tsconfig reader: explain, strict, target (english + hindi)', async () => {
+    FAKE_FILES['/workspace/tsconfig.base.json'] = [
+      '{',
+      '  // shared base',
+      '  "compilerOptions": {',
+      '    "target": "ES2022",',
+      '    "module": "NodeNext",',
+      '    "moduleResolution": "NodeNext",',
+      '    "strict": true,',
+      '    "outDir": "dist",',
+      '    "sourceMap": true,',
+      '  },',
+      '}',
+    ];
+    FAKE_FILES['/workspace/tsconfig.json'] = [
+      '{',
+      '  "extends": "./tsconfig.base.json",',
+      '  "compilerOptions": {',
+      '    "strictNullChecks": false,',
+      '    "allowJs": true,',
+      '    "paths": { "@/*": ["src/*"] }',
+      '  },',
+      '  "include": ["src", "test"]',
+      '}',
+    ];
+    try {
+      await dispatch('open file tsconfig.json');
+      await dispatch('explain this tsconfig');
+      assert.match(spoken.at(-1), /tsconfig\.json is a TypeScript config/);
+      assert.match(spoken.at(-1), /extends \.\/tsconfig\.base\.json, resolved as tsconfig\.base\.json/);
+      assert.match(spoken.at(-1), /target ES2022 \(inherited from tsconfig\.base\.json\)/);
+      assert.match(spoken.at(-1), /strictNullChecks off \(set explicitly\)/);
+      assert.match(spoken.at(-1), /noImplicitAny on/);
+      assert.match(spoken.at(-1), /outDir dist/);
+      assert.match(spoken.at(-1), /1 path alias: @\/\* to src\/\*/);
+      assert.match(spoken.at(-1), /include has 2 entries: src, test/);
+      assert.match(spoken.at(-1), /allowJs on/);
+      // Focused asks.
+      await dispatch('is strict mode on');
+      assert.match(spoken.at(-1), /^Yes, strict mode is on/);
+      assert.match(spoken.at(-1), /strictNullChecks .*turned off explicitly/);
+      await dispatch('what target does this compile to');
+      assert.match(spoken.at(-1), /compiles to ES2022/);
+      // Hindi ask, Hindi answer; negation explains nothing.
+      await dispatch('tsconfig samjhao');
+      assert.match(spoken.at(-1), /TypeScript config है/);
+      await dispatch('kya strict mode on hai');
+      assert.match(spoken.at(-1), /^हाँ,/);
+      await dispatch('do not explain this tsconfig');
+      assert.doesNotMatch(spoken.at(-1), /is a TypeScript config/);
+      // Neighbours keep their intents.
+      await dispatch('what keys are here');
+      assert.match(spoken.at(-1), /keys/);
+      assert.doesNotMatch(spoken.at(-1), /TypeScript config/);
+      await dispatch('file info');
+      assert.doesNotMatch(spoken.at(-1), /TypeScript config/);
+      await dispatch('read my settings');
+      assert.doesNotMatch(spoken.at(-1), /TypeScript config/);
+      await dispatch('help with tsconfig');
+      assert.match(spoken.at(-1), /explain this tsconfig/);
+      // Unresolved base: named, inherited settings unknown.
+      FAKE_FILES['/workspace/tsconfig.json'] = [
+        '{ "extends": "@tsconfig/node20", "compilerOptions": {} }',
+      ];
+      await dispatch('open file tsconfig.json');
+      await dispatch('is strict mode on');
+      assert.match(spoken.at(-1), /cannot tell whether strict mode is on/);
+      await dispatch('explain this tsconfig');
+      assert.match(spoken.at(-1), /@tsconfig\/node20, which could not be found/);
+      assert.match(spoken.at(-1), /reported as unknown, not guessed/);
+    } finally {
+      delete FAKE_FILES['/workspace/tsconfig.json'];
+      delete FAKE_FILES['/workspace/tsconfig.base.json'];
+    }
+  });
   await check('safe env reader: names only, values never spoken (english + hindi)', async () => {
     const secret = 'e2e-fake-secret-abc123';
     FAKE_FILES['/workspace/.env'] = [

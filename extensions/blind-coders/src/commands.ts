@@ -202,6 +202,9 @@ const mdLinksHandlers = lazyNamespace<
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
+const tsconfigHandlers = lazyNamespace<
+  typeof import('./tsconfigHandlers')
+>(() => require('./tsconfigHandlers'));
 const tokenHandlers = lazyNamespace<typeof import('./tokenHandlers')>(() =>
   require('./tokenHandlers'),
 );
@@ -2842,6 +2845,11 @@ async function executeIntentInner(
       await manifestHandlers.listGoDependencies(
     case 'explainPyproject':
       await pyprojectHandlers.explainPyproject(
+    case 'explainTsconfig':
+      await tsconfigHandlers.explainTsconfig(speak, intent.language ?? 'en');
+      return;
+    case 'tsconfigStrict':
+      await tsconfigHandlers.tsconfigStrictStatus(
         speak,
         intent.language ?? 'en',
       );
@@ -2861,6 +2869,8 @@ async function executeIntentInner(
       await manifestHandlers.listRustDependencies(
     case 'listPythonDependencies':
       await pyprojectHandlers.listPythonDependencies(
+    case 'tsconfigTarget':
+      await tsconfigHandlers.tsconfigTargetStatus(
         speak,
         intent.language ?? 'en',
       );
