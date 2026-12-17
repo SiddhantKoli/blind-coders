@@ -1,8 +1,7 @@
 /**
  * Spoken help — pure TypeScript, no VS Code dependency.
  *
- * There are 391 palette commands and over a hundred voice phrases; a
- * There are 392 palette commands and over a hundred voice phrases; a
+ * There are 399 palette commands and over a hundred voice phrases; a
  * blind user cannot scan a menu to discover them, so "help" must work
  * by voice and must not dump everything at once. The overview names
  * the topics only (one short utterance); "help with git" then speaks
@@ -426,13 +425,18 @@ export const HELP_TOPICS: HelpTopic[] = [
       'license',
       'licenses',
       'licence',
+      'version',
+      'versions',
+      'semver',
+      'range',
+      'ranges',
     ],
     examples: [
       'list dependencies',
       'list dev dependencies',
       'list scripts',
       'install package lodash',
-      'install lodash as a dev dependency',
+      'explain this version range',
       'check for outdated packages',
       'explain this cron',
       'when does this cron run next',
