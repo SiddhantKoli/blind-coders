@@ -1030,8 +1030,33 @@ const vscodeStub = {
         return Promise.resolve([]);
       }
       if (command === 'vscode.executeHoverProvider') {
+        // On the word "login" (auth.js line 1) the hover carries a
+        // fenced type signature plus docs, like the TS server;
+        // elsewhere docs only (explain-this-function relies on it).
+        const position = args[1];
+        if (position && position.line === 0 && position.character >= 9) {
+          return Promise.resolve([
+            {
+              contents: [
+                { value: '```typescript\nfunction login(user: string): string\n```' },
+                { value: '**Logs** a user in and `returns` a token.' },
+              ],
+            },
+          ]);
+        }
         return Promise.resolve([
           { contents: [{ value: '**Logs** a user in and `returns` a token.' }] },
+        ]);
+      }
+      if (command === 'vscode.executeDefinitionProvider') {
+        // login is defined at auth.js line 1, as a LocationLink
+        // (the shape TS servers return) to exercise normalisation.
+        return Promise.resolve([
+          {
+            targetUri: Uri.file('/workspace/src/auth.js'),
+            targetRange: new Range(new Position(0, 0), new Position(6, 1)),
+            targetSelectionRange: new Range(new Position(0, 9), new Position(0, 14)),
+          },
         ]);
       }
       if (command === 'vscode.executeWorkspaceSymbolProvider') {
@@ -6339,6 +6364,52 @@ let stopSpeakingCancelled = 0;
     await dispatch('help with folding');
     assert.match(spoken.at(-1), /fold this function/);
     assert.match(spoken.at(-1), /what is folded/);
+  });
+  await check('hover/definition/references: spoken F12 family (english + hindi)', async () => {
+    // An earlier rename check rewrote login -> signin in this fixture.
+    FAKE_FILES['/workspace/src/index.ts'] = [
+      'import { login } from "./auth";',
+      'login("siddhant");',
+    ];
+    await dispatch('open file auth');
+    // Cursor on the word "login" in "function login(user) {".
+    currentEditor.selection = new Selection(new Position(0, 10), new Position(0, 10));
+    await dispatch('what type is this');
+    assert.match(
+      spoken.at(-1),
+      /login\. Type: function login\(user: string\): string\. Docs: Logs a user in and returns a token\./,
+    );
+    // Peek reads the definition in place: cursor and file unmoved.
+    await dispatch('peek definition');
+    assert.match(spoken.at(-1), /Peek at the definition of login, auth\.js line 1/);
+    assert.match(spoken.at(-1), /Line 1: function login\(user\) \{/);
+    assert.match(spoken.at(-1), /still where you were/);
+    assert.equal(currentEditor.selection.active.line, 0);
+    assert.equal(currentEditor.selection.active.character, 10);
+    // References: definition named apart, each use with its line.
+    await dispatch('find references');
+    assert.match(spoken.at(-1), /login has 1 reference in 1 file/);
+    assert.match(spoken.at(-1), /plus its definition in auth\.js, line 1/);
+    assert.match(spoken.at(-1), /index\.ts, line 2: login\("siddhant"\);/);
+    // Go to definition jumps and speaks the landing place.
+    currentEditor.selection = new Selection(new Position(8, 10), new Position(8, 10));
+    await dispatch('go to definition of login');
+    assert.match(spoken.at(-1), /Jumped to the definition of login: auth\.js, line 1\./);
+    assert.equal(currentEditor.document.fileName, '/workspace/src/auth.js');
+    assert.equal(currentEditor.selection.active.line, 0);
+    // Hindi asks get Hindi answers.
+    currentEditor.selection = new Selection(new Position(0, 10), new Position(0, 10));
+    await dispatch('होवर बताओ');
+    assert.match(spoken.at(-1), /login। Type: function login/);
+    await dispatch('references dikhao');
+    assert.match(spoken.at(-1), /login के 1 references हैं/);
+    await dispatch('definition ki jhalak dikhao');
+    assert.match(spoken.at(-1), /झलक/);
+    await dispatch('डेफिनिशन पर जाओ');
+    assert.match(spoken.at(-1), /definition पर पहुँच गए: auth\.js, line 1/);
+    // Neighbours keep their intents.
+    await dispatch('where is this used');
+    assert.match(spoken.at(-1), /login is used in 1 place/);
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);
