@@ -196,6 +196,9 @@ const licenseHandlers = lazyNamespace<
 const gitignoreHandlers = lazyNamespace<
   typeof import('./gitignoreHandlers')
 >(() => require('./gitignoreHandlers'));
+const codeownersHandlers = lazyNamespace<
+  typeof import('./codeownersHandlers')
+>(() => require('./codeownersHandlers'));
 const mdLinksHandlers = lazyNamespace<
   typeof import('./mdLinksHandlers')
 >(() => require('./mdLinksHandlers'));
@@ -3066,6 +3069,24 @@ async function executeIntentInner(
       return;
     case 'gitignoreTrackedSecrets':
       await gitignoreHandlers.checkTrackedSecrets(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'codeownersWhoOwns':
+      await codeownersHandlers.whoOwnsThisFile(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'codeownersListOwners':
+      await codeownersHandlers.listCodeOwners(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'codeownersExplain':
+      await codeownersHandlers.explainCodeowners(
         speak,
         intent.language ?? 'en',
       );

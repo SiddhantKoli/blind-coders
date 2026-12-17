@@ -211,6 +211,9 @@ const licenseHandlers = lazyNamespace<
 const gitignoreHandlers = lazyNamespace<
   typeof import('./gitignoreHandlers')
 >(() => require('./gitignoreHandlers'));
+const codeownersHandlers = lazyNamespace<
+  typeof import('./codeownersHandlers')
+>(() => require('./codeownersHandlers'));
 const mdLinksHandlers = lazyNamespace<
   typeof import('./mdLinksHandlers')
 >(() => require('./mdLinksHandlers'));
@@ -2726,6 +2729,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('checkTrackedSecretsAloud', () =>
     void gitignoreHandlers.checkTrackedSecrets(speak),
+  );
+  register('whoOwnsThisFileAloud', () =>
+    void codeownersHandlers.whoOwnsThisFile(speak),
+  );
+  register('listCodeOwnersAloud', () =>
+    void codeownersHandlers.listCodeOwners(speak),
+  );
+  register('explainCodeownersAloud', () =>
+    void codeownersHandlers.explainCodeowners(speak),
   );
   register('checkLinksInThisFileAloud', () =>
     void mdLinksHandlers.checkLinksInThisFile(speak),
