@@ -3,6 +3,35 @@
 Voice-first coding for blind and low-vision developers, powered by
 [Gradium](https://gradium.ai) speech-to-speech.
 
+## Start here
+
+On first run the extension speaks a short welcome once — which key to
+press, and which API keys are optional (all of them are). Replay it
+any time by saying **"getting started"** or running **Blind Coders:
+Welcome / Getting Started**. There are 121 commands in the Command
+Palette, but you do not need to memorise them:
+
+1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
+2. Say **"help"** to hear the topics (reading, editing, running, git
+   and GitHub, debugging, AI explanations, building apps, display and
+   braille, voice), then **"help with git"** (or any topic) for example
+   phrases. Every phrase help advertises is a phrase the parser really
+   understands. An unrecognised command also points you at help, and
+   **Blind Coders: Help — What Can I Say?** in the Command Palette
+   speaks the same overview.
+3. Try **"read this line"**, **"open file"** plus a name, or
+   **"what changed"**.
+
+No key is needed to start: with no Gradium key, readback uses the
+built-in OS voice and commands run on-device after the one-time
+offline download (see "Offline voice"). For AI explanations a free
+Gemini key is enough (see "Spoken AI explanations"). If routine
+confirmations talk too much, set `blindCoders.verbosity` to `"brief"`
+— the listening prompt, unknown-command reply and read-file footer get
+shorter; help and error explanations are unchanged. Long readback is
+spoken in short sequential utterances, so a whole file chunk cannot be
+cut off by a text-to-speech time limit.
+
 ## What it does (MVP)
 
 - **Push-to-talk** (`Ctrl+Alt+Space`) — speak a command, the editor obeys.
@@ -27,10 +56,11 @@ Voice-first coding for blind and low-vision developers, powered by
    chunk, and the end of the file is announced before restarting.
 - **Spoken readback** — Gradium TTS reads code, diagnostics and status back
    to you, so you can code without looking at the screen.
-- **Muse code review and fix suggestions** — say "review this file with
+- **AI code review and fix suggestions** — say "review this file with
    Muse" to hear the file's findings aloud (bugs, security, correctness;
    plain language, nothing changed). Say "suggest a fix" for the error at
-   the cursor (or the selection / function at the cursor) — Muse proposes
+   the cursor (or the selection / function at the cursor) — the AI provider
+   (Gemini or Muse) proposes
    one fix aloud, and it is applied only when you say "confirm fix";
    "cancel fix" drops it. A fix whose code changed since it was proposed,
    or that appears more than once, is dropped, never applied to the wrong
@@ -266,8 +296,7 @@ messages lose their original capitalisation.
    selection) as braille cells in a live document: computer braille by
    default (one cell per character, so code is unambiguous), or Grade 1
    UEB with `blindCoders.brailleGrade: "grade1"`. "Pan braille
-   forward/back" moves one display-width at a time (`blindCoders.
-   brailleDisplayWidth`, default 40 cells), and "route to braille cell
+   forward/back" moves one display-width at a time (`blindCoders.brailleDisplayWidth`, default 40 cells), and "route to braille cell
    5" puts the cursor on the source character behind that cell. The
    screen reader (Narrator/NVDA/JAWS) is what sends the view to the
    display; a live display has not been tested yet — that still needs a
@@ -280,7 +309,7 @@ Ask the workspace a question out loud and get a short, navigable answer:
 | Say | Does |
 |---|---|
 | ask the codebase where do we handle login | Find the relevant files and answer in plain language |
-| where do we handle login / how do we store sessions / how does auth work | Same — the whole question is kept for retrieval and Muse |
+| where do we handle login / how do we store sessions / how does auth work | Same — the whole question is kept for retrieval and the AI provider |
 | what does auth do | Ask about one part of the codebase |
 | walk me through this repo | Spoken tour: file/symbol counts, top folders, README summary |
 | what does this file do | Current file's summary and symbols |
@@ -289,12 +318,12 @@ Ask the workspace a question out loud and get a short, navigable answer:
 
 How it answers: the extension indexes the workspace (files, symbols,
 README/doc headings) and retrieves the relevant files with deterministic
-scoring — no network, no AI. With a Muse API key set (same key as
-"explain with Muse", held in VS Code SecretStorage), Muse answers the
+scoring — no network, no AI. With an AI key set (a free Gemini key or
+a Muse key, held in VS Code SecretStorage), the provider answers the
 question from the retrieved excerpts; without a key, the deterministic
 retrieval answer is spoken instead, and it says so. Either way the
 answer names the file and line, and "go there" actually jumps to it.
-A live Muse answer still needs a real key; a live mic check still needs
+A live AI answer still needs a real key; a live mic check still needs
 a real Windows PC.
 
 ## Custom voice commands (macros)
@@ -377,25 +406,34 @@ path, by design.
 
 ## Setup
 
-1. **Windows microphone (SoX)** — live mic capture spawns SoX
-   (`sox.exe`); Windows does not ship it. Install it once and restart
-   Blind Coders so the new PATH is picked up:
+No key is required to start — every key below unlocks one layer, and
+the editor stays useful without any of them.
 
-   ```powershell
-   winget install ChrisBagwell.SoX
-   ```
+**Windows microphone (SoX)** — live mic capture spawns SoX
+(`sox.exe`); Windows does not ship it. Install it once and restart
+Blind Coders so the new PATH is picked up:
 
-   Without SoX the extension still loads and typed voice commands
-   work; pressing push-to-talk speaks this same install guidance
-   instead of failing silently. (macOS: `brew install sox`;
-   Linux: `sudo apt install sox` or your distro's equivalent.)
-2. Get a Gradium API key from [gradium.ai](https://gradium.ai).
-3. Set it one of two ways (never commit it):
-   - Environment variable: `GRADIUM_API_KEY`
-   - VS Code setting: `blindCoders.apiKey`
-4. Reload the window. With no key set, voice falls back to the
-   on-device path below instead of failing — the extension never
-   crashes and never logs your key.
+```powershell
+winget install ChrisBagwell.SoX
+```
+
+Without SoX the extension still loads and typed voice commands
+work; pressing push-to-talk speaks this same install guidance
+instead of failing silently. (macOS: `brew install sox`;
+Linux: `sudo apt install sox` or your distro's equivalent.)
+
+| Key | Unlocks | How to set it |
+|---|---|---|
+| Gradium | Live voice commands, readback and translation | `GRADIUM_API_KEY` environment variable, or the `blindCoders.apiKey` setting |
+| Gemini (free) | AI explanations, review, fixes, test generation, app builder | **Blind Coders: Set Gemini API Key** (free key from [aistudio.google.com](https://aistudio.google.com/app/apikey)) |
+| Muse | The same AI features, as an alternative provider | **Blind Coders: Set Muse API Key** |
+| GitHub token | Voice pull requests | Say "set GitHub token", or sign in to GitHub in VS Code |
+
+Gemini, Muse and GitHub keys live in VS Code SecretStorage only —
+never in a file, setting, or log. Reload the window after setting a
+key. With no Gradium key set, voice falls back to the on-device path
+below instead of failing — the extension never crashes and never
+logs your key.
 
 ## Offline voice (no API key)
 
@@ -444,7 +482,7 @@ commands are ready on your machine.
 | Hindi voice commands | partly works offline | Offline STT base model (~142 MB, once) | The tiny model barely understands Romanised Hindi; the base model is better but still not reliable. Full Hindi speech-to-speech needs Gradium. |
 | Translation (speak Hindi, hear English) | needs the internet | Gradium S2S | Live speech-to-speech translation has no offline equivalent. It needs Gradium and a network connection. |
 | Voice clone (speak in your own voice) | needs the internet | Gradium | Creating the clone and speaking with it both run on Gradium. Offline readback uses the OS voice instead. |
-| AI explanations and code review (Muse) | needs the internet | Muse API key + network | Anything that says "ask Muse" or "review this" calls the Muse API. Without a key it falls back to the offline explainer. |
+| AI explanations and code review | needs the internet | Gemini (free) or Muse API key + network | Anything that says "ask Muse" or "review this" calls the selected AI provider (`blindCoders.aiProvider`; `auto` prefers Gemini). Without a key it falls back to the offline explainer. |
 | Local small language model | partly works offline | Runtime + model download (~490 MB, once) | Proven on Linux in December 2026: the runtime runs and a prompt returned a correct answer. Not yet run on Windows, which is the platform this extension targets. |
 
 The local small model (llama.cpp + Qwen2.5-Coder 0.5B) is
@@ -460,8 +498,11 @@ is ever committed to the repo.
 | Setting | Default | Notes |
 |---|---|---|
 | `blindCoders.apiKey` | `""` | Gradium API key (or `GRADIUM_API_KEY` env var) |
-| `blindCoders.aiProvider` | `"auto"` | `auto` uses Gemini when a Gemini key is set, else Muse; `gemini`/`muse` pins one; `off` disables AI answers |
-| `blindCoders.geminiModel` | `"gemini-flash-latest"` | Gemini model for spoken AI explanations (key via `Blind Coders: Set Gemini API Key`, SecretStorage only) |
+| `blindCoders.aiProvider` | `"auto"` | Which AI brain answers: `auto` (Gemini when a Gemini key is set, else Muse), `gemini`, `muse`, or `off` (disables AI answers) |
+| `blindCoders.geminiModel` | `"gemini-flash-latest"` | Gemini model for spoken AI explanations (free tier covers Flash; key via `Blind Coders: Set Gemini API Key`, SecretStorage only; one `gemini-flash-lite-latest` fallback try, 18s cap) |
+| `blindCoders.verbosity` | `"normal"` | `"brief"` shortens routine spoken prompts; help and errors unchanged |
+| `blindCoders.brailleDisplayWidth` | `40` | Cells per row on a refreshable braille display (10–80) |
+| `blindCoders.brailleGrade` | `"computer"` | Braille code for the live view: `computer` or `grade1` (UEB) |
 | `blindCoders.museModel` | `"muse-spark-1.3"` | Meta Muse model for spoken AI explanations, reviews, and fix suggestions |
 | `blindCoders.museBaseUrl` | `"https://api.meta.ai/v1"` | HTTPS base URL for the Meta Model API (key + code excerpt go here) |
 | `blindCoders.sourceLanguage` | `"auto"` | Language you speak (STT input); `"auto"` detects it |

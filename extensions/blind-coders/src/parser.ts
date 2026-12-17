@@ -147,6 +147,8 @@ export type Intent =
   | { type: 'exportSettings' }
   | { type: 'importSettings' }
   | { type: 'offlineStatus' }
+  | { type: 'help'; topic?: string }
+  | { type: 'welcome' }
   | { type: 'unknown'; raw: string };
 
 /**
@@ -1000,6 +1002,32 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const text = normalizeTranscript(raw);
   if (!text) {
     return { type: 'unknown', raw };
+  }
+
+  // --- Help: discoverability for a user who cannot scan a menu ----------
+  // Exact phrases only, so "help me fix this" is not hijacked; a topic
+  // follows "help with/on/for …" ("help with git"). Hindi: मदद / madad.
+  if (
+    text === 'help' ||
+    text === 'help me' ||
+    text === 'what can i say' ||
+    text === 'what can you do' ||
+    text === 'how do i use this' ||
+    text === 'मदद' ||
+    text === 'madad'
+  ) {
+    return { type: 'help' };
+  }
+  if (
+    text === 'getting started' ||
+    text === 'welcome tour' ||
+    text === 'how do i start'
+  ) {
+    return { type: 'welcome' };
+  }
+  const helpTopicMatch = /^help (?:with|on|for) (.+)$/.exec(text);
+  if (helpTopicMatch) {
+    return { type: 'help', topic: helpTopicMatch[1].trim() };
   }
 
   // --- Understand: outline, explain, usages, errors ----------------------

@@ -69,6 +69,7 @@ test('export never carries an API key field', () => {
     'silenceTimeoutMs',
     'sourceLanguage',
     'targetLanguage',
+    'verbosity',
     'voiceId',
   ]);
 });
@@ -250,5 +251,25 @@ test('import refuses duplicate phrases, huge timeouts and over-long text', () =>
       blank.data.settings.sourceLanguage,
       DEFAULT_VOICE_SETTINGS.sourceLanguage,
     );
+  }
+});
+
+
+test('verbosity travels in a settings file and bad values are refused', () => {
+  const brief = validateVoiceSettings({ verbosity: 'brief' });
+  assert.equal(brief.ok, true);
+  if (brief.ok) {
+    assert.equal(brief.settings.verbosity, 'brief');
+  }
+  const bad = validateVoiceSettings({ verbosity: 'silent' });
+  assert.equal(bad.ok, false);
+  if (!bad.ok) {
+    assert.match(bad.error, /verbosity/);
+  }
+  // A file from before verbosity existed still imports, as normal.
+  const old = validateVoiceSettings({});
+  assert.equal(old.ok, true);
+  if (old.ok) {
+    assert.equal(old.settings.verbosity, 'normal');
   }
 });
