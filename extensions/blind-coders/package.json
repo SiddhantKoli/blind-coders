@@ -2434,15 +2434,6 @@
         "command": "blindCoders.toggleVoice",
         "key": "ctrl+alt+space",
         "mac": "cmd+alt+space"
-      },
-      {
-        "command": "blindCoders.startListening",
-        "key": "space",
-        "when": "focusedView == 'blindCoders.voiceView'"
-      },
-      {
-        "command": "blindCoders.whereAmI",
-        "key": "f9"
       }
     ]
   },

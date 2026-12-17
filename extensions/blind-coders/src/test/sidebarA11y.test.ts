@@ -153,12 +153,11 @@ test('hold Space in the sidebar is push-to-talk, release stops', () => {
   const space = pkg.contributes.keybindings.find(
     (b: { key: string }) => b.key === 'space',
   );
-  assert.ok(space, 'space keybinding declared');
-  assert.equal(space.command, 'blindCoders.startListening');
   assert.equal(
-    space.when,
-    "focusedView == 'blindCoders.voiceView'",
-    'space only talks in the voice view, never steals editor typing',
+    space,
+    undefined,
+    'no Space keybinding: the webview gesture handler owns Space, ' +
+      'a keybinding would fire on tap and break double-tap',
   );
 });
 
@@ -177,7 +176,10 @@ test('Where am I button and double-tap Space speak the breadcrumb', () => {
   const binding = pkg.contributes.keybindings.find(
     (b: { command: string }) => b.command === 'blindCoders.whereAmI',
   );
-  assert.ok(binding, 'whereAmI keybinding declared');
-  assert.equal(binding.key, 'f9');
-  assert.equal(binding.when, undefined, 'works from editor and sidebar');
+  assert.equal(
+    binding,
+    undefined,
+    'no F9 keybinding: double-tap Space is the big-key route, ' +
+      'button and voice phrase stay',
+  );
 });
