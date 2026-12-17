@@ -417,6 +417,13 @@ export const HELP_TOPICS: HelpTopic[] = [
       'shortcut',
       'keyboard',
       'keybindings',
+      // Keybinding conflict aliases only, no example: the
+      // overview is 492/500 chars, so no new topic label,
+      // and this topic's spoken help stays unchanged.
+      'keybinding conflicts',
+      'shortcut conflicts',
+      'conflicting shortcuts',
+      'bound to a key',
       'token',
       'tokens',
       'jwt',
