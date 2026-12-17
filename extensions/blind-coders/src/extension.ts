@@ -265,6 +265,9 @@ const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
 const gitlabCiHandlers = lazyNamespace<
   typeof import('./gitlabCiHandlers')
 >(() => require('./gitlabCiHandlers'));
+const circleCiHandlers = lazyNamespace<
+  typeof import('./circleCiHandlers')
+>(() => require('./circleCiHandlers'));
 const ansibleHandlers = lazyNamespace<
   typeof import('./ansibleHandlers')
 >(() => require('./ansibleHandlers'));
@@ -2666,6 +2669,23 @@ export function activate(context: vscode.ExtensionContext): void {
     });
     if (job?.trim()) {
       await gitlabCiHandlers.explainGitlabJob(speak, job.trim());
+    } else {
+      await speak('Type a job name, like build.');
+    }
+  });
+  register('explainCircleCi', () =>
+    void circleCiHandlers.explainCircleCi(speak),
+  );
+  register('listCircleCiJobs', () =>
+    void circleCiHandlers.listCircleCiJobs(speak),
+  );
+  register('explainCircleCiJob', async () => {
+    const job = await vscode.window.showInputBox({
+      prompt: 'CircleCI job to explain aloud (no pipeline is triggered)',
+      placeHolder: 'build',
+    });
+    if (job?.trim()) {
+      await circleCiHandlers.explainCircleCiJob(speak, job.trim());
     } else {
       await speak('Type a job name, like build.');
     }

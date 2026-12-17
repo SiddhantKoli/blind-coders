@@ -50,6 +50,7 @@ import { parseMakefilePhrase } from './makefilePhrase';
 import { parseBazelPhrase } from './bazelPhrase';
 import { parseCMakePhrase } from './cmakePhrase';
 import { parseGitlabCiPhrase } from './gitlabCiPhrase';
+import { parseCircleCiPhrase } from './circleCiPhrase';
 import { parseAnsiblePhrase } from './ansiblePhrase';
 import { parseAzurePhrase } from './azurePhrase';
 import { parseJenkinsPhrase } from './jenkinsPhrase';
@@ -301,6 +302,9 @@ export type Intent =
   | { type: 'explainGitlabCi'; language?: 'hi' | 'en' }
   | { type: 'listGitlabJobs'; language?: 'hi' | 'en' }
   | { type: 'explainGitlabJob'; job?: string; language?: 'hi' | 'en' }
+  | { type: 'explainCircleCi'; language?: 'hi' | 'en' }
+  | { type: 'listCircleCiJobs'; language?: 'hi' | 'en' }
+  | { type: 'explainCircleCiJob'; job?: string; language?: 'hi' | 'en' }
   | { type: 'explainAnsiblePlaybook'; language?: 'hi' | 'en' }
   | { type: 'listAnsibleTasks'; language?: 'hi' | 'en' }
   | { type: 'listAnsibleRoles'; language?: 'hi' | 'en' }
@@ -3285,6 +3289,21 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const azureIntent = parseAzurePhrase(text, raw);
   if (azureIntent) {
     return azureIntent;
+  }
+  // CircleCI config reader (explain this circleci config /
+  // list circleci jobs / what does the build job do in
+  // circleci) — static parsing, a pipeline is never
+  // triggered, phrases in circleCiPhrase.ts. Before the
+  // GitLab phrases, which would read "circleci build" as a
+  // GitLab job name, and before the ask-codebase catch-all;
+  // every phrase names circleci or circle ci, so the bare
+  // "explain this pipeline" and "what does the build job
+  // do" stay GitLab's, and neighbours ("explain this
+  // workflow", "list gitlab jobs", "explain this file",
+  // "what keys are here") match nothing there.
+  const circleCiIntent = parseCircleCiPhrase(text, raw);
+  if (circleCiIntent) {
+    return circleCiIntent;
   }
   const gitlabCiIntent = parseGitlabCiPhrase(text, raw);
   if (gitlabCiIntent) {

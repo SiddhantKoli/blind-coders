@@ -250,6 +250,9 @@ const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
 const gitlabCiHandlers = lazyNamespace<
   typeof import('./gitlabCiHandlers')
 >(() => require('./gitlabCiHandlers'));
+const circleCiHandlers = lazyNamespace<
+  typeof import('./circleCiHandlers')
+>(() => require('./circleCiHandlers'));
 const ansibleHandlers = lazyNamespace<
   typeof import('./ansibleHandlers')
 >(() => require('./ansibleHandlers'));
@@ -2987,6 +2990,19 @@ async function executeIntentInner(
       return;
     case 'explainGitlabJob':
       await gitlabCiHandlers.explainGitlabJob(
+        speak,
+        intent.job,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'explainCircleCi':
+      await circleCiHandlers.explainCircleCi(speak, intent.language ?? 'en');
+      return;
+    case 'listCircleCiJobs':
+      await circleCiHandlers.listCircleCiJobs(speak, intent.language ?? 'en');
+      return;
+    case 'explainCircleCiJob':
+      await circleCiHandlers.explainCircleCiJob(
         speak,
         intent.job,
         intent.language ?? 'en',
