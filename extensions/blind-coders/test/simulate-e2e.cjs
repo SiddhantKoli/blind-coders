@@ -11148,6 +11148,44 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('workflow planner: capability-aware plan, list, missing check, hindi, negation, neighbours', async () => {
+    // The fake workspace has a README but no .git and a
+    // package.json with no test or build script, so the
+    // plan must fall back and skip honestly.
+    await dispatch('plan how to fix this error');
+    assert.match(spoken.at(-1), /^Plan to debug an error: 7 steps, adjusted to this workspace\./);
+    assert.match(spoken.at(-1), /Say: "list errors"/);
+    assert.match(spoken.at(-1), /could not check from here whether AI key is available/);
+    assert.match(spoken.at(-1), /I am only planning: no step was run, and nothing was committed, pushed or executed\./);
+    await dispatch('make a plan to add a feature');
+    assert.match(spoken.at(-1), /^Plan to add a feature safely:/);
+    assert.match(spoken.at(-1), /skipped \(check for uncommitted work before you start\): there is no git repository here/);
+    assert.match(spoken.at(-1), /Say: "run build" \(adjusted because there is no test script here\)/);
+    assert.doesNotMatch(spoken.at(-1), /Say: "run tests"/);
+    await dispatch('list workflows');
+    assert.match(spoken.at(-1), /^I can plan 6 workflows: fix a failing test, understand a new codebase, add a feature safely, review before committing, debug an error, ship a release\./);
+    await dispatch('what am i missing for this workflow');
+    assert.match(spoken.at(-1), /^Capability check for this workspace\./);
+    assert.match(spoken.at(-1), /Present: README\./);
+    assert.match(spoken.at(-1), /Missing: git repository/);
+    assert.match(spoken.at(-1), /Missing: test script/);
+    assert.match(spoken.at(-1), /Unknown: I could not check from here whether AI key is available, and I never read or speak any key value\./);
+    await dispatch('plan to cook dinner');
+    assert.match(spoken.at(-1), /^I do not know how to plan "cook dinner", and I will not guess\./);
+    // Hindi ask, Devanagari answer, step phrases verbatim.
+    await dispatch('feature add karne ka plan banao');
+    assert.match(spoken.at(-1), /का plan/);
+    assert.match(spoken.at(-1), /कहिए: "workspace summary"/);
+    assert.match(spoken.at(-1), /सिर्फ plan बना रहा हूँ/);
+    // Negations plan nothing; neighbours keep their intents.
+    await dispatch('do not plan how to fix this error');
+    assert.doesNotMatch(spoken.at(-1), /^Plan to debug an error/);
+    await dispatch('build me a login page');
+    assert.doesNotMatch(spoken.at(-1), /^Plan to/);
+    await dispatch('help with workflow planner');
+    assert.match(spoken.at(-1), /Help with summary/);
+  });
+
   await check('jenkinsfile reader: explain, stages, stage (english + hindi)', async () => {
     FAKE_FILES['/workspace/Jenkinsfile'] = [
       "@Library('my-lib@v1.2') _",
