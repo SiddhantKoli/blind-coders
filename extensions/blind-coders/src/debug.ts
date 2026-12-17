@@ -13,11 +13,25 @@
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
 import {
+  addWatchExpression,
   fallbackLaunchConfigForFile,
+  firstThreadId,
   formatBreakpointList,
+  formatCallStack,
   formatDebugValue,
+  formatVariables,
+  formatWatchList,
+  isValidBreakpointLine,
+  parseScopes,
+  parseStackFrames,
+  parseVariables,
   pickLaunchConfig,
+  pickVariableScope,
+  removeWatchExpression,
+  topFrameId,
   type BreakpointInfo,
+  type StackFrameInfo,
+  type WatchResult,
 } from './debugPure';
 
 /** The debug-step kinds the parser can produce. */
@@ -370,4 +384,385 @@ export async function stopDebugging(speak: SpeakFn): Promise<void> {
     return;
   }
   await speak('Debugging stopped.');
+}
+
+/** Active editor document facts needed for line-targeted breakpoints. */
+function activeDocument():
+  | { uri: vscode.Uri; fileName: string; lineCount: number }
+  | undefined {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor) {
+    return undefined;
+  }
+  return {
+    uri: editor.document.uri,
+    fileName: editor.document.fileName.split(/[\\/]/).pop() ?? 'file',
+    lineCount: editor.document.lineCount,
+  };
+}
+
+/** "set breakpoint on line 12" — in the active file, without moving. */
+export async function setBreakpointAtLine(
+  line: number,
+  speak: SpeakFn,
+): Promise<void> {
+  const doc = activeDocument();
+  if (!doc) {
+    await speak('No file is open.');
+    return;
+  }
+  if (!isValidBreakpointLine(line, doc.lineCount)) {
+    await speak(
+      `Line ${line} does not exist in ${doc.fileName}, which has ${doc.lineCount} lines.`,
+    );
+    return;
+  }
+  const existing = breakpointOnLine(doc.uri, line);
+  if (existing) {
+    await speak(
+      existing.enabled
+        ? `There is already a breakpoint on line ${line}.`
+        : `There is already a breakpoint on line ${line}, but it is disabled. Say enable breakpoint after moving to that line.`,
+    );
+    return;
+  }
+  vscode.debug.addBreakpoints([
+    new vscode.SourceBreakpoint(
+      new vscode.Location(doc.uri, new vscode.Position(line - 1, 0)),
+    ),
+  ]);
+  await speak(`Breakpoint set on line ${line} of ${doc.fileName}.`);
+}
+
+/** "remove breakpoint on line 12" — in the active file. */
+export async function removeBreakpointAtLine(
+  line: number,
+  speak: SpeakFn,
+): Promise<void> {
+  const doc = activeDocument();
+  if (!doc) {
+    await speak('No file is open.');
+    return;
+  }
+  if (!isValidBreakpointLine(line, doc.lineCount)) {
+    await speak(
+      `Line ${line} does not exist in ${doc.fileName}, which has ${doc.lineCount} lines.`,
+    );
+    return;
+  }
+  const existing = breakpointOnLine(doc.uri, line);
+  if (!existing) {
+    await speak(`No breakpoint on line ${line}.`);
+    return;
+  }
+  vscode.debug.removeBreakpoints([existing]);
+  await speak(`Breakpoint on line ${line} removed.`);
+}
+
+/** "toggle breakpoint" — set one here, or remove the one here. */
+export async function toggleBreakpointAtCursor(
+  speak: SpeakFn,
+): Promise<void> {
+  const loc = cursorLocation();
+  if (!loc) {
+    await speak('No file is open.');
+    return;
+  }
+  if (breakpointOnLine(loc.uri, loc.line)) {
+    await removeBreakpointAtCursor(speak);
+  } else {
+    await setBreakpointAtCursor(speak);
+  }
+}
+
+/**
+ * "enable breakpoint" / "disable breakpoint" on the cursor line.
+ * VS Code breakpoints are immutable, so the breakpoint is replaced,
+ * preserving its condition, hit condition and log message.
+ */
+export async function setBreakpointEnabledAtCursor(
+  enabled: boolean,
+  speak: SpeakFn,
+): Promise<void> {
+  const loc = cursorLocation();
+  if (!loc) {
+    await speak('No file is open.');
+    return;
+  }
+  const existing = breakpointOnLine(loc.uri, loc.line);
+  if (!existing) {
+    await speak(`No breakpoint on line ${loc.line}.`);
+    return;
+  }
+  if (existing.enabled === enabled) {
+    await speak(
+      `The breakpoint on line ${loc.line} is already ${enabled ? 'enabled' : 'disabled'}.`,
+    );
+    return;
+  }
+  vscode.debug.removeBreakpoints([existing]);
+  vscode.debug.addBreakpoints([
+    new vscode.SourceBreakpoint(
+      existing.location,
+      enabled,
+      existing.condition,
+      existing.hitCondition,
+      existing.logMessage,
+    ),
+  ]);
+  await speak(
+    `Breakpoint on line ${loc.line} ${enabled ? 'enabled' : 'disabled'}.`,
+  );
+}
+
+// Removing every breakpoint is destructive and not undoable by voice,
+// so it takes the same phrase twice within 30 seconds: the first
+// speaks exactly what would go, the second does it.
+let removeAllArmedAt = 0;
+
+/** "remove all breakpoints" — spoken two-step confirm, then remove. */
+export async function removeAllBreakpoints(speak: SpeakFn): Promise<void> {
+  const all = vscode.debug.breakpoints;
+  if (all.length === 0) {
+    removeAllArmedAt = 0;
+    await speak('No breakpoints set.');
+    return;
+  }
+  const now = Date.now();
+  if (now - removeAllArmedAt > 30_000) {
+    removeAllArmedAt = now;
+    await speak(
+      `That would remove all ${all.length} breakpoint${all.length === 1 ? '' : 's'}. Say remove all breakpoints again within 30 seconds to confirm.`,
+    );
+    return;
+  }
+  removeAllArmedAt = 0;
+  vscode.debug.removeBreakpoints([...all]);
+  await speak(
+    `Removed all ${all.length} breakpoint${all.length === 1 ? '' : 's'}.`,
+  );
+}
+
+/** "pause debugging" — pause the running session. */
+export async function debugPause(speak: SpeakFn): Promise<void> {
+  if (!activeSession()) {
+    await speak('Not debugging. Say start debugging first.');
+    return;
+  }
+  try {
+    await vscode.commands.executeCommand('workbench.action.debug.pause');
+  } catch {
+    await speak('Pause did not run. The debug session may have ended.');
+    return;
+  }
+  await speak('Paused. Say call stack or list variables to hear where you are.');
+}
+
+/** "restart debugging" — restart the active session. */
+export async function debugRestart(speak: SpeakFn): Promise<void> {
+  if (!activeSession()) {
+    await speak('Not debugging. Say start debugging first.');
+    return;
+  }
+  try {
+    await vscode.commands.executeCommand('workbench.action.debug.restart');
+  } catch {
+    await speak('Restart did not run. The debug session may have ended.');
+    return;
+  }
+  await speak('Debugging restarted.');
+}
+
+interface PausedState {
+  frameId: number;
+  frames: StackFrameInfo[];
+}
+
+/**
+ * The paused top frame via the debug adapter protocol: threads, then
+ * stackTrace. Undefined when there is no session, no thread, or the
+ * program is running (adapters return no frames / reject stackTrace
+ * while running) — callers speak that honestly instead of guessing.
+ */
+async function pausedState(
+  session: vscode.DebugSession,
+): Promise<PausedState | undefined> {
+  try {
+    const threads = await session.customRequest('threads');
+    const threadId = firstThreadId(threads);
+    if (threadId === undefined) {
+      return undefined;
+    }
+    const trace = await session.customRequest('stackTrace', {
+      threadId,
+      startFrame: 0,
+      levels: 20,
+    });
+    const frameId = topFrameId(trace);
+    const frames = parseStackFrames(trace);
+    if (frameId === undefined || frames.length === 0) {
+      return undefined;
+    }
+    return { frameId, frames };
+  } catch {
+    return undefined;
+  }
+}
+
+const NOT_PAUSED =
+  'I could not read the paused state. The program may still be running — say pause debugging, or wait for a breakpoint.';
+
+/** "call stack" / "where am i paused" — speak the stack, innermost first. */
+export async function debugCallStack(speak: SpeakFn): Promise<void> {
+  const session = activeSession();
+  if (!session) {
+    await speak('Not debugging. Say start debugging first.');
+    return;
+  }
+  const paused = await pausedState(session);
+  if (!paused) {
+    await speak(NOT_PAUSED);
+    return;
+  }
+  await speak(formatCallStack(paused.frames));
+}
+
+/**
+ * "list variables" — speak the top frame's local variables (the scope
+ * a sighted user reads in the Variables pane), via scopes + variables.
+ */
+export async function debugVariables(speak: SpeakFn): Promise<void> {
+  const session = activeSession();
+  if (!session) {
+    await speak('Not debugging, so there are no variables to read. Say start debugging first.');
+    return;
+  }
+  const paused = await pausedState(session);
+  if (!paused) {
+    await speak(NOT_PAUSED);
+    return;
+  }
+  try {
+    const scopesBody = await session.customRequest('scopes', {
+      frameId: paused.frameId,
+    });
+    const scope = pickVariableScope(parseScopes(scopesBody));
+    if (!scope) {
+      await speak('No variables are available in this frame.');
+      return;
+    }
+    const variablesBody = await session.customRequest('variables', {
+      variablesReference: scope.variablesReference,
+    });
+    await speak(formatVariables(scope.name, parseVariables(variablesBody)));
+  } catch {
+    await speak('I could not read the variables in this frame.');
+  }
+}
+
+// The watch list is this extension's own (VS Code exposes no watch
+// API): expressions kept in memory for the session, evaluated in the
+// active debug session whenever the list is read aloud.
+let watchExpressions: string[] = [];
+
+/** Current watch expressions (for tests and diagnostics). */
+export function getWatchExpressions(): string[] {
+  return [...watchExpressions];
+}
+
+/** "watch count" — add an expression to the watch list. */
+export async function addWatch(
+  expression: string,
+  speak: SpeakFn,
+): Promise<void> {
+  const result = addWatchExpression(watchExpressions, expression);
+  if (!result.added) {
+    await speak(
+      result.reason === 'duplicate'
+        ? `${expression.trim()} is already on your watch list.`
+        : result.reason === 'full'
+          ? 'Your watch list is full. Remove one before adding another.'
+          : 'What should I watch? Say watch, followed by an expression.',
+    );
+    return;
+  }
+  watchExpressions = result.list;
+  await speak(
+    `Watching ${expression.trim()}. It is number ${watchExpressions.length} on your watch list.`,
+  );
+}
+
+/**
+ * "read my watch list" — evaluate every expression in the active
+ * session (in the paused frame when there is one) and speak each
+ * value; a failed expression is named, never silently dropped.
+ * Without a session the expressions are still listed.
+ */
+export async function listWatch(speak: SpeakFn): Promise<void> {
+  if (watchExpressions.length === 0) {
+    await speak(formatWatchList([]));
+    return;
+  }
+  const session = activeSession();
+  if (!session) {
+    await speak(
+      `Watch list, ${watchExpressions.length} expression${watchExpressions.length === 1 ? '' : 's'}: ${watchExpressions
+        .map((e, i) => `${i + 1}. ${e}`)
+        .join('; ')}. Not debugging, so there are no values yet.`,
+    );
+    return;
+  }
+  const paused = await pausedState(session);
+  const results: WatchResult[] = [];
+  for (const expression of watchExpressions) {
+    try {
+      const evaluated = await session.customRequest('evaluate', {
+        expression,
+        context: 'watch',
+        ...(paused ? { frameId: paused.frameId } : {}),
+      });
+      const value =
+        evaluated && typeof evaluated === 'object'
+          ? (evaluated as Record<string, unknown>).result
+          : evaluated;
+      results.push({
+        expression,
+        value: value === undefined ? 'undefined' : String(value),
+      });
+    } catch {
+      results.push({ expression, error: true });
+    }
+  }
+  await speak(formatWatchList(results));
+}
+
+/** "remove watch 2" / "stop watching count". */
+export async function removeWatch(
+  target: string,
+  speak: SpeakFn,
+): Promise<void> {
+  const result = removeWatchExpression(watchExpressions, target);
+  if (!result.removed) {
+    await speak(
+      watchExpressions.length === 0
+        ? 'Your watch list is empty.'
+        : `No watch expression matches ${target.trim()}. Say read my watch list to hear them numbered.`,
+    );
+    return;
+  }
+  watchExpressions = result.list;
+  await speak(`Stopped watching ${result.removed}.`);
+}
+
+/** "clear watch list". */
+export async function clearWatch(speak: SpeakFn): Promise<void> {
+  if (watchExpressions.length === 0) {
+    await speak('Your watch list is already empty.');
+    return;
+  }
+  const count = watchExpressions.length;
+  watchExpressions = [];
+  await speak(
+    `Cleared ${count} watch expression${count === 1 ? '' : 's'}.`,
+  );
 }
