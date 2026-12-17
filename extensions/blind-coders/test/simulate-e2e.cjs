@@ -8277,6 +8277,74 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('markdown link checker: offline summary, next broken link, hindi (english + hindi)', async () => {
+    FAKE_FILES['/workspace/docs/linkcheck.md'] = [
+      '# Link Check',
+      '## Setup',
+      '[install](install.md#setup-steps)',
+      '[bad anchor](install.md#nope)',
+      '[missing](gone.md)',
+      '![logo](../img/logo.png)',
+      '[site](https://example.com)',
+      '[self](#setup) [nowhere](#missing-heading)',
+      '[empty]()',
+      '## Setup',
+      '```md',
+      '[fenced](nope.md)',
+      '```',
+    ];
+    FAKE_FILES['/workspace/docs/install.md'] = ['# Install', '## Setup Steps'];
+    FAKE_FILES['/workspace/img/logo.png'] = ['PNG'];
+    try {
+      await dispatch('open file linkcheck');
+      assert.equal(currentEditor.document.fileName, '/workspace/docs/linkcheck.md');
+      await dispatch('check links in this file');
+      assert.match(spoken.at(-1), /^linkcheck\.md has 7 links and 1 images\./);
+      assert.match(spoken.at(-1), /1 external links were not checked/);
+      assert.match(spoken.at(-1), /offline and fetches nothing/);
+      assert.match(spoken.at(-1), /1 broken file links: line 5 points to missing gone\.md/);
+      assert.match(spoken.at(-1), /2 broken heading anchors: line 4 points to missing heading #nope; line 8 points to missing heading #missing-heading/);
+      assert.match(spoken.at(-1), /1 empty links: line 9 has an empty link/);
+      assert.match(spoken.at(-1), /1 duplicate heading anchors: #setup on lines 2 and 10/);
+      assert.doesNotMatch(spoken.at(-1), /nope\.md/);
+      // Next broken link walks the problems in order, then wraps.
+      currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+      await dispatch('next broken link');
+      assert.match(spoken.at(-1), /^Broken link 1 of 4, line 4:/);
+      assert.equal(currentEditor.selection.active.line, 3);
+      await dispatch('next broken link');
+      assert.match(spoken.at(-1), /^Broken link 2 of 4, line 5: "missing" points to missing gone\.md\./);
+      await dispatch('next broken link');
+      assert.match(spoken.at(-1), /^Broken link 3 of 4, line 8:/);
+      await dispatch('next broken link');
+      assert.match(spoken.at(-1), /^Broken link 4 of 4, line 9:/);
+      await dispatch('next broken link');
+      assert.match(spoken.at(-1), /^Wrapped to the top of the file\. Broken link 1 of 4, line 4:/);
+      // Hindi ask, Hindi answer.
+      await dispatch('is file ke links check karo');
+      assert.match(spoken.at(-1), /7 links aur 1 images hain/);
+      assert.match(spoken.at(-1), /external links check nahi kiye gaye/);
+      await dispatch('agla toota link');
+      assert.match(spoken.at(-1), /Toota link \d of 4, line \d/);
+      // Negation checks nothing; neighbours keep their intents.
+      await dispatch('do not check links in this file');
+      assert.doesNotMatch(spoken.at(-1), /^linkcheck\.md has/);
+      await dispatch('list links');
+      assert.doesNotMatch(spoken.at(-1), /^linkcheck\.md has/);
+      await dispatch('help with links');
+      assert.match(spoken.at(-1), /check links in this file/);
+      assert.match(spoken.at(-1), /next broken link/);
+      // A non-markdown file is refused plainly.
+      await dispatch('open file scratch.js');
+      await dispatch('check links in this file');
+      assert.match(spoken.at(-1), /is not a markdown file/);
+    } finally {
+      delete FAKE_FILES['/workspace/docs/linkcheck.md'];
+      delete FAKE_FILES['/workspace/docs/install.md'];
+      delete FAKE_FILES['/workspace/img/logo.png'];
+    }
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {
