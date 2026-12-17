@@ -14,7 +14,7 @@
 
 import type { Intent } from './parser';
 
-const KEYWORD = /\blicen[cs]es?\b|लाइसेंस/;
+const KEYWORD = /\blicen[cs](?:e|es|ed)\b|लाइसेंस/;
 
 const SUMMARY_EN = new Set([
   'what license is this project',

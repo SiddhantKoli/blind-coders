@@ -297,7 +297,12 @@ export function identifyLicense(text: string): LicenseInfo {
 
 /** Is this basename a license file? LICENSE, LICENCE.md, COPYING… */
 export function isLicenseFileName(baseName: string): boolean {
-  return /^(?:licen[cs]e|copying)(?:[-._].*)?$/i.test(baseName.trim());
+  const name = baseName.trim();
+  // A source module called license.ts is code, not a license text.
+  if (/\.(?:ts|tsx|js|jsx|mjs|cjs|py|java|c|h|cpp|rs|go|rb|php|json|ya?ml|toml)$/i.test(name)) {
+    return false;
+  }
+  return /^(?:licen[cs]e|copying)(?:[-._].*)?$/i.test(name);
 }
 
 /**
@@ -327,7 +332,7 @@ export function extractCopyright(text: string): CopyrightLine | undefined {
     if (
       !holder ||
       holder.length > 80 ||
-      /^(?:holder|owner|notice|license|the|and)\b/i.test(holder) ||
+      /^(?:holder|owner|notice|license|and)\b/i.test(holder) ||
       /\b(?:shall|must|may not|is hereby)\b/i.test(holder)
     ) {
       continue;
