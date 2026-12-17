@@ -7549,6 +7549,85 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/deps.json'];
     }
   });
+  await check('go/rust manifest reader: explain, version, dependencies (english + hindi)', async () => {
+    FAKE_FILES['/workspace/go.mod'] = [
+      'module github.com/example/myapp',
+      '',
+      'go 1.22',
+      '',
+      'toolchain go1.22.5',
+      '',
+      'require github.com/gin-gonic/gin v1.10.0',
+      '',
+      'require (',
+      '\tgithub.com/spf13/cobra v1.8.1',
+      '\tgolang.org/x/text v0.16.0 // indirect',
+      ')',
+      '',
+      'replace github.com/old/lib => ../local/lib',
+    ];
+    FAKE_FILES['/workspace/Cargo.toml'] = [
+      '[package]',
+      'name = "myapp"',
+      'version = "0.3.1"',
+      'edition = "2021"',
+      'rust-version = "1.74"',
+      '',
+      '[dependencies]',
+      'serde = { version = "1.0", features = ["derive"] }',
+      'tokio = "1.38"',
+      '',
+      '[dev-dependencies]',
+      'criterion = "0.5"',
+      '',
+      '[features]',
+      'default = ["serde"]',
+      'full = ["serde", "tokio"]',
+    ];
+    try {
+      await dispatch('open file go.mod');
+      await dispatch('explain this go module');
+      assert.match(spoken.at(-1), /Go module github\.com\/example\/myapp, for Go 1\.22, toolchain go1\.22\.5/);
+      assert.match(spoken.at(-1), /2 direct dependencies: github\.com\/gin-gonic\/gin v1\.10\.0/);
+      assert.match(spoken.at(-1), /Plus 1 indirect dependency/);
+      assert.match(spoken.at(-1), /1 replace directive: github\.com\/old\/lib replaced by \.\.\/local\/lib/);
+      await dispatch('what go version does this need');
+      assert.match(spoken.at(-1), /needs Go 1\.22 or newer/);
+      await dispatch('list go dependencies');
+      assert.match(spoken.at(-1), /2 direct Go dependencies/);
+      assert.match(spoken.at(-1), /1 indirect: golang\.org\/x\/text v0\.16\.0/);
+      // Hindi ask, Hindi answer; negation explains nothing.
+      await dispatch('go module samjhao');
+      assert.match(spoken.at(-1), /यह Go module/);
+      await dispatch('do not explain this go module');
+      assert.doesNotMatch(spoken.at(-1), /direct dependencies:/);
+      // Cargo from the workspace root while go.mod is open.
+      await dispatch('explain this cargo file');
+      assert.match(spoken.at(-1), /Rust package myapp 0\.3\.1, Rust edition 2021, needs Rust 1\.74 or newer/);
+      assert.match(spoken.at(-1), /2 direct dependencies: serde 1\.0, tokio 1\.38/);
+      assert.match(spoken.at(-1), /Plus 1 dev dependency/);
+      assert.match(spoken.at(-1), /2 features: default, full; default turns on serde/);
+      await dispatch('open file Cargo.toml');
+      await dispatch('what rust version does this need');
+      assert.match(spoken.at(-1), /needs Rust 1\.74 or newer; the edition is 2021/);
+      await dispatch('list rust dependencies');
+      assert.match(spoken.at(-1), /2 direct Rust dependencies: serde 1\.0, tokio 1\.38/);
+      assert.match(spoken.at(-1), /1 dev dependencies: criterion 0\.5/);
+      await dispatch('cargo file samjhao');
+      assert.match(spoken.at(-1), /यह Rust package myapp/);
+      await dispatch('never explain this cargo file');
+      assert.doesNotMatch(spoken.at(-1), /direct dependencies:/);
+      // Neighbours and help keep their intents.
+      await dispatch('list dependencies');
+      assert.doesNotMatch(spoken.at(-1), /Rust package myapp/);
+      await dispatch('help with cargo');
+      assert.match(spoken.at(-1), /explain this cargo file/);
+      assert.match(spoken.at(-1), /explain this go module/);
+    } finally {
+      delete FAKE_FILES['/workspace/go.mod'];
+      delete FAKE_FILES['/workspace/Cargo.toml'];
+    }
+  });
   await check('safe env reader: names only, values never spoken (english + hindi)', async () => {
     const secret = 'e2e-fake-secret-abc123';
     FAKE_FILES['/workspace/.env'] = [
