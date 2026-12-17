@@ -32,12 +32,12 @@ export interface WelcomeState {
  */
 export function formatWelcome(state: WelcomeState = {}): string {
   const opening =
-    'Welcome to Blind Coders. In the sidebar, hold Space to talk, release to finish. ' +
-    'Double-tap Space for where am I. Control Alt Space works anywhere. ' +
+    'Welcome to Blind Coders. In the sidebar, hold Space to talk. ' +
+    'Double-tap Space for where am I. Control Alt Space anywhere. ' +
     'Say help, stop speaking, or start tutorial. ' +
-    'Try open file plus a name, read file, list errors, and what changed for Git. ' +
-    'Edit by voice, then save file or undo. ' +
-    'Say light mode or large text on if you see light or shapes. ' +
+    'Try open file plus a name, read file, list errors, what changed. ' +
+    'Edit, save, undo by voice. ' +
+    'Say light mode or large text on if you see light. ' +
     'For Hindi, say Hindi mein bolo.';
   let keyLine: string;
   if (state.hasGradiumKey) {
@@ -47,12 +47,16 @@ export function formatWelcome(state: WelcomeState = {}): string {
   } else if (state.offlineTtsAvailable) {
     keyLine =
       'No voice key is set yet; built-in voice reads aloud. ' +
-      'Run Blind Coders, Check Offline Voice, or set a Gradium key. ' +
+      'Run Check Offline Voice, or set a Gradium key. ' +
       'Free Gemini key for AI: Set Gemini API Key.';
   } else {
     keyLine =
-      'No voice key is set yet. Run Blind Coders, Check Offline Voice, or set a Gradium key. ' +
+      'No voice key is set yet. Run Check Offline Voice, or set a Gradium key. ' +
       'Free Gemini key for AI: Set Gemini API Key.';
   }
-  return `${opening} ${keyLine} Say getting started to hear this again.`;
+  return (
+    `${opening} ${keyLine} ` +
+    'Press 1 and 2 together in the sidebar, or say getting started, ' +
+    'to hear this again.'
+  );
 }
