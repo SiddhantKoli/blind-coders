@@ -8095,6 +8095,69 @@ let stopSpeakingCancelled = 0;
       stashNotRepo = false;
     }
   });
+  await check('license reader: project license, current file, declared dependency licenses (english + hindi)', async () => {
+    try {
+      // No license file anywhere: honest, no guessing.
+      await dispatch('what license is this project');
+      assert.match(spoken.at(-1), /no LICENSE, LICENCE or COPYING file/);
+      // No declared dependency license fields: honest, no network.
+      await dispatch('what licenses do my dependencies use');
+      assert.match(spoken.at(-1), /will not guess/);
+      assert.match(spoken.at(-1), /do not check the network/);
+      // A root MIT license is identified and summarized plainly.
+      FAKE_FILES['/workspace/LICENSE'] = [
+        'MIT License',
+        'Copyright (c) 2024 Jane Doe',
+        'Permission is hereby granted, free of charge, to any person obtaining a copy to deal in the Software without restriction.',
+        'The above copyright notice and this permission notice shall be included in all copies.',
+      ];
+      await dispatch('open file auth.js');
+      await dispatch('what license is this project');
+      assert.match(spoken.at(-1), /^Read LICENSE\. This is the MIT license\./);
+      assert.match(spoken.at(-1), /use it commercially/);
+      assert.match(spoken.at(-1), /not copyleft/);
+      assert.match(spoken.at(-1), /Copyright 2024, Jane Doe\./);
+      assert.match(spoken.at(-1), /not legal advice/);
+      // The current file wins when it is itself a license file.
+      FAKE_FILES['/workspace/docs/LICENSE'] = [
+        'Apache License',
+        'Version 2.0, January 2004',
+      ];
+      await dispatch('open file docs/LICENSE');
+      await dispatch('explain this license');
+      assert.match(spoken.at(-1), /Apache License 2\.0/);
+      assert.match(spoken.at(-1), /explicit patent grant/);
+      // Declared lockfile fields only, counted and capped.
+      FAKE_FILES['/workspace/package-lock.json'] = [JSON.stringify({
+        packages: {
+          '': { name: 'demo', license: 'MIT' },
+          'node_modules/lodash': { license: 'MIT' },
+          'node_modules/@scope/pkg': { license: 'Apache-2.0' },
+          'node_modules/mystery': {},
+        },
+      })];
+      await dispatch('what licenses do my dependencies use');
+      assert.match(spoken.at(-1), /of 3 dependency entries: 1 entry declares Apache-2\.0, 1 entry declares MIT/);
+      assert.match(spoken.at(-1), /declared fields only, not verified/);
+      // Hindi ask, Hindi answer.
+      await dispatch('is project ka license kya hai');
+      assert.match(spoken.at(-1), /Yeh Apache License 2\.0 hai/);
+      assert.match(spoken.at(-1), /legal advice nahi/);
+      await dispatch('dependencies ke licenses batao');
+      assert.match(spoken.at(-1), /declared licenses hain/);
+      // Negation reads nothing; neighbours keep their intents.
+      await dispatch('do not explain this license');
+      assert.doesNotMatch(spoken.at(-1), /Apache License 2\.0 hai|This is the/);
+      await dispatch('list dependencies');
+      assert.doesNotMatch(spoken.at(-1), /declared fields only/);
+      await dispatch('help with license');
+      assert.match(spoken.at(-1), /explain this license/);
+    } finally {
+      delete FAKE_FILES['/workspace/LICENSE'];
+      delete FAKE_FILES['/workspace/docs/LICENSE'];
+      delete FAKE_FILES['/workspace/package-lock.json'];
+    }
+  });
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);

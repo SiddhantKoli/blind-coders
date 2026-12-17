@@ -205,6 +205,9 @@ const coverageHandlers = lazyNamespace<
 const stashHandlers = lazyNamespace<typeof import('./stashHandlers')>(() =>
   require('./stashHandlers'),
 );
+const licenseHandlers = lazyNamespace<
+  typeof import('./licenseHandlers')
+>(() => require('./licenseHandlers'));
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2603,6 +2606,12 @@ export function activate(context: vscode.ExtensionContext): void {
     }
     await stashHandlers.showStash(speak, index);
   });
+  register('licenseSummaryAloud', () =>
+    void licenseHandlers.readLicenseSummary(speak),
+  );
+  register('dependencyLicensesAloud', () =>
+    void licenseHandlers.readDependencyLicenses(speak),
+  );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
   register('forgetCommand', async () => {
