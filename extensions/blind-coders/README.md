@@ -8,7 +8,7 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 166 commands in the Command
+Welcome / Getting Started**. There are 171 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
@@ -218,6 +218,23 @@ wire in your real server request where the code says so.
    Debugging and git need no Gradium key: they work with no key at all.
    Git prefers the built-in git extension API and falls back to the `git`
    command-line tool in the workspace folder.
+- **Git spoken detail (read-only)** — "detailed git status" speaks the
+   branch, how far ahead/behind its upstream it is, and staged,
+   unstaged, untracked and conflicted files as separate groups;
+   "diff summary" speaks per-file plus/minus line counts against HEAD,
+   biggest change first (untracked files are counted and announced,
+   never silently omitted); "last commits" / "last 3 commits" speaks
+   subject, author, age and hash (1–10 commits); "list branches"
+   speaks local branches with the current one marked and its upstream
+   tracking; "list stashes" speaks each stash — listing only, a stash
+   is never applied, popped or dropped by voice, and branches are
+   never created or deleted. Switching branches with uncommitted
+   changes asks first ("2 uncommitted changed files… say yes switch,
+   or no, stay here") and nothing moves until you confirm; a clean
+   tree switches straight away. Hindi works too: "गिट स्टेटस विस्तार
+   से" / "git status vistaar se", "डिफ का सारांश", "ब्रांच की सूची",
+   "स्टैश दिखाओ", "पिछले ३ कमिट दिखाओ" / "aakhiri teen commit dikhao".
+   The five detail commands are also in the Command Palette.
 - **Voice GitHub (pull requests)** — "create a pull request" drafts
    from the branch's commits (say "title it …" / "describe it as …" to
    edit, "confirm pull request" to create it, "cancel the pull request"
@@ -319,9 +336,14 @@ at all, every feature falls back to its deterministic offline answer.
 | what is the value of \<variable\> | Evaluate it in the active session and speak it |
 | stop debugging | Stop the active session |
 | what changed / git status | Changed-file count + names (first 5) + branch |
+| detailed git status | Branch + ahead/behind upstream + staged / unstaged / untracked / conflicted groups |
+| diff summary | Per-file plus/minus lines vs HEAD, biggest first; untracked counted |
+| last commits / last 3 commits | Subject, author, age, hash (1–10) |
+| list branches | Local branches, current marked, upstream tracking |
+| list stashes | Stash list only — never applied, popped or dropped by voice |
 | commit this with message \<msg\> | Stage all + commit |
 | push | Push to the current upstream |
-| switch to branch \<name\> / checkout branch \<name\> | Switch, only if the branch exists |
+| switch to branch \<name\> / checkout branch \<name\> | Switch, only if the branch exists; with uncommitted changes it asks first (yes switch / no, stay here) |
 | what branch am I on | Speak the current branch |
 | review changes | Walk `git diff HEAD` hunk by hunk |
 | next / previous hunk | Read the next / previous change |
