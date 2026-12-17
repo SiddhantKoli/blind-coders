@@ -402,3 +402,18 @@ test('help: aliases only, no new topic, caps and uniqueness hold', () => {
     }
   }
 });
+
+test('audit39: kitni-healthy phrases are not dead behind the keyword gate', () => {
+  assert.equal(
+    parseVoiceCommand('dependencies kitni healthy hain').type,
+    'lockHealthExplain',
+  );
+  assert.equal(
+    parseVoiceCommand('dependencies कितनी healthy हैं').type,
+    'lockHealthExplain',
+  );
+  assert.notEqual(
+    parseVoiceCommand('do not dependencies kitni healthy hain').type,
+    'lockHealthExplain',
+  );
+});
