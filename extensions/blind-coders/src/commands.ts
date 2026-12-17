@@ -3559,7 +3559,8 @@ async function executeIntentInner(
       );
       return;
     case 'intentRepairMishearings':
-      await intentRepairHandlers.listKnownMishearings(
+      await intentRepairHandlers.listKnownMishearings(speak, intent.language ?? 'en');
+      return;
     case 'listenBudgetSummary':
       await listenBudgetHandlers.summariseFileWithinBudget(
         speak,
@@ -3569,7 +3570,8 @@ async function executeIntentInner(
       );
       return;
     case 'listenBudgetContinue':
-      await listenBudgetHandlers.continueListenSummary(
+      await listenBudgetHandlers.continueListenSummary(speak, intent.language ?? 'en');
+      return;
     case 'workflowPlan':
       await workflowPlanHandlers.planWorkflow(
         speak,
@@ -3586,12 +3588,14 @@ async function executeIntentInner(
     case 'intentRepairExplain':
       await intentRepairHandlers.explainCommandRepair(
         speak,
+        intent.language ?? 'en',
       );
       return;
     case 'listenBudgetTime':
       await listenBudgetHandlers.listeningTimeAloud(
         speak,
         intent.scope,
+        intent.language ?? 'en',
       );
       return;
     case 'workflowCapabilities':
