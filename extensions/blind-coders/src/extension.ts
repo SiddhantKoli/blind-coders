@@ -133,6 +133,9 @@ const taskVoiceHandlers = lazyNamespace<typeof import('./taskVoiceHandlers')>(()
 const workspaceSummaryHandlers = lazyNamespace<
   typeof import('./workspaceSummaryHandlers')
 >(() => require('./workspaceSummaryHandlers'));
+const hoverHandlers = lazyNamespace<typeof import('./hoverHandlers')>(() =>
+  require('./hoverHandlers'),
+);
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2135,6 +2138,16 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('workspaceSummary', () =>
     void workspaceSummaryHandlers.workspaceSummary(speak),
+  );
+  register('readHover', () => void hoverHandlers.readHover(speak));
+  register('goToDefinition', () =>
+    void hoverHandlers.goToDefinition(undefined, speak),
+  );
+  register('peekDefinition', () =>
+    void hoverHandlers.peekDefinition(undefined, speak),
+  );
+  register('findReferences', () =>
+    void hoverHandlers.findReferences(undefined, speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
