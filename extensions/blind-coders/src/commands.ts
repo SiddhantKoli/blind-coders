@@ -205,6 +205,9 @@ const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
 const tokenHandlers = lazyNamespace<typeof import('./tokenHandlers')>(() =>
   require('./tokenHandlers'),
 );
+const pyprojectHandlers = lazyNamespace<
+  typeof import('./pyprojectHandlers')
+>(() => require('./pyprojectHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2824,6 +2827,24 @@ async function executeIntentInner(
         speak,
         intent.language ?? 'en',
         intent.range,
+      );
+      return;
+    case 'explainPyproject':
+      await pyprojectHandlers.explainPyproject(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'pythonVersionNeeded':
+      await pyprojectHandlers.pythonVersionNeeded(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'listPythonDependencies':
+      await pyprojectHandlers.listPythonDependencies(
+        speak,
+        intent.language ?? 'en',
       );
       return;
     case 'explainCron':
