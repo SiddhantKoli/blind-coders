@@ -53,7 +53,9 @@ import { parseIntentRepairPhrase } from './intentRepairPhrase';
 import { parseListenBudgetPhrase } from './listenBudgetPhrase';
 import { parseWorkflowPlanPhrase } from './workflowPlanPhrase';
 import { parseComplexityPhrase } from './complexityPhrase';
+import { parseLockHealthPhrase } from './lockHealthPhrase';
 import { parseErrorMemoryPhrase } from './errorMemoryPhrase';
+import { parseDiffRiskPhrase } from './diffRiskPhrase';
 import { parseNixPhrase } from './nixPhrase';
 import { parseVagrantPhrase } from './vagrantPhrase';
 import { parseDenoPhrase } from './denoPhrase';
@@ -473,6 +475,9 @@ export type Intent =
   | { type: 'complexityFile'; language?: 'hi' | 'en' }
   | { type: 'complexityWorst'; language?: 'hi' | 'en' }
   | { type: 'complexityList'; language?: 'hi' | 'en' }
+  | { type: 'lockHealthExplain'; language?: 'hi' | 'en' }
+  | { type: 'lockHealthDuplicates'; language?: 'hi' | 'en' }
+  | { type: 'lockHealthScripts'; language?: 'hi' | 'en' }
   | {
       type: 'workflowCapabilities';
       goal?: string;
@@ -491,6 +496,9 @@ export type Intent =
       language?: 'hi' | 'en';
     }
   | { type: 'errorMemoryFix'; note: string; language?: 'hi' | 'en' }
+  | { type: 'diffRiskReview'; language?: 'hi' | 'en' }
+  | { type: 'diffRiskFlags'; language?: 'hi' | 'en' }
+  | { type: 'diffRiskBiggest'; language?: 'hi' | 'en' }
   | { type: 'nixExplain'; language?: 'hi' | 'en' }
   | { type: 'nixShellPackages'; language?: 'hi' | 'en' }
   | { type: 'nixFlakeInputs'; language?: 'hi' | 'en' }
@@ -3224,6 +3232,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   if (complexityIntent) {
     return complexityIntent;
   }
+  // Dependency lockfile health reader (explain this
+  // lockfile / what duplicate packages are there / which
+  // packages run install scripts) — exact phrases in
+  // lockHealthPhrase.ts, offline reader in
+  // lockHealthPure.ts. Before the ask-codebase catch-all,
+  // while "list dependencies" (package voice), the
+  // package.json reader, "explain this version range"
+  // (semver) and "explain this license" keep their
+  // intents. Read-only: no network, no audit.
+  const lockHealthIntent = parseLockHealthPhrase(text, raw);
+  if (lockHealthIntent) {
+    return lockHealthIntent;
+  }
   // Error memory (have I seen this error before / what
   // errors keep coming back / forget remembered errors /
   // remember this error … / remember the fix was …) —
@@ -3234,6 +3255,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const errorMemoryIntent = parseErrorMemoryPhrase(text, raw);
   if (errorMemoryIntent) {
     return errorMemoryIntent;
+  }
+  // Diff risk review (review my changes for risks / is it
+  // safe to commit / what risky things are in my changes /
+  // which files changed the most) — exact phrases in
+  // diffRiskPhrase.ts, analyser in diffRiskPure.ts. Before
+  // the ask-codebase catch-all, while "git status", "what
+  // changed", "diff summary", "review my changes" (hunk
+  // walkthrough), compare-file, the workflow planner and
+  // commit phrases keep their intents. Review only: never
+  // commits, stages, or modifies anything.
+  const diffRiskIntent = parseDiffRiskPhrase(text, raw);
+  if (diffRiskIntent) {
+    return diffRiskIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------

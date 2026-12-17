@@ -253,9 +253,15 @@ const workflowPlanHandlers = lazyNamespace<
 const complexityHandlers = lazyNamespace<
   typeof import('./complexityHandlers')
 >(() => require('./complexityHandlers'));
+const lockHealthHandlers = lazyNamespace<
+  typeof import('./lockHealthHandlers')
+>(() => require('./lockHealthHandlers'));
 const errorMemoryHandlers = lazyNamespace<
   typeof import('./errorMemoryHandlers')
 >(() => require('./errorMemoryHandlers'));
+const diffRiskHandlers = lazyNamespace<
+  typeof import('./diffRiskHandlers')
+>(() => require('./diffRiskHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3630,6 +3636,24 @@ async function executeIntentInner(
         intent.language ?? 'en',
       );
       return;
+    case 'lockHealthExplain':
+      await lockHealthHandlers.explainLockfileHealth(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'lockHealthDuplicates':
+      await lockHealthHandlers.duplicateLockPackages(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'lockHealthScripts':
+      await lockHealthHandlers.installScriptPackages(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
     case 'intentRepairExplain':
       await intentRepairHandlers.explainCommandRepair(
         speak,
@@ -3680,6 +3704,21 @@ async function executeIntentInner(
       await errorMemoryHandlers.rememberFix(
         speak,
         intent.note,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'diffRiskReview':
+      await diffRiskHandlers.reviewDiffRisks(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'diffRiskFlags':
+      await diffRiskHandlers.diffRiskFlags(speak, intent.language ?? 'en');
+      return;
+    case 'diffRiskBiggest':
+      await diffRiskHandlers.biggestChangedFilesAloud(
+        speak,
         intent.language ?? 'en',
       );
       return;
