@@ -139,6 +139,9 @@ const workspaceSummaryHandlers = lazyNamespace<
 const foldHandlers = lazyNamespace<typeof import('./foldHandlers')>(() =>
   require('./foldHandlers'),
 );
+const hoverHandlers = lazyNamespace<typeof import('./hoverHandlers')>(() =>
+  require('./hoverHandlers'),
+);
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2173,6 +2176,16 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('toggleFold', () => void foldHandlers.toggleFoldHere(speak));
   register('listFoldedRegions', () => void foldHandlers.listFoldedRegions(speak));
+  register('readHover', () => void hoverHandlers.readHover(speak));
+  register('goToDefinition', () =>
+    void hoverHandlers.goToDefinition(undefined, speak),
+  );
+  register('peekDefinition', () =>
+    void hoverHandlers.peekDefinition(undefined, speak),
+  );
+  register('findReferences', () =>
+    void hoverHandlers.findReferences(undefined, speak),
+  );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
   register('forgetCommand', async () => {

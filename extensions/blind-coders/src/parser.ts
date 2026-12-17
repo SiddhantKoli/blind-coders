@@ -8,6 +8,7 @@ import { parseFileExplorerPhrase } from './fileExplorerPhrase';
 import { parseFoldPhrase } from './foldPhrase';
 import { parseGitPhrase } from './gitPhrase';
 import { parseMultiCursorPhrase } from './multiCursorPhrase';
+import { parseHoverPhrase } from './hoverPhrase';
 import { isUsableNoteText } from './notes';
 import { parsePackagePhrase } from './packagePhrase';
 import {
@@ -154,6 +155,10 @@ export type Intent =
   | { type: 'nextSonifiedFunction' }
   | { type: 'prevSonifiedFunction' }
   | { type: 'findUsages'; name?: string }
+  | { type: 'readHover'; language?: 'hi' | 'en' }
+  | { type: 'goToDefinition'; name?: string; language?: 'hi' | 'en' }
+  | { type: 'peekDefinition'; name?: string; language?: 'hi' | 'en' }
+  | { type: 'findReferences'; name?: string; language?: 'hi' | 'en' }
   | { type: 'explainError' }
   | { type: 'explainWithMuse' }
   | { type: 'askMuseAboutError' }
@@ -687,6 +692,18 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'यह क्या करता है': { type: 'explainFunction' },
   'यह कहाँ इस्तेमाल होता है': { type: 'findUsages' },
   'यह कहाँ उपयोग होता है': { type: 'findUsages' },
+  // Hover / definition / references (spoken F12 / Shift+F12 / Alt+F12)
+  'होवर बताओ': { type: 'readHover', language: 'hi' },
+  'होवर सुनाओ': { type: 'readHover', language: 'hi' },
+  'इसका टाइप बताओ': { type: 'readHover', language: 'hi' },
+  'टाइप बताओ': { type: 'readHover', language: 'hi' },
+  'डेफिनिशन पर जाओ': { type: 'goToDefinition', language: 'hi' },
+  'परिभाषा पर जाओ': { type: 'goToDefinition', language: 'hi' },
+  'रेफरेंस दिखाओ': { type: 'findReferences', language: 'hi' },
+  'रेफरेंस बताओ': { type: 'findReferences', language: 'hi' },
+  'सारे रेफरेंस दिखाओ': { type: 'findReferences', language: 'hi' },
+  'डेफिनिशन की झलक दिखाओ': { type: 'peekDefinition', language: 'hi' },
+  'डेफिनिशन की झलक': { type: 'peekDefinition', language: 'hi' },
   'इस एरर का क्या मतलब है': { type: 'explainError' },
   'इस गलती का क्या मतलब है': { type: 'explainError' },
   'वर्तमान गलती समझाओ': { type: 'explainError' },
@@ -1708,6 +1725,17 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'yeh kya karta hai': { type: 'explainFunction' },
   'yeh kahan istemal hota hai': { type: 'findUsages' },
   'yeh kahan upyog hota hai': { type: 'findUsages' },
+  // Hover / definition / references (spoken F12 / Shift+F12 / Alt+F12)
+  'hover batao': { type: 'readHover', language: 'hi' },
+  'hover sunao': { type: 'readHover', language: 'hi' },
+  'iska type batao': { type: 'readHover', language: 'hi' },
+  'definition par jao': { type: 'goToDefinition', language: 'hi' },
+  'paribhasha par jao': { type: 'goToDefinition', language: 'hi' },
+  'references dikhao': { type: 'findReferences', language: 'hi' },
+  'references batao': { type: 'findReferences', language: 'hi' },
+  'saare references dikhao': { type: 'findReferences', language: 'hi' },
+  'definition ki jhalak dikhao': { type: 'peekDefinition', language: 'hi' },
+  'definition ki jhalak': { type: 'peekDefinition', language: 'hi' },
   'is error ka kya matlab hai': { type: 'explainError' },
   'is galti ka kya matlab hai': { type: 'explainError' },
   'vartaman galti samjhao': { type: 'explainError' },
@@ -2736,6 +2764,14 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const foldIntent = parseFoldPhrase(text, raw);
   if (foldIntent) {
     return foldIntent;
+  }
+  // Hover / definition / references (spoken F12 family) — exact and
+  // named phrases in hoverPhrase.ts. Before "go to symbol" and voice
+  // search below, so "go to definition" / "find references" are
+  // never a symbol or a text search.
+  const hoverIntent = parseHoverPhrase(text);
+  if (hoverIntent) {
+    return hoverIntent;
   }
   if (
     text === 'walk me through this repo' ||
