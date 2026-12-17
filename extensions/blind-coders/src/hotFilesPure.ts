@@ -22,6 +22,7 @@
  */
 
 import { isGeneratedPath, isSecretPath } from './codebase';
+import { redactSecrets } from './redact';
 
 export type HotFilesLanguage = 'en' | 'hi';
 
@@ -43,6 +44,8 @@ export const CO_CHANGE_MAX_FILES_PER_COMMIT = 30;
 export const SET_ASIDE_CAP = 3;
 /** Churn points per commit touching a file (see header). */
 export const CHURN_PER_COMMIT = 20;
+/** Characters of one path/folder that may be spoken. */
+export const HOT_FILES_SPOKEN_PATH_CAP = 120;
 
 /** Commit marker prefix the handler's log format emits. */
 export const HOT_FILES_COMMIT_MARKER = '\x01';
@@ -158,6 +161,51 @@ export function numstatPath(raw: string): string {
   return path;
 }
 
+/**
+ * A path safe to store in a report and speak: known
+ * credential shapes, secret assignments and long opaque
+ * mixed-case token segments redacted, control characters
+ * (NUL included) removed. Secret-path files are excluded
+ * before this runs; this covers a credential pasted into
+ * an ordinary file or folder name, which isSecretPath
+ * cannot see. Ordinary long names survive: a segment is
+ * only treated as an opaque token when its stem is at
+ * least 24 characters with upper, lower and digit mixed.
+ */
+function sanitisePath(path: string): string {
+  let clean = redactSecrets(path, []);
+  clean = clean
+    .replace(/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, '[redacted]')
+    .replace(/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, '[redacted]')
+    .replace(
+      /\b(api[_-]?key|secret|token|password|passwd|credential)s?\b\s*[:=]\s*\S+/gi,
+      '$1 [redacted]',
+    );
+  clean = clean
+    .split('/')
+    .map((segment) => {
+      const dot = segment.indexOf('.');
+      const stem = dot >= 0 ? segment.slice(0, dot) : segment;
+      const rest = dot >= 0 ? segment.slice(dot) : '';
+      return stem.length >= 24 &&
+        /^[A-Za-z0-9+/=_-]+$/.test(stem) &&
+        /[0-9]/.test(stem) &&
+        /[a-z]/.test(stem) &&
+        /[A-Z]/.test(stem)
+        ? `[redacted]${rest}`
+        : segment;
+    })
+    .join('/');
+  return clean.replace(/[\0-\x1f\x7f]/g, '');
+}
+
+/** One path/folder as spoken: length-capped, never a lecture. */
+function spokenPath(path: string): string {
+  return path.length > HOT_FILES_SPOKEN_PATH_CAP
+    ? `${path.slice(0, HOT_FILES_SPOKEN_PATH_CAP - 1)}…`
+    : path;
+}
+
 interface MutableEntry {
   path: string;
   commitIds: Set<number>;
@@ -239,12 +287,16 @@ export function analyseHotFiles(log: string): HotFilesReport {
     if (!match || commitId < 0) {
       continue;
     }
-    const path = numstatPath(match[3]);
-    if (!path) {
+    const rawPath = numstatPath(match[3]);
+    if (!rawPath) {
       continue;
     }
-    if (isSecretPath(path)) {
+    if (isSecretPath(rawPath)) {
       secretTouches += 1;
+      continue;
+    }
+    const path = sanitisePath(rawPath);
+    if (!path) {
       continue;
     }
     const binary = match[1] === '-' || match[2] === '-';
@@ -384,7 +436,7 @@ function setAsideNote(report: HotFilesReport, language: HotFilesLanguage): strin
   if (report.setAsideCount === 0) {
     return '';
   }
-  const named = report.setAside.map((entry) => entry.path).join(', ');
+  const named = report.setAside.map((entry) => spokenPath(entry.path)).join(', ');
   const more = report.setAsideCount - report.setAside.length;
   if (language === 'hi') {
     return (
@@ -460,8 +512,8 @@ export function formatHotFiles(
           : `, ${entry.binaryTouches} binary touches`
         : '';
     return language === 'hi'
-      ? `${index + 1}. ${entry.path}: ${entry.commits} commits, +${entry.insertions} −${entry.deletions} lines${binary}, churn ${entry.churn}`
-      : `${index + 1}. ${entry.path}: ${entry.commits} commits, +${entry.insertions} −${entry.deletions} lines${binary}, churn ${entry.churn}`;
+      ? `${index + 1}. ${spokenPath(entry.path)}: ${entry.commits} commits, +${entry.insertions} −${entry.deletions} lines${binary}, churn ${entry.churn}`
+      : `${index + 1}. ${spokenPath(entry.path)}: ${entry.commits} commits, +${entry.insertions} −${entry.deletions} lines${binary}, churn ${entry.churn}`;
   });
   const more =
     report.filesTouched > report.hotFiles.length
@@ -499,8 +551,8 @@ export function formatHotFolders(
   }
   const lines = report.hotFolders.map((entry, index) =>
     language === 'hi'
-      ? `${index + 1}. ${entry.folder}: ${entry.files} files, ${entry.commits} commits, +${entry.insertions} −${entry.deletions} lines, churn ${entry.churn}`
-      : `${index + 1}. ${entry.folder}: ${entry.files} files, ${entry.commits} commits, +${entry.insertions} −${entry.deletions} lines, churn ${entry.churn}`,
+      ? `${index + 1}. ${spokenPath(entry.folder)}: ${entry.files} files, ${entry.commits} commits, +${entry.insertions} −${entry.deletions} lines, churn ${entry.churn}`
+      : `${index + 1}. ${spokenPath(entry.folder)}: ${entry.files} files, ${entry.commits} commits, +${entry.insertions} −${entry.deletions} lines, churn ${entry.churn}`,
   );
   if (language === 'hi') {
     return (
@@ -545,8 +597,8 @@ export function formatCoChange(
   }
   const lines = report.coChange.map((pair, index) =>
     language === 'hi'
-      ? `${index + 1}. ${pair.a} और ${pair.b}: ${pair.together} commits साथ (कम बदलने वाली file के ${pair.sharePercent}%)`
-      : `${index + 1}. ${pair.a} and ${pair.b}: together in ${pair.together} commits (${pair.sharePercent}% of the less-touched file)`,
+      ? `${index + 1}. ${spokenPath(pair.a)} और ${spokenPath(pair.b)}: ${pair.together} commits साथ (कम बदलने वाली file के ${pair.sharePercent}%)`
+      : `${index + 1}. ${spokenPath(pair.a)} and ${spokenPath(pair.b)}: together in ${pair.together} commits (${pair.sharePercent}% of the less-touched file)`,
   );
   if (language === 'hi') {
     return (
