@@ -1312,6 +1312,11 @@ const vscodeStub = {
   },
   extensions: {
     getExtension(id) {
+      if (id === 'SiddhantKoli.blind-coders') {
+        // The real manifest, so the shortcut reader's runtime
+        // keybinding overlay reads the shipped push-to-talk binding.
+        return { isActive: true, packageJSON: require('../package.json') };
+      }
       if (id === 'vscode.git') {
         return {
           isActive: true,
@@ -7695,6 +7700,47 @@ let stopSpeakingCancelled = 0;
     } finally {
       delete FAKE_FILES['/workspace/page.jsx'];
     }
+  });
+  await check('keyboard shortcut reader: actions, categories, hindi, unknown (english + hindi)', async () => {
+    await dispatch('what is the shortcut for save');
+    assert.match(spoken.at(-1), /^The shortcut for save file is Control plus S\.$/);
+    await dispatch('shortcut for comment');
+    assert.match(spoken.at(-1), /comment line is Control plus slash/);
+    await dispatch('what is the shortcut for go to definition');
+    assert.match(spoken.at(-1), /go to definition is F12/);
+    await dispatch('what is the shortcut for format document');
+    assert.match(spoken.at(-1), /Shift plus Alt plus F/);
+    // Push-to-talk comes from the real package.json keybinding.
+    await dispatch('which keys for push to talk');
+    assert.match(spoken.at(-1), /push to talk is Control plus Alt plus Space/);
+    // Category list is capped and counted; all-categories overview.
+    await dispatch('list shortcuts for debugging');
+    assert.match(spoken.at(-1), /^debugging shortcuts, 8 in all:/);
+    assert.match(spoken.at(-1), /start debugging: F5/);
+    await dispatch('list shortcuts for editing');
+    assert.match(spoken.at(-1), /And \d+ more/);
+    await dispatch('list shortcuts');
+    assert.match(spoken.at(-1), /I know \d+ shortcuts in these categories:/);
+    // Unknown action/category: honest, never invented.
+    await dispatch('what is the shortcut for teleport');
+    assert.match(spoken.at(-1), /don't have a shortcut for "teleport"/);
+    assert.match(spoken.at(-1), /won't guess/);
+    await dispatch('list shortcuts for cooking');
+    assert.match(spoken.at(-1), /don't have a "cooking" shortcut category/);
+    // Hindi ask, Hindi answer, key names stay English.
+    await dispatch('save ka shortcut kya hai');
+    assert.match(spoken.at(-1), /^save file ka shortcut hai Control plus S\.$/);
+    await dispatch('comment karne ka shortcut batao');
+    assert.match(spoken.at(-1), /comment line ka shortcut hai Control plus slash/);
+    await dispatch('editing ke shortcuts batao');
+    assert.match(spoken.at(-1), /^editing shortcuts, \d+ kul:/);
+    // Negation answers nothing; neighbours keep their intents.
+    await dispatch('do not tell me the shortcut for save');
+    assert.doesNotMatch(spoken.at(-1), /shortcut for save file is/);
+    await dispatch('help with shortcuts');
+    assert.match(spoken.at(-1), /what is the shortcut for save/);
+    await dispatch('read my settings');
+    assert.doesNotMatch(spoken.at(-1), /shortcut for/);
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);

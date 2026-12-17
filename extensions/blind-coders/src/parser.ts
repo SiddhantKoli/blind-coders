@@ -26,6 +26,7 @@ import { parseSqlPhrase } from './sqlPhrase';
 import { parseEnvPhrase } from './envPhrase';
 import { parseConvertPhrase } from './convertPhrase';
 import { parseA11yPhrase } from './a11yPhrase';
+import { parseKeysPhrase } from './keysPhrase';
 import type { NumberBase } from './convertPure';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
@@ -261,6 +262,8 @@ export type Intent =
   | { type: 'a11yAudit'; language?: 'hi' | 'en' }
   | { type: 'a11yNextIssue'; language?: 'hi' | 'en' }
   | { type: 'a11yStructure'; language?: 'hi' | 'en' }
+  | { type: 'shortcutFor'; action: string; language?: 'hi' | 'en' }
+  | { type: 'listShortcuts'; category?: string; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -2639,6 +2642,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const helpTopicMatch = /^help (?:with|on|for) (.+)$/.exec(text);
   if (helpTopicMatch) {
     return { type: 'help', topic: helpTopicMatch[1].trim() };
+  }
+
+  // Keyboard shortcut reader (what is the shortcut for save / list
+  // shortcuts for editing / save ka shortcut kya hai) — right after
+  // help, before code generation can read "comment karne ka
+  // shortcut batao" as a comment to write. Every phrase carries
+  // "shortcut", so "help with shortcuts" stays help above and
+  // "read my settings" stays settings; phrases in keysPhrase.ts,
+  // table in keysPure.ts.
+  const keysIntent = parseKeysPhrase(text, raw);
+  if (keysIntent) {
+    return keysIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------

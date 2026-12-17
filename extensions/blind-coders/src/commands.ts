@@ -175,6 +175,9 @@ const convertHandlers = lazyNamespace<typeof import('./convertHandlers')>(
 const a11yHandlers = lazyNamespace<typeof import('./a11yHandlers')>(
   () => require('./a11yHandlers'),
 );
+const keysHandlers = lazyNamespace<typeof import('./keysHandlers')>(() =>
+  require('./keysHandlers'),
+);
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2832,13 +2835,21 @@ async function executeIntentInner(
       await a11yHandlers.auditAccessibility(speak, intent.language ?? 'en');
       return;
     case 'a11yNextIssue':
-      await a11yHandlers.nextAccessibilityIssue(
+      await a11yHandlers.nextAccessibilityIssue(speak, intent.language ?? 'en');
+      return;
+    case 'shortcutFor':
+      await keysHandlers.shortcutForAction(
+        intent.action,
         speak,
         intent.language ?? 'en',
       );
       return;
     case 'a11yStructure':
-      await a11yHandlers.listHeadingsAndLandmarks(
+      await a11yHandlers.listHeadingsAndLandmarks(speak, intent.language ?? 'en');
+      return;
+    case 'listShortcuts':
+      await keysHandlers.listShortcuts(
+        intent.category,
         speak,
         intent.language ?? 'en',
       );
