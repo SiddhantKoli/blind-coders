@@ -202,6 +202,9 @@ const actionsHandlers = lazyNamespace<
 const coverageHandlers = lazyNamespace<
   typeof import('./coverageHandlers')
 >(() => require('./coverageHandlers'));
+const testResultsFileHandlers = lazyNamespace<
+  typeof import('./testResultsFileHandlers')
+>(() => require('./testResultsFileHandlers'));
 const stashHandlers = lazyNamespace<typeof import('./stashHandlers')>(() =>
   require('./stashHandlers'),
 );
@@ -2970,6 +2973,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('filesWithNoCoverageAloud', () =>
     void coverageHandlers.readCoverageNoFiles(speak),
+  );
+  register('explainTestResultsAloud', () =>
+    void testResultsFileHandlers.explainTestResultsFile(speak),
+  );
+  register('failedTestsInResultsFileAloud', () =>
+    void testResultsFileHandlers.failedTestsInResultsFile(speak),
+  );
+  register('slowestTestsInResultsFileAloud', () =>
+    void testResultsFileHandlers.slowestTestsInResultsFile(speak),
   );
   register('stashCountAloud', () =>
     void stashHandlers.listStashes(speak, 'en', true),
