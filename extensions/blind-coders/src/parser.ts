@@ -36,6 +36,7 @@ import { parseLicensePhrase } from './licensePhrase';
 import { parseGitignorePhrase } from './gitignorePhrase';
 import { parseMdLinksPhrase } from './mdLinksPhrase';
 import { parseSemverPhrase } from './semverPhrase';
+import { parseManifestPhrase } from './manifestPhrase';
 import { parseTokenPhrase } from './tokenPhrase';
 import type { NumberBase } from './convertPure';
 import type { FileFormatConversionKind } from './fileFormatPure';
@@ -259,6 +260,12 @@ export type Intent =
       language?: 'hi' | 'en';
     }
   | { type: 'latestAllowedVersion'; range?: string; language?: 'hi' | 'en' }
+  | { type: 'explainGoModule'; language?: 'hi' | 'en' }
+  | { type: 'goVersionNeeded'; language?: 'hi' | 'en' }
+  | { type: 'listGoDependencies'; language?: 'hi' | 'en' }
+  | { type: 'explainCargoFile'; language?: 'hi' | 'en' }
+  | { type: 'cargoVersionNeeded'; language?: 'hi' | 'en' }
+  | { type: 'listRustDependencies'; language?: 'hi' | 'en' }
   | { type: 'explainCron'; expression?: string; language?: 'hi' | 'en' }
   | { type: 'cronNextRuns'; expression?: string; language?: 'hi' | 'en' }
   | { type: 'explainSql'; language?: 'hi' | 'en' }
@@ -3206,6 +3213,17 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const semverIntent = parseSemverPhrase(text, raw);
   if (semverIntent) {
     return semverIntent;
+  }
+  // Go / Rust manifest reader (explain this go module / cargo
+  // file, what go version does this need, list rust
+  // dependencies) — static parsing, no build or network,
+  // phrases in manifestPhrase.ts. Before the Hindi tables,
+  // package phrases and the AI explain phrases; every phrase
+  // names its manifest, so neighbours ("list dependencies",
+  // "project summary", "go to definition") keep their intents.
+  const manifestIntent = parseManifestPhrase(text, raw);
+  if (manifestIntent) {
+    return manifestIntent;
   }
   // SQL query reader (explain this query / what tables does this
   // query use / is this query destructive) — deterministic, no AI,
