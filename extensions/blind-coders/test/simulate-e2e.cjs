@@ -10663,7 +10663,6 @@ let stopSpeakingCancelled = 0;
     await dispatch('open file scratch.js');
     await dispatch('explain this deno config');
     assert.match(spoken.at(-1), /No deno\.json or deno\.jsonc found beside scratch\.js/);
-    }
   });
   await check('dbt reader: discovery, models, packages, profiles never read (english + hindi)', async () => {
     FAKE_FILES['/workspace/dbt_project.yml'] = [
