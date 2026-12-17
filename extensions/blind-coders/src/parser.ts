@@ -148,6 +148,7 @@ export type Intent =
   | { type: 'importSettings' }
   | { type: 'offlineStatus' }
   | { type: 'help'; topic?: string }
+  | { type: 'welcome' }
   | { type: 'unknown'; raw: string };
 
 /**
@@ -1016,6 +1017,13 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'madad'
   ) {
     return { type: 'help' };
+  }
+  if (
+    text === 'getting started' ||
+    text === 'welcome tour' ||
+    text === 'how do i start'
+  ) {
+    return { type: 'welcome' };
   }
   const helpTopicMatch = /^help (?:with|on|for) (.+)$/.exec(text);
   if (helpTopicMatch) {

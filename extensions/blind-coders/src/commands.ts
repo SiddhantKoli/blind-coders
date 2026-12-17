@@ -44,6 +44,7 @@ import * as braille from './braille';
 import * as sonify from './sonifyHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
 import { formatHelp } from './help';
+import { formatWelcome } from './onboarding';
 import {
   readChunkFooter,
   resolveVerbosity,
@@ -1816,6 +1817,9 @@ export async function executeIntent(
       return;
     case 'help':
       await speak(formatHelp(intent.topic));
+      return;
+    case 'welcome':
+      await speak(formatWelcome());
       return;
     case 'unknown':
       await speak(
