@@ -211,6 +211,9 @@ const licenseHandlers = lazyNamespace<
 const gitignoreHandlers = lazyNamespace<
   typeof import('./gitignoreHandlers')
 >(() => require('./gitignoreHandlers'));
+const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
+  () => require('./semverHandlers'),
+);
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2489,6 +2492,23 @@ export function activate(context: vscode.ExtensionContext): void {
   });
   register('listColoursInFile', () =>
     void colourHandlers.listColoursInFile(speak),
+  );
+  register('explainVersionRange', () =>
+    void semverHandlers.explainVersionRange(speak),
+  );
+  register('checkVersionRange', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Version to check against the range at the cursor',
+      placeHolder: '1.5.0',
+    });
+    if (text?.trim()) {
+      await semverHandlers.checkVersionRange(speak, text.trim());
+    } else {
+      await speak('Type a version, like 1.5.0.');
+    }
+  });
+  register('latestAllowedVersion', () =>
+    void semverHandlers.latestAllowedVersion(speak),
   );
   register('explainCron', () => void cronHandlers.explainCron(speak));
   register('cronNextRuns', () => void cronHandlers.cronNextRuns(speak));
