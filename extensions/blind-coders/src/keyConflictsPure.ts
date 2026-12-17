@@ -254,7 +254,9 @@ export function speakKey(normalized: string): string {
         .map(
           (part) =>
             SPOKEN_KEY_NAMES[part] ??
-            (part.length === 1 ? part.toUpperCase() : part),
+            (part.length === 1 || /^f\d+$/.test(part)
+              ? part.toUpperCase()
+              : part),
         )
         .join(' plus '),
     )
