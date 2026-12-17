@@ -371,6 +371,11 @@ test('neighbours are not hijacked', () => {
     parseVoiceCommand('check for outdated packages').type,
     'lockHealthExplain',
   );
+  // Bare install wording is package voice, not ours.
+  assert.equal(
+    parseVoiceCommand('इंस्टॉल मत करो').type,
+    'cancelInstallPackage',
+  );
 });
 
 test('help: aliases only, no new topic, caps and uniqueness hold', () => {
