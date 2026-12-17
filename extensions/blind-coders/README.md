@@ -1047,6 +1047,36 @@ messages lose their original capitalisation.
   Gradle Tasks Are Defined Aloud**; 462 commands in total), and
   "help with gradle" (or "help with android build") speaks the
   phrases.
+- **Bazel reader by voice** — "explain this bazel build" reads
+  the open BUILD / BUILD.bazel, MODULE.bazel, WORKSPACE /
+  WORKSPACE.bazel or .bzl file, or finds a BUILD file beside
+  the current file with MODULE.bazel / WORKSPACE walking up
+  to the workspace root, and speaks the module name and
+  version with its bazel_dep dependencies capped (dev ones
+  marked) and module extensions, or the workspace name with
+  its external repositories capped, and the BUILD targets
+  with rule kind and name capped (binary, library and test
+  told apart) plus the package default visibility, load()
+  statements and exported files. "What targets does this
+  bazel file have" lists just the targets, and "what does
+  the app target depend on" speaks that target's deps
+  capped, its srcs count, visibility and tags, with
+  select() noted as conditional and glob() noted rather
+  than counted. URLs are spoken as host only (credentials,
+  path and query dropped), sha256 hashes are never read
+  out, and secret-looking attribute values (KEY, TOKEN,
+  SECRET, PASSWORD and friends) are names only, never
+  spoken. Bazel is never run and nothing is fetched — the
+  summary says so. Unbalanced brackets or unterminated
+  strings get a spoken warning, and a bazel file over one
+  megabyte is refused honestly. Hindi too: "bazel build
+  samjhao" / "यह bazel समझाओ", "bazel targets batao", "app
+  target ki dependencies batao". The same three commands are
+  in the Command Palette (**Blind Coders: Explain This Bazel
+  Build Aloud**, **List Bazel Targets Aloud**, **What a Bazel
+  Target Depends On Aloud**; 462 commands in total), and
+  "help with bazel" (or "help with starlark" / "help with
+  running") speaks the phrases.
 - **Terraform reader by voice** — "explain this terraform" reads
   the `.tf` files beside the open file as one module (a Terraform
   module is the folder; at most 20 files, each at most 1 MB, any
