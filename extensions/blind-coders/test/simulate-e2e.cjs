@@ -7629,6 +7629,73 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/db.js'];
     }
   });
+  await check('accessibility audit: issues, next-issue jump, structure (english + hindi)', async () => {
+    FAKE_FILES['/workspace/page.jsx'] = [
+      '<html>',
+      '<body>',
+      '<header><h1>Shop</h1><h3>Deals</h3></header>',
+      '<main>',
+      '<img src="hero.png">',
+      '<img src="dot.png" alt="">',
+      '<input placeholder="Your name">',
+      '<button></button>',
+      '<div onClick={buy}>Buy</div>',
+      '</main>',
+      '<footer>Bye</footer>',
+      '</body>',
+      '</html>',
+    ];
+    try {
+      await dispatch('open file page.jsx');
+      await dispatch('check accessibility of this file');
+      assert.match(spoken.at(-1), /Accessibility check of page\.jsx: 6 issues found/);
+      assert.match(spoken.at(-1), /Line 1: the html tag has no lang/);
+      assert.match(spoken.at(-1), /Line 5: this image has no alt text/);
+      assert.match(spoken.at(-1), /decorative, which is fine/);
+      assert.match(spoken.at(-1), /not a full axe test/);
+      // Next issue walks from the cursor and lands on the tag.
+      currentEditor.selection = new Selection(
+        new Position(0, 0),
+        new Position(0, 0),
+      );
+      await dispatch('next accessibility issue');
+      assert.match(spoken.at(-1), /Issue 2 of 6, line 3: heading order skips from h1 to h3\. Fix:/);
+      assert.equal(currentEditor.selection.active.line, 2);
+      await dispatch('next accessibility issue');
+      assert.match(spoken.at(-1), /Issue 3 of 6, line 5: this image has no alt text/);
+      assert.equal(currentEditor.selection.active.line, 4);
+      // Past the last issue it wraps to the top, announced.
+      currentEditor.selection = new Selection(
+        new Position(12, 0),
+        new Position(12, 0),
+      );
+      await dispatch('next accessibility issue');
+      assert.match(spoken.at(-1), /Back to the top of the file\. Issue 1 of 6, line 1/);
+      // Structure: headings and landmarks with lines.
+      await dispatch('list headings and landmarks in this page');
+      assert.match(spoken.at(-1), /Structure of page\.jsx/);
+      assert.match(spoken.at(-1), /h1 at line 3: Shop/);
+      assert.match(spoken.at(-1), /banner at line 3/);
+      assert.match(spoken.at(-1), /main at line 4/);
+      assert.match(spoken.at(-1), /contentinfo at line 11/);
+      // Hindi ask, Hindi answer.
+      await dispatch('is file ki accessibility check karo');
+      assert.match(spoken.at(-1), /accessibility check: 6 issues mile/);
+      assert.match(spoken.at(-1), /alt text nahi hai/);
+      await dispatch('headings aur landmarks batao');
+      assert.match(spoken.at(-1), /ka structure/);
+      // Negation audits nothing; the preview neighbour is intact.
+      await dispatch('do not check accessibility of this file');
+      assert.doesNotMatch(spoken.at(-1), /issues found/);
+      await dispatch('list headings');
+      assert.doesNotMatch(spoken.at(-1), /Structure of page\.jsx/);
+      await dispatch('help with accessibility');
+      assert.match(spoken.at(-1), /check accessibility of this file/);
+      assert.match(spoken.at(-1), /next accessibility issue/);
+    } finally {
+      delete FAKE_FILES['/workspace/page.jsx'];
+    }
+  });
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);

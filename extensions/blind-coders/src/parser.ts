@@ -25,6 +25,7 @@ import { parseCronPhrase } from './cronPhrase';
 import { parseSqlPhrase } from './sqlPhrase';
 import { parseEnvPhrase } from './envPhrase';
 import { parseConvertPhrase } from './convertPhrase';
+import { parseA11yPhrase } from './a11yPhrase';
 import type { NumberBase } from './convertPure';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
@@ -257,6 +258,9 @@ export type Intent =
     }
   | { type: 'howManyBytes'; to?: string; language?: 'hi' | 'en' }
   | { type: 'timestampAtCursor'; value?: string; language?: 'hi' | 'en' }
+  | { type: 'a11yAudit'; language?: 'hi' | 'en' }
+  | { type: 'a11yNextIssue'; language?: 'hi' | 'en' }
+  | { type: 'a11yStructure'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -3107,6 +3111,15 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const convertIntent = parseConvertPhrase(text, raw);
   if (convertIntent) {
     return convertIntent;
+  }
+  // Accessibility audit (check accessibility of this file / next
+  // accessibility issue / list headings and landmarks in this
+  // page) — exact phrases in a11yPhrase.ts. Neighbours match
+  // nothing there: "list headings" still means the rendered page
+  // preview, "next error" / "list errors" still mean diagnostics.
+  const a11yIntent = parseA11yPhrase(text, raw);
+  if (a11yIntent) {
+    return a11yIntent;
   }
   // Workspace-wide search and result navigation — phrases in
   // workspaceSearchPhrase.ts. Before the Hindi tables, the repo
