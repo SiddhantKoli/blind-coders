@@ -141,7 +141,9 @@ async function resolveTab(
     return undefined;
   }
   if (index !== undefined) {
-    const hit = tabs[index - 1];
+    // Index -1 is the spoken "last tab", resolved against the
+    // live count the parser cannot know.
+    const hit = index === -1 ? tabs[tabs.length - 1] : tabs[index - 1];
     if (!hit) {
       await speak(
         `There is no tab ${index}. ${tabs.length} ` +
