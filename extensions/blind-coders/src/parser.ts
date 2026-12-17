@@ -41,6 +41,7 @@ import { parseMdLinksPhrase } from './mdLinksPhrase';
 import { parseChangelogPhrase } from './changelogPhrase';
 import { parseTerraformPhrase } from './terraformPhrase';
 import { parsePulumiPhrase } from './pulumiPhrase';
+import { parsePackerPhrase } from './packerPhrase';
 import { parseK8sPhrase } from './k8sPhrase';
 import { parseHelmPhrase } from './helmPhrase';
 import { parseNixPhrase } from './nixPhrase';
@@ -418,6 +419,9 @@ export type Intent =
   | { type: 'pulumiExplain'; language?: 'hi' | 'en' }
   | { type: 'pulumiListStacks'; language?: 'hi' | 'en' }
   | { type: 'pulumiConfig'; language?: 'hi' | 'en' }
+  | { type: 'packerExplain'; language?: 'hi' | 'en' }
+  | { type: 'packerListProvisioners'; language?: 'hi' | 'en' }
+  | { type: 'packerVariables'; language?: 'hi' | 'en' }
   | { type: 'k8sExplain'; language?: 'hi' | 'en' }
   | { type: 'k8sContainers'; language?: 'hi' | 'en' }
   | { type: 'k8sListResources'; language?: 'hi' | 'en' }
@@ -2951,6 +2955,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const pulumiIntent = parsePulumiPhrase(text, raw);
   if (pulumiIntent) {
     return pulumiIntent;
+  }
+  // Packer template reader (explain this packer template /
+  // list packer provisioners / what variables does this packer
+  // template need) — exact phrases in packerPhrase.ts, scanner
+  // in packerPure.ts. Before the ask-codebase catch-all and the
+  // AI explain phrases, so "what does this packer template
+  // build" is the static reader while "explain this packer
+  // template with ai", "explain this terraform", "list vagrant
+  // provisioners" and "explain this file" keep their intents.
+  // Read-only: packer is never run and no image is built.
+  const packerIntent = parsePackerPhrase(text, raw);
+  if (packerIntent) {
+    return packerIntent;
   }
   // Kubernetes manifest reader (explain this kubernetes manifest /
   // what containers does this run / list kubernetes resources) —
