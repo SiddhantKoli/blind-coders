@@ -7,11 +7,15 @@
   * - Capture: the stable shell-integration API. On
   *   `onDidStartTerminalShellExecution` the execution's output stream
   *   (`execution.read()`) is fed into the buffer. `onDidWriteTerminalData`
-  *   / `terminal.onDidWriteData` do not exist in the @types/vscode 1.85
-  *   API this extension targets, so if a newer host exposes
-  *   `window.onDidWriteTerminalData` it is used instead (detected at
-  *   runtime, never assumed) and the stream feed is skipped to avoid
-  *   double-counting the same output.
+  *   is a PROPOSED API (`terminalDataWriteEvent`): on a host that has
+  *   not granted the proposal, merely ACCESSING
+  *   `window.onDidWriteTerminalData` throws. It is therefore probed
+  *   inside try/catch and only used when the probe returns a function;
+  *   otherwise the stable shell-integration stream feed is used, and
+  *   when raw events are used the stream feed is skipped to avoid
+  *   double-counting. Never touch the property outside the probe: an
+  *   unguarded access here killed activation on real Windows (no
+  *   commands, no view provider, orphan status bar).
   * - Auto-announce: on `onDidEndTerminalShellExecution` a one-line
   *   summary of the finished command is spoken (last output line plus
   *   exit code). Nothing is spoken while the terminal is idle — data
@@ -36,6 +40,24 @@ type WriteTerminalDataEvent = {
   data: string;
 };
 
+/** Guarded probe for the proposed terminalDataWriteEvent API. */
+function probeRawDataEvent():
+  | vscode.Event<WriteTerminalDataEvent>
+  | undefined {
+  try {
+    const candidate = (
+      vscode.window as unknown as {
+        onDidWriteTerminalData?: vscode.Event<WriteTerminalDataEvent>;
+      }
+    ).onDidWriteTerminalData;
+    return typeof candidate === 'function' ? candidate : undefined;
+  } catch {
+    // Proposal not granted on this host: accessing the property
+    // throws. Fall back to stable shell integration.
+    return undefined;
+  }
+}
+
 export class TerminalReader implements TerminalReaderLike, vscode.Disposable {
   private readonly buffer = new TerminalOutputBuffer();
   private readonly disposables: vscode.Disposable[] = [];
@@ -50,7 +72,9 @@ export class TerminalReader implements TerminalReaderLike, vscode.Disposable {
     vscode.TerminalShellExecution,
     { seen: number; local?: TerminalOutputBuffer }
   >();
-  private readonly useRawDataEvents: boolean;
+  private readonly rawDataEvent:
+    | vscode.Event<WriteTerminalDataEvent>
+    | undefined;
   private started = false;
 
   /**
@@ -66,11 +90,7 @@ export class TerminalReader implements TerminalReaderLike, vscode.Disposable {
       priority: SpeechPriority,
     ) => void,
   ) {
-    const windowWithProposed = vscode.window as unknown as {
-      onDidWriteTerminalData?: vscode.Event<WriteTerminalDataEvent>;
-    };
-    this.useRawDataEvents =
-      typeof windowWithProposed.onDidWriteTerminalData === 'function';
+    this.rawDataEvent = probeRawDataEvent();
   }
 
   /** Subscribe to terminal events. Safe to call once; extra calls no-op. */
@@ -80,12 +100,10 @@ export class TerminalReader implements TerminalReaderLike, vscode.Disposable {
     }
     this.started = true;
 
-    if (this.useRawDataEvents) {
-      const windowWithProposed = vscode.window as unknown as {
-        onDidWriteTerminalData: vscode.Event<WriteTerminalDataEvent>;
-      };
+    if (this.rawDataEvent) {
+      const rawDataEvent = this.rawDataEvent;
       this.disposables.push(
-        windowWithProposed.onDidWriteTerminalData((event) => {
+        rawDataEvent((event) => {
           this.buffer.feed(event.data);
         }),
       );
@@ -93,14 +111,14 @@ export class TerminalReader implements TerminalReaderLike, vscode.Disposable {
 
     this.disposables.push(
       vscode.window.onDidStartTerminalShellExecution((event) => {
-        const local = this.useRawDataEvents
+        const local = this.rawDataEvent
           ? undefined
           : new TerminalOutputBuffer();
         this.executionStart.set(event.execution, {
           seen: this.buffer.totalSeen,
           local,
         });
-        if (this.useRawDataEvents) {
+        if (this.rawDataEvent) {
           return;
         }
         // Stream this execution's output into the buffer in the background.
