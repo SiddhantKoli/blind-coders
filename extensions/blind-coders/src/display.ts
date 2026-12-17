@@ -21,6 +21,7 @@
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
 import { FONT_SIZE_DEFAULT, nextFontSize } from './displayPure';
+import { clampFontSize } from './settingsVoicePure';
 
 export { nextFontSize } from './displayPure';
 export {
@@ -34,6 +35,8 @@ export {
 export const HIGH_CONTRAST_THEME = 'Default High Contrast';
 /** Fallback theme when the previous theme is unknown. */
 export const DEFAULT_THEME = 'Default Dark Modern';
+/** VS Code's built-in light theme, for "light theme" by voice. */
+export const LIGHT_THEME = 'Default Light Modern';
 
 /** Theme active before high contrast was turned on, for restore. */
 let previousTheme: string | undefined;
@@ -95,6 +98,58 @@ export async function adjustFontSize(
     return;
   }
   await speak(`Text size is now ${next}.`);
+}
+
+/**
+ * Switch to the built-in dark or light theme by voice. Picking one
+ * outright also forgets any remembered pre-high-contrast theme, so a
+ * later "high contrast off" restores the default instead of undoing
+ * this explicit choice.
+ */
+export async function setTheme(
+  theme: 'dark' | 'light',
+  speak: SpeakFn,
+): Promise<void> {
+  const target = theme === 'dark' ? DEFAULT_THEME : LIGHT_THEME;
+  const config = vscode.workspace.getConfiguration('workbench');
+  const current = config.get<string>('colorTheme', DEFAULT_THEME);
+  previousTheme = undefined;
+  await config.update(
+    'colorTheme',
+    target,
+    vscode.ConfigurationTarget.Global,
+  );
+  await speak(
+    current === target
+      ? `${theme === 'dark' ? 'Dark' : 'Light'} theme is already on.`
+      : `${theme === 'dark' ? 'Dark' : 'Light'} theme on. Theme is ${target}.`,
+  );
+}
+
+/** Set the editor text to an absolute size, clamped to 6–72. */
+export async function setFontSize(
+  size: number,
+  speak: SpeakFn,
+): Promise<void> {
+  const next = clampFontSize(size);
+  const config = vscode.workspace.getConfiguration('editor');
+  const current = config.get<number>('fontSize', FONT_SIZE_DEFAULT);
+  await config.update(
+    'fontSize',
+    next,
+    vscode.ConfigurationTarget.Global,
+  );
+  if (next !== size) {
+    await speak(
+      `Text size is ${next}, the ${size > next ? 'maximum' : 'minimum'} I can set.`,
+    );
+    return;
+  }
+  await speak(
+    current === next
+      ? `Text size is already ${next}.`
+      : `Text size is now ${next}.`,
+  );
 }
 
 /** Turn word wrap on or off. */
