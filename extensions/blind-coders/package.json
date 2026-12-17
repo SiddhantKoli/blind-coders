@@ -853,6 +853,22 @@
         "title": "Blind Coders: Count Matches"
       },
       {
+        "command": "blindCoders.searchWorkspace",
+        "title": "Blind Coders: Search the Project Aloud"
+      },
+      {
+        "command": "blindCoders.goToSearchResult",
+        "title": "Blind Coders: Go to Search Result by Number"
+      },
+      {
+        "command": "blindCoders.nextSearchResult",
+        "title": "Blind Coders: Go to Next Search Result"
+      },
+      {
+        "command": "blindCoders.previousSearchResult",
+        "title": "Blind Coders: Go to Previous Search Result"
+      },
+      {
         "command": "blindCoders.replaceInFile",
         "title": "Blind Coders: Replace in This File (preview, asks first)"
       },
