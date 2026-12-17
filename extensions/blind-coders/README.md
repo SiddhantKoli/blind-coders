@@ -1858,6 +1858,32 @@ messages lose their original capitalisation.
   Aloud**; 540 commands in total), and "help with diff
   risk" (or "help with safe to commit" / "help with risky
   changes") reaches the git topic.
+- **Where was I by voice** — after an interruption you cannot
+  glance at the screen to recover context, so "where was I"
+  (or "catch me up" / "what was I doing") speaks one ranked
+  catch-up briefing: a time-of-day greeting, the active file
+  and cursor line with any selection size, what needs
+  attention (errors with the worst file first, then unsaved
+  files, uncommitted changes, warnings, a behind branch),
+  the open editors with active/unsaved marks (dirty ones
+  named first, capped with "and N more"), git branch with
+  ahead/behind and uncommitted counts, and your last voice
+  command. "What is open right now" speaks just the editors;
+  "what needs attention" just the ranked attention list.
+  Every part is honest about what it could not read — a
+  missing source is spoken as not available or unknown, and
+  "nothing needs attention" is only claimed when errors,
+  unsaved files and git were all actually checked.
+  Secret-looking filenames (`.env` and friends) are named
+  generically as "a secret file", never spoken. Read-only:
+  it changes nothing. Hindi too: "main kahan tha", "मैं कहाँ
+  था", "abhi kya khula hai", "kis par dhyaan dun" — answers
+  in Devanagari. The same three commands are in the Command
+  Palette (**Blind Coders: Where Was I Aloud**, **What Is
+  Open Right Now Aloud**, **What Needs Attention Aloud**; 540
+  commands in total), and "help with where was i" (or "help
+  with catch me up" / "help with needs attention") reaches
+  the voice topic.
 - **Dependency lockfile health by voice** — you cannot
   scan a lockfile visually, so "explain this lockfile"
   (or "dependency health" / "how healthy are my
