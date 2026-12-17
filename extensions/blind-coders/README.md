@@ -900,7 +900,11 @@ messages lose their original capitalisation.
    and status bars, with dominant saturated accents — gold selection and
    status bar, deep-blue buttons and keywords, black text — for
    low-vision users who can see light and shapes; also pickable in
-   **Preferences: Color Theme**), "large text on" / "large text off"
+   **Preferences: Color Theme**; light mode also turns on a big
+   purple block cursor — cyan in the terminal — and the Voice sidebar
+   buttons are each a different dominant colour: blue Start listening,
+   green Translate, purple Clone my voice, gold Where am I, red while
+   listening/translating, with a big purple mouse pointer), "large text on" / "large text off"
    (`blindCoders.largeText`: editor text 22 with 1.6 line spacing and a
    bigger Voice sidebar — 20px text, taller buttons; Hindi too:
    "बड़ा टेक्स्ट चालू करो" / "bada text chalu karo"), "make the text
