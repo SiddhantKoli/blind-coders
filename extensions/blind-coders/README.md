@@ -7,7 +7,8 @@ Voice-first coding for blind and low-vision developers, powered by
 
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
-any time by saying **"getting started"** or running **Blind Coders:
+any time by pressing **1 and 2 together** in the Voice sidebar,
+saying **"getting started"**, or running **Blind Coders:
 Welcome / Getting Started**. There are 564 commands in the Command
 Palette, but you do not need to memorise them:
 

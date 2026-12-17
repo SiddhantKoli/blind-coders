@@ -36,6 +36,7 @@ test('welcome teaches push-to-talk, help, and a first command', () => {
     assert.match(spoken, /Say help/);
     assert.match(spoken, /read file/);
     assert.match(spoken, /getting started/);
+    assert.match(spoken, /Press 1 and 2 together/);
     // Optional keys are named as optional paths, with the exact
     // palette command for the free Gemini key.
     assert.match(spoken, /Free Gemini key/);
