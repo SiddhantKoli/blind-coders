@@ -14,6 +14,8 @@
  * never the value.
  */
 
+import { redactSecrets } from './redact';
+
 export type DiffRiskLanguage = 'en' | 'hi';
 
 export type RiskKind =
@@ -288,7 +290,9 @@ const SEVERITY_SCORE: Record<RiskSeverity, number> = {
 
 function analyseFile(raw: RawFile): DiffFileChange {
   const flags: RiskFlag[] = [];
-  const path = raw.path;
+  // A credential-shaped file name is a value too: never
+  // store or speak it (audit39 fuzz).
+  const path = redactSecrets(raw.path, []);
 
   const secretKinds = new Map<string, { match: SecretMatch; count: number }>();
   let debugCount = 0;
@@ -407,8 +411,9 @@ export function analyseDiffRisk(
   const files = rawFiles.map(analyseFile);
   const flags: RiskFlag[] = files.flatMap((f) => f.flags);
 
+  const safeUntracked = untracked.map((p) => redactSecrets(p, []));
   if (untracked.length > 0) {
-    const shown = untracked.slice(0, 3).join(', ');
+    const shown = safeUntracked.slice(0, 3).join(', ');
     const more =
       untracked.length > 3 ? `, and ${untracked.length - 3} more` : '';
     flags.push({
@@ -447,7 +452,7 @@ export function analyseDiffRisk(
     insertions: files.reduce((s, f) => s + f.added, 0),
     deletions: files.reduce((s, f) => s + f.removed, 0),
     flags,
-    untracked,
+    untracked: safeUntracked,
     truncated,
   };
 }

@@ -359,3 +359,14 @@ test('audit39: biggest-changes phrase is not dead behind the keyword gate', () =
     'diffRiskBiggest',
   );
 });
+
+test('audit39: credential-shaped file names are never spoken', () => {
+  const token = 'sk-live-ABCDEFGHIJKLMNOP1234567890';
+  const report = analyseDiffRisk(
+    `diff --git a/src/${token}.ts b/src/${token}.ts\n--- a/src/${token}.ts\n+++ b/src/${token}.ts\n@@ -1 +1 @@\n+console.log(1);\n`,
+    [`src/${token}.ts`],
+  );
+  assert.ok(!JSON.stringify(report).includes(token));
+  assert.ok(!formatDiffRiskReview(report).includes(token));
+  assert.ok(!formatDiffRiskFlags(report).includes(token));
+});
