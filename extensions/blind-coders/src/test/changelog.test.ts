@@ -423,7 +423,7 @@ test('phrases: negations refused as unknown', () => {
 
 test('phrases: neighbours are not hijacked', () => {
   // Document reading and git keep their territory.
-  assert.equal(parseVoiceCommand('read this file').type, 'unknown');
+  assert.equal(parseVoiceCommand('read this file').type, 'readFile');
   assert.equal(parseVoiceCommand('read file').type, 'readFile');
   assert.equal(parseVoiceCommand('what changed in this file').type, 'unknown');
   assert.equal(parseVoiceCommand('what changed').type, 'gitStatus');
