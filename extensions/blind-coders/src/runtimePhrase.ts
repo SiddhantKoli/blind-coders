@@ -29,6 +29,8 @@ const NODE_EN = new Set([
   'which node version does this need',
   'what version of node does this project need',
   'what version of node does this need',
+  'which version of node does this project need',
+  'which version of node does this need',
   'what node version is needed',
   'which node version is needed',
   'what node version is required',
