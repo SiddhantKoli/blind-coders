@@ -187,6 +187,9 @@ const envHandlers = lazyNamespace<typeof import('./envHandlers')>(() =>
 const convertHandlers = lazyNamespace<typeof import('./convertHandlers')>(
   () => require('./convertHandlers'),
 );
+const a11yHandlers = lazyNamespace<typeof import('./a11yHandlers')>(
+  () => require('./a11yHandlers'),
+);
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2510,6 +2513,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('whatIsThisTimestamp', () =>
     void convertHandlers.describeTimestampAtCursor(speak),
+  );
+  register('checkAccessibility', () =>
+    void a11yHandlers.auditAccessibility(speak),
+  );
+  register('nextAccessibilityIssue', () =>
+    void a11yHandlers.nextAccessibilityIssue(speak),
+  );
+  register('listHeadingsAndLandmarks', () =>
+    void a11yHandlers.listHeadingsAndLandmarks(speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));

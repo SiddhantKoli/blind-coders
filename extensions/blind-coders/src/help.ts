@@ -372,6 +372,10 @@ export const HELP_TOPICS: HelpTopic[] = [
       'units',
       'timestamp',
       'bytes',
+      'a11y',
+      'audit',
+      'landmarks',
+      'headings',
     ],
     examples: [
       'make the text bigger',
@@ -385,6 +389,9 @@ export const HELP_TOPICS: HelpTopic[] = [
       'convert 255 to hex',
       'convert 90 minutes to hours',
       'what is this timestamp',
+      'check accessibility of this file',
+      'next accessibility issue',
+      'list headings and landmarks in this page',
     ],
   },
   {
