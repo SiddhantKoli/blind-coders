@@ -1216,6 +1216,18 @@
       {
         "command": "blindCoders.findReferences",
         "title": "Blind Coders: Find References Aloud (Every Use, With Its Line)"
+      },
+      {
+        "command": "blindCoders.blameThisLine",
+        "title": "Blind Coders: Who Wrote This Line (Git Blame Aloud)"
+      },
+      {
+        "command": "blindCoders.blameLineWhenChanged",
+        "title": "Blind Coders: When Was This Line Last Changed (Git Blame Aloud)"
+      },
+      {
+        "command": "blindCoders.blameThisFunction",
+        "title": "Blind Coders: Who Wrote This Function (Git Blame Summary Aloud)"
       }
     ],
     "configuration": {
