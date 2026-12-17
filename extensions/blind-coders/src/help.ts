@@ -476,6 +476,10 @@ export const HELP_TOPICS: HelpTopic[] = [
       'ansible',
       'playbook',
       'roles',
+      // Helm reader aliases (same: no example, aliases only).
+      'helm',
+      'chart',
+      'values',
     ],
     examples: [
       'list dependencies',
