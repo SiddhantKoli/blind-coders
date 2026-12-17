@@ -115,6 +115,9 @@ const tutorialHandlers = lazyNamespace<typeof import('./tutorialHandlers')>(() =
 const taskVoiceHandlers = lazyNamespace<typeof import('./taskVoiceHandlers')>(() =>
   require('./taskVoiceHandlers'),
 );
+const workspaceSummaryHandlers = lazyNamespace<
+  typeof import('./workspaceSummaryHandlers')
+>(() => require('./workspaceSummaryHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2820,6 +2823,12 @@ async function executeIntentInner(
         intent,
         speak,
         hooks.noteStore ?? hooks.bookmarkStore,
+      );
+      return;
+    case 'workspaceSummary':
+      await workspaceSummaryHandlers.workspaceSummary(
+        speak,
+        intent.language ?? 'en',
       );
       return;
     case 'sessionRecap':
