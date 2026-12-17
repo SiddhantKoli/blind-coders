@@ -1780,3 +1780,62 @@ test('politeness and wake words do not break commands', () => {
     type: 'dictate', text: 'please',
   });
 });
+
+test('bookmark intents: add named/unnamed, go to, list, delete', () => {
+  assert.deepEqual(parseVoiceCommand('bookmark this line named login start'), {
+    type: 'addBookmark', name: 'login start',
+  });
+  assert.deepEqual(parseVoiceCommand('bookmark this line called login'), {
+    type: 'addBookmark', name: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('add a bookmark named todo'), {
+    type: 'addBookmark', name: 'todo',
+  });
+  assert.deepEqual(parseVoiceCommand('bookmark login'), {
+    type: 'addBookmark', name: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('bookmark this line'), { type: 'addBookmark' });
+  assert.deepEqual(parseVoiceCommand('add a bookmark here'), { type: 'addBookmark' });
+  assert.deepEqual(parseVoiceCommand('go to bookmark login start'), {
+    type: 'goToBookmark', name: 'login start',
+  });
+  assert.deepEqual(parseVoiceCommand('jump to bookmark login'), {
+    type: 'goToBookmark', name: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('list bookmarks'), { type: 'listBookmarks' });
+  assert.deepEqual(parseVoiceCommand('what bookmarks do i have'), { type: 'listBookmarks' });
+  assert.deepEqual(parseVoiceCommand('delete bookmark login'), {
+    type: 'deleteBookmark', name: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('remove bookmark named login'), {
+    type: 'deleteBookmark', name: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('delete this bookmark'), { type: 'deleteBookmark' });
+  // Scaffolding with the name missing is not a bookmark called "named".
+  assert.equal(parseVoiceCommand('bookmark this line named').type, 'unknown');
+  assert.equal(parseVoiceCommand('go to bookmark').type, 'unknown');
+  // Existing neighbours keep their phrases.
+  assert.deepEqual(parseVoiceCommand('go to line 42'), { type: 'goToLine', line: 42 });
+  assert.deepEqual(parseVoiceCommand('list breakpoints'), { type: 'listBreakpoints' });
+  assert.deepEqual(parseVoiceCommand('open file auth'), { type: 'openFile', name: 'auth' });
+});
+
+test('clipboard intents: copy line/selection, read, paste propose/confirm/cancel', () => {
+  assert.deepEqual(parseVoiceCommand('copy this line'), { type: 'copyLine' });
+  assert.deepEqual(parseVoiceCommand('copy current line'), { type: 'copyLine' });
+  assert.deepEqual(parseVoiceCommand('copy selection'), { type: 'copySelection' });
+  assert.deepEqual(parseVoiceCommand('copy what i selected'), { type: 'copySelection' });
+  assert.deepEqual(parseVoiceCommand('copy this'), { type: 'copySelection' });
+  assert.deepEqual(parseVoiceCommand('read clipboard'), { type: 'readClipboard' });
+  assert.deepEqual(parseVoiceCommand("what's in the clipboard"), { type: 'readClipboard' });
+  assert.deepEqual(parseVoiceCommand('what did i copy'), { type: 'readClipboard' });
+  assert.deepEqual(parseVoiceCommand('paste clipboard'), { type: 'pasteClipboard' });
+  assert.deepEqual(parseVoiceCommand('paste here'), { type: 'pasteClipboard' });
+  assert.deepEqual(parseVoiceCommand('confirm paste'), { type: 'confirmPaste' });
+  assert.deepEqual(parseVoiceCommand('yes paste it'), { type: 'confirmPaste' });
+  assert.deepEqual(parseVoiceCommand('cancel paste'), { type: 'cancelPaste' });
+  assert.deepEqual(parseVoiceCommand("don't paste"), { type: 'cancelPaste' });
+  // Neighbours: braille copy and read selection keep their phrases.
+  assert.deepEqual(parseVoiceCommand('make a braille copy'), { type: 'readForBraille' });
+  assert.deepEqual(parseVoiceCommand('read selection'), { type: 'readSelection' });
+});
