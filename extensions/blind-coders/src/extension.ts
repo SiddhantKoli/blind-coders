@@ -175,6 +175,9 @@ const regexHandlers = lazyNamespace<typeof import('./regexHandlers')>(() =>
 const colourHandlers = lazyNamespace<typeof import('./colourHandlers')>(
   () => require('./colourHandlers'),
 );
+const convertHandlers = lazyNamespace<typeof import('./convertHandlers')>(
+  () => require('./convertHandlers'),
+);
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2453,6 +2456,30 @@ export function activate(context: vscode.ExtensionContext): void {
   });
   register('listColoursInFile', () =>
     void colourHandlers.listColoursInFile(speak),
+  );
+  register('numberInHex', () =>
+    void convertHandlers.describeNumberAtCursor(speak, 'en', 'hex'),
+  );
+  register('numberInBinary', () =>
+    void convertHandlers.describeNumberAtCursor(speak, 'en', 'binary'),
+  );
+  register('numberInDecimal', () =>
+    void convertHandlers.describeNumberAtCursor(speak, 'en', 'decimal'),
+  );
+  register('convertValueAloud', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Conversion to speak (a number base or a unit)',
+      placeHolder: '255 to hex, ff hex to decimal, 90 minutes to hours',
+    });
+    if (text?.trim()) {
+      await convertHandlers.convertTypedValue(text.trim(), speak);
+    }
+  });
+  register('howManyBytesIsThis', () =>
+    void convertHandlers.howManyBytesIsThis(speak),
+  );
+  register('whatIsThisTimestamp', () =>
+    void convertHandlers.describeTimestampAtCursor(speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));

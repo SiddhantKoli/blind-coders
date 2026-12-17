@@ -1444,6 +1444,30 @@
       {
         "command": "blindCoders.listColoursInFile",
         "title": "Blind Coders: List Colours in This File Aloud"
+      },
+      {
+        "command": "blindCoders.numberInHex",
+        "title": "Blind Coders: This Number in Hexadecimal Aloud (at Cursor)"
+      },
+      {
+        "command": "blindCoders.numberInBinary",
+        "title": "Blind Coders: This Number in Binary Aloud (at Cursor)"
+      },
+      {
+        "command": "blindCoders.numberInDecimal",
+        "title": "Blind Coders: This Number in Decimal Aloud (at Cursor)"
+      },
+      {
+        "command": "blindCoders.convertValueAloud",
+        "title": "Blind Coders: Convert a Number or Unit Aloud"
+      },
+      {
+        "command": "blindCoders.howManyBytesIsThis",
+        "title": "Blind Coders: How Many Bytes Is This Aloud"
+      },
+      {
+        "command": "blindCoders.whatIsThisTimestamp",
+        "title": "Blind Coders: What Is This Timestamp Aloud (at Cursor)"
       }
     ],
     "configuration": {
