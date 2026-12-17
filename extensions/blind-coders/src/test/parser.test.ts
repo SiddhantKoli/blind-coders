@@ -1698,3 +1698,34 @@ test('zero is not a line, selection count or PR number', () => {
     type: 'goToLine', line: 1,
   });
 });
+
+test('command scaffolding is not taken as the argument', () => {
+  // "commit karo" has no message yet; it must not commit "karo".
+  for (const cmd of [
+    'commit karo', 'commit with message', 'commit message',
+    'checkout karo', 'checkout branch', 'switch to branch',
+    'switch branch', 'open file', 'open the file', 'file kholo',
+    'फ़ाइल खोलो',
+  ]) {
+    assert.equal(parseVoiceCommand(cmd).type, 'unknown', cmd);
+  }
+  // Real arguments still work.
+  assert.deepEqual(parseVoiceCommand('commit karo fix bug'), {
+    type: 'gitCommit', message: 'fix bug',
+  });
+  assert.deepEqual(parseVoiceCommand('checkout karo main'), {
+    type: 'gitCheckout', branch: 'main',
+  });
+  assert.deepEqual(parseVoiceCommand('open file auth'), {
+    type: 'openFile', name: 'auth',
+  });
+});
+
+test('Hindi negation inside an open command does not open the file', () => {
+  for (const cmd of ['auth mat kholo', 'auth nahi kholo', 'kholo mat auth']) {
+    assert.equal(parseVoiceCommand(cmd).type, 'unknown', cmd);
+  }
+  assert.deepEqual(parseVoiceCommand('auth file kholo'), {
+    type: 'openFile', name: 'auth',
+  });
+});
