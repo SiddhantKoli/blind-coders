@@ -142,6 +142,9 @@ export const HELP_TOPICS: HelpTopic[] = [
     examples: [
       'find login in this file',
       'find all login in the workspace',
+      'search the project for login',
+      'go to search result 3',
+      'next search result',
       'next match',
       'previous match',
       'how many matches for login',

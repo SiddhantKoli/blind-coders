@@ -8,7 +8,7 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 302 commands in the Command
+Welcome / Getting Started**. There are 306 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
@@ -40,7 +40,7 @@ Palette, but you do not need to memorise them:
    are in the Command Palette (**Blind Coders: Start Guided
    Tutorial**, **Next/Previous/Repeat Tutorial Lesson**, **Tutorial
    Practice Prompt**, **Tutorial Progress**, **Restart Guided
-   Tutorial**; 302 commands in total), and "help with tutorial"
+   Tutorial**; 306 commands in total), and "help with tutorial"
    speaks the phrases.
 
 No key is needed to start: with no Gradium key, readback uses the
@@ -224,7 +224,7 @@ cut off by a text-to-speech time limit.
   alpviram world", "vartani mode band karo"). Say "literal comma" to
   dictate the word itself. The same commands are in the Command
   Palette (**Blind Coders: Toggle Dictation Spell Mode**, **Blind
-  Coders: Dictate with Code Speak**; 302 commands in total), and
+  Coders: Dictate with Code Speak**; 306 commands in total), and
   "help with dictation" speaks the phrases.
 - **Snippets by voice** — "insert a function called login", "insert a
    class", "insert an if statement", "insert an if else statement",
@@ -238,7 +238,7 @@ cut off by a text-to-speech time limit.
    सूची" (or Hinglish: "function dalo", "login naam ka function
    dalo", "snippets ki suchi"). The same commands are in the Command
    Palette (**Blind Coders: Insert Snippet**, **Blind Coders: List
-   Snippets**; 302 commands in total), and "help with snippets"
+   Snippets**; 306 commands in total), and "help with snippets"
    speaks the phrases.
 - **Generate tests by voice** — say "generate tests for this function"
    and a test file is written next to the source (`auth.test.js`,
@@ -402,7 +402,7 @@ wire in your real server request where the code says so.
    "इंपोर्ट ठीक करो" / "import theek karo", "क्विक फिक्स बताओ" /
    "quick fix batao", "दूसरा क्विक फिक्स लगाओ" / "dusra quick fix
    lagao", "हाँ फिक्स लगाओ". The same nine commands are in the
-   Command Palette (302 commands in total), and "help with
+   Command Palette (306 commands in total), and "help with
    refactoring" lists the phrases.
 
 - **Sonified code map** — hear a file's structure before reading it.
@@ -481,7 +481,7 @@ at all, every feature falls back to its deterministic offline answer.
   "एरर हैंडलिंग जोड़ो" / "error handling jodo", "इस फंक्शन के टेस्ट पहले
   दिखाओ" / "test preview dikhao", "प्रीव्यू पक्का करो" / "preview pakka
   karo", "प्रीव्यू रद्द करो". The same six commands are in the Command
-  Palette (302 commands in total), and "help with AI" lists the phrases.
+  Palette (306 commands in total), and "help with AI" lists the phrases.
 
 ## Voice commands (debugging and git)
 
@@ -609,7 +609,7 @@ messages lose their original capitalisation.
    seven commands are in the Command Palette (**Blind Coders: List
    Dependencies Aloud**, **Install Package (Reads the Command Back
    First)**, **Check for Outdated Packages Aloud** and friends;
-   302 commands in total), and "help with packages" speaks the
+   306 commands in total), and "help with packages" speaks the
    phrases.
 - **Tasks and scripts by voice** — "list tasks" (or "list tasks and
    scripts", "what can i run") hears every VS Code task and
@@ -641,7 +641,7 @@ messages lose their original capitalisation.
    "हाँ टास्क चलाओ" / "task mat chalao". The same five commands
    are in the Command Palette (**Blind Coders: List Tasks and
    Scripts Aloud**, **Run Task or Script by Name**, **Stop
-   Running Task** and friends; 302 commands in total), and
+   Running Task** and friends; 306 commands in total), and
    "help with tasks" speaks the phrases.
 - **Comments, TODOs and docstrings by voice** — "add a comment above
    this line saying fix this later" inserts the comment on its own
@@ -752,7 +752,7 @@ messages lose their original capitalisation.
   par jao". The same ten commands are in the Command Palette
   (**Blind Coders: List Open Tabs Aloud**, **Switch to Tab by
   Name or Number**, **Close Tab (Asks Before Discarding Unsaved
-  Changes)**, **Split Editor Right** and friends; 302 commands
+  Changes)**, **Split Editor Right** and friends; 306 commands
   in total), and "help with tabs" speaks the phrases.
 - **Audio cues (earcons)** — short tones generated locally, no key or
    network: an ascending chime when a build task passes, a descending
@@ -889,7 +889,7 @@ workspaceState), so they survive restarts and belong to the
 project, not the machine; the journal keeps up to 200 notes and
 says so instead of silently dropping the oldest. The same commands
 are in the Command Palette (Blind Coders: Add Note for This Line,
-List Notes, Read Note Aloud, Delete Note — 302 commands in total),
+List Notes, Read Note Aloud, Delete Note — 306 commands in total),
 "help with notes" lists the phrases, and they work in Hindi too:
 "नोट जोड़ो टोकन देखना है" / "note jodo token dekhna hai", "मेरे नोट" /
 "mere notes", "इस फ़ाइल के नोट" / "is file ke notes", "इस लाइन के
@@ -923,7 +923,7 @@ pubspec.yaml, requirements.txt, Cargo.toml, go.mod, composer.json
 or Gemfile — and "no manifest found" is spoken as unknown, never
 as zero dependencies. It is read-only: nothing is opened, edited
 or run. The same command is in the Command Palette (**Blind
-Coders: Project Summary Aloud**; 302 commands in total), "help
+Coders: Project Summary Aloud**; 306 commands in total), "help
 with summary" (or "help with project") lists the phrases, and
 it works in Hindi too — asked in Hindi, the report is spoken back
 in Hindi: "प्रोजेक्ट का सारांश" / "project ka summary",
@@ -959,7 +959,7 @@ eight commands are in the Command Palette (**Blind Coders: Fold
 This Function**, **Unfold This Function**, **Fold This Block**,
 **Unfold This Block**, **Fold All Regions**, **Unfold All
 Regions**, **Toggle Fold Here**, **List Folded Regions Aloud**;
-302 commands in total), "help with folding" lists the phrases, and
+306 commands in total), "help with folding" lists the phrases, and
 it works in Hindi too — asked in Hindi, the answer is spoken back
 in Hindi: "इस फंक्शन को फोल्ड करो" / "is function ko fold karo",
 "इस फंक्शन को खोलो" / "function unfold karo", "इस ब्लॉक को फोल्ड
@@ -987,7 +987,7 @@ reads each use's line too, so you can judge a use without jumping
 to it. A language with no language server says so plainly instead
 of failing silently. The same four commands are in the Command
 Palette (**Blind Coders: Read Hover Aloud**, **Go to Definition
-Aloud**, **Peek Definition Aloud**, **Find References Aloud**; 289
+Aloud**, **Peek Definition Aloud**, **Find References Aloud**; 306
 commands in total), "help with definition" (or "help with hover" /
 "help with references") speaks the phrases, and they work in Hindi
 too — asked in Hindi, the answer is spoken back in Hindi:
@@ -1006,6 +1006,8 @@ after hearing exactly what will change:
 |---|---|
 | find login in this file / find login | Count and places in this file, landing on the first match at or after the cursor, selected, with its line read aloud |
 | find all login in the workspace / find all login | Count across the workspace with per-file counts |
+| search the project for login / find login in all files | Search every text file in the project: total matches and per-file counts (first five files named, the rest counted), remembered as a numbered result list |
+| go to search result 3 / next search result / previous search result | Jump to that result of the last project search — file, line, column and the line itself are spoken, and the match is selected |
 | next match / previous match | Walk the remembered search from where the cursor actually is — across files in workspace scope, opening each match's file — wrapping around with the wrap announced. Each landing speaks "Match 2 of 5", file, line, column and the line itself |
 | first match / last match | Jump to either end of the remembered search |
 | how many matches / how many matches for login in this file | A fresh count (never a remembered number); with a query it also becomes the search "next match" walks |
@@ -1015,7 +1017,16 @@ after hearing exactly what will change:
 | cancel replace / no | Drop the preview; nothing was changed |
 
 Safety rules: matching is literal and case-insensitive, never
-regex, so the preview is exactly what applies. A preview expires
+regex, so the preview is exactly what applies. Project search
+never reads secret files (`.env`, credentials, keys), dependency
+or generated folders (`node_modules`, `.git`, `dist`, `out`),
+binary files, or files over 100,000 characters; it scans at most
+300 files and keeps at most 200 matches, and when either cap
+stops it the answer says "at least" and calls itself partial
+instead of presenting a floor as the total. Jumping to a result
+re-scans first, so the number always refers to the current list,
+and a number past the end jumps nowhere and says how many
+results there are. A preview expires
 after two minutes, and confirming re-scans first — if any file
 changed since the preview, the stale confirm applies nothing and
 asks you to preview again. A search with more than 200 matches is
@@ -1024,13 +1035,18 @@ refused rather than partially applied; narrow the text or replace
 in one file at a time. Replacing text with itself is refused, and
 "next match" before any search says so instead of jumping
 somewhere arbitrary. The same commands are in the Command Palette
-(Blind Coders: Find in This File, Find All in Workspace, Go to
-Next/Previous/First/Last Match, Count Matches, Replace in This
-File, Replace in Workspace, Confirm/Cancel Pending Replace),
+(Blind Coders: Find in This File, Find All in Workspace, Search
+the Project Aloud, Go to Search Result by Number, Go to
+Next/Previous Search Result, Go to Next/Previous/First/Last
+Match, Count Matches, Replace in This File, Replace in
+Workspace, Confirm/Cancel Pending Replace; 306 commands in
+total),
 "help with search" speaks the phrases, and they work in Hindi
 too: "इस फ़ाइल में login ढूंढो" / "login is file mein dhoondho",
-"पूरे प्रोजेक्ट में login ढूंढो" / "poore project mein login
-dhoondho", "अगला मैच" / "agla match", "पिछला मैच" / "pichhla
+"पूरे प्रोजेक्ट में login ढूंढो" / "pure project mein login
+dhundho" (asked in Hindi, the counts are spoken back in Hindi),
+"अगला search result" / "agla search result", "search result 3
+पर जाओ", "अगला मैच" / "agla match", "पिछला मैच" / "pichhla
 match", "कितने मैच हैं" / "kitne match hain", "login कितनी बार
 है" / "login kitni baar hai", "login को signin से बदलो" /
 "login ko signin se badlo" — then "हाँ बदल दो" / "haan badal do"
