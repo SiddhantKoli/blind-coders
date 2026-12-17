@@ -271,7 +271,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   },
   {
     id: 'tabs',
-    label: 'tabs and editor windows',
+    label: 'tabs and splits',
     aliases: ['tabs', 'tab', 'windows', 'window', 'split', 'editor groups', 'open files'],
     examples: [
       'list open tabs',
@@ -338,6 +338,6 @@ export function formatHelp(rawTopic?: string): string {
   return (
     `I can help with: ${topicList}. ` +
     'Say help with reading, or help with git. ' +
-    'To start, try "read this line", "open file" plus a name, or "what changed".'
+    'Try "read this line" or "what changed".'
   );
 }
