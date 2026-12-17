@@ -114,7 +114,14 @@ export function isVcpkgFileName(name: string): boolean {
 
 /** "fmt/10.2.1@user/channel" -> name fmt, version 10.2.1. */
 export function parseConanRef(raw: string): ConanDep {
-  const ref = raw.trim().split(/\s+/)[0] ?? '';
+  const trimmed = raw.trim();
+  // A version range (boost/[>=1.80 <2.0]) contains a space;
+  // keep it whole up to the closing bracket.
+  const bracketEnd = trimmed.indexOf(']');
+  const ref =
+    trimmed.includes('/[') && bracketEnd > 0
+      ? trimmed.slice(0, bracketEnd + 1)
+      : (trimmed.split(/\s+/)[0] ?? '');
   const slash = ref.indexOf('/');
   if (slash <= 0) {
     return { raw: ref, name: ref };
