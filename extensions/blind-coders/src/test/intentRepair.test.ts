@@ -214,6 +214,22 @@ test('phrases: repair prefix takes the garbled argument', () => {
     type: 'intentRepairMishearings',
     language: 'hi',
   });
+  // The Devanagari mishearings asks were dead phrases: the
+  // keyword gate had no सुनाइयाँ (audit36).
+  for (const phrase of [
+    'गलत सुनाइयाँ बताओ',
+    'कौन सी गलत सुनाइयाँ जानते हो',
+  ]) {
+    assert.deepEqual(
+      parseVoiceCommand(phrase),
+      { type: 'intentRepairMishearings', language: 'hi' },
+      phrase,
+    );
+  }
+  assert.equal(
+    parseVoiceCommand('गलत सुनाइयाँ मत बताओ').type,
+    'unknown',
+  );
   assert.deepEqual(parseVoiceCommand('how does command repair work'), {
     type: 'intentRepairExplain',
     language: 'en',
