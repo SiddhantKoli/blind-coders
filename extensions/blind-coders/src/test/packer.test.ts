@@ -179,9 +179,11 @@ test('parse: sources keep key attributes only', () => {
   assert.equal(attrs.get('instance_type'), 't3.micro');
   assert.equal(attrs.get('ami_name'), 'packer-ubuntu-expression');
   assert.equal(attrs.get('ssh_username'), 'ubuntu');
-  // filters as an attribute map is not the nested-block form,
-  // so no pattern is claimed for it here.
-  assert.equal(attrs.has('source image pattern'), false);
+  // filters = { name = "..." } names the base image pattern.
+  assert.equal(
+    attrs.get('source image pattern'),
+    'ubuntu/images/*ubuntu-jammy-22.04-amd64-server-*',
+  );
   assert.equal(mod.sources[1].attributes[0].key, 'image');
   assert.equal(mod.sources[1].attributes[0].value, 'ubuntu:22.04');
   assert.equal(mod.localsCount, 1);
