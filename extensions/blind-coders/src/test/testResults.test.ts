@@ -378,3 +378,73 @@ test('formatTestSummary extra count uses the runner failed count', () => {
   const spoken = formatTestSummary(parseTestOutput(lines));
   assert.match(spoken, /And 7 more\./);
 });
+
+test('go subtests are captured with their reason, parent included', () => {
+  const summary = parseTestOutput([
+    '=== RUN   TestAuth',
+    '=== RUN   TestAuth/bad_password',
+    '    --- FAIL: TestAuth/bad_password (0.00s)',
+    '        auth_test.go:12: expected false, got true',
+    '--- FAIL: TestAuth (0.00s)',
+    'FAIL',
+    'FAIL\texample.com/auth\t0.123s',
+  ]);
+  const sub = summary.failures.find((f) => f.name === 'TestAuth/bad_password');
+  assert.ok(sub, 'subtest failure captured');
+  assert.equal(sub.reason, 'expected false, got true');
+  assert.equal(sub.file, 'auth_test.go');
+  assert.equal(sub.line, 12);
+});
+
+test('cargo doc-test failures keep their spaced name', () => {
+  const summary = parseTestOutput([
+    'test src/lib.rs - foo (line 5) ... FAILED',
+    'test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; finished in 0.10s',
+  ]);
+  assert.equal(summary.failed, 1);
+  assert.equal(summary.failures[0].name, 'src/lib.rs - foo (line 5)');
+});
+
+test('duplicate and substring test names are distinct failures', () => {
+  const dup = parseTestOutput(['  ✕ same name', '  ✕ same name', '  ✓ ok']);
+  assert.equal(dup.failed, 2);
+  assert.equal(dup.failures.length, 2);
+  const sub = parseTestOutput([
+    '  ✕ login',
+    '  ✕ user login',
+    '  ✓ ok',
+  ]);
+  assert.equal(sub.failed, 2);
+  assert.deepEqual(
+    sub.failures.map((f) => f.name),
+    ['login', 'user login'],
+  );
+});
+
+test('jest Console section is not a failure and ANSI codes are stripped', () => {
+  const summary = parseTestOutput([
+    '\x1b[31mFAIL\x1b[39m src/auth.test.ts',
+    '  ● Console',
+    '    console.log hello',
+    '  ● auth › rejects a bad password',
+    '    Expected: false',
+    '  ✕ rejects a bad password (5 ms)',
+    'Tests: 1 failed, 1 total',
+  ]);
+  assert.equal(summary.failed, 1);
+  assert.equal(summary.failures.length, 1);
+  assert.equal(summary.failures[0].name, 'rejects a bad password');
+  assert.deepEqual(summary.suitesFailed, ['src/auth.test.ts']);
+});
+
+test('pytest ERROR at setup names the test, not the section', () => {
+  const summary = parseTestOutput([
+    '_____ ERROR at setup of test_login _____',
+    'E       fixture not found',
+    'ERROR test_auth.py::test_login - fixture not found',
+    '===== 1 error in 0.10s =====',
+  ]);
+  assert.equal(summary.failed, 1);
+  assert.equal(summary.failures[0].name, 'test_login');
+  assert.equal(summary.failures[0].reason, 'fixture not found');
+});

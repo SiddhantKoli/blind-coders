@@ -33,6 +33,8 @@
   * run `go test -v` for full counts.
   */
 
+import { stripAnsi } from './terminal';
+
 export interface TestFailure {
   /** Test name, as printed by the runner. */
   name: string;
@@ -73,7 +75,7 @@ const JEST_FAIL_FILE = /^\s*FAIL\s+(\S+)/;
 const JEST_PASS_FILE = /^\s*PASS\s+(\S+)/;
 /** `  ✓ name` / `  ✕ name` / `  ○ name` (jest per-test markers). */
 const JEST_TEST =
-  /^\s*[✓✕○✔✗]\s+(.+?)(?:\s+\(\d+\s*m?s\))?\s*$/;
+  /^\s*[✓✕○✔✗×✎↓]\s+(.+?)(?:\s+\(\d+\s*m?s\))?\s*$/;
 /** `  ● suite › name` (jest failure header). */
 const JEST_FAILURE_HEADER = /^\s*●\s+(.+?)\s*$/;
 /** `  1) test name:` (mocha numbered failure block). */
@@ -104,11 +106,11 @@ const PYTEST_ASSERT_LINE = /^E\s+(.+)$/;
 /** `file.py:12: message` / `file_test.go:12: message` (detail line with reason). */
 const FILE_LINE_MESSAGE = /^\s*([^\s:]+\.[a-z]+):(\d+):\s*(.+)$/i;
 /** `--- PASS|FAIL|SKIP: TestName (0.00s)` (go test, also indented subtests). */
-const GO_TEST = /^---\s+(PASS|FAIL|SKIP):\s+(\S+)(?:\s+\(.*\))?\s*$/;
+const GO_TEST = /^\s*---\s+(PASS|FAIL|SKIP):\s+(\S+)(?:\s+\(.*\))?\s*$/;
 /** `ok  \tpkg\t0.045s` / `FAIL\tpkg\t0.123s` / `?  \tpkg [no test files]` (go test). */
 const GO_PACKAGE = /^(ok|FAIL|\?)\s+(\S+)(?:\s+[\d.]+s|\s+\[no test files\])?\s*$/;
 /** `test path::name ... ok|FAILED|ignored` (cargo test). */
-const CARGO_TEST = /^test\s+(\S+)\s+\.\.\.\s+(ok|FAILED|ignored)\b/;
+const CARGO_TEST = /^test\s+(.+?)\s+\.\.\.\s+(ok|FAILED|ignored)\b/;
 /** `---- path::name stdout ----` (cargo test failure detail block). */
 const CARGO_FAILURE_HEADER = /^----\s+(\S+)\s+stdout\s+----$/;
 /** `test result: FAILED. 1 passed; 1 failed; 0 ignored; …` (cargo test). */
@@ -165,16 +167,34 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
     * with the detail name carrying a suite prefix the marker lacks.
     * Match on either exact equality or one name ending with the other.
     */
-  const findFailure = (name: string): TestFailure | undefined =>
-    summary.failures.find(
-      (f) =>
-        f.name === name ||
-        name.endsWith(f.name) ||
-        f.name.endsWith(name),
-    );
+  // Failures a per-test marker already claimed. A second marker with the
+  // same name is a second failing test (two suites, same test name),
+  // not the detail block of the first — detail blocks reuse any match,
+  // markers only reuse an unclaimed one.
+  const markerClaimed = new Set<TestFailure>();
+  const detailClaimed = new Set<TestFailure>();
+  const findFailure = (
+    name: string,
+    exclude?: Set<TestFailure>,
+  ): TestFailure | undefined => {
+    // Boundary-aware suffix match: `suite › login` matches `login`,
+    // but `user login` does not — it is a different test.
+    const boundary = (longer: string, shorter: string): boolean =>
+      longer === shorter ||
+      longer.endsWith(` ${shorter}`) ||
+      longer.endsWith(`› ${shorter}`) ||
+      longer.endsWith(`::${shorter}`);
+    return summary.failures
+      .filter(
+        (f) =>
+          !exclude?.has(f) &&
+          (boundary(name, f.name) || boundary(f.name, name)),
+      )
+      .sort((a, b) => b.name.length - a.name.length)[0];
+  };
 
   for (const rawLine of lines) {
-    const line = rawLine.trimEnd();
+    const line = stripAnsi(rawLine).trimEnd();
     if (!line.trim()) {
       continue;
     }
@@ -385,15 +405,17 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
       const outcome = pytestTest[3];
       if (outcome === 'FAILED' || outcome === 'ERROR') {
         talliedFailed += 1;
-        const existing = findFailure(name);
+        const existing = findFailure(name, markerClaimed);
         if (existing) {
           if (!existing.file) {
             existing.file = pytestTest[1];
           }
+          markerClaimed.add(existing);
           openFailure = existing;
         } else {
           const failure = addFailure(name);
           failure.file = pytestTest[1];
+          markerClaimed.add(failure);
         }
       } else if (outcome === 'SKIPPED' || outcome === 'XFAIL') {
         // XFAIL is a test expected to fail — it did not pass, and it
@@ -437,14 +459,15 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
     if (pytestHeader) {
       summary.detected = true;
       const raw = pytestHeader[1].trim();
-      const name = raw.includes('::') ? raw.split('::').pop()! : raw;
+      const bare = raw.replace(/^ERROR at (?:setup|teardown) of /, '');
+      const name = bare.includes('::') ? bare.split('::').pop()! : bare;
       const existing = findFailure(name);
       if (existing) {
         openFailure = existing;
       } else {
         const failure = addFailure(name);
-        if (raw.includes('::')) {
-          failure.file = raw.split('::')[0];
+        if (bare.includes('::')) {
+          failure.file = bare.split('::')[0];
         }
         openFailure = failure;
       }
@@ -458,8 +481,9 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
       const name = goTest[2];
       if (goTest[1] === 'FAIL') {
         talliedFailed += 1;
-        const existing = findFailure(name);
+        const existing = findFailure(name, markerClaimed);
         openFailure = existing ?? addFailure(name);
+        markerClaimed.add(openFailure);
       } else if (goTest[1] === 'SKIP') {
         talliedSkipped += 1;
         openFailure = undefined;
@@ -477,8 +501,9 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
       const name = cargoTest[1];
       if (cargoTest[2] === 'FAILED') {
         talliedFailed += 1;
-        const existing = findFailure(name);
+        const existing = findFailure(name, markerClaimed);
         openFailure = existing ?? addFailure(name);
+        markerClaimed.add(openFailure);
       } else if (cargoTest[2] === 'ignored') {
         talliedSkipped += 1;
         openFailure = undefined;
@@ -507,15 +532,16 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
     if (mochaBlock) {
       summary.detected = true;
       const name = cleanName(mochaBlock[1]);
-      const existing = findFailure(name);
+      const existing = findFailure(name, detailClaimed);
       if (existing) {
         // The ✗ marker already tallied this failure; the block adds
         // the fuller name and the reason lines that follow it.
         existing.name = name;
+        detailClaimed.add(existing);
         openFailure = existing;
       } else {
         talliedFailed += 1;
-        addFailure(name);
+        detailClaimed.add(addFailure(name));
       }
       continue;
     }
@@ -527,11 +553,17 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
       // record the header when no ✕ line already opened this failure.
       // The header carries a `suite › ` prefix the ✕ line does not.
       const name = cleanName(jestHeader[1]).split('›').pop()!.trim();
-      const already = findFailure(name);
+      if (name === 'Console') {
+        // `● Console` heads captured console output, not a failure.
+        openFailure = undefined;
+        continue;
+      }
+      const already = findFailure(name, detailClaimed);
       if (!already) {
         talliedFailed += 1;
-        addFailure(name);
+        detailClaimed.add(addFailure(name));
       } else {
+        detailClaimed.add(already);
         openFailure = already;
       }
       continue;
@@ -542,16 +574,18 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
       summary.detected = true;
       const marker = line.trim()[0];
       const name = cleanName(jestTest[1]);
-      if (marker === '✕' || marker === '✗') {
+      if (marker === '✕' || marker === '✗' || marker === '×') {
         // A ● header may already have opened this failure (with a
         // `suite › ` prefix on its name); only tally a newly seen one,
-        // so the same failure is not counted twice without a summary line.
-        const existing = findFailure(name);
+        // so the same failure is not counted twice without a summary
+        // line. A second identical marker is a second failure.
+        const existing = findFailure(name, markerClaimed);
         if (!existing) {
           talliedFailed += 1;
         }
         openFailure = existing ?? addFailure(name);
-      } else if (marker === '○') {
+        markerClaimed.add(openFailure);
+      } else if (marker === '○' || marker === '✎' || marker === '↓') {
         talliedSkipped += 1;
         openFailure = undefined;
       } else {
@@ -572,11 +606,12 @@ export function parseTestOutput(lines: string[]): TestRunSummary {
         const name = cleanName(mochaTest[1]);
         // A numbered failure block may already have opened this failure;
         // only tally a newly seen one.
-        const existing = findFailure(name);
+        const existing = findFailure(name, markerClaimed);
         if (!existing) {
           talliedFailed += 1;
         }
         openFailure = existing ?? addFailure(name);
+        markerClaimed.add(openFailure);
       } else if (marker === '-') {
         talliedSkipped += 1;
         openFailure = undefined;
