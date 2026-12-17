@@ -365,6 +365,62 @@
         "title": "Blind Coders: What Is the Value of a Variable"
       },
       {
+        "command": "blindCoders.setBreakpointAtLine",
+        "title": "Blind Coders: Set Breakpoint on a Line"
+      },
+      {
+        "command": "blindCoders.removeBreakpointAtLine",
+        "title": "Blind Coders: Remove Breakpoint on a Line"
+      },
+      {
+        "command": "blindCoders.toggleBreakpoint",
+        "title": "Blind Coders: Toggle Breakpoint on This Line"
+      },
+      {
+        "command": "blindCoders.enableBreakpoint",
+        "title": "Blind Coders: Enable Breakpoint on This Line"
+      },
+      {
+        "command": "blindCoders.disableBreakpoint",
+        "title": "Blind Coders: Disable Breakpoint on This Line"
+      },
+      {
+        "command": "blindCoders.removeAllBreakpoints",
+        "title": "Blind Coders: Remove All Breakpoints (Say Twice to Confirm)"
+      },
+      {
+        "command": "blindCoders.pauseDebugging",
+        "title": "Blind Coders: Pause Debugging"
+      },
+      {
+        "command": "blindCoders.restartDebugging",
+        "title": "Blind Coders: Restart Debugging"
+      },
+      {
+        "command": "blindCoders.readCallStack",
+        "title": "Blind Coders: Read the Call Stack"
+      },
+      {
+        "command": "blindCoders.readVariables",
+        "title": "Blind Coders: Read Local Variables"
+      },
+      {
+        "command": "blindCoders.addWatch",
+        "title": "Blind Coders: Add a Watch Expression"
+      },
+      {
+        "command": "blindCoders.readWatchList",
+        "title": "Blind Coders: Read My Watch List"
+      },
+      {
+        "command": "blindCoders.removeWatch",
+        "title": "Blind Coders: Remove a Watch Expression"
+      },
+      {
+        "command": "blindCoders.clearWatchList",
+        "title": "Blind Coders: Clear My Watch List"
+      },
+      {
         "command": "blindCoders.gitStatus",
         "title": "Blind Coders: Git Status — What Changed"
       },
