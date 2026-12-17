@@ -51,6 +51,7 @@ import { parseDaggerPhrase } from './daggerPhrase';
 import { parseIntentRepairPhrase } from './intentRepairPhrase';
 import { parseListenBudgetPhrase } from './listenBudgetPhrase';
 import { parseWorkflowPlanPhrase } from './workflowPlanPhrase';
+import { parseComplexityPhrase } from './complexityPhrase';
 import { parseNixPhrase } from './nixPhrase';
 import { parseVagrantPhrase } from './vagrantPhrase';
 import { parseDenoPhrase } from './denoPhrase';
@@ -464,6 +465,9 @@ export type Intent =
     }
   | { type: 'workflowPlan'; goal: string; language?: 'hi' | 'en' }
   | { type: 'workflowList'; language?: 'hi' | 'en' }
+  | { type: 'complexityFile'; language?: 'hi' | 'en' }
+  | { type: 'complexityWorst'; language?: 'hi' | 'en' }
+  | { type: 'complexityList'; language?: 'hi' | 'en' }
   | {
       type: 'workflowCapabilities';
       goal?: string;
@@ -3174,6 +3178,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const workflowPlanIntent = parseWorkflowPlanPhrase(text, raw);
   if (workflowPlanIntent) {
     return workflowPlanIntent;
+  }
+  // Code complexity reader (how complex is this file / what
+  // is the most complex function here / list complex
+  // functions) — exact phrases in complexityPhrase.ts,
+  // heuristic analyser in complexityPure.ts. Before the
+  // ask-codebase catch-all and the AI explain phrases, so
+  // "explain complexity of this file" is measured while
+  // "explain this file", "explain this function", the
+  // listening-budget summary and the workflow planner keep
+  // their intents. Read-only: nothing is run or fetched.
+  const complexityIntent = parseComplexityPhrase(text, raw);
+  if (complexityIntent) {
+    return complexityIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------
