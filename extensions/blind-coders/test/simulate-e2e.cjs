@@ -10495,6 +10495,92 @@ let stopSpeakingCancelled = 0;
   });
 
 
+  await check('deno reader: walk-up discovery, explain, tasks, imports, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/deno.jsonc'] = [
+      '{',
+      '  // comment allowed in jsonc',
+      '  "name": "@scope/my-lib",',
+      '  "version": "1.2.3",',
+      '  "exports": "./mod.ts",',
+      '  "tasks": {',
+      '    "dev": "deno run --watch --allow-net main.ts",',
+      '    "build": { "command": "API_TOKEN=sekrit-token deno compile main.ts", "dependencies": ["dev"] }',
+      '  },',
+      '  "imports": { "@std/path": "jsr:@std/path@^1.0.0", "secret-lib": "https://user:pass@cdn.example.com/lib.ts?token=sekrit" },',
+      '  "compilerOptions": { "strict": true },',
+      '  "fmt": { "lineWidth": 100 },',
+      '  "unstable": ["kv"],',
+      '  "nodeModulesDir": "auto",',
+      '  "importMap": "./import_map.json",',
+      '}',
+    ];
+    FAKE_FILES['/workspace/import_map.json'] = [
+      '{ "imports": { "react": "https://esm.sh/react@18" },',
+      '  "scopes": { "https://esm.sh/": { "scheduler": "https://esm.sh/scheduler" } } }',
+    ];
+    try {
+      // Walk-up discovery: scratch.js is in src/, the config
+      // and its import map are at the workspace root.
+      await dispatch('open file scratch.js');
+      await dispatch('explain this deno config');
+      assert.match(spoken.at(-1), /^deno\.jsonc is a Deno config\./);
+      assert.match(spoken.at(-1), /Package @scope\/my-lib, version 1\.2\.3\./);
+      assert.match(spoken.at(-1), /It defines 2 tasks: dev, build\./);
+      assert.match(spoken.at(-1), /references the import map import_map\.json, with 1 mapping\./);
+      assert.match(spoken.at(-1), /compilerOptions: strict on\./);
+      assert.match(spoken.at(-1), /Permissions are not in the config/);
+      assert.match(spoken.at(-1), /I did not run deno or fetch anything; this is read-only\./);
+      assert.doesNotMatch(spoken.at(-1), /sekrit|user:pass/);
+      await dispatch('list deno tasks');
+      assert.match(spoken.at(-1), /^deno\.jsonc defines 2 tasks: dev: runs deno with 4 arguments/);
+      assert.match(spoken.at(-1), /build: runs deno with 2 arguments, sets env API_TOKEN \(values not spoken\), depends on dev/);
+      assert.doesNotMatch(spoken.at(-1), /--watch|sekrit-token|main\.ts/);
+      await dispatch('what imports does this deno project map');
+      assert.match(spoken.at(-1), /^It maps 3 imports: @std\/path maps to jsr:@std\/path@\^1\.0\.0/);
+      assert.match(spoken.at(-1), /secret-lib maps to cdn\.example\.com\/lib\.ts/);
+      assert.match(spoken.at(-1), /react maps to esm\.sh\/react@18/);
+      assert.match(spoken.at(-1), /1 scope: esm\.sh \(1 mapping\)/);
+      assert.doesNotMatch(spoken.at(-1), /sekrit|user:pass|token=/);
+      // The active config itself wins.
+      await dispatch('open file deno.jsonc');
+      assert.equal(currentEditor.document.fileName, '/workspace/deno.jsonc');
+      await dispatch('explain this deno config');
+      assert.match(spoken.at(-1), /^deno\.jsonc is a Deno config/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('open file scratch.js');
+      await dispatch('deno config samjhao');
+      assert.match(spoken.at(-1), /एक Deno config है/);
+      assert.match(spoken.at(-1), /मैंने deno नहीं चलाया/);
+      await dispatch('यह deno समझाओ');
+      assert.match(spoken.at(-1), /एक Deno config है/);
+      await dispatch('deno tasks batao');
+      assert.match(spoken.at(-1), /tasks हैं: dev:/);
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this deno config');
+      assert.doesNotMatch(spoken.at(-1), /^deno\.jsonc is a Deno config/);
+      await dispatch('deno config mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /एक Deno config है/);
+      await dispatch('list tasks');
+      assert.doesNotMatch(spoken.at(-1), /deno\.jsonc defines/);
+      await dispatch('list scripts');
+      assert.doesNotMatch(spoken.at(-1), /deno\.jsonc defines/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /^deno\.jsonc is a Deno config/);
+      await dispatch('what keys are here');
+      assert.doesNotMatch(spoken.at(-1), /^deno\.jsonc is a Deno config/);
+      await dispatch('help with deno');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+    } finally {
+      delete FAKE_FILES['/workspace/deno.jsonc'];
+      delete FAKE_FILES['/workspace/import_map.json'];
+    }
+    // No deno config anywhere up to the root: honest no.
+    await dispatch('open file scratch.js');
+    await dispatch('explain this deno config');
+    assert.match(spoken.at(-1), /No deno\.json or deno\.jsonc found beside scratch\.js/);
+  });
+
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {
