@@ -415,3 +415,31 @@ test('audit39: draft-notes-for-next-release phrase is not dead behind the keywor
     'releaseNotesDraft',
   );
 });
+
+test('audit39: huge subjects and whitespace bodies cannot hang classification', () => {
+  const start = Date.now();
+  const huge = classifyCommit({
+    hash: 'abc',
+    parents: [],
+    authorName: 'A',
+    date: '2026-01-01',
+    subject: `feat: ${'x'.repeat(500000)}`,
+    body: '   \n'.repeat(100000),
+  });
+  assert.ok(Date.now() - start < 3000, 'bounded time');
+  assert.ok(huge.title.length <= 140);
+  assert.equal(huge.breaking, false);
+  const footer = classifyCommit({
+    hash: 'def',
+    parents: [],
+    authorName: 'A',
+    date: '2026-01-01',
+    subject: 'feat: thing',
+    body: 'notes\n  BREAKING CHANGE: api moved',
+  });
+  assert.equal(footer.breaking, true);
+  assert.equal(
+    redactSubject('see https://user:hunter2@example.com/x'),
+    'see https://[redacted]@example.com/x',
+  );
+});
