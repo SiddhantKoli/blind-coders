@@ -211,6 +211,15 @@ const licenseHandlers = lazyNamespace<
 const gitignoreHandlers = lazyNamespace<
   typeof import('./gitignoreHandlers')
 >(() => require('./gitignoreHandlers'));
+const mdLinksHandlers = lazyNamespace<
+  typeof import('./mdLinksHandlers')
+>(() => require('./mdLinksHandlers'));
+const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
+  () => require('./semverHandlers'),
+);
+const tokenHandlers = lazyNamespace<typeof import('./tokenHandlers')>(() =>
+  require('./tokenHandlers'),
+);
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2490,6 +2499,23 @@ export function activate(context: vscode.ExtensionContext): void {
   register('listColoursInFile', () =>
     void colourHandlers.listColoursInFile(speak),
   );
+  register('explainVersionRange', () =>
+    void semverHandlers.explainVersionRange(speak),
+  );
+  register('checkVersionRange', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Version to check against the range at the cursor',
+      placeHolder: '1.5.0',
+    });
+    if (text?.trim()) {
+      await semverHandlers.checkVersionRange(speak, text.trim());
+    } else {
+      await speak('Type a version, like 1.5.0.');
+    }
+  });
+  register('latestAllowedVersion', () =>
+    void semverHandlers.latestAllowedVersion(speak),
+  );
   register('explainCron', () => void cronHandlers.explainCron(speak));
   register('cronNextRuns', () => void cronHandlers.cronNextRuns(speak));
   register('explainSql', () => void sqlHandlers.explainSql(speak));
@@ -2632,6 +2658,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('checkTrackedSecretsAloud', () =>
     void gitignoreHandlers.checkTrackedSecrets(speak),
+  );
+  register('checkLinksInThisFileAloud', () =>
+    void mdLinksHandlers.checkLinksInThisFile(speak),
+  );
+  register('nextBrokenLinkAloud', () =>
+    void mdLinksHandlers.nextBrokenLink(speak),
+  );
+  register('whatIsThisTokenAloud', () =>
+    void tokenHandlers.identifyTokenAtCursor(speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));

@@ -1,8 +1,9 @@
 /**
  * Spoken help — pure TypeScript, no VS Code dependency.
  *
- * There are 391 palette commands and over a hundred voice phrases; a
- * There are 392 palette commands and over a hundred voice phrases; a
+ * There are 398 palette commands and over a hundred voice phrases; a
+ * There are 399 palette commands and over a hundred voice phrases; a
+ * There are 397 palette commands and over a hundred voice phrases; a
  * blind user cannot scan a menu to discover them, so "help" must work
  * by voice and must not dump everything at once. The overview names
  * the topics only (one short utterance); "help with git" then speaks
@@ -218,7 +219,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'files',
     label: 'files and folders',
-    aliases: ['files', 'file', 'folders', 'folder', 'file explorer', 'recent files', 'compare', 'comparing', 'diff', 'difference', 'differences', 'env', 'environment', 'env file', 'env keys', 'secrets'],
+    aliases: ['files', 'file', 'folders', 'folder', 'file explorer', 'recent files', 'compare', 'comparing', 'diff', 'difference', 'differences', 'env', 'environment', 'env file', 'env keys', 'secrets', 'links', 'broken links', 'markdown links', 'markdown'],
     examples: [
       'list files',
       'list files in src',
@@ -233,6 +234,8 @@ export const HELP_TOPICS: HelpTopic[] = [
       'next difference',
       'list env keys',
       'compare env with env example',
+      'check links in this file',
+      'next broken link',
     ],
   },
   {
@@ -384,13 +387,20 @@ export const HELP_TOPICS: HelpTopic[] = [
       'shortcut',
       'keyboard',
       'keybindings',
+      'token',
+      'tokens',
+      'jwt',
+      'hash',
+      'uuid',
+      'base64',
+      'url',
     ],
     examples: [
       'make the text bigger',
       'show braille',
       'sonify this file',
       'what colour is this',
-      'contrast of this colour with white',
+      'what is this token',
       'list colours in this file',
       'what is this number in hex',
       'convert 90 minutes to hours',
@@ -426,13 +436,18 @@ export const HELP_TOPICS: HelpTopic[] = [
       'license',
       'licenses',
       'licence',
+      'version',
+      'versions',
+      'semver',
+      'range',
+      'ranges',
     ],
     examples: [
       'list dependencies',
       'list dev dependencies',
       'list scripts',
       'install package lodash',
-      'install lodash as a dev dependency',
+      'explain this version range',
       'check for outdated packages',
       'explain this cron',
       'when does this cron run next',

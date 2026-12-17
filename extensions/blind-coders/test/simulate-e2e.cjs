@@ -7491,6 +7491,64 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/crontab.txt'];
     }
   });
+  await check('semver range reader: explain, check, latest (english + hindi)', async () => {
+    FAKE_FILES['/workspace/deps.json'] = [
+      '{',
+      '  "dependencies": {',
+      '    "react": "^18.2.0",',
+      '    "lodash": "latest",',
+      '    "left-pad": "1.2.3 - 2.3.4"',
+      '  }',
+      '}',
+    ];
+    try {
+      await dispatch('open file deps.json');
+      // Cursor on the dependency name finds its range value.
+      currentEditor.selection = new Selection(new Position(2, 6), new Position(2, 6));
+      await dispatch('explain this version range');
+      assert.match(spoken.at(-1), /18\.2\.0 or higher, and below 19\.0\.0/);
+      assert.match(spoken.at(-1), /For example, 18\.2\.0 and 18\.9\.0 are allowed/);
+      // Dictated version against the cursor range, both ways.
+      await dispatch('does version 18.3.1 satisfy this range');
+      assert.match(spoken.at(-1), /^Yes, version 18\.3\.1 is allowed/);
+      await dispatch('does version 19.0.0 satisfy this range');
+      assert.match(spoken.at(-1), /^No,.*not below 19\.0\.0/);
+      // Latest allowed is an honest bound, never a registry claim.
+      await dispatch('what is the latest allowed version');
+      assert.match(spoken.at(-1), /anything below 19\.0\.0 can qualify/);
+      assert.match(spoken.at(-1), /no single latest version/);
+      assert.match(spoken.at(-1), /registry lookup, which I am not doing/);
+      // Dictated version against a dictated range needs no cursor.
+      await dispatch('is 2.0.0 allowed by ^1.2.3');
+      assert.match(spoken.at(-1), /^No, version 2\.0\.0 is not allowed/);
+      await dispatch('explain version range caret 1.2.3');
+      assert.match(spoken.at(-1), /below 2\.0\.0/);
+      // A tag is refused by name, not explained as versions.
+      currentEditor.selection = new Selection(new Position(3, 6), new Position(3, 6));
+      await dispatch('explain this version range');
+      assert.match(spoken.at(-1), /not a valid version range/);
+      assert.match(spoken.at(-1), /tag, a local path or a URL/);
+      // Hyphen range top is inclusive.
+      currentEditor.selection = new Selection(new Position(4, 6), new Position(4, 6));
+      await dispatch('what is the latest allowed version');
+      assert.match(spoken.at(-1), /highest allowed version is 2\.3\.4/);
+      // Hindi ask, Hindi answer; negation explains nothing.
+      currentEditor.selection = new Selection(new Position(2, 6), new Position(2, 6));
+      await dispatch('version range samjhao');
+      assert.match(spoken.at(-1), /मतलब है/);
+      await dispatch('kya version 18.3.1 is range mein chalega');
+      assert.match(spoken.at(-1), /^हाँ,/);
+      await dispatch('do not explain this version range');
+      assert.doesNotMatch(spoken.at(-1), /or higher, and below/);
+      // Neighbours and help keep their intents.
+      await dispatch('list dependencies');
+      assert.doesNotMatch(spoken.at(-1), /version range "\^/);
+      await dispatch('help with semver');
+      assert.match(spoken.at(-1), /explain this version range/);
+    } finally {
+      delete FAKE_FILES['/workspace/deps.json'];
+    }
+  });
   await check('safe env reader: names only, values never spoken (english + hindi)', async () => {
     const secret = 'e2e-fake-secret-abc123';
     FAKE_FILES['/workspace/.env'] = [
@@ -7653,6 +7711,88 @@ let stopSpeakingCancelled = 0;
       assert.match(spoken.at(-1), /convert 90 minutes to hours/);
     } finally {
       delete FAKE_FILES['/workspace/consts.js'];
+    }
+  });
+
+  await check('token identifier: jwt/uuid/hash/url, secrets never spoken (english + hindi)', async () => {
+    const b64url = (value) =>
+      Buffer.from(JSON.stringify(value), 'utf8').toString('base64url');
+    const signature = 'E2EFAKESIGNATURE0123456789abcdef';
+    const jwt = `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url({
+      iss: 'https://auth.example.com',
+      sub: 'user-42',
+      exp: Math.floor(Date.now() / 1000) + 3600,
+      password: 'e2e-do-not-speak-this',
+    })}.${signature}`;
+    FAKE_FILES['/workspace/tokens.js'] = [
+      `const session = "${jwt}";`,
+      'const id = "550e8400-e29b-41d4-a716-446655440000";',
+      'const digest = "d41d8cd98f00b204e9800998ecf8427e";',
+      'const hook = "https://example.com/hook?token=E2EQUERYSECRET&next=/home";',
+      'const plain = "hello";',
+    ];
+    const spokenFrom = spoken.length;
+    try {
+      await dispatch('open file tokens.js');
+      // JWT at the cursor: decoded locally, signature not verified.
+      const jwtAt = FAKE_FILES['/workspace/tokens.js'][0].indexOf(jwt);
+      currentEditor.selection = new Selection(
+        new Position(0, jwtAt + 5),
+        new Position(0, jwtAt + 5),
+      );
+      await dispatch('what is this token');
+      assert.match(spoken.at(-1), /^This is a JWT \(type JWT\), signed with algorithm HS256\./);
+      assert.match(spoken.at(-1), /Issuer is https:\/\/auth\.example\.com/);
+      assert.match(spoken.at(-1), /not expired yet/);
+      assert.match(spoken.at(-1), /NOT verified/);
+      await dispatch('is this token expired');
+      assert.match(spoken.at(-1), /not expired yet/);
+      // UUID and hash by selection.
+      const uuidAt = FAKE_FILES['/workspace/tokens.js'][1].indexOf('550e8400');
+      currentEditor.selection = new Selection(
+        new Position(1, uuidAt),
+        new Position(1, uuidAt + 36),
+      );
+      await dispatch('identify this string');
+      assert.match(spoken.at(-1), /^This is a UUID, version 4 \(random\)/);
+      const hashAt = FAKE_FILES['/workspace/tokens.js'][2].indexOf('d41d8cd9');
+      currentEditor.selection = new Selection(
+        new Position(2, hashAt + 3),
+        new Position(2, hashAt + 3),
+      );
+      await dispatch('what is this hash');
+      assert.match(spoken.at(-1), /could be an MD5 hash/);
+      assert.match(spoken.at(-1), /never certain/);
+      // URL: query names only.
+      const urlAt = FAKE_FILES['/workspace/tokens.js'][3].indexOf('https://');
+      currentEditor.selection = new Selection(
+        new Position(3, urlAt + 4),
+        new Position(3, urlAt + 4),
+      );
+      await dispatch('break down this url');
+      assert.match(spoken.at(-1), /^This is a URL\. Scheme https, host example\.com\./);
+      assert.match(spoken.at(-1), /Query parameters \(names only.*\): token, next/);
+      // Hindi ask, Hindi answer (nearest token on the line).
+      currentEditor.selection = new Selection(new Position(1, 0), new Position(1, 0));
+      await dispatch('yeh token kya hai');
+      assert.match(spoken.at(-1), /^Is line par sabse paas wala token: Yeh ek UUID hai, version 4/);
+      // Negation identifies nothing; neighbours keep their intents.
+      await dispatch('do not identify this token');
+      assert.doesNotMatch(spoken.at(-1), /UUID|JWT/);
+      await dispatch('what is this number');
+      assert.doesNotMatch(spoken.at(-1), /UUID|JWT|MD5/);
+      await dispatch('help with token');
+      assert.match(spoken.at(-1), /what is this token/);
+      // The hard rule, across everything spoken in this scenario.
+      const everything = spoken.slice(spokenFrom).join('\n');
+      assert.ok(!everything.includes(signature), 'signature never spoken');
+      assert.ok(!everything.includes('e2e-do-not-speak'), 'claim value never spoken');
+      assert.ok(!everything.includes('E2EQUERYSECRET'), 'query value never spoken');
+      assert.ok(!everything.includes(jwt), 'whole token never spoken');
+      assert.ok(!everything.includes('550e8400-e29b'), 'uuid never spoken');
+      assert.ok(!everything.includes('d41d8cd98f00'), 'hash never spoken');
+    } finally {
+      delete FAKE_FILES['/workspace/tokens.js'];
     }
   });
 
@@ -8274,6 +8414,74 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/.gitignore'];
       gitignoreStub.mode = 'repo';
       gitignoreStub.tracked = ['src/auth.js'];
+    }
+  });
+
+  await check('markdown link checker: offline summary, next broken link, hindi (english + hindi)', async () => {
+    FAKE_FILES['/workspace/docs/linkcheck.md'] = [
+      '# Link Check',
+      '## Setup',
+      '[install](install.md#setup-steps)',
+      '[bad anchor](install.md#nope)',
+      '[missing](gone.md)',
+      '![logo](../img/logo.png)',
+      '[site](https://example.com)',
+      '[self](#setup) [nowhere](#missing-heading)',
+      '[empty]()',
+      '## Setup',
+      '```md',
+      '[fenced](nope.md)',
+      '```',
+    ];
+    FAKE_FILES['/workspace/docs/install.md'] = ['# Install', '## Setup Steps'];
+    FAKE_FILES['/workspace/img/logo.png'] = ['PNG'];
+    try {
+      await dispatch('open file linkcheck');
+      assert.equal(currentEditor.document.fileName, '/workspace/docs/linkcheck.md');
+      await dispatch('check links in this file');
+      assert.match(spoken.at(-1), /^linkcheck\.md has 7 links and 1 images\./);
+      assert.match(spoken.at(-1), /1 external links were not checked/);
+      assert.match(spoken.at(-1), /offline and fetches nothing/);
+      assert.match(spoken.at(-1), /1 broken file links: line 5 points to missing gone\.md/);
+      assert.match(spoken.at(-1), /2 broken heading anchors: line 4 points to missing heading #nope; line 8 points to missing heading #missing-heading/);
+      assert.match(spoken.at(-1), /1 empty links: line 9 has an empty link/);
+      assert.match(spoken.at(-1), /1 duplicate heading anchors: #setup on lines 2 and 10/);
+      assert.doesNotMatch(spoken.at(-1), /nope\.md/);
+      // Next broken link walks the problems in order, then wraps.
+      currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+      await dispatch('next broken link');
+      assert.match(spoken.at(-1), /^Broken link 1 of 4, line 4:/);
+      assert.equal(currentEditor.selection.active.line, 3);
+      await dispatch('next broken link');
+      assert.match(spoken.at(-1), /^Broken link 2 of 4, line 5: "missing" points to missing gone\.md\./);
+      await dispatch('next broken link');
+      assert.match(spoken.at(-1), /^Broken link 3 of 4, line 8:/);
+      await dispatch('next broken link');
+      assert.match(spoken.at(-1), /^Broken link 4 of 4, line 9:/);
+      await dispatch('next broken link');
+      assert.match(spoken.at(-1), /^Wrapped to the top of the file\. Broken link 1 of 4, line 4:/);
+      // Hindi ask, Hindi answer.
+      await dispatch('is file ke links check karo');
+      assert.match(spoken.at(-1), /7 links aur 1 images hain/);
+      assert.match(spoken.at(-1), /external links check nahi kiye gaye/);
+      await dispatch('agla toota link');
+      assert.match(spoken.at(-1), /Toota link \d of 4, line \d/);
+      // Negation checks nothing; neighbours keep their intents.
+      await dispatch('do not check links in this file');
+      assert.doesNotMatch(spoken.at(-1), /^linkcheck\.md has/);
+      await dispatch('list links');
+      assert.doesNotMatch(spoken.at(-1), /^linkcheck\.md has/);
+      await dispatch('help with links');
+      assert.match(spoken.at(-1), /check links in this file/);
+      assert.match(spoken.at(-1), /next broken link/);
+      // A non-markdown file is refused plainly.
+      await dispatch('open file scratch.js');
+      await dispatch('check links in this file');
+      assert.match(spoken.at(-1), /is not a markdown file/);
+    } finally {
+      delete FAKE_FILES['/workspace/docs/linkcheck.md'];
+      delete FAKE_FILES['/workspace/docs/install.md'];
+      delete FAKE_FILES['/workspace/img/logo.png'];
     }
   });
 

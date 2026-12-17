@@ -196,6 +196,15 @@ const licenseHandlers = lazyNamespace<
 const gitignoreHandlers = lazyNamespace<
   typeof import('./gitignoreHandlers')
 >(() => require('./gitignoreHandlers'));
+const mdLinksHandlers = lazyNamespace<
+  typeof import('./mdLinksHandlers')
+>(() => require('./mdLinksHandlers'));
+const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
+  () => require('./semverHandlers'),
+);
+const tokenHandlers = lazyNamespace<typeof import('./tokenHandlers')>(() =>
+  require('./tokenHandlers'),
+);
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2795,6 +2804,28 @@ async function executeIntentInner(
     case 'listColoursInFile':
       await colourHandlers.listColoursInFile(speak, intent.language ?? 'en');
       return;
+    case 'explainVersionRange':
+      await semverHandlers.explainVersionRange(
+        speak,
+        intent.language ?? 'en',
+        intent.range,
+      );
+      return;
+    case 'checkVersionRange':
+      await semverHandlers.checkVersionRange(
+        speak,
+        intent.version,
+        intent.language ?? 'en',
+        intent.range,
+      );
+      return;
+    case 'latestAllowedVersion':
+      await semverHandlers.latestAllowedVersion(
+        speak,
+        intent.language ?? 'en',
+        intent.range,
+      );
+      return;
     case 'explainCron':
       await cronHandlers.explainCron(
         speak,
@@ -2962,6 +2993,18 @@ async function executeIntentInner(
         speak,
         intent.language ?? 'en',
       );
+      return;
+    case 'mdCheckLinks':
+      await mdLinksHandlers.checkLinksInThisFile(speak, intent.language ?? 'en');
+      return;
+    case 'identifyToken':
+      await tokenHandlers.identifyTokenAtCursor(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'mdNextBrokenLink':
+      await mdLinksHandlers.nextBrokenLink(speak, intent.language ?? 'en');
       return;
     case 'documentStats':
       await docReadHandlers.documentStats(speak, intent.language ?? 'en');

@@ -34,6 +34,9 @@ import { parseStashPhrase } from './stashPhrase';
 import type { StashMutation } from './stashPure';
 import { parseLicensePhrase } from './licensePhrase';
 import { parseGitignorePhrase } from './gitignorePhrase';
+import { parseMdLinksPhrase } from './mdLinksPhrase';
+import { parseSemverPhrase } from './semverPhrase';
+import { parseTokenPhrase } from './tokenPhrase';
 import type { NumberBase } from './convertPure';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
@@ -248,6 +251,14 @@ export type Intent =
       language?: 'hi' | 'en';
     }
   | { type: 'listColoursInFile'; language?: 'hi' | 'en' }
+  | { type: 'explainVersionRange'; range?: string; language?: 'hi' | 'en' }
+  | {
+      type: 'checkVersionRange';
+      version: string;
+      range?: string;
+      language?: 'hi' | 'en';
+    }
+  | { type: 'latestAllowedVersion'; range?: string; language?: 'hi' | 'en' }
   | { type: 'explainCron'; expression?: string; language?: 'hi' | 'en' }
   | { type: 'cronNextRuns'; expression?: string; language?: 'hi' | 'en' }
   | { type: 'explainSql'; language?: 'hi' | 'en' }
@@ -288,6 +299,9 @@ export type Intent =
   | { type: 'gitignoreCheck'; target?: string; language?: 'hi' | 'en' }
   | { type: 'gitignoreSummary'; language?: 'hi' | 'en' }
   | { type: 'gitignoreTrackedSecrets'; language?: 'hi' | 'en' }
+  | { type: 'mdCheckLinks'; language?: 'hi' | 'en' }
+  | { type: 'mdNextBrokenLink'; language?: 'hi' | 'en' }
+  | { type: 'identifyToken'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -2720,6 +2734,17 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   if (gitignoreIntent) {
     return gitignoreIntent;
   }
+  // Markdown link checker (check links in this file / are there
+  // broken links / next broken link) — every phrase carries
+  // "link" plus a checking or broken word, so "list links" and
+  // "read the links" (the page preview), "list headings" and
+  // workspace search keep their intents; phrases in
+  // mdLinksPhrase.ts, checker in mdLinksPure.ts. Offline only:
+  // external links are counted, never fetched.
+  const mdLinksIntent = parseMdLinksPhrase(text, raw);
+  if (mdLinksIntent) {
+    return mdLinksIntent;
+  }
 
   // --- Guided tutorial ---------------------------------------------------
   // Exact phrases only, like help: "start tutorial" teaches, but a
@@ -3170,6 +3195,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   if (cronIntent) {
     return cronIntent;
   }
+  // Semver range reader (explain this version range / does
+  // version 1.5.0 satisfy this range / is 2.0.0 allowed by
+  // ^1.2.3 / what is the latest allowed version) — deterministic,
+  // no registry, phrases in semverPhrase.ts. Before the Hindi
+  // tables, package phrases and the AI explain phrases;
+  // neighbours ("list dependencies", "check for outdated
+  // packages", "what is the latest version", "convert this
+  // number") match nothing there.
+  const semverIntent = parseSemverPhrase(text, raw);
+  if (semverIntent) {
+    return semverIntent;
+  }
   // SQL query reader (explain this query / what tables does this
   // query use / is this query destructive) — deterministic, no AI,
   // never executes SQL; phrases in sqlPhrase.ts. Before the Hindi
@@ -3213,6 +3250,17 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const convertIntent = parseConvertPhrase(text, raw);
   if (convertIntent) {
     return convertIntent;
+  }
+  // Token and hash identifier (what is this token / identify this
+  // string / decode this jwt / is this token expired) — exact
+  // phrases in tokenPhrase.ts. After the env phrases, so asking
+  // for an env value stays refused there and never becomes a way
+  // to have a secret spoken, and after colour/convert, so "what
+  // is this number/colour/timestamp" keep their readers. The
+  // handler describes the token; it never speaks it in full.
+  const tokenIntent = parseTokenPhrase(text, raw);
+  if (tokenIntent) {
+    return tokenIntent;
   }
   // Accessibility audit (check accessibility of this file / next
   // accessibility issue / list headings and landmarks in this
