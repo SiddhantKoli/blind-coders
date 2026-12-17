@@ -3,3 +3,6 @@ test/**
 out/test/**
 src/test/**
 src/**
+**/*.map
+tsconfig.json
+package-lock.json

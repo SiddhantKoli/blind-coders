@@ -88,6 +88,27 @@ jobs:
           extension="VSCode-win32-${VSCODE_ARCH}/resources/app/extensions/blind-coders"
           test -s "${extension}/package.json"
           test -s "${extension}/out/extension.js"
+          test -s "${extension}/media/voice.svg"
+          # The staged manifest must declare the Gemini key command and
+          # startup activation, the compiled entry point must register
+          # it, and runtime deps must have survived packaging. Checking
+          # only that two files exist would ship a silently broken
+          # extension inside an otherwise good installer.
+          EXTENSION_DIR="${extension}" node -e "
+          const fs=require('fs'),path=require('path');
+          const dir=process.env.EXTENSION_DIR;
+          const p=JSON.parse(fs.readFileSync(path.join(dir,'package.json'),'utf8'));
+          const fail=(m)=>{console.error('::error::bundled extension: '+m);process.exit(1);};
+          if(p.publisher!=='SiddhantKoli'||p.name!=='blind-coders')fail('unexpected publisher/name');
+          const cmds=(p.contributes&&p.contributes.commands||[]).map(c=>c.command);
+          if(!cmds.includes('blindCoders.setGeminiApiKey'))fail('blindCoders.setGeminiApiKey not declared');
+          if(!(p.activationEvents||[]).includes('onStartupFinished'))fail('onStartupFinished activation missing');
+          if(!fs.readFileSync(path.join(dir,'out/extension.js'),'utf8').includes('setGeminiApiKey'))fail('out/extension.js has no setGeminiApiKey registration');
+          for(const dep of Object.keys(p.dependencies||{})){
+            if(!fs.existsSync(path.join(dir,'node_modules',dep,'package.json')))fail('runtime dependency missing: '+dep);
+          }
+          console.log('bundled extension verified: '+cmds.length+' commands, deps present');
+          "
 
       - name: Prepare installer assets
         run: ./prepare_assets.sh
