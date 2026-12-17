@@ -264,9 +264,11 @@ export function summarizeTerminalLines(lines: string[]): string {
     const noun = lines.length === 1 ? 'line' : 'lines';
     return `Terminal output, ${lines.length} ${noun}: ${lines.join('\n')}`;
   }
+  const last = lines[lines.length - 1];
+  const clipped = last.length > 200 ? `${last.slice(0, 200)}…` : last;
   return (
     `Terminal output, ${lines.length} lines. ` +
-    `Last line: ${lines[lines.length - 1]} ` +
+    `Last line: ${clipped} ` +
     `Say "read it all" to hear everything.`
   );
 }

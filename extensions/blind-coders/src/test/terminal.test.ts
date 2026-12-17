@@ -158,3 +158,11 @@ test('chunkTerminalSpeech bounds every spoken chunk', async () => {
     'Terminal output, 1 line:\nshort',
   ]);
 });
+
+test('summarize clips an enormous last line instead of speaking it whole', () => {
+  const lines = Array.from({ length: 12 }, (_, i) => `line ${i + 1}`);
+  lines[11] = 'z'.repeat(5000);
+  const summary = summarizeTerminalLines(lines);
+  assert.ok(summary.length < 400, `summary is ${summary.length} chars`);
+  assert.match(summary, /…/);
+});
