@@ -1,8 +1,11 @@
 name: Smoke test - Windows installer
 
 # Downloads the latest successful "Build - Windows installer" artifact,
-# installs the MSI silently, launches the editor, and verifies the bundled
-# blind-coders extension is present. See docs/PLAN.md ("Windows smoke test").
+# installs the MSI silently, launches the editor with a fresh user-data dir,
+# verifies the bundled blind-coders extension is present, and fails if the
+# extension does not actually activate (2026-12-17: v0.2.0 passed install +
+# launch while activation crashed on a real PC, so install+launch alone is
+# not proof). See docs/PLAN.md ("Windows smoke test").
 #
 # NOTE: workflow files cannot be pushed via the GitHub API (GitHub Apps get
 # 403 on .github/workflows), so this file must reach master via the web UI
@@ -147,21 +150,69 @@ jobs:
           }
           "exe=$exe" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
-      - name: Launch editor and check it stays alive
+      - name: Launch editor and verify the extension actually activates
         env:
           EXE_PATH: ${{ steps.verify.outputs.exe }}
         run: |
           $exe = $env:EXE_PATH
-          Write-Host "Launching: $exe"
-          $proc = Start-Process -FilePath $exe -ArgumentList '--no-sandbox' -PassThru
+          $userData = Join-Path $env:RUNNER_TEMP 'blindcoders-user-data'
+          New-Item -ItemType Directory -Force -Path $userData | Out-Null
+          Write-Host "Launching: $exe (fresh user-data dir: $userData)"
+          $proc = Start-Process -FilePath $exe -ArgumentList @(
+            '--no-sandbox',
+            '--user-data-dir', $userData,
+            '--disable-workspace-trust',
+            '--skip-welcome',
+            '--skip-release-notes'
+          ) -PassThru
           try {
-            Start-Sleep -Seconds 30
+            # onStartupFinished activation needs the window fully up; give it
+            # a full minute, not the old 30s alive-only check.
+            Start-Sleep -Seconds 60
             $running = Get-Process -Id $proc.Id -ErrorAction SilentlyContinue
             if (-not $running) {
-              Write-Error "SMOKE TEST FAILED: BlindCoders.exe (PID $($proc.Id)) exited within 30s of launch."
+              Write-Error "SMOKE TEST FAILED: editor (PID $($proc.Id)) exited within 60s of launch."
               exit 1
             }
-            Write-Host "Smoke test passed: BlindCoders.exe still running after 30s (PID $($proc.Id))."
+            Write-Host "Editor still running after 60s (PID $($proc.Id)). Checking activation logs..."
           } finally {
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
           }
+          Start-Sleep -Seconds 5
+
+          $logFiles = @(Get-ChildItem -Recurse -File -Filter '*.log' (Join-Path $userData 'logs') -ErrorAction SilentlyContinue)
+          if ($logFiles.Count -eq 0) {
+            Write-Error "SMOKE TEST FAILED: no editor logs under $userData\logs - cannot prove activation."
+            exit 1
+          }
+          $all = ''
+          foreach ($f in $logFiles) {
+            Write-Host "--- $($f.FullName) (tail) ---"
+            $text = Get-Content -LiteralPath $f.FullName -Raw -ErrorAction SilentlyContinue
+            if ($text) {
+              $all += "`n" + $text
+              ($text -split "`n" | Select-Object -Last 40) | ForEach-Object { Write-Host $_ }
+            }
+          }
+
+          # The exact failure class from 2026-12-17 must fail this test.
+          $failurePatterns = @(
+            'Activating extension [^\n]*blind-coders[^\n]*failed',
+            'CANNOT use API proposal',
+            "command 'blindCoders\.[^']+' not found",
+            'no data provider registered that can provide view data'
+          )
+          foreach ($pattern in $failurePatterns) {
+            if ($all -match $pattern) {
+              Write-Error "SMOKE TEST FAILED: extension activation failure in logs (matched: $pattern)."
+              exit 1
+            }
+          }
+
+          # Positive evidence, not just absence of errors: the extension host
+          # must have started activating blind-coders.
+          if ($all -notmatch '_doActivateExtension [^\n]*blind-coders') {
+            Write-Error "SMOKE TEST FAILED: no activation record for blind-coders in extension-host logs."
+            exit 1
+          }
+          Write-Host "Smoke test passed: editor launched and blind-coders extension activated with no activation errors."
