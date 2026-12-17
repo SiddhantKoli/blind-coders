@@ -1677,6 +1677,18 @@
         "command": "blindCoders.listHelmTemplatesAloud",
         "title": "Blind Coders: What Templates Does This Chart Have Aloud"
       },
+      {
+        "command": "blindCoders.explainKustomizationAloud",
+        "title": "Blind Coders: Explain This Kustomization Aloud"
+      },
+      {
+        "command": "blindCoders.kustomizationImagesAloud",
+        "title": "Blind Coders: What Images Does This Kustomization Override Aloud"
+      },
+      {
+        "command": "blindCoders.kustomizationPatchesAloud",
+        "title": "Blind Coders: What Patches Does This Kustomization Apply Aloud"
+      },
         {
           "command": "blindCoders.explainNixFlakeAloud",
           "title": "Blind Coders: Explain This Nix Flake Aloud"
