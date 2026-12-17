@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import {
   AI_KEY_NEEDED,
+  GEMINI_BUSY_MESSAGE,
+  GEMINI_FALLBACK_MODEL,
+  GEMINI_FIRST_TRY_TIMEOUT_MS,
+  GEMINI_MODEL_NOT_FOUND_MESSAGE,
+  GEMINI_RETRY_PAUSE_MS,
+  GEMINI_TIMEOUT_MESSAGE,
+  GEMINI_TOTAL_TIMEOUT_MS,
   NO_PRIOR_MUSE_EXPLANATION,
   clearMuseFollowUpContext,
   hasMuseFollowUpContext,
@@ -503,4 +510,187 @@ test('AI error messages are recognised for both providers', () => {
   assert.equal(isAiErrorMessage('Could not reach Muse. Check your network connection and Muse Base URL setting.'), true);
   assert.equal(isAiErrorMessage('The code signs in a user.'), false);
   assert.equal(isAiErrorMessage('Gemini is a constellation; this code draws it.'), true);
+});
+
+/**
+ * Fake clock for the Gemini budget: every timer fires at once, but
+ * Date.now advances by the requested delay, so a test can assert the
+ * exact first-try cap, retry pause and remaining fallback budget
+ * without waiting real seconds. Returns the delays that were set.
+ */
+function mockGeminiClock(t: TestContext): number[] {
+  const delays: number[] = [];
+  let now = 1_000_000;
+  const schedule = globalThis.setTimeout;
+  t.mock.method(Date, 'now', () => now);
+  t.mock.method(globalThis, 'setTimeout', (callback: () => void, ms?: number) => {
+    delays.push(ms ?? 0);
+    now += ms ?? 0;
+    return schedule(callback, 0);
+  });
+  return delays;
+}
+
+const FLASH_URL =
+  'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent';
+const LITE_URL =
+  'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent';
+
+test('Gemini budget stays under 20 seconds with room for the fallback', () => {
+  assert.ok(GEMINI_TOTAL_TIMEOUT_MS <= 20_000);
+  assert.ok(GEMINI_FIRST_TRY_TIMEOUT_MS + GEMINI_RETRY_PAUSE_MS < GEMINI_TOTAL_TIMEOUT_MS);
+  assert.equal(GEMINI_FALLBACK_MODEL, 'gemini-flash-lite-latest');
+  for (const message of [GEMINI_BUSY_MESSAGE, GEMINI_TIMEOUT_MESSAGE, GEMINI_MODEL_NOT_FOUND_MESSAGE]) {
+    assert.equal(isAiErrorMessage(message), true);
+  }
+});
+
+test('Gemini falls back to Flash-Lite once after a 503 and answers', async (t) => {
+  const delays = mockGeminiClock(t);
+  const urls: string[] = [];
+  const bodies: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    urls.push(url);
+    bodies.push(init.body as string);
+    return urls.length === 1
+      ? new Response(geminiSettings.apiKey, { status: 503 })
+      : geminiAnswer('It multiplies the price by the quantity.');
+  });
+  assert.equal(await requestMuseExplanation(geminiSettings, input),
+    'It multiplies the price by the quantity.');
+  assert.deepEqual(urls, [FLASH_URL, LITE_URL]);
+  assert.equal(bodies[0], bodies[1]);
+  assert.deepEqual(delays, [
+    GEMINI_FIRST_TRY_TIMEOUT_MS,
+    GEMINI_RETRY_PAUSE_MS,
+    GEMINI_TOTAL_TIMEOUT_MS - GEMINI_FIRST_TRY_TIMEOUT_MS - GEMINI_RETRY_PAUSE_MS,
+  ]);
+});
+
+for (const status of [500, 502, 503, 504] as const) {
+  test(`Gemini busy on HTTP ${status} twice speaks the one busy message`, async (t) => {
+    mockGeminiClock(t);
+    const fetch = t.mock.method(globalThis, 'fetch', async () =>
+      new Response(geminiSettings.apiKey, { status }));
+    const answer = await requestMuseExplanation(geminiSettings, input);
+    assert.equal(answer, GEMINI_BUSY_MESSAGE);
+    assert.ok(!answer.includes(geminiSettings.apiKey));
+    assert.equal(fetch.mock.callCount(), 2);
+  });
+}
+
+test('Gemini falls back after a stalled first try within the budget', async (t) => {
+  const delays = mockGeminiClock(t);
+  const urls: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    urls.push(url);
+    if (urls.length > 1) {
+      return geminiAnswer('It multiplies.');
+    }
+    return new Promise<Response>((_resolve, reject) => {
+      init.signal!.addEventListener('abort', () => reject(init.signal!.reason), { once: true });
+    });
+  });
+  assert.equal(await requestMuseExplanation(geminiSettings, input), 'It multiplies.');
+  assert.deepEqual(urls, [FLASH_URL, LITE_URL]);
+  assert.equal(delays.reduce((sum, ms) => sum + ms, 0), GEMINI_TOTAL_TIMEOUT_MS);
+});
+
+test('Gemini stalled on both tries speaks the timeout message, never hanging', async (t) => {
+  const delays = mockGeminiClock(t);
+  const fetch = t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => {
+      init.signal!.addEventListener('abort', () => reject(init.signal!.reason), { once: true });
+    }));
+  assert.equal(await requestMuseExplanation(geminiSettings, input), GEMINI_TIMEOUT_MESSAGE);
+  assert.equal(fetch.mock.callCount(), 2);
+  assert.equal(delays.reduce((sum, ms) => sum + ms, 0), GEMINI_TOTAL_TIMEOUT_MS);
+});
+
+test('Gemini falls back after a network failure, then reports unreachable', async (t) => {
+  mockGeminiClock(t);
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls += 1;
+    if (calls === 1) {
+      throw new Error(geminiSettings.apiKey);
+    }
+    return geminiAnswer('It multiplies.');
+  });
+  assert.equal(await requestMuseExplanation(geminiSettings, input), 'It multiplies.');
+
+  const fetch = t.mock.method(globalThis, 'fetch', async () => {
+    throw new Error(geminiSettings.apiKey);
+  });
+  const answer = await requestMuseExplanation(geminiSettings, input);
+  assert.equal(answer, 'Could not reach Gemini. Check your network connection.');
+  assert.ok(!answer.includes(geminiSettings.apiKey));
+  assert.equal(fetch.mock.callCount(), 2);
+});
+
+test('Gemini falls back when the configured model is missing (404)', async (t) => {
+  mockGeminiClock(t);
+  const urls: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    urls.push(url);
+    return urls.length === 1
+      ? new Response('no such model', { status: 404 })
+      : geminiAnswer('It multiplies.');
+  });
+  assert.equal(
+    await requestMuseExplanation({ ...geminiSettings, model: 'gemini-gone' }, input),
+    'It multiplies.',
+  );
+  assert.match(urls[0], /\/models\/gemini-gone:generateContent$/);
+  assert.equal(urls[1], LITE_URL);
+
+  const fetch = t.mock.method(globalThis, 'fetch', async () =>
+    new Response('no such model', { status: 404 }));
+  assert.equal(await requestMuseExplanation(geminiSettings, input),
+    GEMINI_MODEL_NOT_FOUND_MESSAGE);
+  assert.equal(fetch.mock.callCount(), 2);
+});
+
+test('Gemini never retries quota, rejected keys, blocked or unreadable answers', async (t) => {
+  const cases: [string, () => Response][] = [
+    ['429', () => new Response('slow down', { status: 429 })],
+    ['400', () => new Response('bad key', { status: 400 })],
+    ['401', () => new Response('bad key', { status: 401 })],
+    ['403', () => new Response('bad key', { status: 403 })],
+    ['blocked', () => new Response(JSON.stringify({ promptFeedback: { blockReason: 'SAFETY' } }))],
+    ['empty', () => new Response(JSON.stringify({ candidates: [{ content: { parts: [] } }] }))],
+    ['unreadable', () => new Response('not json')],
+  ];
+  for (const [name, respond] of cases) {
+    const fetch = t.mock.method(globalThis, 'fetch', async () => respond());
+    await requestMuseExplanation(geminiSettings, input);
+    assert.equal(fetch.mock.callCount(), 1, name);
+  }
+});
+
+test('Gemini already on Flash-Lite retries that same model once', async (t) => {
+  mockGeminiClock(t);
+  const urls: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    urls.push(url);
+    return urls.length === 1
+      ? new Response('busy', { status: 503 })
+      : geminiAnswer('It multiplies.');
+  });
+  assert.equal(
+    await requestMuseExplanation({ ...geminiSettings, model: GEMINI_FALLBACK_MODEL }, input),
+    'It multiplies.',
+  );
+  assert.deepEqual(urls, [LITE_URL, LITE_URL]);
+});
+
+test('Gemini busy through the fallback keeps app build and fix fallbacks', async (t) => {
+  mockGeminiClock(t);
+  const fetch = t.mock.method(globalThis, 'fetch', async () =>
+    new Response('busy', { status: 503 }));
+  assert.equal(await requestMuseAppBuild(geminiSettings, appBuildTemplate), undefined);
+  assert.equal(fetch.mock.callCount(), 2);
+  assert.deepEqual(await requestMuseFixSuggestion(geminiSettings, input),
+    { ok: false, message: GEMINI_BUSY_MESSAGE });
+  assert.equal(fetch.mock.callCount(), 4);
 });
