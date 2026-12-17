@@ -34,6 +34,10 @@ export const HELP_TOPICS: HelpTopic[] = [
       'references',
       'peek',
       'type',
+      'json',
+      'yaml',
+      'keys',
+      'key',
     ],
     examples: [
       'where am i',
@@ -51,6 +55,9 @@ export const HELP_TOPICS: HelpTopic[] = [
       'read problems',
       'next error',
       'read the terminal',
+      'what keys are here',
+      'go to key scripts',
+      'next key',
     ],
   },
   {
