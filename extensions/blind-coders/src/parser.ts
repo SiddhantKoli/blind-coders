@@ -395,6 +395,31 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'ब्रेल दिखाओ': { type: 'showBraille' },
   'ब्रेल आगे': { type: 'braillePanForward' },
   'ब्रेल पीछे': { type: 'braillePanBack' },
+  // Bookmarks + clipboard
+  'बुकमार्क लगाओ': { type: 'addBookmark' },
+  'यहाँ बुकमार्क लगाओ': { type: 'addBookmark' },
+  'यहां बुकमार्क लगाओ': { type: 'addBookmark' },
+  'इस लाइन पर बुकमार्क लगाओ': { type: 'addBookmark' },
+  'बुकमार्क दिखाओ': { type: 'listBookmarks' },
+  'बुकमार्क की सूची': { type: 'listBookmarks' },
+  'मेरे बुकमार्क': { type: 'listBookmarks' },
+  'बुकमार्क हटाओ': { type: 'deleteBookmark' },
+  'यह बुकमार्क हटाओ': { type: 'deleteBookmark' },
+  'यह लाइन कॉपी करो': { type: 'copyLine' },
+  'लाइन कॉपी करो': { type: 'copyLine' },
+  'इस लाइन को कॉपी करो': { type: 'copyLine' },
+  'चयन कॉपी करो': { type: 'copySelection' },
+  'चुना हुआ कॉपी करो': { type: 'copySelection' },
+  'इसे कॉपी करो': { type: 'copySelection' },
+  'क्लिपबोर्ड पढ़ो': { type: 'readClipboard' },
+  'क्लिपबोर्ड में क्या है': { type: 'readClipboard' },
+  'क्लिपबोर्ड चिपकाओ': { type: 'pasteClipboard' },
+  'पेस्ट करो': { type: 'pasteClipboard' },
+  'यहाँ चिपकाओ': { type: 'pasteClipboard' },
+  'यहां चिपकाओ': { type: 'pasteClipboard' },
+  'हाँ पेस्ट करो': { type: 'confirmPaste' },
+  'पेस्ट मत करो': { type: 'cancelPaste' },
+  'पेस्ट रद्द करो': { type: 'cancelPaste' },
 };
 
 /**
@@ -463,6 +488,30 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'braille dikhao': { type: 'showBraille' },
   'braille aage': { type: 'braillePanForward' },
   'braille peechhe': { type: 'braillePanBack' },
+  // Bookmarks + clipboard
+  'bookmark lagao': { type: 'addBookmark' },
+  'yahan bookmark lagao': { type: 'addBookmark' },
+  'is line par bookmark lagao': { type: 'addBookmark' },
+  'bookmark dikhao': { type: 'listBookmarks' },
+  'bookmarks ki soochi': { type: 'listBookmarks' },
+  'mere bookmarks': { type: 'listBookmarks' },
+  'bookmark hatao': { type: 'deleteBookmark' },
+  'yeh bookmark hatao': { type: 'deleteBookmark' },
+  'yeh line copy karo': { type: 'copyLine' },
+  'line copy karo': { type: 'copyLine' },
+  'is line ko copy karo': { type: 'copyLine' },
+  'chayan copy karo': { type: 'copySelection' },
+  'chune hue ko copy karo': { type: 'copySelection' },
+  'ise copy karo': { type: 'copySelection' },
+  'clipboard padho': { type: 'readClipboard' },
+  'clipboard mein kya hai': { type: 'readClipboard' },
+  'clipboard chipkao': { type: 'pasteClipboard' },
+  'paste karo': { type: 'pasteClipboard' },
+  'yahan chipkao': { type: 'pasteClipboard' },
+  'yahan paste karo': { type: 'pasteClipboard' },
+  'haan paste karo': { type: 'confirmPaste' },
+  'paste mat karo': { type: 'cancelPaste' },
+  'paste radd karo': { type: 'cancelPaste' },
 };
 
 /**
@@ -630,6 +679,30 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'braille dikhao': { type: 'showBraille' },
   'braille aage': { type: 'braillePanForward' },
   'braille peechhe': { type: 'braillePanBack' },
+  // Bookmarks + clipboard
+  'bookmark lagao': { type: 'addBookmark' },
+  'yahan bookmark lagao': { type: 'addBookmark' },
+  'is line par bookmark lagao': { type: 'addBookmark' },
+  'bookmark dikhao': { type: 'listBookmarks' },
+  'bookmarks ki soochi': { type: 'listBookmarks' },
+  'mere bookmarks': { type: 'listBookmarks' },
+  'bookmark hatao': { type: 'deleteBookmark' },
+  'yeh bookmark hatao': { type: 'deleteBookmark' },
+  'yeh line copy karo': { type: 'copyLine' },
+  'line copy karo': { type: 'copyLine' },
+  'is line ko copy karo': { type: 'copyLine' },
+  'chayan copy karo': { type: 'copySelection' },
+  'chune hue ko copy karo': { type: 'copySelection' },
+  'ise copy karo': { type: 'copySelection' },
+  'clipboard padho': { type: 'readClipboard' },
+  'clipboard mein kya hai': { type: 'readClipboard' },
+  'clipboard chipkao': { type: 'pasteClipboard' },
+  'paste karo': { type: 'pasteClipboard' },
+  'yahan chipkao': { type: 'pasteClipboard' },
+  'yahan paste karo': { type: 'pasteClipboard' },
+  'haan paste karo': { type: 'confirmPaste' },
+  'paste mat karo': { type: 'cancelPaste' },
+  'paste radd karo': { type: 'cancelPaste' },
 };
 
 const ONES: Record<string, number> = {
@@ -1446,6 +1519,48 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   }
   if (text in HINGLISH_COMMANDS) {
     return HINGLISH_COMMANDS[text];
+  }
+  // Parameterized Hindi bookmarks: named add / go to / delete, in
+  // Devanagari and Roman spelling. These run before the open-by-name
+  // patterns below, whose object-first form ("<name> खोलो") would
+  // otherwise read "बुकमार्क login खोलो" as a file to open. Exact
+  // table entries above ("बुकमार्क हटाओ", "bookmark hatao") still win.
+  const hindiAddBookmarkMatch =
+    text.match(
+      /^(?:इस लाइन पर|यहाँ|यहां)?\s*बुकमार्क लगाओ नाम (.+)$/,
+    ) ||
+    text.match(/^(.+?) नाम का बुकमार्क लगाओ$/) ||
+    text.match(/^(?:is line par|yahan)?\s*bookmark lagao naam (.+)$/) ||
+    text.match(/^(.+?) naam ka bookmark lagao$/);
+  if (hindiAddBookmarkMatch) {
+    const name = hindiAddBookmarkMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (isUsableBookmarkName(name)) {
+      return { type: 'addBookmark', name };
+    }
+  }
+  const hindiGoBookmarkMatch =
+    text.match(/^बुकमार्क (.+?) (?:पर जाओ|खोलो)$/) ||
+    text.match(/^(.+?) बुकमार्क पर जाओ$/) ||
+    text.match(/^bookmark (.+?) (?:par jao|kholo)$/) ||
+    text.match(/^(.+?) bookmark par jao$/);
+  if (hindiGoBookmarkMatch) {
+    const name = hindiGoBookmarkMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (isUsableBookmarkName(name)) {
+      return { type: 'goToBookmark', name };
+    }
+  }
+  const hindiDeleteBookmarkMatch =
+    text.match(/^बुकमार्क (.+?) हटाओ$/) ||
+    text.match(/^(.+?) बुकमार्क हटाओ$/) ||
+    text.match(/^bookmark (.+?) hatao$/) ||
+    text.match(/^(.+?) bookmark hatao$/);
+  if (hindiDeleteBookmarkMatch) {
+    const name = hindiDeleteBookmarkMatch[1]
+      .replace(/^["']|["']$/g, '')
+      .trim();
+    if (isUsableBookmarkName(name)) {
+      return { type: 'deleteBookmark', name };
+    }
   }
   // Parameterized Hindi: "फ़ाइल खोलो auth" / "खोलो auth" /
   // "file kholo auth" / "kholo auth" (open by name).
