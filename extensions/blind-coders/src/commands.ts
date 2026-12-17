@@ -148,6 +148,9 @@ const importVoiceHandlers = lazyNamespace<
 const csvTableHandlers = lazyNamespace<
   typeof import('./csvTableHandlers')
 >(() => require('./csvTableHandlers'));
+const fileFormatHandlers = lazyNamespace<
+  typeof import('./fileFormatHandlers')
+>(() => require('./fileFormatHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -1903,6 +1906,7 @@ const EDITING_INTENTS = new Set([
   'insertSnippet',
   'confirmFix',
   'confirmAiPreview',
+  'confirmFileFormatConversion',
   'tddConfirmFix',
   'undoEdit',
   'redoEdit',
@@ -2649,6 +2653,28 @@ async function executeIntentInner(
         speak,
         intent.language ?? 'en',
       );
+      return;
+    case 'fileIndentationInfo':
+      await fileFormatHandlers.indentationInfo(speak, intent.language ?? 'en');
+      return;
+    case 'fileLineEndingsInfo':
+      await fileFormatHandlers.lineEndingsInfo(speak, intent.language ?? 'en');
+      return;
+    case 'fileInfo':
+      await fileFormatHandlers.fileInfo(speak, intent.language ?? 'en');
+      return;
+    case 'convertFileFormat':
+      await fileFormatHandlers.proposeConversion(
+        intent.conversion,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'confirmFileFormatConversion':
+      await fileFormatHandlers.confirmConversion(speak, intent.language ?? 'en');
+      return;
+    case 'cancelFileFormatConversion':
+      await fileFormatHandlers.cancelConversion(speak, intent.language ?? 'en');
       return;
     case 'documentStats':
       await docReadHandlers.documentStats(speak, intent.language ?? 'en');

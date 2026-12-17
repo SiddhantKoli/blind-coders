@@ -18,7 +18,10 @@
  * editing reads a line back before deleting it, tab voice asks
  * before discarding a tab's unsaved changes, and an AI selection
  * preview (simplified code, added error handling, or generated
- * tests) waits for a yes before anything is applied or written.
+ * tests) waits for a yes before anything is applied or written,
+ * and a previewed file-format conversion (indentation, line
+ * endings, trailing whitespace) waits for a yes before the one
+ * undoable edit is applied.
  * The parser is stateless, so without this
  * registry a bare "yes" could only ever mean one of them — whichever
  * phrase block comes first in the parser wins, and the other flows'
@@ -52,7 +55,8 @@ export type PendingConfirmKind =
   | 'runTask'
   | 'deleteLine'
   | 'closeTab'
-  | 'aiPreview';
+  | 'aiPreview'
+  | 'fileFormatConversion';
 
 let current: PendingConfirmKind | undefined;
 
