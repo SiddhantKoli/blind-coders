@@ -456,6 +456,11 @@ export const HELP_TOPICS: HelpTopic[] = [
       'typescript',
       'strict',
       'strict mode',
+      // Terraform reader aliases (no example: this topic is at
+      // 479 of 500 spoken chars; aliases are not spoken).
+      'terraform',
+      'infrastructure',
+      'resources',
     ],
     examples: [
       'list dependencies',
