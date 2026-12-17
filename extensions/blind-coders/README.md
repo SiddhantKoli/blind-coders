@@ -127,6 +127,31 @@ cut off by a text-to-speech time limit.
    `cargo test`. Run `go test -v` for full pass counts — without `-v`,
    go prints no per-test PASS lines, so passing tests are invisible to
    the parser and the spoken count only covers reported tests.
+- **Test runner by voice** — "run tests in this file", "run tests in
+   auth.test.js" (a partial name prefers the test file over the source
+   file; an ambiguous or missing name runs nothing and says so), "run
+   the test named login rejects a bad password" (optionally "…in file
+   src/auth.test.js"), "rerun the failed tests" (the failures from the
+   last captured run, up to five), and "test summary history" (the
+   last ten runs with pass/fail counts and failing names, remembered
+   across reloads). Hindi works too: "इस फ़ाइल में टेस्ट चलाओ" / "is
+   file mein test chalao", "auth फ़ाइल में टेस्ट चलाओ", "login नाम का
+   टेस्ट चलाओ" / "login naam ka test chalao", "फेल हुए टेस्ट फिर
+   चलाओ" / "fail hue test phir chalao", "टेस्ट इतिहास बताओ" / "test
+   history batao". The runner is identified from the project itself —
+   a jest/vitest/mocha/`node --test` script or dependency, pytest /
+   `go.mod` / `Cargo.toml` markers, or the file's own language — and
+   a known runner's scoped command runs at once, spoken back exactly.
+   Safety: when the runner cannot be identified (an opaque `npm test`
+   script that may ignore a file/name filter, no pytest configuration,
+   go/cargo that cannot scope to one file), the command is only a
+   proposal — the exact command and the reason are read back, nothing
+   is typed into the terminal, and it runs only after you say yes
+   ("हाँ टेस्ट चलाओ" / "haan test chalao"; the proposal expires after
+   two minutes, and denylisted commands are refused outright). Spoken
+   names and failure names read back from terminal output are always
+   shell-quoted, never interpolated raw. The same six commands are in
+   the Command Palette, and "help with running" lists the phrases.
 - **Chunked long-file reading** — "read file" reads from the top in
    ~40-line chunks; "continue reading" / "keep reading" speaks the next
    chunk, and the end of the file is announced before restarting.
@@ -409,7 +434,8 @@ messages lose their original capitalisation.
    "सहेजो" / "save karo", "चलाओ", "रुको", "अगली गलती" / "agli
    galti", "टेस्ट चलाओ", "लिखो …" / "likho …" to dictate, "मैं कहाँ
    हूँ" / "main kahan hoon" (where am I), plus git,
-   debugging, diff review, test results, the file explorer
+   debugging, diff review, test results and the test runner
+   ("इस फ़ाइल में टेस्ट चलाओ", "फेल हुए टेस्ट फिर चलाओ"), the file explorer
    ("फ़ाइलें दिखाओ", "फ़ाइल हटाओ" — see below), and the display commands
    ("हाई कंट्रास्ट चालू करो", "टेक्स्ट बड़ा करो"). Devanagari digits
    and Hindi number words (बयालीस = 42) work for line numbers, and so
