@@ -490,7 +490,48 @@
       },
       {
         "command": "blindCoders.describeLastBuild",
-        "title": "Blind Coders: What Did You Just Build"      }
+        "title": "Blind Coders: What Did You Just Build"
+      },
+      {
+        "command": "blindCoders.addBookmark",
+        "title": "Blind Coders: Bookmark This Line"
+      },
+      {
+        "command": "blindCoders.goToBookmark",
+        "title": "Blind Coders: Go to Bookmark"
+      },
+      {
+        "command": "blindCoders.listBookmarks",
+        "title": "Blind Coders: List Bookmarks"
+      },
+      {
+        "command": "blindCoders.deleteBookmark",
+        "title": "Blind Coders: Delete Bookmark"
+      },
+      {
+        "command": "blindCoders.copyLine",
+        "title": "Blind Coders: Copy This Line"
+      },
+      {
+        "command": "blindCoders.copySelection",
+        "title": "Blind Coders: Copy Selection"
+      },
+      {
+        "command": "blindCoders.readClipboard",
+        "title": "Blind Coders: Read Clipboard Aloud"
+      },
+      {
+        "command": "blindCoders.pasteClipboard",
+        "title": "Blind Coders: Paste Clipboard (Reads It Back First)"
+      },
+      {
+        "command": "blindCoders.confirmPaste",
+        "title": "Blind Coders: Confirm Paste"
+      },
+      {
+        "command": "blindCoders.cancelPaste",
+        "title": "Blind Coders: Cancel Paste"
+      }
     ],
     "configuration": {
       "properties": {

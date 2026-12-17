@@ -42,6 +42,7 @@ import * as pairProgrammer from './pairProgrammer';
 import * as display from './display';
 import * as braille from './braille';
 import * as sonify from './sonifyHandlers';
+import * as bookmarkHandlers from './bookmarkHandlers';
 import { parseVoiceCommand } from './parser';
 import { formatHelp } from './help';
 import {
@@ -62,6 +63,8 @@ import type { EarconKind } from './earcons';
 
 let voice: GradiumVoice | undefined;
 let museSecrets: vscode.SecretStorage | undefined;
+/** Bookmark persistence (context.workspaceState, set in activate). */
+let bookmarkStore: vscode.Memento | undefined;
 let audioPlayer: AudioPlayer | undefined;
 /** Offline fallback (OS TTS + local whisper STT); undefined before activate. */
 let offline: OfflineVoice | undefined;
@@ -273,6 +276,7 @@ async function dispatchVoiceCommand(transcript: string): Promise<void> {
     onTeachCommand: () => startTeachSession(),
     onPlaySonify: (pcm) => audioPlayer?.play(pcm),
     offlineStatus: async () => offlineStatusLine(),
+    bookmarkStore,
   });
   sidebar?.addCommand(transcript, lastSpoken || intent.type);
 }
@@ -738,6 +742,7 @@ async function simulateVoiceCommand(): Promise<void> {
 
 export function activate(context: vscode.ExtensionContext): void {
   museSecrets = context.secrets;
+  bookmarkStore = context.workspaceState;
   voice = new GradiumVoice();
   audioPlayer = new AudioPlayer(context);
   offline = new OfflineVoice({
@@ -1297,6 +1302,44 @@ export function activate(context: vscode.ExtensionContext): void {
       await cmd.forgetMacro(phrase, speak, {});
     }
   });
+  register('addBookmark', async () => {
+    const name = await vscode.window.showInputBox({
+      prompt: 'Bookmark name for this line (leave empty to name it after the file and line)',
+      placeHolder: 'login start',
+    });
+    if (name === undefined) {
+      return;
+    }
+    await bookmarkHandlers.addBookmark(name.trim() || undefined, speak, context.workspaceState);
+  });
+  register('goToBookmark', async () => {
+    const name = await vscode.window.showInputBox({
+      prompt: 'Bookmark to jump to (a unique part of its name works)',
+      placeHolder: 'login',
+    });
+    if (name?.trim()) {
+      await bookmarkHandlers.goToBookmark(name, speak, context.workspaceState);
+    }
+  });
+  register('listBookmarks', () =>
+    void bookmarkHandlers.listBookmarks(speak, context.workspaceState),
+  );
+  register('deleteBookmark', async () => {
+    const name = await vscode.window.showInputBox({
+      prompt: 'Bookmark to delete (leave empty for the bookmark on this line)',
+      placeHolder: 'login',
+    });
+    if (name === undefined) {
+      return;
+    }
+    await bookmarkHandlers.deleteBookmark(name.trim() || undefined, speak, context.workspaceState);
+  });
+  register('copyLine', () => void bookmarkHandlers.copyLine(speak));
+  register('copySelection', () => void bookmarkHandlers.copySelection(speak));
+  register('readClipboard', () => void bookmarkHandlers.readClipboard(speak));
+  register('pasteClipboard', () => void bookmarkHandlers.pasteClipboard(speak));
+  register('confirmPaste', () => void bookmarkHandlers.confirmPaste(speak));
+  register('cancelPaste', () => void bookmarkHandlers.cancelPaste(speak));
   register('showVoiceView', () =>
     void vscode.commands.executeCommand(
       'workbench.view.extension.blindCodersVoice',
@@ -1345,6 +1388,8 @@ export function deactivate(): void {
   translating = false;
   teachSession = undefined;
   sidebar = undefined;
+  bookmarkStore = undefined;
+  bookmarkHandlers.clearPendingPaste();
   pairProgrammer.disposeIndexCache();
   audioPlayer?.dispose();
 }
