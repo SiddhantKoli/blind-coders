@@ -9096,6 +9096,83 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/src/.editorconfig'];
     }
   });
+  await check('terraform reader: folder discovery, explain, resources, variables, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/infra/main.tf'] = [
+      'terraform {',
+      '  required_version = ">= 1.5"',
+      '  backend "s3" { bucket = "secret-bucket" }',
+      '  required_providers { aws = { source = "hashicorp/aws", version = "~> 5.0" } }',
+      '}',
+      'resource "aws_instance" "web" {',
+      '  count = 2',
+      '  user_data = <<-EOT',
+      '    echo "} not a brace"',
+      '  EOT',
+      '}',
+      'data "aws_ami" "ubuntu" {}',
+      'output "ip" { value = aws_instance.web[0].id sensitive = true }',
+    ];
+    FAKE_FILES['/workspace/infra/variables.tf'] = [
+      'variable "region" { type = string default = "us-east-1" }',
+      'variable "db_password" { type = string sensitive = true default = "hunter2" }',
+      'variable "instance_count" { type = number }',
+    ];
+    // Seen but never opened: values must never be spoken.
+    FAKE_FILES['/workspace/infra/terraform.tfvars'] = ['db_password = "tfvars-secret"'];
+    FAKE_FILES['/workspace/infra/terraform.tfstate'] = ['{"secret": "state-secret"}'];
+    try {
+      await dispatch('open file main.tf');
+      assert.equal(currentEditor.document.fileName, '/workspace/infra/main.tf');
+      // The whole folder is the module: both .tf files read.
+      await dispatch('explain this terraform');
+      assert.match(spoken.at(-1), /^Terraform module in infra: 2 \.tf files read \(main\.tf, variables\.tf\)\./);
+      assert.match(spoken.at(-1), /Backend is s3/);
+      assert.match(spoken.at(-1), /aws \(source hashicorp\/aws, version ~> 5\.0\)/);
+      assert.match(spoken.at(-1), /db_password \(type string, sensitive, default hidden/);
+      assert.match(spoken.at(-1), /Outputs: ip \(sensitive\)\./);
+      assert.match(spoken.at(-1), /I saw terraform\.tfstate, terraform\.tfvars but did not open them/);
+      assert.match(spoken.at(-1), /terraform was not run, state files were not read/);
+      assert.doesNotMatch(spoken.at(-1), /hunter2|tfvars-secret|state-secret|secret-bucket/);
+      await dispatch('list terraform resources');
+      assert.match(spoken.at(-1), /^1 terraform resource in infra: aws_instance\.web \(count\)\./);
+      await dispatch('what variables does this terraform need');
+      assert.match(spoken.at(-1), /^This terraform needs 1 variable with no default: instance_count/);
+      assert.match(spoken.at(-1), /Values in \.tfvars files are not read/);
+      assert.doesNotMatch(spoken.at(-1), /hunter2|tfvars-secret/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('terraform samjhao');
+      assert.match(spoken.at(-1), /terraform module है/);
+      assert.match(spoken.at(-1), /terraform चलाया नहीं गया/);
+      await dispatch('यह terraform समझाओ');
+      assert.match(spoken.at(-1), /terraform module है/);
+      await dispatch('kaun se variables chahiye');
+      assert.match(spoken.at(-1), /variable चाहिए/);
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this terraform');
+      assert.doesNotMatch(spoken.at(-1), /^Terraform module in infra/);
+      await dispatch('terraform mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /terraform module है/);
+      await dispatch('explain this dockerfile');
+      assert.doesNotMatch(spoken.at(-1), /^Terraform module in infra/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /^Terraform module in infra/);
+      await dispatch('list variables');
+      assert.doesNotMatch(spoken.at(-1), /This terraform needs/);
+      await dispatch('explain this terraform with ai');
+      assert.doesNotMatch(spoken.at(-1), /^Terraform module in infra/);
+      await dispatch('help with terraform');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+      // Beside a non-terraform file with no .tf neighbours: honest no.
+      await dispatch('open file scratch.js');
+      await dispatch('explain this terraform');
+      assert.match(spoken.at(-1), /^No \.tf files found in src\./);
+    } finally {
+      delete FAKE_FILES['/workspace/infra/main.tf'];
+      delete FAKE_FILES['/workspace/infra/variables.tf'];
+      delete FAKE_FILES['/workspace/infra/terraform.tfvars'];
+      delete FAKE_FILES['/workspace/infra/terraform.tfstate'];
+    }
+  });
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);

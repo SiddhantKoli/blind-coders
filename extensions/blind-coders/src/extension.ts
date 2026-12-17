@@ -223,6 +223,9 @@ const mdLinksHandlers = lazyNamespace<
 const changelogHandlers = lazyNamespace<
   typeof import('./changelogHandlers')
 >(() => require('./changelogHandlers'));
+const terraformHandlers = lazyNamespace<
+  typeof import('./terraformHandlers')
+>(() => require('./terraformHandlers'));
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -2770,6 +2773,15 @@ export function activate(context: vscode.ExtensionContext): void {
   });
   register('pullRequestTemplateAskAloud', () =>
     void issueTemplateHandlers.readPullRequestTemplateAsk(speak),
+  );
+  register('explainTerraformAloud', () =>
+    void terraformHandlers.explainTerraform(speak),
+  );
+  register('listTerraformResourcesAloud', () =>
+    void terraformHandlers.listTerraformResources(speak),
+  );
+  register('terraformVariablesAloud', () =>
+    void terraformHandlers.readTerraformVariables(speak),
   );
   register('checkLinksInThisFileAloud', () =>
     void mdLinksHandlers.checkLinksInThisFile(speak),
