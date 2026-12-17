@@ -10120,7 +10120,6 @@ let stopSpeakingCancelled = 0;
     }
   });
 
-  });
   await check('nix reader: walk-up discovery, explain, shell packages, inputs, hindi, negation, neighbours', async () => {
     FAKE_FILES['/workspace/flake.nix'] = [
       '{',
