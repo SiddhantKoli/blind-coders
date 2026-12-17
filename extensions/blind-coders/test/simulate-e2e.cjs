@@ -2389,6 +2389,155 @@ let stopSpeakingCancelled = 0;
     assert.doesNotMatch(spoken.at(-1), /1 failed/);
   });
 
+  // --- Test runner by voice ------------------------------------------------
+  // Scoped runs against the fake workspace: a known runner (jest in
+  // package.json) runs at once; an unknown runner is only proposed
+  // and waits for a spoken yes; rerun/history read the captured
+  // terminal output and the persisted workspaceState history.
+  const testRunnerHandlers = require(path.join(OUT, 'testRunnerHandlers.js'));
+  const freshTestStore = () => {
+    const state = new Map();
+    return {
+      state,
+      get: (key) => state.get(key),
+      update: async (key, value) => { state.set(key, value); },
+    };
+  };
+  const setFakePackageJson = (pkg) => {
+    FAKE_FILES['/workspace/package.json'] = [JSON.stringify(pkg)];
+  };
+  const restoreFakePackageJson = () => {
+    FAKE_FILES['/workspace/package.json'] = ['{ "name": "demo" }'];
+  };
+
+  await check('test runner: known runner runs a file and one named test', async () => {
+    testRunnerHandlers.resetTestRunnerStateForTests();
+    setFakePackageJson({
+      scripts: { test: 'jest' },
+      devDependencies: { jest: '^29.0.0' },
+    });
+    const store = freshTestStore();
+    // "auth" prefers the test file over the source file.
+    await dispatch('run tests in auth', { testHistoryStore: store });
+    assert.equal(
+      calls.terminalSendText.at(-1),
+      "npx --no-install jest './src/auth.test.js'",
+    );
+    assert.match(spoken.at(-1), /Running tests in src\/auth\.test\.js/);
+    await dispatch('open file auth.test.js');
+    await dispatch('run the test named rejects a bad password', {
+      testHistoryStore: store,
+    });
+    assert.equal(
+      calls.terminalSendText.at(-1),
+      "npx --no-install jest './src/auth.test.js' -t 'rejects a bad password'",
+    );
+    // Hindi forms run the same scoped commands.
+    await dispatch('is file mein test chalao', { testHistoryStore: store });
+    assert.equal(
+      calls.terminalSendText.at(-1),
+      "npx --no-install jest './src/auth.test.js'",
+    );
+    await dispatch('login naam ka test chalao', { testHistoryStore: store });
+    assert.match(calls.terminalSendText.at(-1), /-t 'login'/);
+    // Every started run is in the persisted history, awaiting a summary.
+    const history = store.state.get('blindCoders.testHistory');
+    assert.equal(history.length, 4);
+    assert.equal(history[0].label, 'tests in src/auth.test.js');
+    restoreFakePackageJson();
+  });
+
+  await check('test runner: unknown runner asks first, Hindi yes runs it', async () => {
+    testRunnerHandlers.resetTestRunnerStateForTests();
+    setFakePackageJson({ scripts: { test: 'npm run test:unit && npm run test:e2e' } });
+    const store = freshTestStore();
+    await dispatch('open file auth.test.js');
+    const sentBefore = calls.terminalSendText.length;
+    await dispatch('run tests in this file', { testHistoryStore: store });
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    assert.match(spoken.at(-1), /could not tell which test runner/);
+    assert.match(spoken.at(-1), /npm test -- '\.\/src\/auth\.test\.js'/);
+    assert.match(spoken.at(-1), /Say yes to run it, or no to cancel/);
+    await dispatch('no', { testHistoryStore: store });
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    assert.match(spoken.at(-1), /Cancelled/);
+    await dispatch('run tests in this file', { testHistoryStore: store });
+    await dispatch('haan', { testHistoryStore: store });
+    assert.equal(
+      calls.terminalSendText.at(-1),
+      "npm test -- './src/auth.test.js'",
+    );
+    assert.match(spoken.at(-1), /Running tests in src\/auth\.test\.js/);
+    restoreFakePackageJson();
+  });
+
+  await check('test runner: rerun failed and summary history agree', async () => {
+    testRunnerHandlers.resetTestRunnerStateForTests();
+    setFakePackageJson({
+      scripts: { test: 'jest' },
+      devDependencies: { jest: '^29.0.0' },
+    });
+    const store = freshTestStore();
+    const reader = new TerminalReader(() => {});
+    reader.feedForTest(
+      [
+        'FAIL src/auth.test.js',
+        '  ● auth › rejects a bad password',
+        '    Expected: false',
+        '  ✕ rejects a bad password (5 ms)',
+        '  ✓ accepts a good password',
+        'Tests:       1 failed, 1 passed, 2 total',
+        '',
+      ].join('\n'),
+    );
+    const deps = { terminalReader: reader, testHistoryStore: store };
+    await dispatch('which tests failed', deps);
+    assert.match(spoken.at(-1), /1 failed, 1 passed, 2 total/);
+    await dispatch('test summary history', deps);
+    assert.match(spoken.at(-1), /Test summary history, 1 run remembered/);
+    assert.match(spoken.at(-1), /1 failed, 1 passed, 2 total/);
+    assert.match(spoken.at(-1), /rejects a bad password/);
+    // Asking again about the same output records nothing new.
+    await dispatch('test summary history', deps);
+    assert.match(spoken.at(-1), /1 run remembered/);
+    await dispatch('rerun the failed tests', deps);
+    assert.match(
+      calls.terminalSendText.at(-1),
+      /^npx --no-install jest -t '.*rejects a bad password'$/,
+    );
+    assert.match(spoken.at(-1), /Running the 1 failed test/);
+    // The rerun is a second history entry once its summary is read.
+    await dispatch('टेस्ट इतिहास बताओ', deps);
+    assert.match(spoken.at(-1), /2 runs remembered/);
+    restoreFakePackageJson();
+  });
+
+  await check('test runner: missing and ambiguous files run nothing', async () => {
+    testRunnerHandlers.resetTestRunnerStateForTests();
+    setFakePackageJson({ scripts: { test: 'jest' } });
+    const store = freshTestStore();
+    const sentBefore = calls.terminalSendText.length;
+    await dispatch('run tests in zzznope', { testHistoryStore: store });
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    assert.match(spoken.at(-1), /could not find a test file/);
+    FAKE_FILES['/workspace/src/index.test.js'] = ['// src index tests'];
+    FAKE_FILES['/workspace/lib/index.test.js'] = ['// lib index tests'];
+    await dispatch('run tests in index', { testHistoryStore: store });
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    assert.match(spoken.at(-1), /More than one file matches "index"/);
+    delete FAKE_FILES['/workspace/src/index.test.js'];
+    delete FAKE_FILES['/workspace/lib/index.test.js'];
+    // Rerun with no failures anywhere explains instead of guessing.
+    const reader = new TerminalReader(() => {});
+    await dispatch('rerun the failed tests', {
+      terminalReader: reader,
+      testHistoryStore: freshTestStore(),
+    });
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    assert.match(spoken.at(-1), /no failed tests to rerun/);
+    restoreFakePackageJson();
+  });
+
   // --- Spoken TDD loop -----------------------------------------------------
   // The loop is turn-based (a test run is async): "test this function"
   // generates + starts the run, "fix this failure" reads the failure
