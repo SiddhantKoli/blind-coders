@@ -93,6 +93,63 @@ test('read intents', () => {
   assert.deepEqual(parseVoiceCommand('prev error'), { type: 'prevError' });
 });
 
+test('error navigation intents: list file/workspace, first/last, AI explain', () => {
+  for (const phrase of [
+    'list errors',
+    'list errors in this file',
+    'how many errors in this file',
+    // Hindi: Devanagari, Romanised, Hinglish.
+    'गलतियों की सूची',
+    'इस फ़ाइल की गलतियाँ बताओ',
+    'galtiyon ki soochi',
+    'is file ki galtiyan batao',
+  ]) {
+    assert.deepEqual(
+      parseVoiceCommand(phrase),
+      { type: 'listErrors', scope: 'file' },
+      phrase,
+    );
+  }
+  for (const phrase of [
+    'list errors in the workspace',
+    'list all errors',
+    'how many errors in the project',
+    'पूरे प्रोजेक्ट की गलतियाँ बताओ',
+    'सारी गलतियाँ बताओ',
+    'poore project ki galtiyan batao',
+    'workspace ki galtiyan batao',
+  ]) {
+    assert.deepEqual(
+      parseVoiceCommand(phrase),
+      { type: 'listErrors', scope: 'workspace' },
+      phrase,
+    );
+  }
+  assert.deepEqual(parseVoiceCommand('go to the next error'), { type: 'nextError' });
+  assert.deepEqual(parseVoiceCommand('jump to previous error'), { type: 'prevError' });
+  assert.deepEqual(parseVoiceCommand('first error'), { type: 'firstError' });
+  assert.deepEqual(parseVoiceCommand('last problem'), { type: 'lastError' });
+  assert.deepEqual(parseVoiceCommand('पहली गलती'), { type: 'firstError' });
+  assert.deepEqual(parseVoiceCommand('आखिरी गलती'), { type: 'lastError' });
+  assert.deepEqual(parseVoiceCommand('pehli galti'), { type: 'firstError' });
+  assert.deepEqual(parseVoiceCommand('aakhiri galti'), { type: 'lastError' });
+  assert.deepEqual(parseVoiceCommand('वर्तमान गलती समझाओ'), { type: 'explainError' });
+  assert.deepEqual(parseVoiceCommand('vartaman galti samjhao'), { type: 'explainError' });
+  // AI explanation is opt-in by phrase; plain explain stays offline.
+  assert.deepEqual(parseVoiceCommand('explain this error with ai'), {
+    type: 'askMuseAboutError',
+  });
+  assert.deepEqual(parseVoiceCommand('ask ai about this error'), {
+    type: 'askMuseAboutError',
+  });
+  assert.deepEqual(parseVoiceCommand('एआई से इस एरर को समझाओ'), {
+    type: 'askMuseAboutError',
+  });
+  assert.deepEqual(parseVoiceCommand('ai se is error ko samjhao'), {
+    type: 'askMuseAboutError',
+  });
+});
+
 test('where am i, spell and selection intents', () => {
   for (const phrase of [
     'where am i',
