@@ -39,6 +39,12 @@ import {
   formatHotFolders,
   numstatPath,
 } from '../hotFilesPure';
+import {
+  analyseTestNames,
+  formatSkippedFocused,
+  formatTestCount,
+  formatTestOutline,
+} from '../testNamesPure';
 
 const SRC = path.join(__dirname, '..', '..', 'src');
 
@@ -289,4 +295,22 @@ test('audit40: many-entry logs pair in bounded time, pairs unchanged', () => {
   assert.deepEqual(paired.coChange, [
     { a: 'src/x.ts', b: 'src/y.ts', together: 2, sharePercent: 67 },
   ]);
+});
+
+test('audit40: deeply nested suites do not overflow the stack', () => {
+  const depth = 8_000;
+  const text =
+    "describe('a',()=>{".repeat(depth) +
+    "it.only('x',()=>{});" +
+    '});'.repeat(depth);
+  assert.ok(text.length < 200_000, 'inside the scan cap');
+  const report = analyseTestNames(text, 'deep.test.ts');
+  assert.equal(report.suiteCount, depth);
+  assert.equal(report.caseCount, 1);
+  assert.equal(report.onlyCount, 1);
+  const outline = formatTestOutline(report, 'deep.test.ts');
+  assert.match(outline, /8000 suites/);
+  assert.ok(outline.length < 2_000, `outline is ${outline.length} chars`);
+  assert.match(formatTestCount(report, 'deep.test.ts'), /8000 suites/);
+  assert.match(formatSkippedFocused(report, 'deep.test.ts'), /Focused/);
 });

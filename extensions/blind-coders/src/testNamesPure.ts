@@ -484,34 +484,46 @@ export function analyseTestNames(
   let todoCount = 0;
   let xfailCount = 0;
   const nameCounts = new Map<string, { name: string; count: number }>();
-  const walk = (nodes: TestNode[], inherited?: TestFlag): void => {
-    for (const node of nodes) {
-      node.effectiveFlag = node.flag ?? inherited;
-      if (node.kind === 'suite') {
-        suiteCount += 1;
-        walk(node.children, node.effectiveFlag);
+  // Iterative walk: suites can nest thousands deep inside
+  // the scan cap, and a recursive walk overflowed the stack
+  // on such a file (audit40 fuzz, 8000 nested describes).
+  const walkStack: { node: TestNode; inherited?: TestFlag }[] = roots
+    .map((node) => ({ node }))
+    .reverse();
+  while (walkStack.length) {
+    const { node, inherited } = walkStack.pop() as {
+      node: TestNode;
+      inherited?: TestFlag;
+    };
+    node.effectiveFlag = node.flag ?? inherited;
+    if (node.kind === 'suite') {
+      suiteCount += 1;
+      for (let i = node.children.length - 1; i >= 0; i -= 1) {
+        walkStack.push({
+          node: node.children[i],
+          inherited: node.effectiveFlag,
+        });
+      }
+    } else {
+      caseCount += 1;
+      if (node.effectiveFlag === 'skip') {
+        skippedCount += 1;
+      } else if (node.effectiveFlag === 'only') {
+        onlyCount += 1;
+      } else if (node.effectiveFlag === 'todo') {
+        todoCount += 1;
+      } else if (node.effectiveFlag === 'xfail') {
+        xfailCount += 1;
+      }
+      const key = node.name.toLowerCase();
+      const seen = nameCounts.get(key);
+      if (seen) {
+        seen.count += 1;
       } else {
-        caseCount += 1;
-        if (node.effectiveFlag === 'skip') {
-          skippedCount += 1;
-        } else if (node.effectiveFlag === 'only') {
-          onlyCount += 1;
-        } else if (node.effectiveFlag === 'todo') {
-          todoCount += 1;
-        } else if (node.effectiveFlag === 'xfail') {
-          xfailCount += 1;
-        }
-        const key = node.name.toLowerCase();
-        const seen = nameCounts.get(key);
-        if (seen) {
-          seen.count += 1;
-        } else {
-          nameCounts.set(key, { name: node.name, count: 1 });
-        }
+        nameCounts.set(key, { name: node.name, count: 1 });
       }
     }
-  };
-  walk(roots);
+  }
   const duplicates = [...nameCounts.values()]
     .filter((entry) => entry.count > 1)
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
@@ -648,12 +660,19 @@ interface OutlineBudget {
 }
 
 function countSubtree(node: TestNode): { suites: number; cases: number } {
-  let suites = node.kind === 'suite' ? 1 : 0;
-  let cases = node.kind === 'case' ? 1 : 0;
-  for (const child of node.children) {
-    const sub = countSubtree(child);
-    suites += sub.suites;
-    cases += sub.cases;
+  let suites = 0;
+  let cases = 0;
+  const stack: TestNode[] = [node];
+  while (stack.length) {
+    const current = stack.pop() as TestNode;
+    if (current.kind === 'suite') {
+      suites += 1;
+    } else {
+      cases += 1;
+    }
+    for (const child of current.children) {
+      stack.push(child);
+    }
   }
   return { suites, cases };
 }
@@ -663,8 +682,32 @@ function renderNodes(
   budget: OutlineBudget,
   language: TestNamesLanguage,
 ): string[] {
-  const segments: string[] = [];
-  for (const node of nodes) {
+  // Iterative rendering with an explicit frame stack: the
+  // recursive form overflowed on deeply nested suites even
+  // though the spoken budget caps what is rendered, because
+  // it recursed before the budget could stop it (audit40).
+  interface Frame {
+    nodes: TestNode[];
+    index: number;
+    segments: string[];
+    label?: string;
+  }
+  const stack: Frame[] = [{ nodes, index: 0, segments: [] }];
+  while (stack.length) {
+    const frame = stack[stack.length - 1];
+    if (frame.index >= frame.nodes.length) {
+      stack.pop();
+      if (!stack.length) {
+        return frame.segments;
+      }
+      const segment = frame.segments.length
+        ? `${frame.label}: ${frame.segments.join('; ')}`
+        : `${frame.label}: (empty)`;
+      stack[stack.length - 1].segments.push(segment);
+      continue;
+    }
+    const node = frame.nodes[frame.index];
+    frame.index += 1;
     if (node.kind === 'case') {
       if (budget.casesLeft <= 0) {
         budget.casesHidden += 1;
@@ -674,29 +717,25 @@ function renderNodes(
       const flag = node.effectiveFlag
         ? ` (${flagWord(node.effectiveFlag, language)})`
         : '';
-      segments.push(`"${node.name}"${flag}`);
+      frame.segments.push(`"${node.name}"${flag}`);
+    } else if (budget.suitesLeft <= 0) {
+      const sub = countSubtree(node);
+      budget.suitesHidden += sub.suites;
+      budget.casesHidden += sub.cases;
     } else {
-      if (budget.suitesLeft <= 0) {
-        const sub = countSubtree(node);
-        budget.suitesHidden += sub.suites;
-        budget.casesHidden += sub.cases;
-        continue;
-      }
       budget.suitesLeft -= 1;
       const flag = node.effectiveFlag
         ? ` (${flagWord(node.effectiveFlag, language)})`
         : '';
-      const inner = renderNodes(node.children, budget, language);
-      const label =
-        language === 'hi'
-          ? `suite "${node.name}"${flag}`
-          : `suite "${node.name}"${flag}`;
-      segments.push(
-        inner.length ? `${label}: ${inner.join('; ')}` : `${label}: (empty)`,
-      );
+      stack.push({
+        nodes: node.children,
+        index: 0,
+        segments: [],
+        label: `suite "${node.name}"${flag}`,
+      });
     }
   }
-  return segments;
+  return [];
 }
 
 /** "What tests are in this file" — the nested spoken outline. */
@@ -773,16 +812,17 @@ export function formatTestCount(
   );
 }
 
-function flaggedCases(
-  nodes: TestNode[],
-  flag: TestFlag,
-  out: TestNode[] = [],
-): TestNode[] {
-  for (const node of nodes) {
+function flaggedCases(nodes: TestNode[], flag: TestFlag): TestNode[] {
+  const out: TestNode[] = [];
+  const stack: TestNode[] = [...nodes].reverse();
+  while (stack.length) {
+    const node = stack.pop() as TestNode;
     if (node.kind === 'case' && node.effectiveFlag === flag) {
       out.push(node);
     }
-    flaggedCases(node.children, flag, out);
+    for (let i = node.children.length - 1; i >= 0; i -= 1) {
+      stack.push(node.children[i]);
+    }
   }
   return out;
 }
