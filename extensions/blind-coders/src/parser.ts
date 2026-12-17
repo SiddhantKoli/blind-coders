@@ -28,8 +28,11 @@ export type Intent =
   | { type: 'readTerminal' }
   | { type: 'readTerminalAll' }
   | { type: 'readProblems' }
+  | { type: 'listErrors'; scope: 'file' | 'workspace' }
   | { type: 'nextError' }
   | { type: 'prevError' }
+  | { type: 'firstError' }
+  | { type: 'lastError' }
   | { type: 'run' }
   | { type: 'runTests' }
   | { type: 'tddTestFunction' }
@@ -356,6 +359,18 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'पिछली समस्या': { type: 'prevError' },
   'पिछली त्रुटि': { type: 'prevError' },
   'पिछला एरर': { type: 'prevError' },
+  'गलतियों की सूची': { type: 'listErrors', scope: 'file' },
+  'इस फ़ाइल की गलतियाँ बताओ': { type: 'listErrors', scope: 'file' },
+  'इस फाइल की गलतियां बताओ': { type: 'listErrors', scope: 'file' },
+  'पूरे प्रोजेक्ट की गलतियाँ बताओ': { type: 'listErrors', scope: 'workspace' },
+  'पूरे प्रोजेक्ट की गलतियां बताओ': { type: 'listErrors', scope: 'workspace' },
+  'वर्कस्पेस की गलतियाँ बताओ': { type: 'listErrors', scope: 'workspace' },
+  'सारी गलतियाँ बताओ': { type: 'listErrors', scope: 'workspace' },
+  'पहली गलती': { type: 'firstError' },
+  'पहला एरर': { type: 'firstError' },
+  'आखिरी गलती': { type: 'lastError' },
+  'अंतिम गलती': { type: 'lastError' },
+  'आखिरी एरर': { type: 'lastError' },
   // Terminal
   'टर्मिनल पढ़ो': { type: 'readTerminal' },
   'टर्मिनल में क्या हुआ': { type: 'readTerminal' },
@@ -420,6 +435,10 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'यह कहाँ उपयोग होता है': { type: 'findUsages' },
   'इस एरर का क्या मतलब है': { type: 'explainError' },
   'इस गलती का क्या मतलब है': { type: 'explainError' },
+  'वर्तमान गलती समझाओ': { type: 'explainError' },
+  'यह गलती समझाओ': { type: 'explainError' },
+  'एआई से इस एरर को समझाओ': { type: 'askMuseAboutError' },
+  'एआई से यह गलती समझाओ': { type: 'askMuseAboutError' },
   // Translation / voice clone / Muse
   'अनुवाद शुरू करो': { type: 'startTranslation' },
   'अनुवाद बंद करो': { type: 'stopTranslation' },
@@ -550,6 +569,13 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'pichli galti': { type: 'prevError' },
   'pichli samasya': { type: 'prevError' },
   'pichla error': { type: 'prevError' },
+  'galtiyon ki soochi': { type: 'listErrors', scope: 'file' },
+  'is file ki galtiyan batao': { type: 'listErrors', scope: 'file' },
+  'poore project ki galtiyan batao': { type: 'listErrors', scope: 'workspace' },
+  'workspace ki galtiyan batao': { type: 'listErrors', scope: 'workspace' },
+  'saari galtiyan batao': { type: 'listErrors', scope: 'workspace' },
+  'pehli galti': { type: 'firstError' },
+  'aakhiri galti': { type: 'lastError' },
   // Terminal
   'terminal padho': { type: 'readTerminal' },
   'terminal kholo': { type: 'showTerminal' },
@@ -702,6 +728,15 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'pichhli samasya': { type: 'prevError' },
   'pichhli truti': { type: 'prevError' },
   'pichhla error': { type: 'prevError' },
+  'galtiyon ki soochi': { type: 'listErrors', scope: 'file' },
+  'is file ki galtiyan batao': { type: 'listErrors', scope: 'file' },
+  'poore project ki galtiyan batao': { type: 'listErrors', scope: 'workspace' },
+  'workspace ki galtiyan batao': { type: 'listErrors', scope: 'workspace' },
+  'saari galtiyan batao': { type: 'listErrors', scope: 'workspace' },
+  'pehli galti': { type: 'firstError' },
+  'pehla error': { type: 'firstError' },
+  'aakhiri galti': { type: 'lastError' },
+  'aakhiri error': { type: 'lastError' },
   // Terminal
   'terminal padho': { type: 'readTerminal' },
   'terminal mein kya hua': { type: 'readTerminal' },
@@ -763,6 +798,10 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'yeh kahan upyog hota hai': { type: 'findUsages' },
   'is error ka kya matlab hai': { type: 'explainError' },
   'is galti ka kya matlab hai': { type: 'explainError' },
+  'vartaman galti samjhao': { type: 'explainError' },
+  'yeh galti samjhao': { type: 'explainError' },
+  'ai se is error ko samjhao': { type: 'askMuseAboutError' },
+  'ai se yeh galti samjhao': { type: 'askMuseAboutError' },
   // Translation / voice clone / Muse
   'anuvaad shuru karo': { type: 'startTranslation' },
   'anuvaad band karo': { type: 'stopTranslation' },
@@ -1310,6 +1349,17 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     return { type: 'explainWithMuse' };
   }
   if (text === 'ask muse about this error') {
+    return { type: 'askMuseAboutError' };
+  }
+  // AI explanation of the current error is opt-in by phrase: the plain
+  // "explain this error" below stays deterministic and offline.
+  if (
+    text === 'explain this error with ai' ||
+    text === 'explain the current error with ai' ||
+    text === 'explain this error using ai' ||
+    text === 'ask ai about this error' ||
+    text === 'ask the ai about this error'
+  ) {
     return { type: 'askMuseAboutError' };
   }
   // Follow-ups talk about the last Muse explanation. "ask a follow-up"
@@ -2859,16 +2909,72 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   ) {
     return { type: 'readProblems' };
   }
-  if (text === 'next error' || text === 'next problem') {
+  if (
+    text === 'list errors' ||
+    text === 'list problems' ||
+    text === 'list errors in this file' ||
+    text === 'list errors in the file' ||
+    text === 'list problems in this file' ||
+    text === 'errors in this file' ||
+    text === 'how many errors in this file' ||
+    text === 'how many problems in this file'
+  ) {
+    return { type: 'listErrors', scope: 'file' };
+  }
+  if (
+    text === 'list errors in workspace' ||
+    text === 'list errors in the workspace' ||
+    text === 'list problems in the workspace' ||
+    text === 'list errors in project' ||
+    text === 'list errors in the project' ||
+    text === 'list all errors' ||
+    text === 'list all problems' ||
+    text === 'all errors' ||
+    text === 'errors in workspace' ||
+    text === 'errors in the workspace' ||
+    text === 'how many errors in the workspace' ||
+    text === 'how many errors in the project' ||
+    text === 'how many problems in the workspace'
+  ) {
+    return { type: 'listErrors', scope: 'workspace' };
+  }
+  if (
+    text === 'next error' ||
+    text === 'next problem' ||
+    text === 'go to next error' ||
+    text === 'go to the next error' ||
+    text === 'jump to next error' ||
+    text === 'jump to the next problem'
+  ) {
     return { type: 'nextError' };
   }
   if (
     text === 'previous error' ||
     text === 'prev error' ||
     text === 'previous problem' ||
-    text === 'prev problem'
+    text === 'prev problem' ||
+    text === 'go to previous error' ||
+    text === 'go to the previous error' ||
+    text === 'jump to previous error' ||
+    text === 'jump to the previous problem'
   ) {
     return { type: 'prevError' };
+  }
+  if (
+    text === 'first error' ||
+    text === 'first problem' ||
+    text === 'go to first error' ||
+    text === 'go to the first error'
+  ) {
+    return { type: 'firstError' };
+  }
+  if (
+    text === 'last error' ||
+    text === 'last problem' ||
+    text === 'go to last error' ||
+    text === 'go to the last error'
+  ) {
+    return { type: 'lastError' };
   }
 
   // --- Run / test / build -------------------------------------------------
