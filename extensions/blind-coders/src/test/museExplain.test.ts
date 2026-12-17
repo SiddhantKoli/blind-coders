@@ -3,7 +3,9 @@ import test, { type TestContext } from 'node:test';
 import {
   AI_KEY_NEEDED,
   GEMINI_BUSY_MESSAGE,
-  GEMINI_FALLBACK_MODEL,
+  DEFAULT_GEMINI_MODEL,
+  GEMINI_FLASH_LITE_MODEL,
+  GEMINI_FLASH_MODEL,
   GEMINI_FIRST_TRY_TIMEOUT_MS,
   GEMINI_MODEL_NOT_FOUND_MESSAGE,
   GEMINI_RETRY_PAUSE_MS,
@@ -11,6 +13,7 @@ import {
   GEMINI_TOTAL_TIMEOUT_MS,
   NO_PRIOR_MUSE_EXPLANATION,
   clearMuseFollowUpContext,
+  geminiFallbackModel,
   hasMuseFollowUpContext,
   isAiErrorMessage,
   requestMuseAppBuild,
@@ -384,7 +387,7 @@ test('Gemini posts to generateContent with the key header and reads the parts', 
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     assert.equal(
       url,
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent',
     );
     assert.equal(init.method, 'POST');
     assert.equal(new Headers(init.headers).get('x-goog-api-key'), 'test-gemini-key');
@@ -539,13 +542,16 @@ const LITE_URL =
 test('Gemini budget stays under 20 seconds with room for the fallback', () => {
   assert.ok(GEMINI_TOTAL_TIMEOUT_MS <= 20_000);
   assert.ok(GEMINI_FIRST_TRY_TIMEOUT_MS + GEMINI_RETRY_PAUSE_MS < GEMINI_TOTAL_TIMEOUT_MS);
-  assert.equal(GEMINI_FALLBACK_MODEL, 'gemini-flash-lite-latest');
+  assert.equal(DEFAULT_GEMINI_MODEL, 'gemini-flash-lite-latest');
+  assert.equal(geminiFallbackModel(GEMINI_FLASH_LITE_MODEL), GEMINI_FLASH_MODEL);
+  assert.equal(geminiFallbackModel(GEMINI_FLASH_MODEL), GEMINI_FLASH_LITE_MODEL);
+  assert.equal(geminiFallbackModel('gemini-custom'), GEMINI_FLASH_LITE_MODEL);
   for (const message of [GEMINI_BUSY_MESSAGE, GEMINI_TIMEOUT_MESSAGE, GEMINI_MODEL_NOT_FOUND_MESSAGE]) {
     assert.equal(isAiErrorMessage(message), true);
   }
 });
 
-test('Gemini falls back to Flash-Lite once after a 503 and answers', async (t) => {
+test('Gemini defaults to Flash-Lite and falls back to Flash once after a 503', async (t) => {
   const delays = mockGeminiClock(t);
   const urls: string[] = [];
   const bodies: string[] = [];
@@ -558,7 +564,7 @@ test('Gemini falls back to Flash-Lite once after a 503 and answers', async (t) =
   });
   assert.equal(await requestMuseExplanation(geminiSettings, input),
     'It multiplies the price by the quantity.');
-  assert.deepEqual(urls, [FLASH_URL, LITE_URL]);
+  assert.deepEqual(urls, [LITE_URL, FLASH_URL]);
   assert.equal(bodies[0], bodies[1]);
   assert.deepEqual(delays, [
     GEMINI_FIRST_TRY_TIMEOUT_MS,
@@ -592,7 +598,7 @@ test('Gemini falls back after a stalled first try within the budget', async (t) 
     });
   });
   assert.equal(await requestMuseExplanation(geminiSettings, input), 'It multiplies.');
-  assert.deepEqual(urls, [FLASH_URL, LITE_URL]);
+  assert.deepEqual(urls, [LITE_URL, FLASH_URL]);
   assert.equal(delays.reduce((sum, ms) => sum + ms, 0), GEMINI_TOTAL_TIMEOUT_MS);
 });
 
@@ -668,7 +674,7 @@ test('Gemini never retries quota, rejected keys, blocked or unreadable answers',
   }
 });
 
-test('Gemini already on Flash-Lite retries that same model once', async (t) => {
+test('Gemini Flash override falls back to Flash-Lite once', async (t) => {
   mockGeminiClock(t);
   const urls: string[] = [];
   t.mock.method(globalThis, 'fetch', async (url: string) => {
@@ -678,10 +684,10 @@ test('Gemini already on Flash-Lite retries that same model once', async (t) => {
       : geminiAnswer('It multiplies.');
   });
   assert.equal(
-    await requestMuseExplanation({ ...geminiSettings, model: GEMINI_FALLBACK_MODEL }, input),
+    await requestMuseExplanation({ ...geminiSettings, model: GEMINI_FLASH_MODEL }, input),
     'It multiplies.',
   );
-  assert.deepEqual(urls, [LITE_URL, LITE_URL]);
+  assert.deepEqual(urls, [FLASH_URL, LITE_URL]);
 });
 
 test('Gemini busy through the fallback keeps app build and fix fallbacks', async (t) => {

@@ -1384,7 +1384,7 @@ let stopSpeakingCancelled = 0;
       assert.equal(requests.length, 1);
       assert.equal(
         requests[0].url,
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent',
       );
       assert.equal(
         new Headers(requests[0].init.headers).get('x-goog-api-key'),
@@ -1415,7 +1415,7 @@ let stopSpeakingCancelled = 0;
       currentEditor.selection = new Selection(new Position(0, 9), new Position(0, 14));
       await dispatch('explain with Muse', { museSecrets });
       assert.deepEqual(urls, [
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent',
       ]);
       assert.equal(spoken.at(-1), 'From Gemini.');
     } finally {
@@ -1473,7 +1473,7 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /don't know that command/);
   });
 
-  await check('Gemini 503 falls back to Flash-Lite once and speaks its answer', async () => {
+  await check('Gemini 503 on Flash-Lite falls back to Flash once and speaks its answer', async () => {
     const museSecrets = {
       get: async (name) => (name === 'blindCoders.geminiApiKey' ? 'test-gemini-key' : undefined),
     };
@@ -1486,7 +1486,7 @@ let stopSpeakingCancelled = 0;
       }
       return new Response(JSON.stringify({
         candidates: [{
-          content: { parts: [{ text: 'Flash-Lite says login checks a token.' }] },
+          content: { parts: [{ text: 'Flash says login checks a token.' }] },
           finishReason: 'STOP',
         }],
       }));
@@ -1496,10 +1496,10 @@ let stopSpeakingCancelled = 0;
       currentEditor.selection = new Selection(new Position(0, 9), new Position(0, 14));
       await dispatch('explain with Muse', { museSecrets });
       assert.deepEqual(urls, [
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',
         'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent',
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',
       ]);
-      assert.equal(spoken.at(-1), 'Flash-Lite says login checks a token.');
+      assert.equal(spoken.at(-1), 'Flash says login checks a token.');
     } finally {
       globalThis.fetch = originalFetch;
     }

@@ -231,11 +231,13 @@ TDD fix proposals — can use either of two AI providers:
   sign-in, no credit card), then run **Blind Coders: Set Gemini API
   Key** and paste it into the masked field. The free tier covers the
   Flash models (`blindCoders.geminiModel`, default
-  `gemini-flash-latest`) with per-minute and daily request limits —
+  `gemini-flash-lite-latest` — faster answers and much higher
+  free-tier limits; set it to `gemini-flash-latest` for the deeper
+  Flash model) with per-minute and daily request limits —
   plenty for voice-driven coding; if you hit the limit the editor says
-  so and the offline answers still work. When Flash is busy (the
-  service answers 503) or stalls, the editor retries once on
-  `gemini-flash-lite-latest` and never waits more than 18 seconds in
+  so and the offline answers still work. When the chosen model is
+  busy (the service answers 503) or stalls, the editor retries once
+  on the other Flash model and never waits more than 18 seconds in
   total before speaking an answer or a fixed "Gemini is busy" message.
   **Blind Coders: Clear Gemini API Key** removes it.
 - **Muse** — run **Blind Coders: Set Muse API Key** and enter your
@@ -575,7 +577,7 @@ is ever committed to the repo.
 |---|---|---|
 | `blindCoders.apiKey` | `""` | Deprecated: Gradium key now lives in SecretStorage (**Blind Coders: Set Gradium API Key**); a value here is migrated once on startup and cleared |
 | `blindCoders.aiProvider` | `"auto"` | Which AI brain answers: `auto` (Gemini when a Gemini key is set, else Muse), `gemini`, `muse`, or `off` (disables AI answers) |
-| `blindCoders.geminiModel` | `"gemini-flash-latest"` | Gemini model for spoken AI explanations (free tier covers Flash; key via `Blind Coders: Set Gemini API Key`, SecretStorage only; one `gemini-flash-lite-latest` fallback try, 18s cap) |
+| `blindCoders.geminiModel` | `"gemini-flash-lite-latest"` | Gemini model for spoken AI explanations (free tier covers Flash; Flash-Lite default, set `gemini-flash-latest` for deeper Flash; key via `Blind Coders: Set Gemini API Key`, SecretStorage only; one fallback try on the other Flash model, 18s cap) |
 | `blindCoders.verbosity` | `"normal"` | `"brief"` shortens routine spoken prompts; help and errors unchanged |
 | `blindCoders.brailleDisplayWidth` | `40` | Cells per row on a refreshable braille display (10–80) |
 | `blindCoders.brailleGrade` | `"computer"` | Braille code for the live view: `computer` or `grade1` (UEB) |
