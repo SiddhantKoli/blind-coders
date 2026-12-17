@@ -358,7 +358,19 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'settings',
     label: 'settings by voice',
-    aliases: ['settings', 'setting', 'verbosity', 'speech rate', 'theme', 'language', 'font size'],
+    aliases: [
+      'settings',
+      'setting',
+      'verbosity',
+      'speech rate',
+      'theme',
+      'language',
+      'font size',
+      'indentation',
+      'line endings',
+      'file info',
+      'file format',
+    ],
     examples: [
       'read my settings',
       'be brief',
@@ -372,6 +384,11 @@ export const HELP_TOPICS: HelpTopic[] = [
       'set font size to 18',
       'set language to hindi',
       'set language to english',
+      'file info',
+      'what indentation does this file use',
+      'what line endings',
+      'convert indentation to spaces',
+      'trim trailing whitespace',
     ],
   },
   {
