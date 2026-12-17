@@ -1612,6 +1612,8 @@ export interface NixFileInput {
 
 export interface NixProjectOptions {
   activeName?: string;
+  /** Nearest candidate wins over a companion flake found higher up. */
+  primaryName?: string;
   lockText?: string;
   lockTooLarge?: boolean;
   unreadFiles?: NixUnreadFile[];
@@ -1631,6 +1633,9 @@ export function parseNixProject(
   }
   const names = files.map((file) => file.name);
   const primaryFile =
+    (options.primaryName && parsed.has(options.primaryName)
+      ? options.primaryName
+      : undefined) ??
     (options.activeName && parsed.has(options.activeName)
       ? options.activeName
       : undefined) ??
@@ -2086,8 +2091,8 @@ export function formatExplainNix(
     if (project.hasFlake && project.flakeFile !== project.primaryFile) {
       sentences.push(
         hi
-          ? `साथ में ${project.flakeFile} भी है, जिसमें ${project.inputs.length} inputs हैं; "flake inputs बताओ" पूछने पर वे बताए जाएँगे।`
-          : `A ${project.flakeFile} sits beside it with ${project.inputs.length} ${project.inputs.length === 1 ? 'input' : 'inputs'}; ask to list flake inputs for those.`,
+          ? `पास में ${project.flakeFile} भी है, जिसमें ${project.inputs.length} inputs हैं; "flake inputs बताओ" पूछने पर वे बताए जाएँगे।`
+          : `A ${project.flakeFile} nearby has ${project.inputs.length} ${project.inputs.length === 1 ? 'input' : 'inputs'}; ask to list flake inputs for those.`,
       );
     }
   }

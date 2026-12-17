@@ -10036,7 +10036,7 @@ let stopSpeakingCancelled = 0;
       assert.equal(currentEditor.document.fileName, '/workspace/shell.nix');
       await dispatch('explain this flake');
       assert.match(spoken.at(-1), /^shell\.nix in workspace: a mkShell development shell\./);
-      assert.match(spoken.at(-1), /A flake\.nix sits beside it with 2 inputs/);
+      assert.match(spoken.at(-1), /A flake\.nix nearby has 2 inputs/);
       await dispatch('what packages does this shell provide');
       assert.match(spoken.at(-1), /^This shell \(shell\.nix mkShell in shell\.nix\) provides 1 package\./);
       assert.match(spoken.at(-1), /buildInputs: nodejs_20\./);
@@ -10062,10 +10062,22 @@ let stopSpeakingCancelled = 0;
       assert.doesNotMatch(spoken.at(-1), /^Nix flake in workspace/);
       await dispatch('help with nix');
       assert.match(spoken.at(-1), /Help with packages and scripts/);
+      // A .nix module in a subfolder still finds the root flake
+      // for inputs, while explain stays on the module itself.
+      FAKE_FILES['/workspace/src/module.nix'] = [
+        '{ pkgs, ... }: { environment.systemPackages = [ pkgs.git ]; }',
+      ];
+      await dispatch('open file module.nix');
+      await dispatch('list flake inputs');
+      assert.match(spoken.at(-1), /^2 flake inputs in flake\.nix:/);
+      await dispatch('explain this flake');
+      assert.match(spoken.at(-1), /^module\.nix in src:/);
+      assert.match(spoken.at(-1), /A flake\.nix nearby has 2 inputs/);
     } finally {
       delete FAKE_FILES['/workspace/flake.nix'];
       delete FAKE_FILES['/workspace/flake.lock'];
       delete FAKE_FILES['/workspace/shell.nix'];
+      delete FAKE_FILES['/workspace/src/module.nix'];
     }
     // No nix file anywhere up to the root: honest no.
     await dispatch('open file scratch.js');

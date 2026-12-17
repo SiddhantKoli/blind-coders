@@ -6,7 +6,10 @@
  * default.nix beside it; otherwise the nearest folder walking
  * up from the active file to the workspace root that holds one
  * of those files, so a package in a subfolder answers about its
- * own flake first. `flake.lock` beside a flake.nix is read for
+ * own flake first. When the nearest folder has no flake.nix
+ * (editing a module in a subfolder, say), the walk continues
+ * up for a companion flake so inputs still answer from the
+ * project flake. `flake.lock` beside a flake.nix is read for
  * locked input names only. Every file is capped at one
  * megabyte, refused honestly by name. Read-only and offline:
  * nix is never run, nothing is evaluated, and no input is
@@ -131,6 +134,7 @@ async function loadNixProject(
 
   // Nearest folder holding a candidate (or the active .nix file).
   let foundDir: string | undefined;
+  let foundIndex = -1;
   let foundNames: string[] = [];
   for (const [index, dir] of directories.entries()) {
     const present: string[] = [];
@@ -144,6 +148,7 @@ async function loadNixProject(
     }
     if (present.length > 0) {
       foundDir = dir;
+      foundIndex = index;
       foundNames = present;
       break;
     }
@@ -153,33 +158,56 @@ async function loadNixProject(
     return undefined;
   }
 
+  // Companion flake higher up when the nearest folder has none.
+  let flakeDir: string | undefined = foundNames.includes('flake.nix')
+    ? foundDir
+    : undefined;
+  if (!flakeDir) {
+    for (const dir of directories.slice(foundIndex + 1)) {
+      if (await fileExists(vscode.Uri.file(`${dir}/flake.nix`))) {
+        flakeDir = dir;
+        break;
+      }
+    }
+  }
+
   const files: NixFileInput[] = [];
   const unreadFiles: NixUnreadFile[] = [];
-  for (const name of foundNames) {
-    if (name === activeName && activeText !== undefined && foundDir === directories[0]) {
+  const loadOne = async (dir: string, name: string): Promise<void> => {
+    if (
+      name === activeName &&
+      activeText !== undefined &&
+      dir === directories[0]
+    ) {
       if (Buffer.byteLength(activeText, 'utf8') > NIX_MAX_BYTES) {
         unreadFiles.push({ name, reason: 'too-large' });
-        continue;
+        return;
       }
       files.push({ name, text: activeText });
-      continue;
+      return;
     }
-    const uri = vscode.Uri.file(`${foundDir}/${name}`);
+    const uri = vscode.Uri.file(`${dir}/${name}`);
     try {
       const stat = await vscode.workspace.fs.stat(uri);
       if (stat.size > NIX_MAX_BYTES) {
         unreadFiles.push({ name, reason: 'too-large' });
-        continue;
+        return;
       }
       const bytes = await vscode.workspace.fs.readFile(uri);
       if (bytes.byteLength > NIX_MAX_BYTES) {
         unreadFiles.push({ name, reason: 'too-large' });
-        continue;
+        return;
       }
       files.push({ name, text: Buffer.from(bytes).toString('utf8') });
     } catch {
       unreadFiles.push({ name, reason: 'unreadable' });
     }
+  };
+  for (const name of foundNames) {
+    await loadOne(foundDir, name);
+  }
+  if (flakeDir && flakeDir !== foundDir) {
+    await loadOne(flakeDir, 'flake.nix');
   }
   if (files.length === 0) {
     const tooLarge = unreadFiles.find((unread) => unread.reason === 'too-large');
@@ -194,8 +222,8 @@ async function loadNixProject(
   // flake.lock beside the flake: locked input names only.
   let lockText: string | undefined;
   let lockTooLarge = false;
-  if (foundNames.includes('flake.nix')) {
-    const lockUri = vscode.Uri.file(`${foundDir}/flake.lock`);
+  if (flakeDir) {
+    const lockUri = vscode.Uri.file(`${flakeDir}/flake.lock`);
     try {
       const stat = await vscode.workspace.fs.stat(lockUri);
       if (!(stat.type & vscode.FileType.Directory)) {
@@ -220,6 +248,10 @@ async function loadNixProject(
     project: parseNixProject(files, {
       activeName:
         activeName && foundDir === directories[0] ? activeName : undefined,
+      primaryName:
+        activeName && foundDir === directories[0]
+          ? activeName
+          : foundNames[0],
       lockText,
       lockTooLarge,
       unreadFiles,
