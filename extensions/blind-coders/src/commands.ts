@@ -130,6 +130,9 @@ const hoverHandlers = lazyNamespace<typeof import('./hoverHandlers')>(() =>
 const structuralHandlers = lazyNamespace<
   typeof import('./structuralHandlers')
 >(() => require('./structuralHandlers'));
+const docReadHandlers = lazyNamespace<typeof import('./docReadHandlers')>(
+  () => require('./docReadHandlers'),
+);
 const blameHandlers = lazyNamespace<typeof import('./blameHandlers')>(() =>
   require('./blameHandlers'),
 );
@@ -2619,6 +2622,23 @@ async function executeIntentInner(
       return;
     case 'shrinkSelection':
       await structuralHandlers.shrinkSelection(speak, intent.language ?? 'en');
+      return;
+    case 'readParagraph':
+      await docReadHandlers.readParagraph(
+        intent.direction,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'readSentence':
+      await docReadHandlers.readSentence(
+        intent.direction,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'documentStats':
+      await docReadHandlers.documentStats(speak, intent.language ?? 'en');
       return;
     case 'explainError':
       await understand.explainError(speak);
