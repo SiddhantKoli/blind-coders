@@ -986,9 +986,16 @@ export function activate(context: vscode.ExtensionContext): void {
     storageDir: context.globalStorageUri.fsPath,
     onLog: (message) => log(message),
   });
-  // Probe once at activation (the Windows SAPI probe takes ~1 s); the
-  // result is cached and drives the status bar / sidebar state.
-  offlineTtsAvailable = offline.isTtsAvailable().available;
+  // Probe TTS availability in the background: the Windows SAPI probe
+  // is a ~1 s PowerShell spawn and must not block activation. The
+  // result is cached in OfflineVoice and drives the status bar /
+  // sidebar state once it lands; the welcome below waits for it so
+  // it never claims offline speech is missing when it is not.
+  const ttsProbe = offline.warmTtsAvailability().then((tts) => {
+    offlineTtsAvailable = tts.available;
+    updateStatus();
+    return tts;
+  });
   output = vscode.window.createOutputChannel('Blind Coders');
   sidebar = new VoiceSidebarProvider((action) => {
     switch (action) {
@@ -2135,7 +2142,7 @@ export function activate(context: vscode.ExtensionContext): void {
   // entry points await the same promise, so nothing can speak (or
   // report "no key") before migration has run. Only the migration
   // status is logged — never the key.
-  void voice.initialize().then((migration) => {
+  void Promise.all([voice.initialize(), ttsProbe]).then(([migration]) => {
     if (migration.status === 'migrated') {
       log('Gradium API key migrated from the legacy setting to SecretStorage; the plain setting was cleared.');
     } else if (
