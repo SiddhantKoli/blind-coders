@@ -23,7 +23,7 @@
   * because its meaning may have changed.
   */
 
-import { validateMacro } from './macros';
+import { normalizeMacroPhrase, validateMacro } from './macros';
 import type { Macro } from './macros';
 
 /** Current version of the settings-file format. Bump on any breaking change. */
@@ -82,6 +82,44 @@ function fail(error: string): ParseResult {
   return { ok: false, error };
 }
 
+/** Bounds for imported settings, so a hand-edited file cannot wedge voice. */
+export const MAX_SILENCE_TIMEOUT_MS = 30000;
+export const MAX_SETTING_TEXT_LENGTH = 200;
+/** Cap on macros in one file, so import cannot bloat settings.json. */
+export const MAX_IMPORTED_MACROS = 200;
+
+/**
+ * Strip a macro to exactly { phrase, actions: [{ command, args? }] }.
+ * Extra fields a hand-edited settings file (or a settings.json macro)
+ * carries — an apiKey field, say — must never travel into an export
+ * or be persisted on import.
+ */
+export function sanitizeMacro(macro: Macro): Macro {
+  return {
+    phrase: macro.phrase,
+    actions: macro.actions.map((action) =>
+      action.args === undefined
+        ? { command: action.command }
+        : {
+            command: action.command,
+            args:
+              typeof action.args === 'string'
+                ? action.args
+                : { ...action.args },
+          },
+    ),
+  };
+}
+
+/** Strip voice settings to exactly the keys that may travel. */
+export function sanitizeVoiceSettings(settings: VoiceSettings): VoiceSettings {
+  const clean = { ...DEFAULT_VOICE_SETTINGS };
+  for (const key of VOICE_SETTING_KEYS) {
+    (clean as unknown as Record<string, unknown>)[key] = settings[key];
+  }
+  return clean;
+}
+
 /** Build the file contents for export (pretty JSON, stable key order). */
 export function buildSettingsExport(
   macros: Macro[],
@@ -92,8 +130,8 @@ export function buildSettingsExport(
     schemaVersion: SETTINGS_SYNC_SCHEMA_VERSION,
     app: 'blind-coders',
     exportedAt,
-    macros,
-    settings,
+    macros: macros.map(sanitizeMacro),
+    settings: sanitizeVoiceSettings(settings),
   };
   return `${JSON.stringify(data, null, 2)}\n`;
 }
@@ -112,7 +150,7 @@ export function validateVoiceSettings(
   }
   const raw = value as Record<string, unknown>;
   const settings: VoiceSettings = { ...DEFAULT_VOICE_SETTINGS };
-  const stringKeys: (keyof VoiceSettings)[] = [
+  const stringKeys: ('sourceLanguage' | 'targetLanguage' | 'voiceId' | 'pushToTalkKey')[] = [
     'sourceLanguage',
     'targetLanguage',
     'voiceId',
@@ -125,7 +163,12 @@ export function validateVoiceSettings(
     if (typeof raw[key] !== 'string') {
       return { ok: false, error: `the setting "${key}" must be text` };
     }
-    (settings as unknown as Record<string, unknown>)[key] = raw[key];
+    const text = (raw[key] as string).trim();
+    if (text.length > MAX_SETTING_TEXT_LENGTH) {
+      return { ok: false, error: `the setting "${key}" is too long` };
+    }
+    (settings as unknown as Record<string, unknown>)[key] =
+      text || (DEFAULT_VOICE_SETTINGS[key] as string);
   }
   const booleanKeys: (keyof VoiceSettings)[] = [
     'autoStopOnSilence',
@@ -145,15 +188,16 @@ export function validateVoiceSettings(
     if (
       typeof raw.silenceTimeoutMs !== 'number' ||
       !Number.isFinite(raw.silenceTimeoutMs) ||
-      raw.silenceTimeoutMs < 500
+      raw.silenceTimeoutMs < 500 ||
+      raw.silenceTimeoutMs > MAX_SILENCE_TIMEOUT_MS
     ) {
       return {
         ok: false,
         error:
-          'the setting "silenceTimeoutMs" must be a number of at least 500',
+          `the setting "silenceTimeoutMs" must be a number between 500 and ${MAX_SILENCE_TIMEOUT_MS}`,
       };
     }
-    settings.silenceTimeoutMs = raw.silenceTimeoutMs;
+    settings.silenceTimeoutMs = Math.round(raw.silenceTimeoutMs);
   }
   return { ok: true, settings };
 }
@@ -192,6 +236,12 @@ export function parseSettingsExport(text: string): ParseResult {
   if (!Array.isArray(raw.macros)) {
     return fail('that settings file has no list of custom commands');
   }
+  if (raw.macros.length > MAX_IMPORTED_MACROS) {
+    return fail(
+      `that settings file has more than ${MAX_IMPORTED_MACROS} custom commands`,
+    );
+  }
+  const seenPhrases = new Set<string>();
   for (let i = 0; i < raw.macros.length; i++) {
     const step = validateMacro(raw.macros[i]);
     if (!step.ok) {
@@ -199,6 +249,13 @@ export function parseSettingsExport(text: string): ParseResult {
         `custom command ${i + 1} in that file is not valid: ${step.error}`,
       );
     }
+    const phrase = normalizeMacroPhrase((raw.macros[i] as Macro).phrase);
+    if (seenPhrases.has(phrase)) {
+      return fail(
+        `custom command ${i + 1} in that file repeats the phrase "${phrase}"`,
+      );
+    }
+    seenPhrases.add(phrase);
   }
   if (raw.settings === undefined) {
     return fail('that settings file has no voice settings');
@@ -213,8 +270,11 @@ export function parseSettingsExport(text: string): ParseResult {
       schemaVersion: SETTINGS_SYNC_SCHEMA_VERSION,
       app: 'blind-coders',
       exportedAt:
-        typeof raw.exportedAt === 'string' ? raw.exportedAt : 'unknown',
-      macros: raw.macros as Macro[],
+        typeof raw.exportedAt === 'string' &&
+        raw.exportedAt.length <= MAX_SETTING_TEXT_LENGTH
+          ? raw.exportedAt
+          : 'unknown',
+      macros: (raw.macros as Macro[]).map(sanitizeMacro),
       settings: settings.settings,
     },
   };
