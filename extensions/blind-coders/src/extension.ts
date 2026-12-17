@@ -55,6 +55,8 @@ import {
   splitSpokenText,
 } from './spoken';
 import { TeachSession } from './macros';
+import { SpeechQueue } from './speechQueue';
+import type { SpeechPriority } from './speechQueue';
 import { TerminalReader } from './terminalReader';
 import { CueTracker, taskEndCue } from './cues';
 import { redactSecrets } from './redact';
@@ -144,24 +146,90 @@ function updateStatus(speaking = false): void {
 }
 
 /**
-  * Speak text. Gradium TTS first; when it is unavailable (no key, network
-  * error) the offline fallback speaks through the OS text-to-speech, and
-  * only when that is unavailable too does the confirmation become a
-  * visible message. The Gradium path is unchanged — this only adds the
-  * fallback after it fails.
+  * The one speech queue every utterance goes through (see
+  * speechQueue.ts): confirmations, readback, terminal announcements
+  * and errors can no longer talk over each other, errors preempt
+  * readback, and stop/barge-in cancels current + queued speech.
+  * Cancelling also recalls PCM already scheduled in the audio
+  * webview, which aborting the TTS stream alone cannot do.
   */
-async function speak(text: string): Promise<void> {
+const speechQueue = new SpeechQueue(
+  (text, signal) => speakUtterance(text, signal),
+  () => audioPlayer?.stop(),
+);
+
+/**
+  * Speak text, queued behind anything already speaking. With
+  * `priority: 'error'` the utterance jumps the queue and preempts
+  * normal speech in progress. Resolves when the utterance finishes
+  * or is cancelled — cancellation is silent, never an error popup.
+  */
+async function speak(
+  text: string,
+  priority: SpeechPriority = 'normal',
+): Promise<void> {
+  await speechQueue.enqueue(text, priority);
+}
+
+/** Speak an error: preempts readback instead of queueing behind it. */
+async function speakError(text: string): Promise<void> {
+  await speak(text, 'error');
+}
+
+/**
+  * Stop speaking now — current utterance and everything queued —
+  * and silence audio already handed to the speakers (including
+  * sonify/translation PCM the queue does not own). Returns how many
+  * queued/speaking utterances were cancelled. This is the
+  * "stop speaking" command/intent and the push-to-talk barge-in:
+  * pressing the talk key while Blind Coders is mid-readback cuts
+  * the readback off so the user can give the next command.
+  */
+function stopSpeaking(): number {
+  const cancelled = speechQueue.stop();
+  audioPlayer?.stop();
+  return cancelled;
+}
+
+/**
+  * Speak one utterance (the queue's speaker). Gradium TTS first; when
+  * it is unavailable (no key, network error) the offline fallback
+  * speaks through the OS text-to-speech, and only when that is
+  * unavailable too does the confirmation become a visible message.
+  * An aborted signal (stop/barge-in/preemption) ends the utterance
+  * silently: no fallback re-speak, no popup of text the user just
+  * told us to stop saying.
+  */
+async function speakUtterance(
+  text: string,
+  signal: AbortSignal,
+): Promise<void> {
   // One utterance per chunk: both TTS paths cap a single utterance at
   // 30 s, so a long readback spoken whole is killed mid-sentence and
   // then re-spoken from the start by the fallback (see spoken.ts).
   const unspoken: string[] = [];
   let gradiumFailed = false;
   for (const chunk of splitSpokenText(text)) {
+    if (signal.aborted) {
+      return;
+    }
     if (!gradiumFailed) {
       try {
-        await voice!.speak(chunk, (audio) => audioPlayer?.play(audio));
+        await voice!.speak(
+          chunk,
+          (audio) => {
+            // Audio arriving after cancellation must not sound.
+            if (!signal.aborted) {
+              audioPlayer?.play(audio);
+            }
+          },
+          signal,
+        );
         continue;
       } catch (err) {
+        if (signal.aborted) {
+          return;
+        }
         // Do not retry Gradium for every later chunk of this same
         // message: a dead network would add a stall per chunk.
         gradiumFailed = true;
@@ -170,13 +238,17 @@ async function speak(text: string): Promise<void> {
     }
     if (offlineFallbackEnabled() && offline) {
       const voiceName = resolveTtsVoice(readVoiceSettings().sourceLanguage);
-      if ((await offline.speak(chunk, voiceName)) === 'ok') {
+      const result = await offline.speak(chunk, voiceName, signal);
+      if (result === 'cancelled' || signal.aborted) {
+        return;
+      }
+      if (result === 'ok') {
         continue;
       }
     }
     unspoken.push(chunk);
   }
-  if (unspoken.length > 0) {
+  if (unspoken.length > 0 && !signal.aborted) {
     // Keyless mode (or every voice path down): the confirmation is
     // still shown once, so the simulate path and all command handlers
     // stay testable without a key.
@@ -263,6 +335,7 @@ async function dispatchVoiceCommand(transcript: string): Promise<void> {
   };
   await cmd.executeIntent(intent, recordingSpeak, {
     onStopListening: () => stopListening(),
+    onStopSpeaking: () => stopSpeaking(),
     onStartTranslation: (targetLanguage) => startTranslation(targetLanguage),
     onStopTranslation: () => stopTranslation(),
     terminalReader,
@@ -324,6 +397,10 @@ async function startListening(): Promise<void> {
   if (listening || startingListening) {
     return;
   }
+  // Barge-in: pressing push-to-talk while Blind Coders is speaking
+  // cuts the speech off first, so the user never has to talk over
+  // (or wait out) a readback to give the next command.
+  stopSpeaking();
   startingListening = true;
   try {
     if (voice!.hasKey()) {
@@ -380,6 +457,9 @@ async function startGradiumListening(): Promise<void> {
       (message) => {
         log(message);
         void vscode.window.showWarningMessage(message);
+        // A dead mic is an error the user must hear, not just see:
+        // it preempts whatever readback is in progress.
+        void speakError(message);
       },
     );
     listening = true;
@@ -403,6 +483,7 @@ async function startGradiumListening(): Promise<void> {
       void vscode.window.showErrorMessage(
         `Blind Coders: could not start listening (${err instanceof Error ? err.message : String(err)})`,
       );
+      void speakError('Could not start listening. Check the Blind Coders output for details.');
     }
   }
 }
@@ -453,6 +534,7 @@ async function startOfflineListening(): Promise<void> {
     (message) => {
       log(message);
       void vscode.window.showWarningMessage(message);
+      void speakError(message);
     },
   );
   offlineListening = true;
@@ -522,6 +604,7 @@ async function startTranslation(targetLanguage?: string): Promise<void> {
   if (!requireVoice()) {
     return;
   }
+  stopSpeaking(); // barge-in, same as push-to-talk listening
   startingTranslation = true;
   try {
     const settings = readVoiceSettings();
@@ -541,6 +624,9 @@ async function startTranslation(targetLanguage?: string): Promise<void> {
       (message) => {
         log(message);
         void vscode.window.showWarningMessage(message);
+        // A dead mic is an error the user must hear, not just see:
+        // it preempts whatever readback is in progress.
+        void speakError(message);
       },
     );
     translating = true;
@@ -554,6 +640,7 @@ async function startTranslation(targetLanguage?: string): Promise<void> {
     void vscode.window.showErrorMessage(
       `Blind Coders: could not start translation (${err instanceof Error ? err.message : String(err)})`,
     );
+    void speakError('Could not start translation. Check the Blind Coders output for details.');
   } finally {
     startingTranslation = false;
   }
@@ -787,8 +874,9 @@ export function activate(context: vscode.ExtensionContext): void {
   updateStatus();
   // Terminal capture runs with or without an API key: output is local
   // text, and its auto-announce speaks through the same keyless fallback.
-  terminalReader = new TerminalReader((text) => {
-    void speak(text);
+  terminalReader = new TerminalReader((text, priority) => {
+    // A failed command preempts readback; a successful one queues.
+    void speak(text, priority);
   });
   terminalReader.start(context);
   context.subscriptions.push(statusBar, output, audioPlayer, terminalReader);
@@ -841,6 +929,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   register('startListening', () => void startListening());
   register('stopListening', () => stopListening());
+  register('stopSpeaking', () => stopSpeaking());
   register('toggleVoice', () => {
     if (listening) {
       stopListening();
@@ -1346,5 +1435,6 @@ export function deactivate(): void {
   teachSession = undefined;
   sidebar = undefined;
   pairProgrammer.disposeIndexCache();
+  speechQueue.stop();
   audioPlayer?.dispose();
 }

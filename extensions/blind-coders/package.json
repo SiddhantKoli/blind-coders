@@ -17,6 +17,10 @@
         "title": "Blind Coders: Stop Listening"
       },
       {
+        "command": "blindCoders.stopSpeaking",
+        "title": "Blind Coders: Stop Speaking"
+      },
+      {
         "command": "blindCoders.toggleVoice",
         "title": "Blind Coders: Toggle Voice (push-to-talk)"
       },

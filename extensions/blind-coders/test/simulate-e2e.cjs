@@ -889,6 +889,7 @@ async function dispatch(phrase, extraHooks = {}) {
   }
   await commands.executeIntent(parseVoiceCommand(phrase, macroStore), speak, {
     onStopListening: () => { calls.messages.push(['info', 'STOPPED']); },
+    onStopSpeaking: () => { stopSpeakingCalls.push(1); return stopSpeakingCancelled; },
     onStartTranslation: async (targetLanguage) => { calls.messages.push(['info', 'TRANSLATE-START']); translateTargets.push(targetLanguage); },
     onStopTranslation: () => { calls.messages.push(['info', 'TRANSLATE-STOP']); },
     getMacros: () => macroStore,
@@ -921,6 +922,9 @@ function resetMacros() {
 }
 
 const translateTargets = [];
+// Stop-speaking hook state for the dispatch harness above.
+const stopSpeakingCalls = [];
+let stopSpeakingCancelled = 0;
 
 (async () => {
   await check('open file picks the best match and speaks it', async () => {
@@ -2210,7 +2214,11 @@ const translateTargets = [];
 
   await check('terminal auto-announce speaks a one-line summary on command end', async () => {
     const announced = [];
-    const reader = new TerminalReader((text) => { announced.push(text); });
+    const priorities = [];
+    const reader = new TerminalReader((text, priority) => {
+      announced.push(text);
+      priorities.push(priority);
+    });
     reader.start({ subscriptions: [] });
     const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
     const runCommand = async (commandLine, output, exitCode) => {
@@ -2230,7 +2238,9 @@ const translateTargets = [];
     await runCommand('npm test', 'all tests passed\n', 0);
     assert.match(announced.at(-1), /npm test finished successfully/);
     assert.match(announced.at(-1), /Last line: all tests passed/);
+    assert.equal(priorities.at(-1), 'normal', 'success queues normally');
     await runCommand('npm run build', 'error: missing script\n', 1);
+    assert.equal(priorities.at(-1), 'error', 'failure preempts readback');
     assert.match(announced.at(-1), /finished with exit code 1/);
     assert.match(announced.at(-1), /Last line: error: missing script/);
     // Output from the finished commands is also buffered for read-aloud.
@@ -2256,6 +2266,21 @@ const translateTargets = [];
     assert.ok(calls.messages.some(([, m]) => m === 'TRANSLATE-START'));
     await dispatch('stop translating');
     assert.ok(calls.messages.some(([, m]) => m === 'TRANSLATE-STOP'));
+  });
+
+  await check('stop speaking hook fires; silence confirms, words only when idle', async () => {
+    stopSpeakingCalls.length = 0;
+    stopSpeakingCancelled = 2; // a readback + a queued reply were cut off
+    await dispatch('stop speaking');
+    assert.equal(stopSpeakingCalls.length, 1);
+    assert.deepEqual(spoken, [], 'no spoken confirmation after stop speaking');
+    stopSpeakingCancelled = 0; // nothing was speaking
+    await dispatch('be quiet');
+    assert.equal(stopSpeakingCalls.length, 2);
+    assert.match(spoken.at(-1), /Nothing is speaking/);
+    stopSpeakingCancelled = 1;
+    await dispatch('चुप करो');
+    assert.equal(stopSpeakingCalls.length, 3);
   });
 
   await check('translate to hindi passes the target language to the hook', async () => {
@@ -3005,6 +3030,21 @@ const translateTargets = [];
     assert.ok(!pcms[0].equals(pcms[1]), 'build and test cues must differ');
     assert.ok(!pcms[0].equals(pcms[2]), 'build and error cues must differ');
     assert.ok(!pcms[1].equals(pcms[2]), 'test and error cues must differ');
+    player.dispose();
+  });
+
+  await check('audio player stop recalls scheduled PCM', async () => {
+    calls.webviewMessages.length = 0;
+    const player = new audio.AudioPlayer({ subscriptions: [] });
+    player.stop(); // no panel yet: safe no-op, nothing posted
+    assert.deepEqual(calls.webviewMessages, []);
+    player.playEarcon('buildPassed');
+    player.stop();
+    assert.deepEqual(
+      calls.webviewMessages.map((m) => m.type),
+      ['play', 'stop'],
+      'stop is posted after the scheduled chunk it recalls',
+    );
     player.dispose();
   });
 
