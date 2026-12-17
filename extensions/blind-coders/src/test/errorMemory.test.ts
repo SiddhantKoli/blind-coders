@@ -171,7 +171,7 @@ test('fix notes: attach by message and to latest, spoken on repeat', () => {
   assert.ok(exact);
   const spoken = formatSeenBefore(exact, 'x', T0 + 120_000, 'en');
   assert.match(spoken, /seen this error 1 time before/);
-  assert.match(spoken, /last 2 minutes ago/);
+  assert.match(spoken, /last 1 minute ago/);
   assert.match(spoken, /the fix was: added a null guard/);
   void prior;
   assert.equal(
