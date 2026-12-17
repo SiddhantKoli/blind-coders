@@ -53,6 +53,7 @@ import { parseIntentRepairPhrase } from './intentRepairPhrase';
 import { parseListenBudgetPhrase } from './listenBudgetPhrase';
 import { parseWorkflowPlanPhrase } from './workflowPlanPhrase';
 import { parseComplexityPhrase } from './complexityPhrase';
+import { parseApiSurfacePhrase } from './apiSurfacePhrase';
 import { parseLockHealthPhrase } from './lockHealthPhrase';
 import { parseErrorMemoryPhrase } from './errorMemoryPhrase';
 import { parseDiffRiskPhrase } from './diffRiskPhrase';
@@ -477,6 +478,9 @@ export type Intent =
   | { type: 'complexityFile'; language?: 'hi' | 'en' }
   | { type: 'complexityWorst'; language?: 'hi' | 'en' }
   | { type: 'complexityList'; language?: 'hi' | 'en' }
+  | { type: 'apiSurface'; language?: 'hi' | 'en' }
+  | { type: 'apiExportedFunctions'; language?: 'hi' | 'en' }
+  | { type: 'apiDefaultExport'; language?: 'hi' | 'en' }
   | { type: 'lockHealthExplain'; language?: 'hi' | 'en' }
   | { type: 'lockHealthDuplicates'; language?: 'hi' | 'en' }
   | { type: 'lockHealthScripts'; language?: 'hi' | 'en' }
@@ -3239,6 +3243,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const complexityIntent = parseComplexityPhrase(text, raw);
   if (complexityIntent) {
     return complexityIntent;
+  }
+  // Public API surface reader (what does this module
+  // export / list exported functions / what is the default
+  // export) — exact phrases in apiSurfacePhrase.ts,
+  // heuristic reader in apiSurfacePure.ts. Before the
+  // ask-codebase catch-all, while "list imports", "explain
+  // this file", "explain this function", the complexity
+  // phrases and "list functions" / "file outline" keep
+  // their intents. Read-only: nothing is run or followed.
+  const apiSurfaceIntent = parseApiSurfacePhrase(text, raw);
+  if (apiSurfaceIntent) {
+    return apiSurfaceIntent;
   }
   // Dependency lockfile health reader (explain this
   // lockfile / what duplicate packages are there / which

@@ -253,6 +253,9 @@ const workflowPlanHandlers = lazyNamespace<
 const complexityHandlers = lazyNamespace<
   typeof import('./complexityHandlers')
 >(() => require('./complexityHandlers'));
+const apiSurfaceHandlers = lazyNamespace<
+  typeof import('./apiSurfaceHandlers')
+>(() => require('./apiSurfaceHandlers'));
 const lockHealthHandlers = lazyNamespace<
   typeof import('./lockHealthHandlers')
 >(() => require('./lockHealthHandlers'));
@@ -3643,6 +3646,24 @@ async function executeIntentInner(
       return;
     case 'complexityList':
       await complexityHandlers.listComplexFunctions(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'apiSurface':
+      await apiSurfaceHandlers.explainPublicApi(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'apiExportedFunctions':
+      await apiSurfaceHandlers.listExportedFunctions(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'apiDefaultExport':
+      await apiSurfaceHandlers.whatIsDefaultExport(
         speak,
         intent.language ?? 'en',
       );
