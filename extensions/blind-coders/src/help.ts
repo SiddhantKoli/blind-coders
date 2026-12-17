@@ -270,7 +270,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     // and this topic comes first, so it shadowed that topic entirely
     // ("help with building" spoke running/testing). The build phrase
     // itself stays in the examples below.
-    aliases: ['running', 'run', 'testing', 'tests', 'tasks', 'task'],
+    aliases: ['running', 'run', 'testing', 'tests', 'tasks', 'task', 'coverage'],
     examples: [
       'run tests',
       'run tests in this file',
@@ -285,6 +285,9 @@ export const HELP_TOPICS: HelpTopic[] = [
       'stop task',
       'test this function',
       'generate tests for this function',
+      'what is the test coverage',
+      'coverage of this file',
+      'which files have no coverage',
     ],
   },
   {
