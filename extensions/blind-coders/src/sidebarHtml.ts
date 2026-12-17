@@ -1,0 +1,216 @@
+/**
+  * Voice sidebar markup — pure (no vscode import) so the accessibility
+  * contract of the webview can be unit-tested without a VS Code host:
+  * landmarks/headings, labelled controls with pressed state, a status
+  * live region that only speaks on change, a final-transcript
+  * announcer (partials never spam a screen reader), visible focus,
+  * theme-foreground text (no low-contrast description colour for
+  * essential content) and forced-colors support.
+  */
+
+export type VoiceStatus =
+  | 'idle'
+  | 'listening'
+  | 'hearing'
+  | 'translating'
+  | 'no-key'
+  | 'offline';
+
+/** Human status line per state — also the sidebar view description. */
+export const VOICE_STATUS_TEXT: Record<VoiceStatus, string> = {
+  idle: 'Idle — press Ctrl+Alt+Space to listen',
+  listening: 'Listening…',
+  hearing: 'Hearing you…',
+  translating: 'Translating speech…',
+  'no-key':
+    'No Gradium API key — run Blind Coders: Set Gradium API Key to use voice',
+  offline: 'Offline voice — no API key, using on-device speech',
+};
+
+export function voiceSidebarHtml(): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blind Coders Voice</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<style>
+  body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); background: var(--vscode-sideBar-background); margin: 0; padding: 12px; }
+  h1 { font-size: 13px; font-weight: 600; margin: 0 0 8px; }
+  h2 { font-size: 13px; margin: 0 0 8px; }
+  .status { padding: 8px; border: 1px solid var(--vscode-panel-border); border-radius: 6px; margin-bottom: 12px; }
+  .status[data-status="listening"], .status[data-status="hearing"] { border-color: var(--vscode-progressBar-background); }
+  .status[data-status="translating"] { border-color: var(--vscode-charts-blue); }
+  .status[data-status="no-key"] { border-color: var(--vscode-errorForeground); }
+  /* Essential text uses the theme foreground, never the muted
+     description colour, so it keeps full contrast in every theme. */
+  .pair { color: var(--vscode-foreground); margin: 0 0 12px; }
+  .transcript { min-height: 48px; padding: 8px; border: 1px solid var(--vscode-panel-border); border-radius: 6px; margin-bottom: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .transcript .partial { color: var(--vscode-foreground); font-style: italic; border-left: 3px solid var(--vscode-progressBar-background); padding-left: 6px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  button { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border: 1px solid var(--vscode-button-border, transparent); border-radius: 4px; padding: 6px 12px; min-height: 28px; cursor: pointer; font: inherit; }
+  button:hover { background: var(--vscode-button-hoverBackground); }
+  button:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 2px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { padding: 6px 0; border-top: 1px solid var(--vscode-panel-border); overflow-wrap: anywhere; }
+  li .cmd { font-weight: bold; }
+  li .result { color: var(--vscode-foreground); }
+  li .time { color: var(--vscode-descriptionForeground); font-size: 12px; }
+  .empty { color: var(--vscode-foreground); }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  @media (forced-colors: active) {
+    .status, .transcript, li { border-color: CanvasText; }
+    button { border-color: ButtonText; forced-color-adjust: none; }
+    button:focus-visible { outline-color: Highlight; }
+    .transcript .partial { border-left-color: Highlight; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<main aria-label="Blind Coders voice">
+  <h1>Voice status</h1>
+  <div class="status" id="status" data-status="idle" role="status" aria-live="polite" aria-atomic="true">${VOICE_STATUS_TEXT.idle}</div>
+  <p class="pair" id="pair" hidden></p>
+  <h2 id="transcript-heading">Transcript</h2>
+  <div class="transcript" id="transcript" role="region" aria-labelledby="transcript-heading">Nothing heard yet.</div>
+  <div class="visually-hidden" id="announcer" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div class="buttons" role="group" aria-label="Voice controls">
+    <button type="button" id="btn-listen" aria-pressed="false" aria-label="Start listening for voice commands">Start listening</button>
+    <button type="button" id="btn-translate" aria-pressed="false" aria-label="Start translating speech">Translate</button>
+    <button type="button" id="btn-clone" aria-label="Clone my voice from a recording sample">Clone my voice</button>
+  </div>
+  <h2 id="history-heading">Recent commands</h2>
+  <ul id="history" aria-labelledby="history-heading"><li class="empty">No commands yet.</li></ul>
+</main>
+  <script>
+    const vscode = acquireVsCodeApi();
+    let state = null;
+    const statusEl = document.getElementById('status');
+    const pairEl = document.getElementById('pair');
+    const transcriptEl = document.getElementById('transcript');
+    const announcerEl = document.getElementById('announcer');
+    const historyEl = document.getElementById('history');
+    const listenBtn = document.getElementById('btn-listen');
+    const translateBtn = document.getElementById('btn-translate');
+    // Last values actually written to live regions / the history list.
+    // State is re-posted on every partial transcript; rewriting a live
+    // region with the same text makes screen readers re-announce it,
+    // and rebuilding the list drops a browsing user's place.
+    let lastStatusText = statusEl.textContent;
+    let lastPairText = '';
+    let lastAnnouncedFinal = '';
+    let lastHistorySignature = null;
+    document.getElementById('btn-clone').addEventListener('click', () => {
+      vscode.postMessage({ command: 'cloneVoice' });
+    });
+    listenBtn.addEventListener('click', () => {
+      vscode.postMessage({ command: state && (state.status === 'listening' || state.status === 'hearing') ? 'stopListening' : 'startListening' });
+    });
+    translateBtn.addEventListener('click', () => {
+      vscode.postMessage({ command: state && state.status === 'translating' ? 'stopTranslation' : 'startTranslation' });
+    });
+    function srPrefix(text) {
+      const span = document.createElement('span');
+      span.className = 'visually-hidden';
+      span.textContent = text;
+      return span;
+    }
+    function render() {
+      if (!state) { return; }
+      statusEl.dataset.status = state.status;
+      const statusText = {
+        'idle': 'Idle \\u2014 press Ctrl+Alt+Space to listen',
+        'listening': 'Listening\\u2026',
+        'hearing': 'Hearing you\\u2026',
+        'translating': 'Translating speech\\u2026',
+        'no-key': 'No Gradium API key \\u2014 run Blind Coders: Set Gradium API Key to use voice',
+        'offline': 'Offline voice \\u2014 no API key, using on-device speech'
+      }[state.status] || state.status;
+      if (statusText !== lastStatusText) {
+        lastStatusText = statusText;
+        statusEl.textContent = statusText;
+      }
+      const pairText = state.pair ? ('Translating: ' + state.pair.source + ' to ' + state.pair.target) : '';
+      if (pairText !== lastPairText) {
+        lastPairText = pairText;
+        pairEl.textContent = pairText;
+        pairEl.hidden = !pairText;
+      }
+      transcriptEl.textContent = '';
+      if (state.lastFinal) {
+        const fin = document.createElement('div');
+        fin.appendChild(srPrefix('Final transcript: '));
+        fin.appendChild(document.createTextNode(state.lastFinal));
+        transcriptEl.appendChild(fin);
+      }
+      if (state.partial) {
+        const part = document.createElement('div');
+        part.className = 'partial';
+        part.appendChild(srPrefix('Partial transcript, still hearing: '));
+        part.appendChild(document.createTextNode(state.partial));
+        transcriptEl.appendChild(part);
+      }
+      if (!state.lastFinal && !state.partial) {
+        transcriptEl.textContent = 'Nothing heard yet.';
+      }
+      // Announce each final transcript once; partials are visible and
+      // browsable but never pushed at a screen reader mid-utterance.
+      if (state.lastFinal && state.lastFinal !== lastAnnouncedFinal) {
+        lastAnnouncedFinal = state.lastFinal;
+        announcerEl.textContent = 'Heard: ' + state.lastFinal;
+      }
+      if (!state.lastFinal) {
+        lastAnnouncedFinal = '';
+      }
+      const listening = state.status === 'listening' || state.status === 'hearing';
+      listenBtn.textContent = listening ? 'Stop listening' : 'Start listening';
+      listenBtn.setAttribute('aria-pressed', String(listening));
+      listenBtn.setAttribute('aria-label', listening ? 'Stop listening for voice commands' : 'Start listening for voice commands');
+      const translating = state.status === 'translating';
+      translateBtn.textContent = translating ? 'Stop translating' : 'Translate';
+      translateBtn.setAttribute('aria-pressed', String(translating));
+      translateBtn.setAttribute('aria-label', translating ? 'Stop translating speech' : 'Start translating speech');
+      const historySignature = JSON.stringify(state.history);
+      if (historySignature === lastHistorySignature) { return; }
+      lastHistorySignature = historySignature;
+      historyEl.textContent = '';
+      if (state.history.length === 0) {
+        const empty = document.createElement('li');
+        empty.className = 'empty';
+        empty.textContent = 'No commands yet.';
+        historyEl.appendChild(empty);
+      }
+      for (const entry of state.history) {
+        const li = document.createElement('li');
+        const cmd = document.createElement('div');
+        cmd.className = 'cmd';
+        cmd.appendChild(srPrefix('Command: '));
+        cmd.appendChild(document.createTextNode(entry.command));
+        const result = document.createElement('div');
+        result.className = 'result';
+        result.appendChild(srPrefix('Result: '));
+        result.appendChild(document.createTextNode(entry.result));
+        const time = document.createElement('time');
+        time.className = 'time';
+        time.appendChild(srPrefix('at '));
+        time.appendChild(document.createTextNode(entry.time));
+        li.appendChild(cmd);
+        li.appendChild(result);
+        li.appendChild(time);
+        historyEl.appendChild(li);
+      }
+    }
+    window.addEventListener('message', (event) => {
+      if (event.data && event.data.type === 'state') {
+        state = event.data.state;
+        render();
+      }
+    });
+  </script>
+</body>
+</html>`;
+}
