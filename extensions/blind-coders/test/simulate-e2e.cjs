@@ -174,7 +174,7 @@ const CANNED_DIFF = [
   '+  clearSession("user");',
   '',
 ].join('\n');
-const gitCliCalls = { diff: 0, apply: [], add: [] };
+const gitCliCalls = { diff: 0, apply: [], add: [], blame: [] };
 /** Files `git diff --name-only --diff-filter=U` reports; set by the GitHub checks. */
 const conflictedFiles = [];
 function fakeExecFile(file, args, options, callback) {
@@ -228,6 +228,56 @@ function fakeExecFile(file, args, options, callback) {
   if (args[0] === 'symbolic-ref') {
     return process.nextTick(() =>
       callback(null, { stdout: 'origin/main\n', stderr: '' }),
+    );
+  }
+  if (args[0] === 'rev-parse' && args[1] === '--show-toplevel') {
+    // Blame's repo-root lookup: /workspace is the repo, elsewhere is not.
+    if ((options?.cwd ?? '').startsWith('/workspace')) {
+      return process.nextTick(() =>
+        callback(null, { stdout: '/workspace\n', stderr: '' }),
+      );
+    }
+    const err = new Error('fatal: not a git repository');
+    err.stderr = 'fatal: not a git repository (or any of the parent directories): .git\n';
+    return process.nextTick(() => callback(err));
+  }
+  if (args[0] === 'blame') {
+    gitCliCalls.blame.push({ args, cwd: options?.cwd, input: options?.input });
+    const blamePath = args[args.length - 1];
+    if (blamePath === 'src/scratch.js') {
+      const err = new Error('fatal: no such path');
+      err.stderr = "fatal: no such path 'src/scratch.js' in HEAD\n";
+      return process.nextTick(() => callback(err));
+    }
+    // Canned porcelain for src/auth.js: lines 1-5 Siddhant (3 days
+    // ago), line 6 Ridhima (yesterday), line 7 uncommitted, the
+    // rest Siddhant. Emails are in the fixture on purpose: the
+    // spoken answer must never contain one.
+    const range = args[args.indexOf('-L') + 1].split(',').map(Number);
+    const nowSec = Math.floor(Date.now() / 1000);
+    const block = (hash, line, author, time, summary) =>
+      [
+        `${hash} ${line} ${line}`,
+        `author ${author}`,
+        `author-mail <${author.toLowerCase().replace(/ /g, '.')}@example.com>`,
+        `author-time ${time}`,
+        'author-tz +0530',
+        `summary ${summary}`,
+        `filename ${blamePath}`,
+        `\tline ${line}`,
+      ].join('\n');
+    const out = [];
+    for (let line = range[0]; line <= range[1]; line++) {
+      if (line === 6) {
+        out.push(block('b'.repeat(40), line, 'Ridhima Chavan', nowSec - 90000, 'fix token expiry'));
+      } else if (line === 7) {
+        out.push(block('0'.repeat(40), line, 'Not Committed Yet', nowSec, 'Version of src/auth.js from standard input'));
+      } else {
+        out.push(block('a'.repeat(40), line, 'Siddhant Koli', nowSec - 3 * 86400 - 3600, 'add login'));
+      }
+    }
+    return process.nextTick(() =>
+      callback(null, { stdout: out.join('\n') + '\n', stderr: '' }),
     );
   }
   if (args[0] === 'log') {
@@ -6410,6 +6460,59 @@ let stopSpeakingCancelled = 0;
     // Neighbours keep their intents.
     await dispatch('where is this used');
     assert.match(spoken.at(-1), /login is used in 1 place/);
+  });
+
+  await check('git blame: who wrote this line/function, when, hindi, refusals', async () => {
+    FAKE_FILES['/workspace/src/auth.js'] = [...AUTH_LINES];
+    await dispatch('open file auth');
+    gitCliCalls.blame.length = 0;
+    // Line blame: author, relative + absolute date, hash, summary.
+    currentEditor.selection = new Selection(new Position(1, 0), new Position(1, 0));
+    await dispatch('who wrote this line');
+    assert.match(spoken.at(-1), /^Line 2 was written by Siddhant Koli, 3 days ago, on \d+ \w+ \d{4}\. Commit aaaaaaa: add login\.$/);
+    assert.doesNotMatch(spoken.at(-1), /@example\.com/);
+    // The exact argument array: porcelain, range, path after --.
+    assert.deepEqual(gitCliCalls.blame.at(-1).args, [
+      'blame', '--porcelain', '-L', '2,2', '--', 'src/auth.js',
+    ]);
+    assert.equal(gitCliCalls.blame.at(-1).cwd, '/workspace');
+    // When-ask leads with the date.
+    currentEditor.selection = new Selection(new Position(5, 0), new Position(5, 0));
+    await dispatch('when was this line last changed');
+    assert.match(spoken.at(-1), /^Line 6 was last changed yesterday, on .* by Ridhima Chavan\. Commit bbbbbbb: fix token expiry\.$/);
+    // Uncommitted line: honest, no invented author.
+    currentEditor.selection = new Selection(new Position(6, 0), new Position(6, 0));
+    await dispatch('blame this line');
+    assert.match(spoken.at(-1), /^Line 7 is not committed yet/);
+    // Function blame: main authors + most recent change.
+    currentEditor.selection = new Selection(new Position(1, 0), new Position(1, 0));
+    await dispatch('who wrote this function');
+    assert.match(spoken.at(-1), /^function login, lines 1 to 7: mostly written by Siddhant Koli \(5 of 7 lines\), Ridhima Chavan \(1 of 7 lines\)\./);
+    assert.match(spoken.at(-1), /Most recent change by Ridhima Chavan, yesterday/);
+    assert.match(spoken.at(-1), /1 line is not committed yet\.$/);
+    assert.doesNotMatch(spoken.at(-1), /@example\.com/);
+    // Hindi ask, Hindi answer.
+    await dispatch('यह लाइन किसने लिखी');
+    assert.match(spoken.at(-1), /^लाइन 2 Siddhant Koli ने लिखी थी, 3 दिन पहले/);
+    await dispatch('yeh function kisne likha');
+    assert.match(spoken.at(-1), /function login, लाइन 1 से 7: ज़्यादातर Siddhant Koli/);
+    // Untracked file and no editor are refused aloud.
+    await dispatch('open file scratch.js');
+    currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+    await dispatch('who wrote this line');
+    assert.match(spoken.at(-1), /scratch\.js is not tracked by git yet/);
+    currentEditor = undefined;
+    await dispatch('who wrote this line');
+    assert.match(spoken.at(-1), /No file is open/);
+    await dispatch('open file auth');
+    // Negation never blames; neighbours keep their intents.
+    const blameCalls = gitCliCalls.blame.length;
+    await dispatch('do not blame this line');
+    assert.equal(gitCliCalls.blame.length, blameCalls);
+    await dispatch('git status');
+    assert.match(spoken.at(-1), /On branch/);
+    await dispatch('help with blame');
+    assert.match(spoken.at(-1), /who wrote this line/);
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);
