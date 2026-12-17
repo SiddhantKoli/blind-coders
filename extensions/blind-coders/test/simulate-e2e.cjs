@@ -7924,6 +7924,80 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/vcpkg-configuration.json'];
     }
   });
+  await check('maven pom reader: explain, deps, plugins (english + hindi)', async () => {
+    FAKE_FILES['/workspace/pom.xml'] = [
+      '<project>',
+      '  <parent><groupId>org.springframework.boot</groupId>',
+      '  <artifactId>spring-boot-starter-parent</artifactId><version>3.2.0</version></parent>',
+      '  <artifactId>demo</artifactId>',
+      '  <properties><java.version>17</java.version>',
+      '  <junit.version>5.10.2</junit.version>',
+      '  <sonar.token>e2e-secret-value</sonar.token></properties>',
+      '  <modules><module>core</module></modules>',
+      '  <dependencies><dependency><groupId>org.junit.jupiter</groupId>',
+      '  <artifactId>junit-jupiter</artifactId><version>${junit.version}</version>',
+      '  <scope>test</scope></dependency></dependencies>',
+      '  <repositories><repository><id>corp</id>',
+      '  <url>https://deploy:e2e-pass@maven.corp.example/releases</url>',
+      '  </repository></repositories>',
+      '  <build><plugins><plugin><artifactId>maven-compiler-plugin</artifactId>',
+      '  <version>3.11.0</version><executions><execution><phase>compile</phase>',
+      '  <goals><goal>compile</goal></goals></execution></executions>',
+      '  </plugin></plugins></build>',
+      '</project>',
+    ];
+    FAKE_FILES['/workspace/settings.xml'] = [
+      '<settings><servers><server><password>e2e-settings-secret</password>',
+      '</server></servers></settings>',
+    ];
+    try {
+      // Discovered beside a file in the workspace root; mvn is
+      // not run, settings.xml is not read, secrets hidden and
+      // repository credentials stripped to the host.
+      await dispatch('open file script.py');
+      await dispatch('explain this pom');
+      assert.match(spoken.at(-1), /did not run mvn or download anything; this is read-only/);
+      assert.match(spoken.at(-1), /settings\.xml was not read/);
+      assert.match(spoken.at(-1), /artifactId demo, version 3\.2\.0 \(inherited from the parent\)/);
+      assert.match(spoken.at(-1), /java\.version = 17/);
+      assert.match(spoken.at(-1), /sonar\.token \(value hidden\)/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-pass/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-settings-secret/);
+      assert.match(spoken.at(-1), /corp at host maven\.corp\.example/);
+      await dispatch('list maven dependencies');
+      assert.match(spoken.at(-1), /Maven dependencies from pom\.xml \(1\): org\.junit\.jupiter:junit-jupiter, version 5\.10\.2, scope test/);
+      await dispatch('what plugins does this build use');
+      assert.match(spoken.at(-1), /Build plugins from pom\.xml \(1\): maven-compiler-plugin, version 3\.11\.0, executions: compile at phase compile/);
+      // The open pom itself is read too.
+      await dispatch('open file pom.xml');
+      await dispatch('explain this pom');
+      assert.match(spoken.at(-1), /artifactId demo/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('pom samjhao');
+      assert.match(spoken.at(-1), /यह pom\.xml है/);
+      await dispatch('maven dependencies batao');
+      assert.match(spoken.at(-1), /Maven dependencies/);
+      await dispatch('do not explain this pom');
+      assert.doesNotMatch(spoken.at(-1), /artifactId demo/);
+      await dispatch('pom mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /यह pom\.xml है/);
+      // Neighbours keep their intents.
+      await dispatch('list dependencies');
+      assert.doesNotMatch(spoken.at(-1), /Maven dependencies/);
+      await dispatch('explain this gradle build');
+      assert.doesNotMatch(spoken.at(-1), /Maven project/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /artifactId demo/);
+      await dispatch('help with maven');
+      assert.match(spoken.at(-1), /list dependencies/);
+      await dispatch('help with pom');
+      assert.match(spoken.at(-1), /list dependencies/);
+    } finally {
+      delete FAKE_FILES['/workspace/pom.xml'];
+      delete FAKE_FILES['/workspace/settings.xml'];
+    }
+  });
   await check('bazel reader: explain, targets, deps (english + hindi)', async () => {
     FAKE_FILES['/workspace/src/BUILD.bazel'] = [
       'load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")',
