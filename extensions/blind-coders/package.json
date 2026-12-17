@@ -1454,6 +1454,18 @@
         "title": "Blind Coders: When Does This Cron Run Next Aloud"
       },
       {
+        "command": "blindCoders.explainSql",
+        "title": "Blind Coders: Explain This SQL Query Aloud"
+      },
+      {
+        "command": "blindCoders.sqlTables",
+        "title": "Blind Coders: What Tables Does This Query Use Aloud"
+      },
+      {
+        "command": "blindCoders.sqlDestructive",
+        "title": "Blind Coders: Is This Query Destructive Aloud"
+      },
+      {
         "command": "blindCoders.listEnvKeys",
         "title": "Blind Coders: List Env Keys Aloud (Names Only)"
       },
