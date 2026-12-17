@@ -256,6 +256,9 @@ const complexityHandlers = lazyNamespace<
 const apiSurfaceHandlers = lazyNamespace<
   typeof import('./apiSurfaceHandlers')
 >(() => require('./apiSurfaceHandlers'));
+const envUsageHandlers = lazyNamespace<
+  typeof import('./envUsageHandlers')
+>(() => require('./envUsageHandlers'));
 const lockHealthHandlers = lazyNamespace<
   typeof import('./lockHealthHandlers')
 >(() => require('./lockHealthHandlers'));
@@ -3664,6 +3667,21 @@ async function executeIntentInner(
       return;
     case 'apiDefaultExport':
       await apiSurfaceHandlers.whatIsDefaultExport(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'envUsageUsed':
+      await envUsageHandlers.envVarsUsed(speak, intent.language ?? 'en');
+      return;
+    case 'envUsageMissing':
+      await envUsageHandlers.envVarsMissingFromExample(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'envUsageUnused':
+      await envUsageHandlers.documentedEnvVarsUnused(
         speak,
         intent.language ?? 'en',
       );

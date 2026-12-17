@@ -1822,6 +1822,18 @@
         "title": "Blind Coders: What Is the Default Export Aloud"
       },
       {
+        "command": "blindCoders.envVarsUsedAloud",
+        "title": "Blind Coders: What Environment Variables Does This Code Use Aloud"
+      },
+      {
+        "command": "blindCoders.envVarsMissingFromExampleAloud",
+        "title": "Blind Coders: Which Env Vars Are Missing From the Example File Aloud"
+      },
+      {
+        "command": "blindCoders.documentedEnvVarsUnusedAloud",
+        "title": "Blind Coders: Which Documented Env Vars Are Unused Aloud"
+      },
+      {
         "command": "blindCoders.explainLockfileHealthAloud",
         "title": "Blind Coders: Explain This Lockfile Aloud"
       },
