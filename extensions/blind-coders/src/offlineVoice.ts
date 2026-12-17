@@ -448,36 +448,106 @@ export function buildTtsCommand(
   return undefined;
 }
 
-/** Probe for the platform TTS binary (fast, cached by the caller). */
-export function probeTts(platform: NodeJS.Platform): TtsAvailability {
+/** The probe command for a platform, or undefined when unsupported. */
+function ttsProbeCommand(
+  platform: NodeJS.Platform,
+): { command: string; args: string[]; timeoutMs: number } | undefined {
   const spec = buildTtsCommand(platform, 'en', 'test', 'test.wav');
   if (!spec) {
-    return { available: false, detail: `no offline TTS on ${platform}` };
+    return undefined;
   }
   if (platform === 'win32') {
     // SAPI ships with Windows; the probe just checks PowerShell can load it.
-    const probe = spawnSync(
-      'powershell',
-      ['-NoProfile', '-NonInteractive', '-Command', 'Add-Type -AssemblyName System.Speech'],
-      { timeout: 10000, windowsHide: true },
-    );
-    return probe.error || probe.status !== 0
-      ? { available: false, detail: 'PowerShell could not load System.Speech (SAPI)' }
-      : { available: true, detail: 'Windows SAPI via PowerShell' };
+    return {
+      command: 'powershell',
+      args: ['-NoProfile', '-NonInteractive', '-Command', 'Add-Type -AssemblyName System.Speech'],
+      timeoutMs: 10000,
+    };
   }
   // darwin: `say -v '?'` lists voices and exits 0; --version is not a say flag.
-  const probe = spawnSync(spec.command, platform === 'darwin' ? ['-v', '?'] : ['--version'], { timeout: 5000, windowsHide: true });
+  return {
+    command: spec.command,
+    args: platform === 'darwin' ? ['-v', '?'] : ['--version'],
+    timeoutMs: 5000,
+  };
+}
+
+function ttsProbeResult(
+  platform: NodeJS.Platform,
+  ok: boolean,
+): TtsAvailability {
+  if (platform === 'win32') {
+    return ok
+      ? { available: true, detail: 'Windows SAPI via PowerShell' }
+      : { available: false, detail: 'PowerShell could not load System.Speech (SAPI)' };
+  }
   if (platform === 'linux') {
-    return probe.error || probe.status !== 0
-      ? {
+    return ok
+      ? { available: true, detail: 'espeak-ng' }
+      : {
           available: false,
           detail: 'espeak-ng is not installed (sudo apt install espeak-ng)',
-        }
-      : { available: true, detail: 'espeak-ng' };
+        };
   }
-  return probe.error || probe.status !== 0
-    ? { available: false, detail: '`say` is not available' }
-    : { available: true, detail: 'macOS say' };
+  return ok
+    ? { available: true, detail: 'macOS say' }
+    : { available: false, detail: '`say` is not available' };
+}
+
+/** Probe for the platform TTS binary (fast, cached by the caller). */
+export function probeTts(platform: NodeJS.Platform): TtsAvailability {
+  const probe = ttsProbeCommand(platform);
+  if (!probe) {
+    return { available: false, detail: `no offline TTS on ${platform}` };
+  }
+  const result = spawnSync(probe.command, probe.args, {
+    timeout: probe.timeoutMs,
+    windowsHide: true,
+  });
+  return ttsProbeResult(platform, !result.error && result.status === 0);
+}
+
+/**
+ * The same probe without blocking the extension host. Activation
+ * used the synchronous version: on Windows that is a ~1 s PowerShell
+ * spawn (10 s timeout) during which no command could run.
+ */
+export function probeTtsAsync(
+  platform: NodeJS.Platform,
+): Promise<TtsAvailability> {
+  const probe = ttsProbeCommand(platform);
+  if (!probe) {
+    return Promise.resolve({
+      available: false,
+      detail: `no offline TTS on ${platform}`,
+    });
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (ok: boolean): void => {
+      if (!settled) {
+        settled = true;
+        resolve(ttsProbeResult(platform, ok));
+      }
+    };
+    try {
+      const child = spawn(probe.command, probe.args, { windowsHide: true });
+      const timer = setTimeout(() => {
+        child.kill();
+        done(false);
+      }, probe.timeoutMs);
+      child.on('error', () => {
+        clearTimeout(timer);
+        done(false);
+      });
+      child.on('close', (code) => {
+        clearTimeout(timer);
+        done(code === 0);
+      });
+    } catch {
+      done(false);
+    }
+  });
 }
 
 /**
@@ -661,6 +731,19 @@ export class OfflineVoice {
 
   private log(message: string): void {
     this.opts.onLog?.(`[offline-voice] ${message}`);
+  }
+
+  /**
+   * Warm the TTS cache asynchronously (activation path). Resolves
+   * with the same value isTtsAvailable() then returns from cache.
+   */
+  async warmTtsAvailability(): Promise<TtsAvailability> {
+    if (!this.ttsCache) {
+      this.ttsCache = this.opts.ttsBinaryOverride
+        ? { available: true, detail: `test override: ${this.opts.ttsBinaryOverride}` }
+        : await probeTtsAsync(process.platform);
+    }
+    return this.ttsCache;
   }
 
   /** Cached TTS probe (spawning PowerShell on Windows is ~1 s). */
