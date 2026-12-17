@@ -614,6 +614,30 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'मत बदलो': { type: 'cancelReplace' },
   'बदलाव रद्द करो': { type: 'cancelReplace' },
   'रिप्लेस रद्द करो': { type: 'cancelReplace' },
+  // Refactor: format / organize imports / quick fixes / rename answer.
+  // Parameterized rename and quick-fix choice are regexes below.
+  'फॉर्मेट करो': { type: 'formatDocument' },
+  'फ़ॉर्मेट करो': { type: 'formatDocument' },
+  'फ़ाइल फॉर्मेट करो': { type: 'formatDocument' },
+  'फाइल फॉर्मेट करो': { type: 'formatDocument' },
+  'कोड फॉर्मेट करो': { type: 'formatDocument' },
+  'चयन फॉर्मेट करो': { type: 'formatSelection' },
+  'चुना हुआ फॉर्मेट करो': { type: 'formatSelection' },
+  'इंपोर्ट ठीक करो': { type: 'organizeImports' },
+  'इम्पोर्ट ठीक करो': { type: 'organizeImports' },
+  'इंपोर्ट सजाओ': { type: 'organizeImports' },
+  'अप्रयुक्त इंपोर्ट हटाओ': { type: 'organizeImports' },
+  'क्विक फिक्स बताओ': { type: 'listQuickFixes' },
+  'क्विक फिक्स की सूची': { type: 'listQuickFixes' },
+  'हाँ नाम बदलो': { type: 'confirmRename' },
+  'नाम बदल दो': { type: 'confirmRename' },
+  'नाम मत बदलो': { type: 'cancelRename' },
+  'नाम बदलना रद्द करो': { type: 'cancelRename' },
+  'हाँ फिक्स लगाओ': { type: 'confirmQuickFix' },
+  'फिक्स लगाओ': { type: 'confirmQuickFix' },
+  'क्विक फिक्स पक्का करो': { type: 'confirmQuickFix' },
+  'फिक्स मत लगाओ': { type: 'cancelQuickFix' },
+  'क्विक फिक्स रद्द करो': { type: 'cancelQuickFix' },
   // Session recap / undo / redo / repeat
   'मैंने क्या किया': { type: 'sessionRecap' },
   'मैंने क्या क्या किया': { type: 'sessionRecap' },
@@ -792,6 +816,28 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'mat badlo': { type: 'cancelReplace' },
   'badlav radd karo': { type: 'cancelReplace' },
   'replace radd karo': { type: 'cancelReplace' },
+  // Refactor: format / organize imports / quick fixes / rename answer.
+  'format karo': { type: 'formatDocument' },
+  'file format karo': { type: 'formatDocument' },
+  'code format karo': { type: 'formatDocument' },
+  'selection format karo': { type: 'formatSelection' },
+  'chuna hua format karo': { type: 'formatSelection' },
+  'import theek karo': { type: 'organizeImports' },
+  'imports theek karo': { type: 'organizeImports' },
+  'import sajao': { type: 'organizeImports' },
+  'unused imports hatao': { type: 'organizeImports' },
+  'quick fix batao': { type: 'listQuickFixes' },
+  'quick fixes batao': { type: 'listQuickFixes' },
+  'quick fix ki soochi': { type: 'listQuickFixes' },
+  'haan naam badlo': { type: 'confirmRename' },
+  'naam badal do': { type: 'confirmRename' },
+  'naam mat badlo': { type: 'cancelRename' },
+  'naam badalna radd karo': { type: 'cancelRename' },
+  'haan fix lagao': { type: 'confirmQuickFix' },
+  'fix lagao': { type: 'confirmQuickFix' },
+  'quick fix pakka karo': { type: 'confirmQuickFix' },
+  'fix mat lagao': { type: 'cancelQuickFix' },
+  'quick fix radd karo': { type: 'cancelQuickFix' },
   // Session recap / undo / redo / repeat
   'maine kya kiya': { type: 'sessionRecap' },
   'aaj maine kya kiya': { type: 'sessionRecap' },
@@ -1092,6 +1138,28 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'mat badlo': { type: 'cancelReplace' },
   'badlav radd karo': { type: 'cancelReplace' },
   'replace radd karo': { type: 'cancelReplace' },
+  // Refactor: format / organize imports / quick fixes / rename answer.
+  'format karo': { type: 'formatDocument' },
+  'file format karo': { type: 'formatDocument' },
+  'code format karo': { type: 'formatDocument' },
+  'selection format karo': { type: 'formatSelection' },
+  'chuna hua format karo': { type: 'formatSelection' },
+  'import theek karo': { type: 'organizeImports' },
+  'imports theek karo': { type: 'organizeImports' },
+  'import sajao': { type: 'organizeImports' },
+  'unused imports hatao': { type: 'organizeImports' },
+  'quick fix batao': { type: 'listQuickFixes' },
+  'quick fixes batao': { type: 'listQuickFixes' },
+  'quick fix ki soochi': { type: 'listQuickFixes' },
+  'haan naam badlo': { type: 'confirmRename' },
+  'naam badal do': { type: 'confirmRename' },
+  'naam mat badlo': { type: 'cancelRename' },
+  'naam badalna radd karo': { type: 'cancelRename' },
+  'haan fix lagao': { type: 'confirmQuickFix' },
+  'fix lagao': { type: 'confirmQuickFix' },
+  'quick fix pakka karo': { type: 'confirmQuickFix' },
+  'fix mat lagao': { type: 'cancelQuickFix' },
+  'quick fix radd karo': { type: 'cancelQuickFix' },
   // Session recap / undo / redo / repeat
   'maine kya kiya': { type: 'sessionRecap' },
   'maine kya kya kiya': { type: 'sessionRecap' },
@@ -1940,7 +2008,11 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       text === 'confirm the rename' ||
       text === 'do the rename' ||
       text === 'go ahead' ||
-      text === 'confirm'
+      text === 'confirm' ||
+      text === 'हाँ नाम बदलो' ||
+      text === 'नाम बदल दो' ||
+      text === 'haan naam badlo' ||
+      text === 'naam badal do'
     ) {
       return { type: 'confirmRename' };
     }
@@ -1954,7 +2026,9 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       text === "don't rename" ||
       text === 'do not rename' ||
       text === "don't rename it" ||
-      text === 'do not rename it'
+      text === 'do not rename it' ||
+      text === 'नाम मत बदलो' ||
+      text === 'naam mat badlo'
     ) {
       return { type: 'cancelRename' };
     }
@@ -1968,7 +2042,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'applyQuickFix', choice: bareNumber };
     }
     if (
-      /^(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last)$/.test(
+      /^(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|पहला|पहली|दूसरा|दूसरी|तीसरा|तीसरी|चौथा|चौथी|आखिरी|pehla|pehli|dusra|dusri|doosra|teesra|teesri|chautha|chauthi|aakhiri)$/.test(
         text,
       )
     ) {
@@ -1990,7 +2064,11 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       text === 'confirm quick fix' ||
       text === 'confirm the quick fix' ||
       text === 'go ahead' ||
-      text === 'confirm'
+      text === 'confirm' ||
+      text === 'हाँ फिक्स लगाओ' ||
+      text === 'फिक्स लगाओ' ||
+      text === 'haan fix lagao' ||
+      text === 'fix lagao'
     ) {
       return { type: 'confirmQuickFix' };
     }
@@ -2004,7 +2082,9 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       text === "don't apply it" ||
       text === 'do not apply it' ||
       text === "don't apply the quick fix" ||
-      text === 'do not apply the quick fix'
+      text === 'do not apply the quick fix' ||
+      text === 'फिक्स मत लगाओ' ||
+      text === 'fix mat lagao'
     ) {
       return { type: 'cancelQuickFix' };
     }
@@ -2717,6 +2797,58 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
         : { type: 'countMatches', text: query };
     }
     return { type: 'unknown', raw };
+  }
+  // Parameterized Hindi refactor. Rename: "इसका नाम signin रखो" /
+  // "login का नाम signin रखो" / "iska naam signin rakho" / "login ka
+  // naam signin rakho" — previewed first by the handler, like the
+  // English rename. The old name, when given, is checked against
+  // the cursor exactly as in English.
+  const hindiRenameSymbolMatch =
+    text.match(/^(?:इसका|इसे)\s+नाम\s+(.+?)\s+रखो$/) ||
+    text.match(/^(?:iska|ise)\s+naam\s+(.+?)\s+rakho$/);
+  if (hindiRenameSymbolMatch) {
+    const newName = hindiRenameSymbolMatch[1].replace(/^[\"']|[\"']$/g, '').trim();
+    if (newName && !isPlaceholderArg(newName)) {
+      return { type: 'renameSymbol', newName };
+    }
+    return { type: 'unknown', raw };
+  }
+  const hindiRenameOldSymbolMatch =
+    text.match(/^(.+?)\s+का\s+नाम\s+(.+?)\s+रखो$/) ||
+    text.match(/^(.+?)\s+ka\s+naam\s+(.+?)\s+rakho$/);
+  if (hindiRenameOldSymbolMatch) {
+    const expectedOldName = hindiRenameOldSymbolMatch[1].trim();
+    const newName = hindiRenameOldSymbolMatch[2]
+      .replace(/^[\"']|[\"']$/g, '')
+      .trim();
+    if (
+      expectedOldName &&
+      newName &&
+      !isPlaceholderArg(expectedOldName) &&
+      !isPlaceholderArg(newName)
+    ) {
+      return { type: 'renameSymbol', newName, expectedOldName };
+    }
+    return { type: 'unknown', raw };
+  }
+  // Quick-fix choice: "क्विक फिक्स 2 लगाओ" / "दूसरा क्विक फिक्स
+  // लगाओ" / "quick fix 2 lagao" / "dusra quick fix lagao". Choosing
+  // only previews the fix; a yes still applies it.
+  const hindiQuickFixOrdinalMatch =
+    text.match(
+      /^(पहला|पहली|दूसरा|दूसरी|तीसरा|तीसरी|चौथा|चौथी|आखिरी|pehla|pehli|dusra|dusri|doosra|teesra|teesri|chautha|chauthi|aakhiri)\s+(?:क्विक\s+फिक्स|quick\s+fix|फिक्स|fix)\s+(?:लगाओ|lagao)$/,
+    );
+  if (hindiQuickFixOrdinalMatch) {
+    return { type: 'applyQuickFix', choice: hindiQuickFixOrdinalMatch[1] };
+  }
+  const hindiQuickFixMatch =
+    text.match(/^(?:क्विक\s+फिक्स|quick\s+fix)\s+(.+?)\s+(?:लगाओ|lagao)$/);
+  if (hindiQuickFixMatch) {
+    const rawChoice = hindiQuickFixMatch[1].trim();
+    const asNumber = parseNumber(rawChoice);
+    return asNumber !== undefined
+      ? { type: 'applyQuickFix', choice: asNumber }
+      : { type: 'applyQuickFix', choice: rawChoice };
   }
   // "<from> को <to> से बदलो" / "<from> ko <to> se badlo" (replace,
   // previewed first by the handler). "…se mat badlo" (do NOT

@@ -1337,6 +1337,76 @@ test('bare yes/no answer a pending rename and quick-fix preview', () => {
   }
 });
 
+test('refactor voice commands work in hindi and hinglish', () => {
+  assert.deepEqual(parseVoiceCommand('फाइल फॉर्मेट करो'), { type: 'formatDocument' });
+  assert.deepEqual(parseVoiceCommand('file format karo'), { type: 'formatDocument' });
+  assert.deepEqual(parseVoiceCommand('चयन फॉर्मेट करो'), { type: 'formatSelection' });
+  assert.deepEqual(parseVoiceCommand('selection format karo'), {
+    type: 'formatSelection',
+  });
+  assert.deepEqual(parseVoiceCommand('इंपोर्ट ठीक करो'), { type: 'organizeImports' });
+  assert.deepEqual(parseVoiceCommand('import theek karo'), { type: 'organizeImports' });
+  assert.deepEqual(parseVoiceCommand('unused imports hatao'), {
+    type: 'organizeImports',
+  });
+  assert.deepEqual(parseVoiceCommand('क्विक फिक्स बताओ'), { type: 'listQuickFixes' });
+  assert.deepEqual(parseVoiceCommand('quick fix batao'), { type: 'listQuickFixes' });
+  assert.deepEqual(parseVoiceCommand('इसका नाम signin रखो'), {
+    type: 'renameSymbol',
+    newName: 'signin',
+  });
+  assert.deepEqual(parseVoiceCommand('login का नाम signin रखो'), {
+    type: 'renameSymbol',
+    newName: 'signin',
+    expectedOldName: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('iska naam sign in rakho'), {
+    type: 'renameSymbol',
+    newName: 'sign in',
+  });
+  assert.deepEqual(parseVoiceCommand('login ka naam signin rakho'), {
+    type: 'renameSymbol',
+    newName: 'signin',
+    expectedOldName: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('क्विक फिक्स 2 लगाओ'), {
+    type: 'applyQuickFix',
+    choice: 2,
+  });
+  assert.deepEqual(parseVoiceCommand('दूसरा क्विक फिक्स लगाओ'), {
+    type: 'applyQuickFix',
+    choice: 'दूसरा',
+  });
+  assert.deepEqual(parseVoiceCommand('dusra quick fix lagao'), {
+    type: 'applyQuickFix',
+    choice: 'dusra',
+  });
+  assert.deepEqual(parseVoiceCommand('quick fix do lagao'), {
+    type: 'applyQuickFix',
+    choice: 2,
+  });
+  assert.deepEqual(parseVoiceCommand('हाँ नाम बदलो'), { type: 'confirmRename' });
+  assert.deepEqual(parseVoiceCommand('naam mat badlo'), { type: 'cancelRename' });
+  assert.deepEqual(parseVoiceCommand('हाँ फिक्स लगाओ'), { type: 'confirmQuickFix' });
+  assert.deepEqual(parseVoiceCommand('fix mat lagao'), { type: 'cancelQuickFix' });
+  try {
+    setPendingConfirm('renameSymbol');
+    assert.deepEqual(parseVoiceCommand('हाँ'), { type: 'confirmRename' });
+    assert.deepEqual(parseVoiceCommand('नहीं'), { type: 'cancelRename' });
+    setPendingConfirm('quickFixChoice');
+    assert.deepEqual(parseVoiceCommand('दो'), { type: 'applyQuickFix', choice: 2 });
+    assert.deepEqual(parseVoiceCommand('pehla'), {
+      type: 'applyQuickFix',
+      choice: 'pehla',
+    });
+    setPendingConfirm('quickFix');
+    assert.deepEqual(parseVoiceCommand('हाँ'), { type: 'confirmQuickFix' });
+    assert.deepEqual(parseVoiceCommand('नहीं'), { type: 'cancelQuickFix' });
+  } finally {
+    clearAllPendingConfirms();
+  }
+});
+
 test('find and replace intents', () => {
   assert.deepEqual(parseVoiceCommand('find all login'), {
     type: 'findAll',
