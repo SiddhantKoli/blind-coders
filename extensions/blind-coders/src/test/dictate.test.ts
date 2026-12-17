@@ -123,3 +123,44 @@ test('Roman Hindi punctuation and operator names expand', () => {
   );
   assert.equal(expandDictation('ek nayi line do'), 'ek\ndo');
 });
+
+test('camel case and snake case convert the dictated name', () => {
+  assert.equal(expandDictation('camel case user name'), 'userName');
+  assert.equal(expandDictation('snake case user name'), 'user_name');
+  assert.equal(expandDictation('pascal case user service'), 'UserService');
+  assert.equal(expandDictation('kebab case my file name'), 'my-file-name');
+  assert.equal(expandDictation('constant case max retry count'), 'MAX_RETRY_COUNT');
+  assert.equal(expandDictation('screaming snake case api key'), 'API_KEY');
+  assert.equal(expandDictation('camelcase auth token'), 'authToken');
+});
+
+test('case segment stops at a symbol or an end marker', () => {
+  assert.equal(
+    expandDictation('camel case user name equals double quote x double quote'),
+    'userName = "x"',
+  );
+  assert.equal(
+    expandDictation('const camel case user name end case equals camel case get user end case open paren close paren'),
+    'const userName = getUser()',
+  );
+  assert.equal(
+    expandDictation('snake case user name end snake equals none'),
+    'user_name = none',
+  );
+});
+
+test('case conversion in Hindi and Roman Hindi forms', () => {
+  assert.equal(expandDictation('camel case mein user name'), 'userName');
+  assert.equal(expandDictation('user name camel case mein'), 'userName');
+  assert.equal(expandDictation('user name snake case mein'), 'user_name');
+  assert.equal(expandDictation('कैमल केस user name'), 'userName');
+  assert.equal(expandDictation('user name कैमल केस में'), 'userName');
+  assert.equal(
+    expandDictation('camel case user name case khatam barabar x'),
+    'userName = x',
+  );
+});
+
+test('a case opener with no name stays prose', () => {
+  assert.equal(expandDictation('camel case'), 'camel case');
+});

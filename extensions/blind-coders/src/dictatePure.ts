@@ -251,6 +251,149 @@ class DictationBuilder {
   }
 }
 
+
+/** Identifier styles a dictated phrase can be converted into. */
+export type DictationCaseStyle =
+  | 'camel'
+  | 'snake'
+  | 'pascal'
+  | 'kebab'
+  | 'constant'
+  | 'title'
+  | 'upper'
+  | 'lower';
+
+/** Spoken style name -> style. Hindi names are transliterations. */
+const CASE_STYLES: Record<string, DictationCaseStyle> = {
+  camel: 'camel',
+  snake: 'snake',
+  pascal: 'pascal',
+  kebab: 'kebab',
+  constant: 'constant',
+  'screaming snake': 'constant',
+  title: 'title',
+  upper: 'upper',
+  lower: 'lower',
+  'कैमल': 'camel',
+  'स्नेक': 'snake',
+  'पास्कल': 'pascal',
+  'कबाब': 'kebab',
+};
+
+/** Words that end a case segment ("camel case user name end case"). */
+const CASE_END_MARKERS = [
+  'end case',
+  'case end',
+  'stop case',
+  'case khatam',
+  'khatam case',
+  'केस खत्म',
+  'केस ख़त्म',
+];
+
+/** Split a dictated name into words, breaking existing camelCase too. */
+function splitDictatedWords(text: string): string[] {
+  return text
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .split(/[\s\-_]+/)
+    .map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
+    .filter(Boolean);
+}
+
+function capitalizeWord(word: string): string {
+  const lower = word.toLowerCase();
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
+/**
+ * Convert dictated words into an identifier style: "user name" is
+ * `userName` in camel, `user_name` in snake, `UserName` in pascal,
+ * `user-name` in kebab, `USER_NAME` in constant.
+ */
+export function convertDictatedCase(
+  style: DictationCaseStyle,
+  text: string,
+): string {
+  const words = splitDictatedWords(text);
+  if (words.length === 0) {
+    return '';
+  }
+  switch (style) {
+    case 'camel':
+      return (
+        words[0].toLowerCase() + words.slice(1).map(capitalizeWord).join('')
+      );
+    case 'snake':
+      return words.map((w) => w.toLowerCase()).join('_');
+    case 'pascal':
+      return words.map(capitalizeWord).join('');
+    case 'kebab':
+      return words.map((w) => w.toLowerCase()).join('-');
+    case 'constant':
+      return words.map((w) => w.toUpperCase()).join('_');
+    case 'title':
+      return words.map(capitalizeWord).join(' ');
+    case 'upper':
+      return words.map((w) => w.toUpperCase()).join(' ');
+    case 'lower':
+      return words.map((w) => w.toLowerCase()).join(' ');
+  }
+}
+
+/**
+ * A case-segment opener at words[i]: "camel case", "camelcase",
+ * "screaming snake case", "कैमल केस", optionally followed by the Hindi
+ * "mein"/"में" ("camel case mein user name"). Returns the style and
+ * how many words the opener spans.
+ */
+function matchCaseOpener(
+  words: string[],
+  i: number,
+): { style: DictationCaseStyle; length: number } | undefined {
+  const lower = words.map((w) => w.toLowerCase());
+  // One-word forms STT produces: "camelcase", "snake_case", "camelCase".
+  const squashed = lower[i].replace(/[^a-z]/g, '');
+  const oneWord: Record<string, DictationCaseStyle> = {
+    camelcase: 'camel',
+    snakecase: 'snake',
+    pascalcase: 'pascal',
+    kebabcase: 'kebab',
+    constantcase: 'constant',
+  };
+  if (oneWord[squashed] && squashed.length === lower[i].replace(/_/g, '').length) {
+    return { style: oneWord[squashed], length: 1 };
+  }
+  for (const nameWords of [2, 1]) {
+    const name = lower.slice(i, i + nameWords).join(' ');
+    const style = CASE_STYLES[name];
+    const caseWord = lower[i + nameWords];
+    if (style && (caseWord === 'case' || caseWord === 'केस')) {
+      let length = nameWords + 1;
+      if (lower[i + length] === 'mein' || lower[i + length] === 'में') {
+        length += 1;
+      }
+      return { style, length };
+    }
+  }
+  return undefined;
+}
+
+/** Length of a case end-marker at words[i], or 0. */
+function matchCaseEnd(words: string[], i: number): number {
+  const lower = words.map((w) => w.toLowerCase());
+  for (const marker of CASE_END_MARKERS) {
+    const parts = marker.split(' ');
+    if (parts.every((part, j) => lower[i + j] === part)) {
+      return parts.length;
+    }
+  }
+  // "end camel" / "end snake" style-specific closers.
+  if (lower[i] === 'end' && CASE_STYLES[lower[i + 1] ?? '']) {
+    return 2;
+  }
+  return 0;
+}
+
 /**
  * Expand spoken punctuation/symbol names in dictated text into the
  * characters themselves. Ordinary words pass through unchanged, so
@@ -258,6 +401,19 @@ class DictationBuilder {
  * becomes "hello, world.". "literal <name>" keeps the name as words.
  */
 export function expandDictation(text: string): string {
+  // Hindi trailing form: "user name camel case mein" / "user name
+  // कैमल केस में" converts the whole phrase before it.
+  const trailing = text
+    .trim()
+    .match(
+      /^(.+?)\s+(camel|snake|pascal|kebab|constant|title|upper|lower|कैमल|स्नेक|पास्कल)\s+(?:case|केस)\s+(?:mein|me|में)$/i,
+    );
+  if (trailing) {
+    const style = CASE_STYLES[trailing[2].toLowerCase()];
+    if (style) {
+      return convertDictatedCase(style, expandDictation(trailing[1]));
+    }
+  }
   const words = text.trim().split(/\s+/).filter(Boolean);
   const builder = new DictationBuilder();
   for (let i = 0; i < words.length; ) {
@@ -270,6 +426,32 @@ export function expandDictation(text: string): string {
       }
       i += 1 + length;
       continue;
+    }
+    const opener = matchCaseOpener(words, i);
+    if (opener) {
+      // Collect the segment: words until an end marker, a spoken
+      // symbol ("camel case user name equals x" stops at "equals"),
+      // another opener, or the end of the utterance.
+      const segment: string[] = [];
+      let j = i + opener.length;
+      while (j < words.length) {
+        const endLength = matchCaseEnd(words, j);
+        if (endLength > 0) {
+          j += endLength;
+          break;
+        }
+        if (matchSymbol(words, j) || matchCaseOpener(words, j)) {
+          break;
+        }
+        segment.push(words[j]);
+        j += 1;
+      }
+      if (segment.length > 0) {
+        builder.addWord(convertDictatedCase(opener.style, segment.join(' ')));
+        i = j;
+        continue;
+      }
+      // "camel case" with nothing after it is just prose.
     }
     const match = matchSymbol(words, i);
     if (match) {
