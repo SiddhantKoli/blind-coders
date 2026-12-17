@@ -52,6 +52,8 @@ import { parseMakefilePhrase } from './makefilePhrase';
 import { parseBazelPhrase } from './bazelPhrase';
 import { parseCMakePhrase } from './cmakePhrase';
 import { parseConanPhrase } from './conanPhrase';
+import { parseMavenPhrase } from './mavenPhrase';
+import { parseAirflowPhrase } from './airflowPhrase';
 import { parseGitlabCiPhrase } from './gitlabCiPhrase';
 import { parsePrecommitPhrase } from './precommitPhrase';
 import { parseCircleCiPhrase } from './circleCiPhrase';
@@ -60,6 +62,7 @@ import { parseDbtPhrase } from './dbtPhrase';
 import { parseAzurePhrase } from './azurePhrase';
 import { parseJenkinsPhrase } from './jenkinsPhrase';
 import { parseGradlePhrase } from './gradlePhrase';
+import { parseSbtPhrase } from './sbtPhrase';
 import { parseEditorconfigPhrase } from './editorconfigPhrase';
 import { parsePyprojectPhrase } from './pyprojectPhrase';
 import { parseTsconfigPhrase } from './tsconfigPhrase';
@@ -307,6 +310,17 @@ export type Intent =
   | { type: 'explainConanfile'; language?: 'hi' | 'en' }
   | { type: 'listConanDependencies'; language?: 'hi' | 'en' }
   | { type: 'explainVcpkgManifest'; language?: 'hi' | 'en' }
+  | { type: 'explainMavenPom'; language?: 'hi' | 'en' }
+  | { type: 'listMavenDependencies'; language?: 'hi' | 'en' }
+  | { type: 'listMavenPlugins'; language?: 'hi' | 'en' }
+  | { type: 'explainAirflowDag'; language?: 'hi' | 'en' }
+  | { type: 'listAirflowDagTasks'; language?: 'hi' | 'en' }
+  | {
+      type: 'airflowTaskDependencies';
+      task?: string;
+      direction?: 'after' | 'before' | 'both';
+      language?: 'hi' | 'en';
+    }
   | { type: 'explainGitlabCi'; language?: 'hi' | 'en' }
   | { type: 'listGitlabJobs'; language?: 'hi' | 'en' }
   | { type: 'explainGitlabJob'; job?: string; language?: 'hi' | 'en' }
@@ -331,6 +345,9 @@ export type Intent =
   | { type: 'explainGradle'; language?: 'hi' | 'en' }
   | { type: 'listGradleDependencies'; language?: 'hi' | 'en' }
   | { type: 'listGradleTasks'; language?: 'hi' | 'en' }
+  | { type: 'explainSbt'; language?: 'hi' | 'en' }
+  | { type: 'listSbtDependencies'; language?: 'hi' | 'en' }
+  | { type: 'sbtScalaVersion'; language?: 'hi' | 'en' }
   | { type: 'explainPyproject'; language?: 'hi' | 'en' }
   | { type: 'pythonVersionNeeded'; language?: 'hi' | 'en' }
   | { type: 'listPythonDependencies'; language?: 'hi' | 'en' }
@@ -3402,6 +3419,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   if (gradleIntent) {
     return gradleIntent;
   }
+  // sbt reader (explain this sbt build / list sbt
+  // dependencies / what scala version does this use) —
+  // static parsing, sbt is never run, phrases in
+  // sbtPhrase.ts. Before the ask-codebase catch-all below,
+  // the package phrases and the AI explain phrases; every
+  // phrase names sbt or the scala version, so neighbours
+  // ("list dependencies", "explain this gradle build",
+  // "explain this maven build", "explain this file") keep
+  // their intents.
+  const sbtIntent = parseSbtPhrase(text, raw);
+  if (sbtIntent) {
+    return sbtIntent;
+  }
   // Bazel reader (explain this bazel build / what targets
   // does this bazel file have / what does the app target
   // depend on) — static parsing, bazel is never run,
@@ -3431,6 +3461,31 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const conanIntent = parseConanPhrase(text, raw);
   if (conanIntent) {
     return conanIntent;
+  }
+  // Maven pom.xml reader (explain this pom / list maven
+  // dependencies / what plugins does this build use) — static
+  // parsing, mvn is never run, nothing is downloaded and
+  // settings.xml is never read, phrases in mavenPhrase.ts.
+  // Before the ask-codebase catch-all below; every phrase
+  // names maven or the pom, so neighbours ("explain this
+  // gradle build", "list dependencies", "explain this file",
+  // "what keys are here") keep their intents.
+  const mavenIntent = parseMavenPhrase(text, raw);
+  if (mavenIntent) {
+    return mavenIntent;
+  }
+  // Airflow DAG reader (explain this dag / list dag tasks /
+  // what runs after the extract task) — static parsing,
+  // Airflow and Python are never run and the file is never
+  // imported, phrases in airflowPhrase.ts. After the
+  // ansible, dbt, bazel, cmake and conan phrases and before
+  // the ask-codebase catch-all below, which would otherwise
+  // swallow "what does this dag do"; neighbours ("list
+  // tasks", "list ansible tasks", "explain this file",
+  // "what does the app target depend on") keep theirs.
+  const airflowIntent = parseAirflowPhrase(text, raw);
+  if (airflowIntent) {
+    return airflowIntent;
   }
   const editorconfigIntent = parseEditorconfigPhrase(text, raw);
   if (editorconfigIntent) {

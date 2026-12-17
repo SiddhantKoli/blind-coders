@@ -256,6 +256,12 @@ const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
 const conanHandlers = lazyNamespace<typeof import('./conanHandlers')>(() =>
   require('./conanHandlers'),
 );
+const mavenHandlers = lazyNamespace<typeof import('./mavenHandlers')>(() =>
+  require('./mavenHandlers'),
+);
+const airflowHandlers = lazyNamespace<
+  typeof import('./airflowHandlers')
+>(() => require('./airflowHandlers'));
 const gitlabCiHandlers = lazyNamespace<
   typeof import('./gitlabCiHandlers')
 >(() => require('./gitlabCiHandlers'));
@@ -279,6 +285,9 @@ const azureHandlers = lazyNamespace<typeof import('./azureHandlers')>(() =>
 );
 const gradleHandlers = lazyNamespace<typeof import('./gradleHandlers')>(() =>
   require('./gradleHandlers'),
+);
+const sbtHandlers = lazyNamespace<typeof import('./sbtHandlers')>(() =>
+  require('./sbtHandlers'),
 );
 const editorconfigHandlers = lazyNamespace<
   typeof import('./editorconfigHandlers')
@@ -3012,6 +3021,35 @@ async function executeIntentInner(
         intent.language ?? 'en',
       );
       return;
+    case 'explainMavenPom':
+      await mavenHandlers.explainMavenPom(speak, intent.language ?? 'en');
+      return;
+    case 'listMavenDependencies':
+      await mavenHandlers.listMavenDependencies(speak, intent.language ?? 'en');
+      return;
+    case 'explainAirflowDag':
+      await airflowHandlers.explainAirflowDag(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'listMavenPlugins':
+      await mavenHandlers.listMavenPlugins(speak, intent.language ?? 'en');
+      return;
+    case 'listAirflowDagTasks':
+      await airflowHandlers.listAirflowDagTasks(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'airflowTaskDependencies':
+      await airflowHandlers.airflowTaskDependencies(
+        speak,
+        intent.task,
+        intent.language ?? 'en',
+        intent.direction ?? 'both',
+      );
+      return;
     case 'explainGitlabCi':
       await gitlabCiHandlers.explainGitlabCi(speak, intent.language ?? 'en');
       return;
@@ -3113,6 +3151,15 @@ async function executeIntentInner(
       return;
     case 'listGradleTasks':
       await gradleHandlers.listGradleTasks(speak, intent.language ?? 'en');
+      return;
+    case 'explainSbt':
+      await sbtHandlers.explainSbt(speak, intent.language ?? 'en');
+      return;
+    case 'listSbtDependencies':
+      await sbtHandlers.listSbtDependencies(speak, intent.language ?? 'en');
+      return;
+    case 'sbtScalaVersion':
+      await sbtHandlers.sbtScalaVersion(speak, intent.language ?? 'en');
       return;
     case 'listPythonDependencies':
       await pyprojectHandlers.listPythonDependencies(speak, intent.language ?? 'en');

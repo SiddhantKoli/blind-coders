@@ -272,7 +272,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     // and this topic comes first, so it shadowed that topic entirely
     // ("help with building" spoke running/testing). The build phrase
     // itself stays in the examples below.
-    aliases: ['running', 'run', 'testing', 'tests', 'tasks', 'task', 'coverage', 'makefile', 'make', 'targets', 'cmake', 'cmakelists', 'gradle', 'android build', 'bazel', 'starlark'],
+    aliases: ['running', 'run', 'testing', 'tests', 'tasks', 'task', 'coverage', 'makefile', 'make', 'targets', 'cmake', 'cmakelists', 'gradle', 'android build', 'bazel', 'starlark', 'sbt', 'scala build'],
     examples: [
       'run tests',
       'run tests in this file',
@@ -501,6 +501,14 @@ export const HELP_TOPICS: HelpTopic[] = [
       // aliases only; this topic stays at 479 spoken chars).
       'conan',
       'vcpkg',
+      // Maven pom.xml reader aliases (same: no example,
+      // aliases only; this topic stays at 479 spoken chars).
+      'maven',
+      'pom',
+      // Airflow DAG reader aliases (same: no example,
+      // aliases only; this topic stays at 479 spoken chars).
+      'airflow',
+      'dag',
     ],
     examples: [
       'list dependencies',

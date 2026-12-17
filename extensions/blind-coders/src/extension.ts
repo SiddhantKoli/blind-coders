@@ -271,6 +271,12 @@ const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
 const conanHandlers = lazyNamespace<typeof import('./conanHandlers')>(() =>
   require('./conanHandlers'),
 );
+const mavenHandlers = lazyNamespace<typeof import('./mavenHandlers')>(() =>
+  require('./mavenHandlers'),
+);
+const airflowHandlers = lazyNamespace<
+  typeof import('./airflowHandlers')
+>(() => require('./airflowHandlers'));
 const gitlabCiHandlers = lazyNamespace<
   typeof import('./gitlabCiHandlers')
 >(() => require('./gitlabCiHandlers'));
@@ -294,6 +300,9 @@ const azureHandlers = lazyNamespace<typeof import('./azureHandlers')>(() =>
 );
 const gradleHandlers = lazyNamespace<typeof import('./gradleHandlers')>(() =>
   require('./gradleHandlers'),
+);
+const sbtHandlers = lazyNamespace<typeof import('./sbtHandlers')>(() =>
+  require('./sbtHandlers'),
 );
 const editorconfigHandlers = lazyNamespace<
   typeof import('./editorconfigHandlers')
@@ -2680,6 +2689,36 @@ export function activate(context: vscode.ExtensionContext): void {
   register('explainVcpkgManifest', () =>
     void conanHandlers.explainVcpkgManifest(speak),
   );
+  register('explainMavenPom', () =>
+    void mavenHandlers.explainMavenPom(speak),
+  );
+  register('listMavenDependencies', () =>
+    void mavenHandlers.listMavenDependencies(speak),
+  );
+  register('listMavenPlugins', () =>
+    void mavenHandlers.listMavenPlugins(speak),
+  );
+  register('explainAirflowDag', () =>
+    void airflowHandlers.explainAirflowDag(speak),
+  );
+  register('listAirflowDagTasks', () =>
+    void airflowHandlers.listAirflowDagTasks(speak),
+  );
+  register('airflowTaskDependencies', async () => {
+    const task = await vscode.window.showInputBox({
+      prompt:
+        'Airflow task whose dependencies to read aloud (Airflow is not run)',
+      placeHolder: 'extract',
+    });
+    if (task?.trim()) {
+      await airflowHandlers.airflowTaskDependencies(
+        speak,
+        task.trim(),
+      );
+    } else {
+      await speak('Type a task name, like extract.');
+    }
+  });
   register('explainGitlabCi', () =>
     void gitlabCiHandlers.explainGitlabCi(speak),
   );
@@ -2777,6 +2816,13 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('listGradleTasks', () =>
     void gradleHandlers.listGradleTasks(speak),
+  );
+  register('explainSbt', () => void sbtHandlers.explainSbt(speak));
+  register('listSbtDependencies', () =>
+    void sbtHandlers.listSbtDependencies(speak),
+  );
+  register('sbtScalaVersion', () =>
+    void sbtHandlers.sbtScalaVersion(speak),
   );
   register('explainPyproject', () =>
     void pyprojectHandlers.explainPyproject(speak),
