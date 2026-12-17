@@ -1428,6 +1428,48 @@ export async function runMacroAction(
     case 'blindCoders.evaluateVariable':
       await debug.debugValue(arg('name'), speak);
       return;
+    case 'blindCoders.setBreakpointAtLine':
+      await debug.setBreakpointAtLine(Number(arg('line')), speak);
+      return;
+    case 'blindCoders.removeBreakpointAtLine':
+      await debug.removeBreakpointAtLine(Number(arg('line')), speak);
+      return;
+    case 'blindCoders.toggleBreakpoint':
+      await debug.toggleBreakpointAtCursor(speak);
+      return;
+    case 'blindCoders.enableBreakpoint':
+      await debug.setBreakpointEnabledAtCursor(true, speak);
+      return;
+    case 'blindCoders.disableBreakpoint':
+      await debug.setBreakpointEnabledAtCursor(false, speak);
+      return;
+    case 'blindCoders.removeAllBreakpoints':
+      await debug.removeAllBreakpoints(speak);
+      return;
+    case 'blindCoders.pauseDebugging':
+      await debug.debugPause(speak);
+      return;
+    case 'blindCoders.restartDebugging':
+      await debug.debugRestart(speak);
+      return;
+    case 'blindCoders.readCallStack':
+      await debug.debugCallStack(speak);
+      return;
+    case 'blindCoders.readVariables':
+      await debug.debugVariables(speak);
+      return;
+    case 'blindCoders.addWatch':
+      await debug.addWatch(arg('expression') || arg('name'), speak);
+      return;
+    case 'blindCoders.readWatchList':
+      await debug.listWatch(speak);
+      return;
+    case 'blindCoders.removeWatch':
+      await debug.removeWatch(arg('target') || arg('name'), speak);
+      return;
+    case 'blindCoders.clearWatchList':
+      await debug.clearWatch(speak);
+      return;
     case 'workbench.action.files.save':
       await vscode.commands.executeCommand('workbench.action.files.save');
       await speak('Saved.');
@@ -2095,6 +2137,48 @@ async function executeIntentInner(
       return;
     case 'stopDebugging':
       await debug.stopDebugging(speak);
+      return;
+    case 'setBreakpointAtLine':
+      await debug.setBreakpointAtLine(intent.line, speak);
+      return;
+    case 'removeBreakpointAtLine':
+      await debug.removeBreakpointAtLine(intent.line, speak);
+      return;
+    case 'toggleBreakpoint':
+      await debug.toggleBreakpointAtCursor(speak);
+      return;
+    case 'enableBreakpoint':
+      await debug.setBreakpointEnabledAtCursor(true, speak);
+      return;
+    case 'disableBreakpoint':
+      await debug.setBreakpointEnabledAtCursor(false, speak);
+      return;
+    case 'removeAllBreakpoints':
+      await debug.removeAllBreakpoints(speak);
+      return;
+    case 'debugPause':
+      await debug.debugPause(speak);
+      return;
+    case 'debugRestart':
+      await debug.debugRestart(speak);
+      return;
+    case 'debugCallStack':
+      await debug.debugCallStack(speak);
+      return;
+    case 'debugVariables':
+      await debug.debugVariables(speak);
+      return;
+    case 'addWatch':
+      await debug.addWatch(intent.expression, speak);
+      return;
+    case 'listWatch':
+      await debug.listWatch(speak);
+      return;
+    case 'removeWatch':
+      await debug.removeWatch(intent.target, speak);
+      return;
+    case 'clearWatch':
+      await debug.clearWatch(speak);
       return;
     case 'gitStatus':
       await git.gitStatus(speak);
