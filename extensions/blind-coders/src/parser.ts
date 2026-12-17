@@ -45,6 +45,7 @@ import { parsePackerPhrase } from './packerPhrase';
 import { parseK8sPhrase } from './k8sPhrase';
 import { parseHelmPhrase } from './helmPhrase';
 import { parseKustomizePhrase } from './kustomizePhrase';
+import { parseTiltPhrase } from './tiltPhrase';
 import { parseNixPhrase } from './nixPhrase';
 import { parseVagrantPhrase } from './vagrantPhrase';
 import { parseDenoPhrase } from './denoPhrase';
@@ -432,6 +433,9 @@ export type Intent =
   | { type: 'kustomizeExplain'; language?: 'hi' | 'en' }
   | { type: 'kustomizeImages'; language?: 'hi' | 'en' }
   | { type: 'kustomizePatches'; language?: 'hi' | 'en' }
+  | { type: 'tiltExplain'; language?: 'hi' | 'en' }
+  | { type: 'tiltImages'; language?: 'hi' | 'en' }
+  | { type: 'tiltLocalResources'; language?: 'hi' | 'en' }
   | { type: 'nixExplain'; language?: 'hi' | 'en' }
   | { type: 'nixShellPackages'; language?: 'hi' | 'en' }
   | { type: 'nixFlakeInputs'; language?: 'hi' | 'en' }
@@ -3053,6 +3057,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const denoIntent = parseDenoPhrase(text, raw);
   if (denoIntent) {
     return denoIntent;
+  }
+  // Tiltfile reader (explain this tiltfile / what images
+  // does tilt build / what local resources does this
+  // tiltfile define) — exact phrases in tiltPhrase.ts,
+  // scanner in tiltPure.ts. After the Bazel, Kubernetes,
+  // Helm and Kustomize phrases, so their neighbours keep
+  // their intents, and before the ask-codebase catch-all
+  // and the AI explain phrases, so "explain this file"
+  // keeps its intent. Read-only: tilt is never run and no
+  // cluster is contacted.
+  const tiltIntent = parseTiltPhrase(text, raw);
+  if (tiltIntent) {
+    return tiltIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------
