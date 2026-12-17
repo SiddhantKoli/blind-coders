@@ -646,7 +646,7 @@ const DEVANAGARI_DIGITS: Record<string, string> = {
   * then तेईस adds 23.
   */
 const HINDI_NUMBERS: Record<string, number> = {
-  एक: 1, दो: 2, तीन: 3, चार: 4, पाँच: 5, पांच: 5, छह: 6, छः: 6,
+  शून्य: 0, एक: 1, दो: 2, तीन: 3, चार: 4, पाँच: 5, पांच: 5, छह: 6, छः: 6,
   सात: 7, आठ: 8, नौ: 9, दस: 10, ग्यारह: 11, बारह: 12, तेरह: 13,
   चौदह: 14, पंद्रह: 15, सोलह: 16, सत्रह: 17, अठारह: 18, उन्नीस: 19,
   बीस: 20, इक्कीस: 21, बाईस: 22, तेईस: 23, चौबीस: 24, पच्चीस: 25,
@@ -682,7 +682,7 @@ const HINDI_NUMBERS: Record<string, number> = {
   * deliberately NOT collapsed: "do" = 2 must stay "do", never "du".)
   */
 const HINGLISH_NUMBERS: Record<string, number> = {
-  ek: 1, do: 2, tin: 3, char: 4, panch: 5, chhah: 6, chhi: 6, chheh: 6, // chheh: single-e spelling of 6
+  shunya: 0, ek: 1, do: 2, tin: 3, char: 4, panch: 5, chhah: 6, chhi: 6, chheh: 6, // chheh: single-e spelling of 6
   sat: 7, ath: 8, nau: 9, das: 10, gyarah: 11, barah: 12, terah: 13,
   chaudah: 14, pandrah: 15, solah: 16, satrah: 17, atharah: 18, unnis: 19,
   bis: 20, ikkis: 21, bais: 22, tais: 23, ties: 23, chaubis: 24, pachchis: 25,
@@ -725,47 +725,99 @@ export function parseNumber(text: string): number | undefined {
   if (words.length === 0) {
     return undefined;
   }
+  // Grammar-checked accumulation. The old loop added every recognised
+  // word, so a duplicated STT word silently became a different number
+  // ("twenty twenty" -> 40, "five five" -> 10, "hundred hundred" ->
+  // 10000) and the editor jumped to the wrong line without a word.
+  // Now each word must fit the number grammar: one small/tens part per
+  // hundreds group, one "hundred" per group, one "thousand" overall,
+  // "and" only after hundred/thousand, and zero only on its own.
   let result = 0;
-  let current = 0;
+  let current = 0; // value of the current (<1000) group
+  let groupHasHundred = false;
+  let tensSeen = false;
+  let smallSeen = false; // a 1-99 part already added to this group
+  let thousandSeen = false;
   let seen = false;
+  let prevWasAnd = false;
+  let prevWasScale = false; // previous word was hundred/thousand
   for (const word of words) {
     if (word === 'and') {
+      if (!prevWasScale || prevWasAnd) {
+        return undefined;
+      }
+      prevWasAnd = true;
       continue;
-    } else if (word in ONES) {
-      current += ONES[word];
-      seen = true;
-    } else if (word in TENS) {
-      current += TENS[word];
-      seen = true;
-    } else if (
-      word === 'hundred' ||
-      word === 'सौ' ||
-      word === 'sau' ||
-      word === 'so'
-    ) {
-      current = (current || 1) * 100;
-      seen = true;
-    } else if (
+    }
+    const isHundred =
+      word === 'hundred' || word === 'सौ' || word === 'sau' || word === 'so';
+    const isThousand =
       word === 'thousand' ||
       word === 'हजार' ||
       word === 'हज़ार' ||
       word === 'hazaar' ||
-      word === 'hazar'
-    ) {
+      word === 'hazar';
+    if (isHundred) {
+      // Bare "hundred"/"sau" is 100; "twenty hundred" stays 2000.
+      if (groupHasHundred || current > 99) {
+        return undefined;
+      }
+      current = (current || 1) * 100;
+      groupHasHundred = true;
+      tensSeen = false;
+      smallSeen = false;
+    } else if (isThousand) {
+      if (thousandSeen) {
+        return undefined;
+      }
       result += (current || 1) * 1000;
       current = 0;
-      seen = true;
-    } else if (word in HINDI_NUMBERS) {
-      current += HINDI_NUMBERS[word];
-      seen = true;
-    } else if (normalizeRomanHindiWord(word) in HINGLISH_NUMBERS) {
-      current += HINGLISH_NUMBERS[normalizeRomanHindiWord(word)];
-      seen = true;
+      groupHasHundred = false;
+      tensSeen = false;
+      smallSeen = false;
+      thousandSeen = true;
+    } else if (word in TENS) {
+      if (tensSeen || smallSeen) {
+        return undefined;
+      }
+      current += TENS[word];
+      tensSeen = true;
     } else {
-      return undefined;
+      const value =
+        word in ONES
+          ? ONES[word]
+          : word in HINDI_NUMBERS
+            ? HINDI_NUMBERS[word]
+            : normalizeRomanHindiWord(word) in HINGLISH_NUMBERS
+              ? HINGLISH_NUMBERS[normalizeRomanHindiWord(word)]
+              : undefined;
+      if (value === undefined) {
+        return undefined;
+      }
+      if (value === 0) {
+        // Zero is only a number on its own ("zero hundred" is not 100).
+        if (seen || words.length > 1) {
+          return undefined;
+        }
+        return 0;
+      }
+      // After a tens word only a 1-9 ones word may follow ("twenty
+      // one", not "twenty eleven"); a Hindi compound (21-99, one word)
+      // or an English teen needs an empty small part.
+      if (smallSeen || (tensSeen && value > 9)) {
+        return undefined;
+      }
+      current += value;
+      smallSeen = true;
     }
+    seen = true;
+    prevWasAnd = false;
+    prevWasScale = isHundred || isThousand;
   }
-  return seen ? result + current : undefined;
+  if (!seen || prevWasAnd) {
+    return undefined;
+  }
+  return result + current;
 }
 
 /**
@@ -838,9 +890,20 @@ export function parseCondition(text: string): string | undefined {
 export function normalizeTranscript(input: string): string {
   let text = input.trim().toLowerCase();
   text = text.replace(/[.!?]+$/, '');
-  text = text.replace(/^(hey|okay|ok)\s+/, '');
-  text = text.replace(/^blind coders\s+/, '');
-  text = text.replace(/^please\s+/, '');
+  // Wake words and politeness, in any order and repeated ("hey blind
+  // coders, please save", "please please save"), with the comma STT
+  // often puts after them.
+  let previous: string;
+  do {
+    previous = text;
+    text = text.replace(/^(?:hey|okay|ok|blind coders|please)[,\s]+/, '');
+  } while (text !== previous);
+  // Trailing politeness ("save please", "go to line 42 please",
+  // "cancel replace please") — but not after a dictate verb, where
+  // "please" may be the text being dictated ("type please").
+  if (!/^(?:dictate|type|insert|likho|bolo|लिखो|बोलो)\s/.test(text)) {
+    text = text.replace(/[,\s]+please$/, '');
+  }
   text = text.replace(/\s+/g, ' ').trim();
   return text;
 }
@@ -907,6 +970,29 @@ export function extractSpokenUrl(text: string): string | undefined {
     }
   }
   return undefined;
+}
+
+/**
+  * A captured argument that is really just the command's own scaffolding
+  * ("commit karo" -> message "karo", "checkout branch" -> branch
+  * "branch", "open file" -> file "file") or carries a Hindi negation
+  * ("auth mat kholo" = do NOT open auth). Acting on either would do
+  * the opposite of, or something other than, what was said, so callers
+  * treat these as no match and the transcript falls through to unknown.
+  */
+function isPlaceholderArg(arg: string): boolean {
+  const tokens = arg.split(' ');
+  if (
+    tokens.some(
+      (t) => t === 'mat' || t === 'मत' || t === 'nahi' || t === 'nahin' || t === 'नहीं',
+    )
+  ) {
+    return true;
+  }
+  return [
+    'karo', 'करो', 'message', 'branch', 'ब्रांच',
+    'file', 'the file', 'the', 'फ़ाइल', 'फाइल',
+  ].includes(arg);
 }
 
 export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Intent {
@@ -977,9 +1063,20 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   // With nothing pending this block does not fire, and the defaults
   // below apply (bare "yes" jumps to a pair target, if any).
   const pending = pendingConfirmKind();
+  // Hindi yes/no answer a pending offer exactly like English yes/no —
+  // a Hindi speaker must be able to confirm or refuse a destructive
+  // fix in the language the offer was understood in.
+  const isYes =
+    text === 'yes' || text === 'हाँ' || text === 'haan' || text === 'han';
+  const isNo =
+    text === 'no' ||
+    text === 'नहीं' ||
+    text === 'nahi' ||
+    text === 'nahin' ||
+    text === 'na';
   if (pending === 'tddFix') {
     if (
-      text === 'yes' ||
+      isYes ||
       text === 'yes apply it' ||
       text === 'yes fix it' ||
       text === 'yes do it' ||
@@ -990,7 +1087,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'tddConfirmFix' };
     }
     if (
-      text === 'no' ||
+      isNo ||
       text === 'no do not fix it' ||
       text === "don't fix it" ||
       text === 'do not fix it' ||
@@ -1002,7 +1099,16 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     }
   }
   if (pending === 'museFix') {
+    // Bare yes/no (and the other generic confirm wordings) answer the
+    // Muse fix while it is pending. Without this they fell through to
+    // the pair-programmer default ("yes" -> goThere) or the TDD block
+    // ("yes apply it" / "go ahead" -> tddConfirmFix), so the user
+    // could neither accept nor refuse the fix they were just offered.
     if (
+      isYes ||
+      text === 'yes apply it' ||
+      text === 'yes do it' ||
+      text === 'go ahead' ||
       text === 'confirm fix' ||
       text === 'confirm the fix' ||
       text === 'apply the fix' ||
@@ -1013,6 +1119,10 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'confirmFix' };
     }
     if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
       text === 'cancel fix' ||
       text === 'cancel the fix' ||
       text === 'discard the fix' ||
@@ -1230,6 +1340,9 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'yes take me there' ||
     text === 'yes' ||
     text === 'yes please' ||
+    text === 'हाँ' ||
+    text === 'haan' ||
+    text === 'han' ||
     text === 'show me' ||
     text === 'show me the code' ||
     text === 'take me to it' ||
@@ -1240,6 +1353,10 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   if (
     text === 'no' ||
     text === 'no thanks' ||
+    text === 'नहीं' ||
+    text === 'nahi' ||
+    text === 'nahin' ||
+    text === 'na' ||
     text === 'never mind' ||
     text === 'nevermind' ||
     text === 'cancel' ||
@@ -1300,7 +1417,23 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text.match(/^(?:kholo|khol)\s+(.+)$/);
   if (hindiOpenMatch) {
     const name = hindiOpenMatch[1].replace(/^["']|["']$/g, '').trim();
-    if (name) {
+    if (name && !isPlaceholderArg(name)) {
+      return { type: 'openFile', name };
+    }
+  }
+  // Parameterized Hindi, object-first (natural Hindi word order):
+  // "auth फ़ाइल खोलो" / "रीडमी फ़ाइल खोलो" / "auth खोलो" /
+  // "फ़ाइल auth खोलो". The Roman spellings already worked this way;
+  // Devanagari only had verb-first, so a Hindi speaker using normal
+  // word order got "unknown". Exact table entries ("टर्मिनल खोलो")
+  // were checked above and still win.
+  const hindiOpenObjectMatch =
+    text.match(/^(?:फ़ाइल|फाइल)\s+(.+?)\s+(?:खोलो|खोल)$/) ||
+    text.match(/^(.+?)\s+(?:फ़ाइल|फाइल)\s+(?:खोलो|खोल)$/) ||
+    text.match(/^(.+?)\s+(?:खोलो|खोल)$/);
+  if (hindiOpenObjectMatch) {
+    const name = hindiOpenObjectMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (name && !isPlaceholderArg(name)) {
       return { type: 'openFile', name };
     }
   }
@@ -1321,7 +1454,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       )
       .trim();
     const line = parseNumber(numberText);
-    if (line !== undefined) {
+    if (line !== undefined && line >= 1) {
       return { type: 'goToLine', line };
     }
   }
@@ -1340,7 +1473,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text.match(/^khol\s+(.+)$/);
   if (romanOpenMatch) {
     const name = romanOpenMatch[1].replace(/^["']|["']$/g, '').trim();
-    if (name) {
+    if (name && !isPlaceholderArg(name)) {
       return { type: 'openFile', name };
     }
   }
@@ -1351,7 +1484,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const romanOpenObjectMatch = text.match(/^(.+?)\s+(?:file\s+)?(?:kholo|kolo)$/);
   if (romanOpenObjectMatch) {
     const name = romanOpenObjectMatch[1].replace(/^["']|["']$/g, '').trim();
-    if (name) {
+    if (name && !isPlaceholderArg(name)) {
       return { type: 'openFile', name };
     }
   }
@@ -1366,7 +1499,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       .replace(/\s*(?:par\s+jao|par\s+jaaiye|par\s+jana|jao|jaaiye|par)$/, '')
       .trim();
     const line = parseNumber(numberText);
-    if (line !== undefined) {
+    if (line !== undefined && line >= 1) {
       return { type: 'goToLine', line };
     }
   }
@@ -1401,7 +1534,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     );
   if (hindiCheckoutMatch) {
     const branch = hindiCheckoutMatch[1].replace(/^["']|["']$/g, '').trim();
-    if (branch) {
+    if (branch && !isPlaceholderArg(branch)) {
       return { type: 'gitCheckout', branch };
     }
   }
@@ -1432,7 +1565,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   );
   if (hindiSelectMatch) {
     const count = parseNumber(hindiSelectMatch[2]);
-    if (count !== undefined) {
+    if (count !== undefined && count >= 1) {
       return {
         type: 'selectLines',
         direction:
@@ -1696,19 +1829,19 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     return { type: 'cancelAppBuild' };
   }
   const findMatch = text.match(
-    /^find\s+all\s+(.+?)(?:\s+in\s+(?:the\s+)?workspace|\s+in\s+(?:this\s+)?file)?$/,
+    /^find\s+all\s+(.+?)(?:\s+in\s+(?:the\s+)?workspace|\s+in\s+(?:the\s+|this\s+)?file)?$/,
   );
   if (findMatch) {
     const query = findMatch[1].trim();
     if (query) {
-      const scope = /\bin\s+(?:this\s+)?file$/.test(text)
+      const scope = /\bin\s+(?:the\s+|this\s+)?file$/.test(text)
         ? 'file'
         : 'workspace';
       return { type: 'findAll', text: query, scope };
     }
   }
   const replaceMatch = text.match(
-    /^replace\s+(.+?)\s+with\s+(.+?)(?:\s+in\s+(?:the\s+)?workspace|\s+in\s+(?:this\s+)?file)?$/,
+    /^replace\s+(.+?)\s+with\s+(.+?)(?:\s+in\s+(?:the\s+)?workspace|\s+in\s+(?:the\s+|this\s+)?file)?$/,
   );
   if (replaceMatch) {
     const from = replaceMatch[1].trim();
@@ -1725,7 +1858,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   );
   if (selectLinesMatch) {
     const count = parseNumber(selectLinesMatch[2]);
-    if (count !== undefined) {
+    if (count !== undefined && count >= 1) {
       return {
         type: 'selectLines',
         direction: selectLinesMatch[1] === 'next' ? 'next' : 'previous',
@@ -2028,7 +2161,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const openMatch = text.match(/^open\s+(?:file\s+)?(.+)$/);
   if (openMatch) {
     const name = openMatch[1].replace(/^["']|["']$/g, '').trim();
-    if (name) {
+    if (name && !isPlaceholderArg(name)) {
       return { type: 'openFile', name };
     }
   }
@@ -2039,7 +2172,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   );
   if (lineMatch) {
     const line = parseNumber(lineMatch[1]);
-    if (line !== undefined) {
+    if (line !== undefined && line >= 1) {
       return { type: 'goToLine', line };
     }
   }
@@ -2334,7 +2467,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   );
   if (commitMatch) {
     const message = commitMatch[1].replace(/^["']|["']$/g, '').trim();
-    if (message) {
+    if (message && !isPlaceholderArg(message)) {
       return { type: 'gitCommit', message };
     }
   }
@@ -2346,7 +2479,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       .replace(/^["']|["']$/g, '')
       .replace(/\s+branch$/, '')
       .trim();
-    if (branch) {
+    if (branch && !isPlaceholderArg(branch)) {
       return { type: 'gitCheckout', branch };
     }
   }
@@ -2416,7 +2549,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   );
   if (reviewPrMatch) {
     const number = parseNumber(reviewPrMatch[1].trim());
-    if (number !== undefined) {
+    if (number !== undefined && number >= 1) {
       return { type: 'reviewPullRequest', number };
     }
   }

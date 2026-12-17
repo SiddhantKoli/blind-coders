@@ -1632,3 +1632,151 @@ test('web preview reader intents', () => {
     type: 'readPageMissingAlt',
   });
 });
+
+test('pending Muse fix claims bare yes/no instead of pair/TDD defaults', () => {
+  clearAllPendingConfirms();
+  setPendingConfirm('museFix');
+  assert.deepEqual(parseVoiceCommand('yes'), { type: 'confirmFix' });
+  assert.deepEqual(parseVoiceCommand('yes apply it'), { type: 'confirmFix' });
+  assert.deepEqual(parseVoiceCommand('go ahead'), { type: 'confirmFix' });
+  assert.deepEqual(parseVoiceCommand('no'), { type: 'cancelFix' });
+  assert.deepEqual(parseVoiceCommand('never mind'), { type: 'cancelFix' });
+  assert.deepEqual(parseVoiceCommand('cancel'), { type: 'cancelFix' });
+  clearAllPendingConfirms();
+});
+
+test('Hindi yes/no answer pending offers like English yes/no', () => {
+  clearAllPendingConfirms();
+  assert.deepEqual(parseVoiceCommand('हाँ'), { type: 'goThere' });
+  assert.deepEqual(parseVoiceCommand('haan'), { type: 'goThere' });
+  assert.deepEqual(parseVoiceCommand('नहीं'), { type: 'dismissPending' });
+  assert.deepEqual(parseVoiceCommand('nahi'), { type: 'dismissPending' });
+  setPendingConfirm('tddFix');
+  assert.deepEqual(parseVoiceCommand('हाँ'), { type: 'tddConfirmFix' });
+  assert.deepEqual(parseVoiceCommand('नहीं'), { type: 'tddCancelFix' });
+  setPendingConfirm('museFix');
+  assert.deepEqual(parseVoiceCommand('haan'), { type: 'confirmFix' });
+  assert.deepEqual(parseVoiceCommand('nahin'), { type: 'cancelFix' });
+  clearAllPendingConfirms();
+});
+
+test('parseNumber rejects duplicated/malformed number words', () => {
+  // A duplicated STT word must not silently become a different number.
+  for (const bad of [
+    'twenty twenty', 'five five', 'one one', 'hundred hundred',
+    'one hundred hundred', 'thousand thousand', 'one thousand thousand',
+    'forty forty', 'ek ek', 'sau sau', 'do do', 'tis tis',
+    'and five', 'five and', 'one hundred and and five',
+    'twenty eleven', 'zero hundred', 'shunya sau',
+  ]) {
+    assert.equal(parseNumber(bad), undefined, bad);
+  }
+  // Valid forms keep working, English and Hindi alike.
+  assert.equal(parseNumber('one hundred and twenty three'), 123);
+  assert.equal(parseNumber('two thousand and five'), 2005);
+  assert.equal(parseNumber('twenty one'), 21);
+  assert.equal(parseNumber('hundred'), 100);
+  assert.equal(parseNumber('thousand'), 1000);
+  assert.equal(parseNumber('ek sau taees'), 123);
+  assert.equal(parseNumber('do hazaar paanch'), 2005);
+  assert.equal(parseNumber('char so'), 400);
+  assert.equal(parseNumber('शून्य'), 0);
+  assert.equal(parseNumber('shunya'), 0);
+  assert.equal(parseNumber('zero'), 0);
+});
+
+test('zero is not a line, selection count or PR number', () => {
+  for (const cmd of [
+    'go to line zero', 'go to line 0', 'line shunya par jao',
+    'लाइन शून्य पर जाओ', 'select the next zero lines',
+    'select the next 0 lines', 'agli shunya lines chuno',
+    'review pull request number zero',
+  ]) {
+    assert.equal(parseVoiceCommand(cmd).type, 'unknown', cmd);
+  }
+  assert.deepEqual(parseVoiceCommand('go to line one'), {
+    type: 'goToLine', line: 1,
+  });
+});
+
+test('command scaffolding is not taken as the argument', () => {
+  // "commit karo" has no message yet; it must not commit "karo".
+  for (const cmd of [
+    'commit karo', 'commit with message', 'commit message',
+    'checkout karo', 'checkout branch', 'switch to branch',
+    'switch branch', 'open file', 'open the file', 'file kholo',
+    'फ़ाइल खोलो',
+  ]) {
+    assert.equal(parseVoiceCommand(cmd).type, 'unknown', cmd);
+  }
+  // Real arguments still work.
+  assert.deepEqual(parseVoiceCommand('commit karo fix bug'), {
+    type: 'gitCommit', message: 'fix bug',
+  });
+  assert.deepEqual(parseVoiceCommand('checkout karo main'), {
+    type: 'gitCheckout', branch: 'main',
+  });
+  assert.deepEqual(parseVoiceCommand('open file auth'), {
+    type: 'openFile', name: 'auth',
+  });
+});
+
+test('Hindi negation inside an open command does not open the file', () => {
+  for (const cmd of ['auth mat kholo', 'auth nahi kholo', 'kholo mat auth']) {
+    assert.equal(parseVoiceCommand(cmd).type, 'unknown', cmd);
+  }
+  assert.deepEqual(parseVoiceCommand('auth file kholo'), {
+    type: 'openFile', name: 'auth',
+  });
+});
+
+test('Devanagari object-first open matches the Roman word order', () => {
+  assert.deepEqual(parseVoiceCommand('auth फ़ाइल खोलो'), {
+    type: 'openFile', name: 'auth',
+  });
+  assert.deepEqual(parseVoiceCommand('रीडमी फ़ाइल खोलो'), {
+    type: 'openFile', name: 'रीडमी',
+  });
+  assert.deepEqual(parseVoiceCommand('auth खोलो'), {
+    type: 'openFile', name: 'auth',
+  });
+  assert.deepEqual(parseVoiceCommand('फ़ाइल auth खोलो'), {
+    type: 'openFile', name: 'auth',
+  });
+  // Table entries and negation still win over the generic pattern.
+  assert.deepEqual(parseVoiceCommand('टर्मिनल खोलो'), { type: 'showTerminal' });
+  assert.equal(parseVoiceCommand('auth मत खोलो').type, 'unknown');
+  assert.equal(parseVoiceCommand('फ़ाइल खोलो').type, 'unknown');
+});
+
+test('find/replace accept "in the file" as the file scope', () => {
+  assert.deepEqual(parseVoiceCommand('find all foo in the file'), {
+    type: 'findAll', text: 'foo', scope: 'file',
+  });
+  assert.deepEqual(parseVoiceCommand('replace foo with bar in the file'), {
+    type: 'replace', from: 'foo', to: 'bar', scope: 'file',
+  });
+  assert.deepEqual(parseVoiceCommand('replace foo with bar in the workspace'), {
+    type: 'replace', from: 'foo', to: 'bar', scope: 'workspace',
+  });
+});
+
+test('politeness and wake words do not break commands', () => {
+  assert.deepEqual(parseVoiceCommand('save please'), { type: 'save' });
+  assert.deepEqual(parseVoiceCommand('save, please'), { type: 'save' });
+  assert.deepEqual(parseVoiceCommand('no please'), { type: 'dismissPending' });
+  assert.deepEqual(parseVoiceCommand('cancel replace please'), {
+    type: 'cancelReplace',
+  });
+  assert.deepEqual(parseVoiceCommand('go to line 42 please'), {
+    type: 'goToLine', line: 42,
+  });
+  assert.deepEqual(parseVoiceCommand('hey blind coders, please save'), {
+    type: 'save',
+  });
+  assert.deepEqual(parseVoiceCommand('please please save'), { type: 'save' });
+  // Dictated text keeps its "please".
+  assert.deepEqual(parseVoiceCommand('type please'), {
+    type: 'dictate', text: 'please',
+  });
+});
