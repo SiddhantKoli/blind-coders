@@ -43,6 +43,15 @@ import * as display from './display';
 import * as braille from './braille';
 import * as sonify from './sonifyHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
+import {
+  displayPath,
+  enclosingSymbols,
+  formatSelection,
+  formatWhereAmI,
+  indentOf,
+  spellText,
+} from './contextPure';
+import type { BreadcrumbSymbol } from './contextPure';
 import { formatHelp } from './help';
 import { formatWelcome } from './onboarding';
 import {
@@ -216,6 +225,192 @@ export async function readSelection(speak: SpeakFn): Promise<void> {
   } else {
     await readCurrentLine(speak);
   }
+}
+
+/** Kind labels contextPure treats as a place you can be "in". */
+const BREADCRUMB_KIND_LABELS: Record<number, string> = {
+  [vscode.SymbolKind.Module]: 'module',
+  [vscode.SymbolKind.Namespace]: 'namespace',
+  [vscode.SymbolKind.Package]: 'package',
+  [vscode.SymbolKind.Class]: 'class',
+  [vscode.SymbolKind.Interface]: 'interface',
+  [vscode.SymbolKind.Struct]: 'struct',
+  [vscode.SymbolKind.Enum]: 'enum',
+  [vscode.SymbolKind.Function]: 'function',
+  [vscode.SymbolKind.Method]: 'method',
+  [vscode.SymbolKind.Constructor]: 'constructor',
+};
+
+function toBreadcrumbSymbol(
+  symbol: vscode.DocumentSymbol | vscode.SymbolInformation,
+): BreadcrumbSymbol {
+  if ('children' in symbol) {
+    return {
+      name: symbol.name,
+      kindLabel: BREADCRUMB_KIND_LABELS[symbol.kind] ?? 'symbol',
+      startLine: symbol.range.start.line,
+      startCharacter: symbol.range.start.character,
+      endLine: symbol.range.end.line,
+      endCharacter: symbol.range.end.character,
+      children: symbol.children.map(toBreadcrumbSymbol),
+    };
+  }
+  // Flat SymbolInformation (some language servers): no nesting, so the
+  // container name is the only breadcrumb above the symbol itself.
+  const range = symbol.location.range;
+  return {
+    name: symbol.name,
+    kindLabel: BREADCRUMB_KIND_LABELS[symbol.kind] ?? 'symbol',
+    startLine: range.start.line,
+    startCharacter: range.start.character,
+    endLine: range.end.line,
+    endCharacter: range.end.character,
+    children: [],
+  };
+}
+
+/**
+ * "Where am I?" — the spoken breadcrumb: file (workspace-relative),
+ * enclosing class/function chain, line/column, indent level, and
+ * errors (this line first, then the file total). The symbol provider
+ * is best-effort: a language with no provider still gets file, line,
+ * indent and problems, never silence.
+ */
+export async function whereAmI(speak: SpeakFn): Promise<void> {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor) {
+    await speak('No file is open.');
+    return;
+  }
+  const doc = editor.document;
+  const cursor = editor.selection.active;
+  let breadcrumb: { name: string; kindLabel: string }[] = [];
+  try {
+    const symbols = await vscode.commands.executeCommand<
+      (vscode.DocumentSymbol | vscode.SymbolInformation)[] | undefined
+    >('vscode.executeDocumentSymbolProvider', doc.uri);
+    if (symbols) {
+      breadcrumb = enclosingSymbols(
+        symbols.map(toBreadcrumbSymbol),
+        cursor.line,
+        cursor.character,
+      ).map((s) => ({ name: s.name, kindLabel: s.kindLabel }));
+    }
+  } catch {
+    // No symbol provider for this language — breadcrumb stays empty
+    // and the rest of the answer still speaks.
+  }
+  const diagnostics = vscode.languages.getDiagnostics(doc.uri);
+  const onLine = diagnostics.filter(
+    (d) => d.range.start.line <= cursor.line && cursor.line <= d.range.end.line,
+  );
+  const count = (
+    list: vscode.Diagnostic[],
+    severity: vscode.DiagnosticSeverity,
+  ): number => list.filter((d) => d.severity === severity).length;
+  const tabSize =
+    typeof editor.options.tabSize === 'number'
+      ? editor.options.tabSize
+      : undefined;
+  await speak(
+    formatWhereAmI({
+      file: displayPath(
+        doc.fileName,
+        vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
+      ),
+      line: cursor.line + 1,
+      column: cursor.character + 1,
+      totalLines: doc.lineCount,
+      breadcrumb,
+      indent: indentOf(doc.lineAt(cursor.line).text, tabSize),
+      errors: count(diagnostics, vscode.DiagnosticSeverity.Error),
+      warnings: count(diagnostics, vscode.DiagnosticSeverity.Warning),
+      errorsOnLine: count(onLine, vscode.DiagnosticSeverity.Error),
+      warningsOnLine: count(onLine, vscode.DiagnosticSeverity.Warning),
+      dirty: doc.isDirty,
+    }),
+  );
+}
+
+/** Word at the cursor, or undefined when the cursor is not on a word. */
+function wordAtCursor(editor: vscode.TextEditor): string | undefined {
+  const range = editor.document.getWordRangeAtPosition(
+    editor.selection.active,
+  );
+  return range ? editor.document.getText(range) : undefined;
+}
+
+/**
+ * "Spell this word" — the word at the cursor (or the selection, when
+ * there is one) spelled character by character, capitals announced.
+ * This is how a blind user checks `authToken` vs `auth_token`.
+ */
+export async function spellCurrentWord(speak: SpeakFn): Promise<void> {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor) {
+    await speak('No file is open.');
+    return;
+  }
+  const selected = editor.document.getText(editor.selection);
+  const word = selected.trim() ? selected.trim() : wordAtCursor(editor);
+  if (!word) {
+    await speak(
+      'No word at the cursor. Move onto a word, or select text first.',
+    );
+    return;
+  }
+  await speak(spellText(word, word));
+}
+
+/**
+ * "Read character by character" — selection if there is one, else the
+ * current line, spelled out with punctuation and spaces named. The
+ * line variant is how you check a line's exact characters (a stray
+ * semicolon, a wrong quote) without a screen.
+ */
+export async function readCharacters(speak: SpeakFn): Promise<void> {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor) {
+    await speak('No file is open.');
+    return;
+  }
+  const selected = editor.document.getText(editor.selection);
+  if (selected) {
+    await speak(spellText(selected, 'Selection'));
+    return;
+  }
+  const line = editor.selection.active.line;
+  const text = editor.document.lineAt(line).text;
+  if (!text.trim()) {
+    await speak(`Line ${line + 1} is blank.`);
+    return;
+  }
+  await speak(spellText(text, `Line ${line + 1}`));
+}
+
+/**
+ * "What is selected?" — extent and span of the selection before its
+ * text; with nothing selected, says so and names the cursor word.
+ * (Read selection reads the text whole; this answers "how much and
+ * where", which is the question before delete/replace.)
+ */
+export async function whatIsSelected(speak: SpeakFn): Promise<void> {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor) {
+    await speak('No file is open.');
+    return;
+  }
+  const selection = editor.selection;
+  await speak(
+    formatSelection({
+      text: editor.document.getText(selection),
+      startLine: selection.start.line + 1,
+      endLine: selection.end.line + 1,
+      selectionCount: editor.selections.length,
+      wordAtCursor: wordAtCursor(editor),
+      cursorLine: selection.active.line + 1,
+    }),
+  );
 }
 
 /**
@@ -1154,6 +1349,18 @@ export async function runMacroAction(
     case 'blindCoders.readSelection':
       await readSelection(speak);
       return;
+    case 'blindCoders.whereAmI':
+      await whereAmI(speak);
+      return;
+    case 'blindCoders.spellWord':
+      await spellCurrentWord(speak);
+      return;
+    case 'blindCoders.readCharacters':
+      await readCharacters(speak);
+      return;
+    case 'blindCoders.whatIsSelected':
+      await whatIsSelected(speak);
+      return;
     case 'blindCoders.readErrors':
       await readProblems(speak);
       return;
@@ -1389,6 +1596,18 @@ export async function executeIntent(
       return;
     case 'readSelection':
       await readSelection(speak);
+      return;
+    case 'whereAmI':
+      await whereAmI(speak);
+      return;
+    case 'spellWord':
+      await spellCurrentWord(speak);
+      return;
+    case 'readCharacters':
+      await readCharacters(speak);
+      return;
+    case 'whatIsSelected':
+      await whatIsSelected(speak);
       return;
     case 'readFile':
       await readFile(speak);

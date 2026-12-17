@@ -124,6 +124,26 @@ export const MACRO_COMMANDS: Record<string, AllowlistEntry> = {
     label: 'reading the selection',
     describe: () => 'read the selection',
   },
+  'blindCoders.whereAmI': {
+    spokenNames: ['where am i'],
+    label: 'saying where you are',
+    describe: () => 'say where I am',
+  },
+  'blindCoders.spellWord': {
+    spokenNames: ['spell this word', 'spell word'],
+    label: 'spelling the word',
+    describe: () => 'spell this word',
+  },
+  'blindCoders.readCharacters': {
+    spokenNames: ['read character by character', 'spell it out'],
+    label: 'spelling character by character',
+    describe: () => 'read character by character',
+  },
+  'blindCoders.whatIsSelected': {
+    spokenNames: ['what is selected'],
+    label: 'describing the selection',
+    describe: () => 'say what is selected',
+  },
   'blindCoders.readErrors': {
     spokenNames: ['read errors', 'read problems'],
     label: 'reading problems',
