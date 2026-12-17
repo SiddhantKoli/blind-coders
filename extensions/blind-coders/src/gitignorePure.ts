@@ -804,3 +804,11 @@ export function formatTrackedSecretsNoGit(
     ? 'Main tracked secrets check nahi kar paya, kyunki yeh folder git repository nahi lagta ya git available nahi hai. Bina git ke main nahi bata sakta ki kaunsi files tracked hain.'
     : 'I could not check tracked secrets, because this folder does not look like a git repository or git is not available. Without git I cannot tell which files are tracked.';
 }
+
+export function formatOutsideWorkspace(
+  language: GitignoreLanguage = 'en',
+): string {
+  return language === 'hi'
+    ? 'Open file is workspace ke bahar hai, isliye is gitignore se uska koi lena-dena nahi hai.'
+    : 'The open file is outside this workspace, so this gitignore does not apply to it.';
+}

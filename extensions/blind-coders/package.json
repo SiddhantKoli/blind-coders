@@ -1564,6 +1564,18 @@
       {
         "command": "blindCoders.filesWithNoCoverageAloud",
         "title": "Blind Coders: Files With No Coverage Aloud"
+      },
+      {
+        "command": "blindCoders.isThisFileIgnoredAloud",
+        "title": "Blind Coders: Is This File Ignored Aloud"
+      },
+      {
+        "command": "blindCoders.whatGitignoreCoversAloud",
+        "title": "Blind Coders: What Gitignore Covers Aloud"
+      },
+      {
+        "command": "blindCoders.checkTrackedSecretsAloud",
+        "title": "Blind Coders: Check Tracked Secrets Aloud"
       }
     ],
     "configuration": {
