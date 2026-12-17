@@ -367,6 +367,10 @@ const CONFLICTED_LINES = [
   '/workspace/src/script.py': Array.from({ length: 8 }, () => ''),
 };
 
+// Explicitly created folders (empty ones FAKE_FILES cannot imply).
+const FAKE_DIRS = new Set();
+const fileDeleteCalls = [];
+
 function makeEditor(doc) {
   return {
     document: doc,
@@ -587,7 +591,10 @@ const vscodeStub = {
           return { type: 1, size: 0, ctime: 0, mtime: 0 };
         }
         const prefix = `${uri.fsPath}/`;
-        if (Object.keys(FAKE_FILES).some((p) => p.startsWith(prefix))) {
+        if (
+          FAKE_DIRS.has(uri.fsPath) ||
+          Object.keys(FAKE_FILES).some((p) => p.startsWith(prefix))
+        ) {
           return { type: 2, size: 0, ctime: 0, mtime: 0 };
         }
         const err = new Error(`File not found: ${uri.fsPath}`);
@@ -605,7 +612,16 @@ const vscodeStub = {
           const [head, ...tail] = rest.split('/');
           entries.set(head, tail.length > 0 ? 2 : 1);
         }
-        if (entries.size === 0 && uri.fsPath !== '/workspace') {
+        for (const dir of FAKE_DIRS) {
+          if (dir.startsWith(prefix)) {
+            entries.set(dir.slice(prefix.length).split('/')[0], 2);
+          }
+        }
+        if (
+          entries.size === 0 &&
+          uri.fsPath !== '/workspace' &&
+          !FAKE_DIRS.has(uri.fsPath)
+        ) {
           const err = new Error(`File not found: ${uri.fsPath}`);
           err.code = 'FileNotFound';
           throw err;
@@ -616,6 +632,33 @@ const vscodeStub = {
         return new TextEncoder().encode(
           (FAKE_FILES[uri.fsPath] ?? ['']).join('\n'),
         );
+      },
+      async createDirectory(uri) {
+        FAKE_DIRS.add(uri.fsPath);
+        fireWorkspaceChange();
+      },
+      async rename(source, target, options) {
+        if (!options?.overwrite && target.fsPath in FAKE_FILES) {
+          throw new Error(`File exists: ${target.fsPath}`);
+        }
+        if (!(source.fsPath in FAKE_FILES)) {
+          const err = new Error(`File not found: ${source.fsPath}`);
+          err.code = 'FileNotFound';
+          throw err;
+        }
+        FAKE_FILES[target.fsPath] = FAKE_FILES[source.fsPath];
+        delete FAKE_FILES[source.fsPath];
+        fireWorkspaceChange();
+      },
+      async delete(uri, options) {
+        fileDeleteCalls.push({ fsPath: uri.fsPath, options });
+        if (!(uri.fsPath in FAKE_FILES)) {
+          const err = new Error(`File not found: ${uri.fsPath}`);
+          err.code = 'FileNotFound';
+          throw err;
+        }
+        delete FAKE_FILES[uri.fsPath];
+        fireWorkspaceChange();
       },
       async writeFile(uri, content) {
         // Callers pass either a string or a Uint8Array/Buffer.
@@ -4086,6 +4129,117 @@ let stopSpeakingCancelled = 0;
     }
     await dispatch('open file zzzzzz');
     assert.match(spoken.at(-1), /No file matching "zzzzzz"/);
+  });
+
+  await check('file explorer: create proposes first, yes creates, no cancels', async () => {
+    await dispatch('open file read me');
+    await dispatch('create file notes dot md');
+    assert.match(spoken.at(-1), /Create notes\.md\? Say yes to create it/);
+    assert.equal(FAKE_FILES['/workspace/notes.md'], undefined);
+    await dispatch('no');
+    assert.match(spoken.at(-1), /Cancelled — creating notes\.md will not happen/);
+    assert.equal(FAKE_FILES['/workspace/notes.md'], undefined);
+    await dispatch('create file notes dot md');
+    await dispatch('yes');
+    assert.deepEqual(FAKE_FILES['/workspace/notes.md'], ['']);
+    assert.equal(currentEditor.document.fileName, '/workspace/notes.md');
+    assert.match(spoken.at(-1), /Opened notes\.md/);
+    // Existing files are never overwritten, and no proposal is left.
+    await dispatch('create file notes dot md');
+    assert.match(spoken.at(-1), /notes\.md already exists, so nothing was created/);
+    await dispatch('confirm delete');
+    assert.match(spoken.at(-1), /Nothing is waiting for a yes/);
+    // A bare name lands beside the active file; the path is read back.
+    await dispatch('open file auth');
+    await dispatch('create file beside dot md');
+    assert.match(spoken.at(-1), /Create src\/beside\.md\?/);
+    await dispatch('cancel delete');
+    assert.equal(FAKE_FILES['/workspace/src/beside.md'], undefined);
+    // Nested create makes its folder too, confirmed in Hindi.
+    await dispatch('create file src slash utils slash helper dot ts');
+    assert.match(spoken.at(-1), /Create src\/utils\/helper\.ts and its folder src\/utils\?/);
+    await dispatch('हाँ');
+    assert.ok(FAKE_FILES['/workspace/src/utils/helper.ts']);
+    // Escapes are refused before any proposal.
+    await dispatch('create file .. slash secret dot txt');
+    assert.match(spoken.at(-1), /could leave this project/);
+    await dispatch('confirm delete');
+    assert.match(spoken.at(-1), /Nothing is waiting/);
+    delete FAKE_FILES['/workspace/src/utils/helper.ts'];
+  });
+
+  await check('file explorer: rename proposes, keeps extension, refuses clashes', async () => {
+    await dispatch('open file math');
+    await dispatch('rename this file to arithmetic');
+    assert.match(spoken.at(-1), /Rename src\/math\.js to src\/arithmetic\.js\?/);
+    assert.ok(FAKE_FILES['/workspace/src/math.js']);
+    await dispatch('no');
+    assert.ok(FAKE_FILES['/workspace/src/math.js']);
+    assert.equal(FAKE_FILES['/workspace/src/arithmetic.js'], undefined);
+    await dispatch('rename file math to arithmetic');
+    await dispatch('yes');
+    assert.equal(FAKE_FILES['/workspace/src/math.js'], undefined);
+    assert.ok(FAKE_FILES['/workspace/src/arithmetic.js']);
+    assert.equal(currentEditor.document.fileName, '/workspace/src/arithmetic.js');
+    // Renaming onto an existing file is refused, nothing moves.
+    await dispatch('rename file arithmetic to auth');
+    assert.match(spoken.at(-1), /src\/auth\.js already exists, so src\/arithmetic\.js was not renamed/);
+    assert.ok(FAKE_FILES['/workspace/src/arithmetic.js']);
+    // Restore the fixture name for later checks.
+    await dispatch('rename file arithmetic to math');
+    await dispatch('yes');
+    assert.ok(FAKE_FILES['/workspace/src/math.js']);
+  });
+
+  await check('file explorer: delete goes to trash only after yes, folders refused', async () => {
+    fileDeleteCalls.length = 0;
+    await dispatch('delete folder src');
+    assert.match(spoken.at(-1), /will not delete the folder src by voice/);
+    await dispatch('delete file notes');
+    assert.match(spoken.at(-1), /Delete notes\.md\? It will move to the trash/);
+    assert.ok(FAKE_FILES['/workspace/notes.md']);
+    await dispatch('mat hatao');
+    assert.match(spoken.at(-1), /Cancelled — deleting notes\.md/);
+    assert.ok(FAKE_FILES['/workspace/notes.md']);
+    await dispatch('delete file notes');
+    await dispatch('haan hatao');
+    assert.equal(FAKE_FILES['/workspace/notes.md'], undefined);
+    assert.match(spoken.at(-1), /Deleted notes\.md\. It is in the trash/);
+    assert.equal(fileDeleteCalls.at(-1).options.useTrash, true);
+    assert.equal(fileDeleteCalls.at(-1).options.recursive, false);
+    // Ambiguous delete targets are never guessed.
+    FAKE_FILES['/workspace/lib/index.ts'] = ['export {};'];
+    try {
+      await dispatch('delete file index');
+      assert.match(spoken.at(-1), /More than one file matches "index"/);
+      await dispatch('confirm delete');
+      assert.match(spoken.at(-1), /Nothing is waiting/);
+      assert.ok(FAKE_FILES['/workspace/src/index.ts']);
+      assert.ok(FAKE_FILES['/workspace/lib/index.ts']);
+    } finally {
+      delete FAKE_FILES['/workspace/lib/index.ts'];
+    }
+    // Unsaved changes block a delete proposal.
+    await dispatch('open file auth');
+    currentEditor.document.isDirty = true;
+    await dispatch('delete this file');
+    assert.match(spoken.at(-1), /has unsaved changes/);
+    delete currentEditor.document.isDirty;
+    assert.ok(FAKE_FILES['/workspace/src/auth.js']);
+  });
+
+  await check('file explorer: create and delete in hindi and hinglish', async () => {
+    await dispatch('open file read me');
+    await dispatch('file banao hindi-notes dot md');
+    assert.match(spoken.at(-1), /Create hindi-notes\.md\?/);
+    await dispatch('haan banao');
+    assert.ok(FAKE_FILES['/workspace/hindi-notes.md']);
+    assert.equal(currentEditor.document.fileName, '/workspace/hindi-notes.md');
+    await dispatch('yeh file hatao');
+    assert.match(spoken.at(-1), /Delete hindi-notes\.md\?/);
+    await dispatch('हाँ हटाओ');
+    assert.equal(FAKE_FILES['/workspace/hindi-notes.md'], undefined);
+    assert.match(spoken.at(-1), /Deleted hindi-notes\.md/);
   });
 
   await check('session recap: what did i do speaks commands, edits, tests, commits', async () => {

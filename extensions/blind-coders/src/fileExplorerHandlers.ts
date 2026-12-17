@@ -26,13 +26,21 @@ import {
   formatAmbiguousFiles,
   formatEntryList,
   formatRecentFiles,
+  isFileOperationExpired,
   isProtectedPath,
   parentPathOf,
+  removeRecentFile,
+  renameTargetPath,
   resolveFileMatch,
   sanitizeRecentFiles,
   upsertRecentFile,
+  validateRelativeFilePath,
 } from './fileExplorer';
 import type { FileEntry, RecentFile } from './fileExplorer';
+import {
+  clearPendingConfirm,
+  setPendingConfirm,
+} from './pendingConfirm';
 
 /**
  * The slice of vscode.Memento recent files need. extension.ts passes
@@ -510,3 +518,432 @@ export async function listEntries(
 
 // Re-exported for the create/rename/delete handlers below, so the
 // pending-confirmation registry has one owner in this module.
+
+/**
+ * A create/rename/delete waiting for a spoken yes. Exactly one at a
+ * time; a new proposal replaces the old, and answering (or expiry)
+ * clears it, so a yes can never act twice or on a stale proposal.
+ */
+type PendingFileOperation =
+  | { kind: 'create'; relativePath: string; proposedAt: number }
+  | {
+      kind: 'rename';
+      sourcePath: string;
+      targetPath: string;
+      proposedAt: number;
+    }
+  | { kind: 'delete'; sourcePath: string; proposedAt: number };
+
+let pendingOperation: PendingFileOperation | undefined;
+
+/** Drop any pending proposal (extension deactivation, tests). */
+export function clearPendingFileOperation(): void {
+  pendingOperation = undefined;
+  clearPendingConfirm('fileOperation');
+}
+
+async function propose(
+  operation: PendingFileOperation,
+  message: string,
+  speak: SpeakFn,
+): Promise<void> {
+  pendingOperation = operation;
+  setPendingConfirm('fileOperation');
+  await speak(message);
+}
+
+/** Is this file open with unsaved changes? */
+function isDirty(relativePath: string, root: vscode.Uri): boolean {
+  const target = uriForRelative(root, relativePath).fsPath;
+  return vscode.workspace.textDocuments.some(
+    (doc) => doc.uri.fsPath === target && doc.isDirty,
+  );
+}
+
+/**
+ * Resolve the file a rename/delete acts on: the active file when no
+ * name was spoken, else a fuzzy match that must be unambiguous —
+ * for an operation that moves or removes a file, a guess is never
+ * good enough. Speaks the reason and returns undefined on refusal.
+ */
+async function resolveSourceFile(
+  root: vscode.Uri,
+  spokenName: string | undefined,
+  verb: string,
+  speak: SpeakFn,
+): Promise<string | undefined> {
+  if (!spokenName) {
+    const active = vscode.window.activeTextEditor?.document;
+    if (!active || active.uri.scheme !== 'file') {
+      await speak(
+        `No file is open, so there is nothing to ${verb}. Open a file first, or say ${verb} file, then a name.`,
+      );
+      return undefined;
+    }
+    const label = relativeLabel(active.uri, root);
+    if (!label || label.startsWith('..')) {
+      await speak(
+        `The open file is outside this project, so I will not ${verb} it by voice.`,
+      );
+      return undefined;
+    }
+    if (isProtectedPath(label)) {
+      await speak(
+        'I will not rename or delete files inside .git or node_modules by voice.',
+      );
+      return undefined;
+    }
+    return label;
+  }
+  const paths = await enumerateWorkspaceFiles(root);
+  const resolution = resolveFileMatch(spokenName, paths);
+  if (resolution.kind === 'ambiguous') {
+    await speak(formatAmbiguousFiles(spokenName, resolution.candidates));
+    return undefined;
+  }
+  if (resolution.kind === 'missing') {
+    await speak(
+      resolution.suggestion
+        ? `No file matching "${spokenName}". The closest is ${resolution.suggestion}. Nothing was changed.`
+        : `No file matching "${spokenName}" found. Nothing was changed. Say list files to hear what is here.`,
+    );
+    return undefined;
+  }
+  return resolution.path;
+}
+
+/**
+ * Check a create/rename target's parent folder: returns a spoken
+ * note when the folder must be created too, or undefined after
+ * speaking a refusal (parent is a file).
+ */
+async function parentFolderNote(
+  root: vscode.Uri,
+  targetPath: string,
+  speak: SpeakFn,
+): Promise<string | undefined> {
+  const parent = parentPathOf(targetPath);
+  if (!parent) {
+    return '';
+  }
+  const kind = await statKind(uriForRelative(root, parent));
+  if (kind === 'folder') {
+    return '';
+  }
+  if (kind === 'file' || kind === 'link') {
+    await speak(
+      `${parent} is a file, not a folder, so ${targetPath} cannot go inside it. Nothing was changed.`,
+    );
+    return undefined;
+  }
+  return ` and its folder ${parent}`;
+}
+
+/**
+ * "create file notes.md" — propose only. A bare name is created
+ * beside the active file (the folder the user is working in); a
+ * name with folders in it is project-relative. The exact path is
+ * read back and nothing is written until a spoken yes.
+ */
+export async function createFile(
+  name: string,
+  speak: SpeakFn,
+): Promise<void> {
+  const root = workspaceRoot();
+  if (!root) {
+    await speak(NO_WORKSPACE);
+    return;
+  }
+  if (!name.trim()) {
+    await speak(
+      'What should the new file be called? Say create file, then a name like notes dot md.',
+    );
+    return;
+  }
+  let target = name.trim().replace(/\\/g, '/');
+  if (!target.includes('/')) {
+    const active = vscode.window.activeTextEditor?.document;
+    if (active && active.uri.scheme === 'file') {
+      const activeLabel = relativeLabel(active.uri, root.uri);
+      const folder = parentPathOf(activeLabel);
+      if (folder && !activeLabel.startsWith('..')) {
+        target = `${folder}/${target}`;
+      }
+    }
+  }
+  const validation = validateRelativeFilePath(target);
+  if (!validation.ok) {
+    await speak(validation.error);
+    return;
+  }
+  target = validation.path;
+  if ((await statKind(uriForRelative(root.uri, target))) !== undefined) {
+    await speak(
+      `${target} already exists, so nothing was created. Say open file ${baseNameOf(target)} to open it.`,
+    );
+    return;
+  }
+  const folderNote = await parentFolderNote(root.uri, target, speak);
+  if (folderNote === undefined) {
+    return;
+  }
+  await propose(
+    { kind: 'create', relativePath: target, proposedAt: Date.now() },
+    `Create ${target}${folderNote}? Say yes to create it, or no to cancel. Nothing is created until you say yes.`,
+    speak,
+  );
+}
+
+/**
+ * "rename file auth to login" / "rename this file to login" —
+ * propose only. A bare new name stays in the same folder and keeps
+ * the extension; the full old and new paths are read back.
+ */
+export async function renameFile(
+  name: string | undefined,
+  newName: string,
+  speak: SpeakFn,
+): Promise<void> {
+  const root = workspaceRoot();
+  if (!root) {
+    await speak(NO_WORKSPACE);
+    return;
+  }
+  const source = await resolveSourceFile(root.uri, name, 'rename', speak);
+  if (!source) {
+    return;
+  }
+  if (isDirty(source, root.uri)) {
+    await speak(
+      `${source} has unsaved changes. Save it first, then ask me to rename it. Nothing was changed.`,
+    );
+    return;
+  }
+  const validation = validateRelativeFilePath(
+    renameTargetPath(source, newName),
+  );
+  if (!validation.ok) {
+    await speak(validation.error);
+    return;
+  }
+  const target = validation.path;
+  if (target === source) {
+    await speak(`${source} is already called that. Nothing was changed.`);
+    return;
+  }
+  if ((await statKind(uriForRelative(root.uri, target))) !== undefined) {
+    await speak(
+      `${target} already exists, so ${source} was not renamed. Say a different new name.`,
+    );
+    return;
+  }
+  const folderNote = await parentFolderNote(root.uri, target, speak);
+  if (folderNote === undefined) {
+    return;
+  }
+  await propose(
+    {
+      kind: 'rename',
+      sourcePath: source,
+      targetPath: target,
+      proposedAt: Date.now(),
+    },
+    `Rename ${source} to ${target}${folderNote}? Say yes to rename it, or no to cancel. Nothing is renamed until you say yes.`,
+    speak,
+  );
+}
+
+/**
+ * "delete file auth" / "delete this file" — propose only, and the
+ * confirmed delete moves the file to the trash / recycle bin, never
+ * permanent. Folders are refused outright: deleting a folder by
+ * voice could take a whole tree with one misheard yes.
+ */
+export async function deleteFile(
+  name: string | undefined,
+  folder: boolean | undefined,
+  speak: SpeakFn,
+): Promise<void> {
+  const root = workspaceRoot();
+  if (!root) {
+    await speak(NO_WORKSPACE);
+    return;
+  }
+  if (folder) {
+    await speak(
+      `I will not delete the folder ${name ?? ''} by voice — a folder can hold many files. Say list files in ${name ?? 'that folder'} to hear what is inside, and delete files one at a time. Nothing was changed.`,
+    );
+    return;
+  }
+  const source = await resolveSourceFile(root.uri, name, 'delete', speak);
+  if (!source) {
+    return;
+  }
+  if (isDirty(source, root.uri)) {
+    await speak(
+      `${source} has unsaved changes. Save it first, then ask me to delete it. Nothing was changed.`,
+    );
+    return;
+  }
+  await propose(
+    { kind: 'delete', sourcePath: source, proposedAt: Date.now() },
+    `Delete ${source}? It will move to the trash, so it can be recovered. Say yes to delete it, or no to cancel. Nothing is deleted until you say yes.`,
+    speak,
+  );
+}
+
+/** "no" / "cancel delete" — drop the proposal, change nothing. */
+export async function cancelFileOperation(speak: SpeakFn): Promise<void> {
+  const pending = pendingOperation;
+  clearPendingFileOperation();
+  if (!pending) {
+    await speak('Nothing is waiting for a yes or no. Nothing was changed.');
+    return;
+  }
+  const what =
+    pending.kind === 'create'
+      ? `creating ${pending.relativePath}`
+      : pending.kind === 'rename'
+        ? `renaming ${pending.sourcePath} to ${pending.targetPath}`
+        : `deleting ${pending.sourcePath}`;
+  await speak(`Cancelled — ${what} will not happen. Nothing was changed.`);
+}
+
+/**
+ * "yes" — carry out the proposal, after re-checking the disk: the
+ * target must still be absent (create/rename), the source must
+ * still exist and still be saved (rename/delete). A stale or
+ * expired yes changes nothing and says so.
+ */
+export async function confirmFileOperation(
+  speak: SpeakFn,
+  store: FileExplorerStore | undefined,
+): Promise<void> {
+  const pending = pendingOperation;
+  clearPendingFileOperation();
+  if (!pending) {
+    await speak(
+      'Nothing is waiting for a yes. Say create file, rename file, or delete file, then a name, and I will ask before changing anything.',
+    );
+    return;
+  }
+  if (isFileOperationExpired(pending.proposedAt, Date.now())) {
+    await speak(
+      'That proposal has expired, so nothing was changed. Ask again and say yes while it is fresh.',
+    );
+    return;
+  }
+  const root = workspaceRoot();
+  if (!root) {
+    await speak(NO_WORKSPACE);
+    return;
+  }
+  try {
+    if (pending.kind === 'create') {
+      const target = pending.relativePath;
+      if ((await statKind(uriForRelative(root.uri, target))) !== undefined) {
+        await speak(
+          `${target} exists now, so nothing was created or overwritten.`,
+        );
+        return;
+      }
+      const parent = parentPathOf(target);
+      if (parent) {
+        await vscode.workspace.fs.createDirectory(
+          uriForRelative(root.uri, parent),
+        );
+      }
+      await vscode.workspace.fs.writeFile(
+        uriForRelative(root.uri, target),
+        new Uint8Array(),
+      );
+      await speak(`Created ${target}.`);
+      await openRelativePath(root.uri, target, speak, store);
+      return;
+    }
+    if (pending.kind === 'rename') {
+      const { sourcePath, targetPath } = pending;
+      const sourceKind = await statKind(uriForRelative(root.uri, sourcePath));
+      if (sourceKind !== 'file' && sourceKind !== 'link') {
+        await speak(
+          `${sourcePath} is no longer there, so nothing was renamed.`,
+        );
+        return;
+      }
+      if ((await statKind(uriForRelative(root.uri, targetPath))) !== undefined) {
+        await speak(
+          `${targetPath} exists now, so ${sourcePath} was not renamed or overwritten.`,
+        );
+        return;
+      }
+      if (isDirty(sourcePath, root.uri)) {
+        await speak(
+          `${sourcePath} now has unsaved changes, so nothing was renamed. Save it and ask again.`,
+        );
+        return;
+      }
+      const parent = parentPathOf(targetPath);
+      if (parent) {
+        await vscode.workspace.fs.createDirectory(
+          uriForRelative(root.uri, parent),
+        );
+      }
+      const sourceUri = uriForRelative(root.uri, sourcePath);
+      await vscode.workspace.fs.rename(
+        sourceUri,
+        uriForRelative(root.uri, targetPath),
+        { overwrite: false },
+      );
+      await saveRecent(
+        store,
+        removeRecentFile(loadRecent(store), sourceUri.toString()),
+      );
+      await speak(`Renamed ${sourcePath} to ${targetPath}.`);
+      await openRelativePath(root.uri, targetPath, speak, store);
+      return;
+    }
+    // Delete: trash only. If the trash is unavailable the delete
+    // fails spoken — it never falls back to permanent deletion.
+    const { sourcePath } = pending;
+    const sourceUri = uriForRelative(root.uri, sourcePath);
+    const sourceKind = await statKind(sourceUri);
+    if (sourceKind !== 'file' && sourceKind !== 'link') {
+      await speak(`${sourcePath} is no longer there, so nothing was deleted.`);
+      return;
+    }
+    if (isDirty(sourcePath, root.uri)) {
+      await speak(
+        `${sourcePath} now has unsaved changes, so nothing was deleted. Save it and ask again.`,
+      );
+      return;
+    }
+    await vscode.workspace.fs.delete(sourceUri, {
+      recursive: false,
+      useTrash: true,
+    });
+    await saveRecent(
+      store,
+      removeRecentFile(loadRecent(store), sourceUri.toString()),
+    );
+    if (
+      vscode.window.activeTextEditor?.document.uri.fsPath === sourceUri.fsPath
+    ) {
+      await vscode.commands.executeCommand(
+        'workbench.action.closeActiveEditor',
+      );
+    }
+    await speak(
+      `Deleted ${sourcePath}. It is in the trash if you need it back.`,
+    );
+  } catch {
+    const what =
+      pending.kind === 'create'
+        ? `create ${pending.relativePath}`
+        : pending.kind === 'rename'
+          ? `rename ${pending.sourcePath}`
+          : `move ${pending.sourcePath} to the trash`;
+    await speak(
+      `I could not ${what}. Nothing was changed — check the file is not locked by another program and try again.`,
+    );
+  }
+}
