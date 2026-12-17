@@ -565,6 +565,42 @@
         "title": "Blind Coders: Extract Selection into a Function"
       },
       {
+        "command": "blindCoders.confirmRename",
+        "title": "Blind Coders: Confirm Pending Rename"
+      },
+      {
+        "command": "blindCoders.cancelRename",
+        "title": "Blind Coders: Cancel Pending Rename"
+      },
+      {
+        "command": "blindCoders.formatDocument",
+        "title": "Blind Coders: Format Document (spoken result)"
+      },
+      {
+        "command": "blindCoders.formatSelection",
+        "title": "Blind Coders: Format Selection (spoken result)"
+      },
+      {
+        "command": "blindCoders.organizeImports",
+        "title": "Blind Coders: Organize Imports (spoken result)"
+      },
+      {
+        "command": "blindCoders.listQuickFixes",
+        "title": "Blind Coders: List Quick Fixes Aloud"
+      },
+      {
+        "command": "blindCoders.applyQuickFix",
+        "title": "Blind Coders: Apply a Quick Fix by Number (preview, asks first)"
+      },
+      {
+        "command": "blindCoders.confirmQuickFix",
+        "title": "Blind Coders: Confirm Pending Quick Fix"
+      },
+      {
+        "command": "blindCoders.cancelQuickFix",
+        "title": "Blind Coders: Cancel Pending Quick Fix"
+      },
+      {
         "command": "blindCoders.findAll",
         "title": "Blind Coders: Find All in Workspace"
       },
