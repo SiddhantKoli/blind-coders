@@ -148,7 +148,10 @@ export function parseErrorMemoryPhrase(
       isOurPhrase(text) ||
       /\b(?:remember|forget)\b.*\berrors?\b/.test(text) ||
       /\berrors?\b.*\b(?:bhool|भूल)\b/.test(text) ||
-      /fix.*(?:mat|मत)/.test(text)
+      // A negated fix note, but never the quick-fix
+      // neighbour "fix mat lagao" (cancel quick fix).
+      /(?:remember|note).*\bfix\b/.test(text) ||
+      /\bfix (?:ye tha|yaad rakho|यह था|याद रखो)\b/.test(text)
     ) {
       return { type: 'unknown', raw };
     }
