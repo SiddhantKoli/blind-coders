@@ -273,3 +273,17 @@ test('fetch errors never speak URL credentials', async () => {
     },
   );
 });
+
+test('prototype keys are not landmarks or entities', () => {
+  // Regression: role="constructor", a <constructor> tag and
+  // &constructor; resolved through Object.prototype and were spoken
+  // as "function Object() { [native code] }".
+  const page = parsePageAccessibility(
+    '<title>a &constructor; b</title><constructor>hi</constructor>' +
+      '<div role="__proto__">x</div><main>Body</main>',
+    URL,
+  );
+  assert.deepEqual(page.landmarks, ['main']);
+  assert.match(page.title ?? '', /&constructor;/);
+  assert.doesNotMatch(formatPageSummary(page), /function Object/);
+});
