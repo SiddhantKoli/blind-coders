@@ -34,9 +34,13 @@ export function voiceSidebarHtml(): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blind Coders Voice</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
 <style>
-  body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); background: var(--vscode-sideBar-background); margin: 0; padding: 12px; }
+  /* Big purple mouse pointer (48px, white outline) for low-vision
+     users who use a mouse with magnification — the stock pointer is
+     easy to lose on white. Falls back to the normal pointer where
+     custom cursors are unsupported. */
+  body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); background: var(--vscode-sideBar-background); margin: 0; padding: 12px; cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cpath d='M8 4 L42 27 L26 31 L35 45 L27 48 L18 34 L9 44 Z' fill='%237B00C9' stroke='%23FFFFFF' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E") 8 4, auto; }
   h1 { font-size: 13px; font-weight: 600; margin: 0 0 8px; }
   h2 { font-size: 13px; margin: 0 0 8px; }
   .status { padding: 8px; border: 2px solid var(--vscode-panel-border); border-radius: 6px; margin-bottom: 12px; font-weight: 600; }
@@ -50,9 +54,21 @@ export function voiceSidebarHtml(): string {
   .transcript { min-height: 48px; padding: 8px; border: 2px solid var(--vscode-panel-border); border-radius: 6px; margin-bottom: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .transcript .partial { color: var(--vscode-foreground); font-style: italic; border-left: 3px solid var(--vscode-progressBar-background); padding-left: 6px; }
   .buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-  button { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border: 2px solid var(--vscode-button-border, transparent); border-radius: 4px; padding: 6px 12px; min-height: 28px; cursor: pointer; font: inherit; font-weight: 600; }
-  button:hover { background: var(--vscode-button-hoverBackground); }
-  button:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 2px; }
+  /* Each button its own dominant colour, so a low-vision user can
+     find it by colour as well as by label. Every text/background
+     pair is AAA (>= 7:1): white on blue/green/purple/red, black
+     on gold. Pressed (listening/translating) turns red = stop. */
+  button { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border: 3px solid #000000; border-radius: 6px; padding: 6px 12px; min-height: 32px; cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cpath d='M8 4 L42 27 L26 31 L35 45 L27 48 L18 34 L9 44 Z' fill='%237B00C9' stroke='%23FFFFFF' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E") 8 4, pointer; font: inherit; font-weight: 700; }
+  #btn-listen { background: #0000CC; color: #FFFFFF; }
+  #btn-listen:hover { background: #000099; }
+  #btn-translate { background: #006400; color: #FFFFFF; }
+  #btn-translate:hover { background: #004D00; }
+  #btn-clone { background: #6A0DAD; color: #FFFFFF; }
+  #btn-clone:hover { background: #520A87; }
+  #btn-where { background: #FFD700; color: #000000; }
+  #btn-where:hover { background: #FFC400; }
+  #btn-listen[aria-pressed="true"], #btn-translate[aria-pressed="true"] { background: #B00020; color: #FFFFFF; }
+  button:focus-visible { outline: 3px solid #7B00C9; outline-offset: 2px; }
   ul { list-style: none; margin: 0; padding: 0; }
   li { padding: 6px 0; border-top: 1px solid var(--vscode-panel-border); overflow-wrap: anywhere; }
   li .cmd { font-weight: bold; }
