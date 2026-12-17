@@ -332,3 +332,150 @@ export function formatDiffSummaryPerFile(
     `${capped(labels, 10)}.${untrackedNote}`
   );
 }
+
+// --- Last commits --------------------------------------------------------
+
+export interface GitCommitInfo {
+  hash: string;
+  subject: string;
+  author: string;
+  /** Relative date as git phrased it, e.g. "2 hours ago". */
+  when: string;
+}
+
+/** `git log --format=%h%x1f%s%x1f%an%x1f%ar%x1e` — unit/record separated. */
+export function parseCommitLog(output: string): GitCommitInfo[] {
+  const commits: GitCommitInfo[] = [];
+  for (const record of output.split('\x1e')) {
+    const fields = record.replace(/^\n+/, '').split('\x1f');
+    if (fields.length < 4 || !/^[0-9a-f]{4,40}$/i.test(fields[0].trim())) {
+      continue;
+    }
+    commits.push({
+      hash: fields[0].trim(),
+      subject: speakableGitText(fields[1]) || '(no message)',
+      author: speakableGitText(fields[2], 60),
+      when: speakableGitText(fields[3], 40),
+    });
+  }
+  return commits;
+}
+
+/** Clamp a spoken commit count to a speakable range (default 5). */
+export function clampCommitCount(count: number | undefined): number {
+  if (count === undefined || !Number.isFinite(count)) {
+    return 5;
+  }
+  return Math.min(10, Math.max(1, Math.floor(count)));
+}
+
+export function formatLastCommits(commits: GitCommitInfo[]): string {
+  if (commits.length === 0) {
+    return 'No commits yet.';
+  }
+  const labels = commits.map(
+    (c, i) =>
+      `${i + 1}. ${c.subject}, by ${c.author}, ${c.when}, hash ${c.hash}`,
+  );
+  return `Last ${plural(commits.length, 'commit', 'commits')}: ${labels.join('. ')}.`;
+}
+
+// --- Branch list ----------------------------------------------------------
+
+export interface GitBranchInfo {
+  name: string;
+  current: boolean;
+  upstream?: string;
+  /** e.g. "ahead 2, behind 1", "gone"; empty when in sync / no upstream. */
+  track?: string;
+}
+
+/**
+ * Parse `git for-each-ref --format=%(refname:short)%09%(HEAD)%09
+ * %(upstream:short)%09%(upstream:track) refs/heads/` — local branches
+ * only; remote branches are never listed as switch targets.
+ */
+export function parseBranchList(output: string): GitBranchInfo[] {
+  const branches: GitBranchInfo[] = [];
+  for (const line of output.split('\n')) {
+    if (!line.trim()) {
+      continue;
+    }
+    const [name, head, upstream, track] = line.split('\t');
+    if (!name?.trim()) {
+      continue;
+    }
+    branches.push({
+      name: name.trim(),
+      current: head?.trim() === '*',
+      upstream: upstream?.trim() || undefined,
+      track: track?.trim().replace(/^\[|\]$/g, '') || undefined,
+    });
+  }
+  return branches;
+}
+
+export function formatBranchList(branches: GitBranchInfo[]): string {
+  if (branches.length === 0) {
+    return 'No local branches yet.';
+  }
+  const current = branches.find((b) => b.current);
+  const labels = branches.map((b) => {
+    const bits = [b.name];
+    if (b.current) {
+      bits.push('current');
+    }
+    if (b.upstream) {
+      bits.push(
+        b.track ? `tracks ${b.upstream}, ${b.track}` : `tracks ${b.upstream}`,
+      );
+    }
+    return bits.join(', ');
+  });
+  const head = current
+    ? `${plural(branches.length, 'local branch', 'local branches')}, you are on ${current.name}: `
+    : `${plural(branches.length, 'local branch', 'local branches')}: `;
+  return `${head}${capped(labels, 15)}. Say switch to branch, then a name, to change.`;
+}
+
+// --- Stash list (read-only) ----------------------------------------------
+
+export interface GitStashInfo {
+  /** e.g. "stash@{0}" */
+  ref: string;
+  message: string;
+  when: string;
+}
+
+/** `git stash list --format=%gd%x1f%gs%x1f%ar` — listing only. */
+export function parseStashList(output: string): GitStashInfo[] {
+  const stashes: GitStashInfo[] = [];
+  for (const line of output.split('\n')) {
+    if (!line.trim()) {
+      continue;
+    }
+    const fields = line.split('\x1f');
+    if (fields.length < 3 || !/^stash@\{\d+\}$/.test(fields[0].trim())) {
+      continue;
+    }
+    stashes.push({
+      ref: fields[0].trim(),
+      message: speakableGitText(fields[1]) || '(no message)',
+      when: speakableGitText(fields[2], 40),
+    });
+  }
+  return stashes;
+}
+
+export function formatStashList(stashes: GitStashInfo[]): string {
+  if (stashes.length === 0) {
+    return 'No stashes. Nothing is stashed.';
+  }
+  const labels = stashes.map(
+    (s, i) => `${i + 1}. ${s.ref}, ${s.message}, ${s.when}`,
+  );
+  return (
+    `${plural(stashes.length, 'stash', 'stashes')}: ${capped(labels, 10)}. ` +
+    'Listing only: I will not apply, pop or drop a stash by voice.'
+  );
+}
