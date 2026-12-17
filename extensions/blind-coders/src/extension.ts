@@ -60,6 +60,7 @@ import * as packageVoiceHandlers from './packageVoiceHandlers';
 import * as docsVoiceHandlers from './docsVoiceHandlers';
 import * as selectEditHandlers from './selectEditHandlers';
 import * as tabVoiceHandlers from './tabVoiceHandlers';
+import * as aiSelectionHandlers from './aiSelectionHandlers';
 import { parseVoiceCommand } from './parser';
 import { sessionTracker } from './sessionRecap';
 import { formatHelp } from './help';
@@ -1125,6 +1126,16 @@ export function activate(context: vscode.ExtensionContext): void {
   register('suggestFixWithMuse', () => museReview.suggestFix(speak, context.secrets));
   register('confirmFix', () => museReview.confirmFix(speak));
   register('cancelFix', () => museReview.cancelFix(speak));
+  register('explainSelection', () =>
+    aiSelectionHandlers.explainSelection(speak, context.secrets));
+  register('simplifySelection', () =>
+    aiSelectionHandlers.proposeSimplifySelection(speak, context.secrets));
+  register('addErrorHandling', () =>
+    aiSelectionHandlers.proposeAddErrorHandling(speak, context.secrets));
+  register('generateTestsPreview', () =>
+    aiSelectionHandlers.proposeGenerateTestsPreview(speak, context.secrets));
+  register('confirmAiPreview', () => aiSelectionHandlers.confirmAiPreview(speak));
+  register('cancelAiPreview', () => aiSelectionHandlers.cancelAiPreview(speak));
   register('askCodebase', async () => {
     const question = await vscode.window.showInputBox({
       prompt: 'Ask the codebase (e.g. "where do we handle login?")',
