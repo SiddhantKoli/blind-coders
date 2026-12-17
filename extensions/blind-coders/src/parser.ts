@@ -19,6 +19,7 @@ import { parseBlamePhrase } from './blamePhrase';
 import { parseImportPhrase } from './importPhrase';
 import { parseFileFormatPhrase } from './fileFormatPhrase';
 import { parseComparePhrase } from './comparePhrase';
+import { parseRegexPhrase } from './regexPhrase';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
 import { parsePackagePhrase } from './packagePhrase';
@@ -208,6 +209,13 @@ export type Intent =
   | {
       type: 'stepDifference';
       direction: 'next' | 'previous';
+      language?: 'hi' | 'en';
+    }
+  | { type: 'explainRegex'; pattern?: string; language?: 'hi' | 'en' }
+  | {
+      type: 'testRegex';
+      pattern?: string;
+      sample: string;
       language?: 'hi' | 'en';
     }
   | {
@@ -2996,6 +3004,16 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const compareIntent = parseComparePhrase(text, raw);
   if (compareIntent) {
     return compareIntent;
+  }
+  // Regex explainer (explain this regex / explain regex ^[a-z]+$ /
+  // test this regex against abc123) — deterministic, no AI, phrases
+  // in regexPhrase.ts. Before the Hindi tables and the AI explain
+  // phrases below, so "explain this regex" is never an AI ask;
+  // neighbours ("explain this function / error / code", "test this
+  // function", "explain this regex with ai") match nothing there.
+  const regexIntent = parseRegexPhrase(text, raw);
+  if (regexIntent) {
+    return regexIntent;
   }
   // Workspace-wide search and result navigation — phrases in
   // workspaceSearchPhrase.ts. Before the Hindi tables, the repo

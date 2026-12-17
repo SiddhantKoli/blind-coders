@@ -7194,6 +7194,58 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/.env'];
     }
   });
+  await check('regex: explain at cursor, dictated, test safely (english + hindi)', async () => {
+    FAKE_FILES['/workspace/src/validate.js'] = [
+      'const nameRe = /^[a-z]+[0-9]*$/i;',
+      'const ratio = total / count / 2;',
+      'const badRe = /(a+)+$/;',
+    ];
+    try {
+      await dispatch('open file validate.js');
+      // Cursor on the literal: deterministic spoken breakdown.
+      currentEditor.selection = new Selection(new Position(0, 18), new Position(0, 18));
+      await dispatch('explain this regex');
+      assert.match(spoken.at(-1), /regex literal \^\[a-z\]\+\[0-9\]\*\$ with flags i/);
+      assert.match(spoken.at(-1), /start of the line \(anchor \^\)/);
+      assert.match(spoken.at(-1), /case-insensitive/);
+      // Test against a dictated sample, case preserved.
+      await dispatch('test this regex against AbC123');
+      assert.match(spoken.at(-1), /Match: "AbC123" at position 1/);
+      await dispatch('test this regex against 123abc');
+      assert.match(spoken.at(-1), /No match/);
+      // A division line has no regex; nothing is invented.
+      currentEditor.selection = new Selection(new Position(1, 18), new Position(1, 18));
+      await dispatch('explain this regex');
+      assert.match(spoken.at(-1), /found no regex near the cursor/);
+      // Dictated pattern, case preserved from the raw transcript.
+      await dispatch('explain regex ^[A-Z]+$');
+      assert.match(spoken.at(-1), /dictated pattern \^\[A-Z\]\+\$/);
+      assert.match(spoken.at(-1), /the letter A through the letter Z/);
+      // The catastrophic shape explains but refuses to test.
+      currentEditor.selection = new Selection(new Position(2, 18), new Position(2, 18));
+      await dispatch('explain this regex');
+      assert.match(spoken.at(-1), /capturing group 1/);
+      await dispatch('test this regex against aaaaaaaaaaaaaaaaaaaa!');
+      assert.match(spoken.at(-1), /will not test that regex: it has a nested quantifier/);
+      assert.match(spoken.at(-1), /cannot be interrupted/);
+      // Hindi ask, Hindi answer; negation explains nothing.
+      currentEditor.selection = new Selection(new Position(0, 18), new Position(0, 18));
+      await dispatch('regex samjhao');
+      assert.match(spoken.at(-1), /यह match करता है/);
+      await dispatch('is regex ko AbC9 par test karo');
+      assert.match(spoken.at(-1), /Match हुआ: "AbC9"/);
+      await dispatch('do not explain this regex');
+      assert.doesNotMatch(spoken.at(-1), /It matches:/);
+      // Neighbours keep their intents; help teaches the phrases.
+      await dispatch('explain this function');
+      assert.doesNotMatch(spoken.at(-1), /regex literal/);
+      await dispatch('help with regex');
+      assert.match(spoken.at(-1), /explain this regex/);
+      assert.match(spoken.at(-1), /test this regex against abc123/);
+    } finally {
+      delete FAKE_FILES['/workspace/src/validate.js'];
+    }
+  });
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
