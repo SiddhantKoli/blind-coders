@@ -7656,6 +7656,88 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('token identifier: jwt/uuid/hash/url, secrets never spoken (english + hindi)', async () => {
+    const b64url = (value) =>
+      Buffer.from(JSON.stringify(value), 'utf8').toString('base64url');
+    const signature = 'E2EFAKESIGNATURE0123456789abcdef';
+    const jwt = `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url({
+      iss: 'https://auth.example.com',
+      sub: 'user-42',
+      exp: Math.floor(Date.now() / 1000) + 3600,
+      password: 'e2e-do-not-speak-this',
+    })}.${signature}`;
+    FAKE_FILES['/workspace/tokens.js'] = [
+      `const session = "${jwt}";`,
+      'const id = "550e8400-e29b-41d4-a716-446655440000";',
+      'const digest = "d41d8cd98f00b204e9800998ecf8427e";',
+      'const hook = "https://example.com/hook?token=E2EQUERYSECRET&next=/home";',
+      'const plain = "hello";',
+    ];
+    const spokenFrom = spoken.length;
+    try {
+      await dispatch('open file tokens.js');
+      // JWT at the cursor: decoded locally, signature not verified.
+      const jwtAt = FAKE_FILES['/workspace/tokens.js'][0].indexOf(jwt);
+      currentEditor.selection = new Selection(
+        new Position(0, jwtAt + 5),
+        new Position(0, jwtAt + 5),
+      );
+      await dispatch('what is this token');
+      assert.match(spoken.at(-1), /^This is a JWT \(type JWT\), signed with algorithm HS256\./);
+      assert.match(spoken.at(-1), /Issuer is https:\/\/auth\.example\.com/);
+      assert.match(spoken.at(-1), /not expired yet/);
+      assert.match(spoken.at(-1), /NOT verified/);
+      await dispatch('is this token expired');
+      assert.match(spoken.at(-1), /not expired yet/);
+      // UUID and hash by selection.
+      const uuidAt = FAKE_FILES['/workspace/tokens.js'][1].indexOf('550e8400');
+      currentEditor.selection = new Selection(
+        new Position(1, uuidAt),
+        new Position(1, uuidAt + 36),
+      );
+      await dispatch('identify this string');
+      assert.match(spoken.at(-1), /^This is a UUID, version 4 \(random\)/);
+      const hashAt = FAKE_FILES['/workspace/tokens.js'][2].indexOf('d41d8cd9');
+      currentEditor.selection = new Selection(
+        new Position(2, hashAt + 3),
+        new Position(2, hashAt + 3),
+      );
+      await dispatch('what is this hash');
+      assert.match(spoken.at(-1), /could be an MD5 hash/);
+      assert.match(spoken.at(-1), /never certain/);
+      // URL: query names only.
+      const urlAt = FAKE_FILES['/workspace/tokens.js'][3].indexOf('https://');
+      currentEditor.selection = new Selection(
+        new Position(3, urlAt + 4),
+        new Position(3, urlAt + 4),
+      );
+      await dispatch('break down this url');
+      assert.match(spoken.at(-1), /^This is a URL\. Scheme https, host example\.com\./);
+      assert.match(spoken.at(-1), /Query parameters \(names only.*\): token, next/);
+      // Hindi ask, Hindi answer (nearest token on the line).
+      currentEditor.selection = new Selection(new Position(1, 0), new Position(1, 0));
+      await dispatch('yeh token kya hai');
+      assert.match(spoken.at(-1), /^Is line par sabse paas wala token: Yeh ek UUID hai, version 4/);
+      // Negation identifies nothing; neighbours keep their intents.
+      await dispatch('do not identify this token');
+      assert.doesNotMatch(spoken.at(-1), /UUID|JWT/);
+      await dispatch('what is this number');
+      assert.doesNotMatch(spoken.at(-1), /UUID|JWT|MD5/);
+      await dispatch('help with token');
+      assert.match(spoken.at(-1), /what is this token/);
+      // The hard rule, across everything spoken in this scenario.
+      const everything = spoken.slice(spokenFrom).join('\n');
+      assert.ok(!everything.includes(signature), 'signature never spoken');
+      assert.ok(!everything.includes('e2e-do-not-speak'), 'claim value never spoken');
+      assert.ok(!everything.includes('E2EQUERYSECRET'), 'query value never spoken');
+      assert.ok(!everything.includes(jwt), 'whole token never spoken');
+      assert.ok(!everything.includes('550e8400-e29b'), 'uuid never spoken');
+      assert.ok(!everything.includes('d41d8cd98f00'), 'hash never spoken');
+    } finally {
+      delete FAKE_FILES['/workspace/tokens.js'];
+    }
+  });
+
   await check('sql query reader: explain, tables, destructive (english + hindi)', async () => {
     FAKE_FILES['/workspace/queries.sql'] = [
       'SELECT u.id, u.name FROM users u',
