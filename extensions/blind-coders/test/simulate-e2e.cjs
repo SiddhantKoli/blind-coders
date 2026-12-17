@@ -11266,6 +11266,55 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /Help with summary/);
   });
 
+  await check('complexity reader: file, worst, list, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/src/complexity-monster.ts'] = [
+      'export function small(a) { return a + 1; }',
+      'function monster(a, b, c) {',
+      '  let total = 0;',
+      '  for (const x of a) {',
+      '    if (x && b) {',
+      '      while (total < 10) {',
+      '        total += x > 2 ? 1 : 2;',
+      '      }',
+      '    } else if (x || c) {',
+      '      total++;',
+      '    }',
+      '  }',
+      '  switch (b) { case 1: total++; break; case 2: total += 2; break; default: break; }',
+      '  try { risky(); } catch (e) { total = -1; }',
+      "  const apiKey = check(a && b) ? 'e2e-complexity-secret' : 'x';",
+      '  return total;',
+      '}',
+    ];
+    try {
+      await dispatch('open file complexity-monster.ts');
+      await dispatch('how complex is this file');
+      assert.match(spoken.at(-1), /^Complexity of complexity-monster\.ts: 2 functions, average score 6\./);
+      assert.match(spoken.at(-1), /Worst is monster at line 2, score 11 \(complex\): 10 branches, nesting 3 deep, 3 parameters/);
+      assert.match(spoken.at(-1), /heuristic estimate/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-complexity-secret/);
+      await dispatch('what is the most complex function here');
+      assert.match(spoken.at(-1), /^The most complex function in complexity-monster\.ts is monster at line 2, score 11/);
+      await dispatch('list complex functions');
+      assert.match(spoken.at(-1), /^1 complex function in complexity-monster\.ts \(score above 10\), worst first: monster at line 2, score 11 \(complex\)/);
+      assert.doesNotMatch(spoken.at(-1), /small/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('is file ki complexity batao');
+      assert.match(spoken.at(-1), /complexity-monster\.ts की complexity: 2 functions/);
+      assert.match(spoken.at(-1), /सबसे जटिल monster है/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-complexity-secret/);
+      // Negations measure nothing; neighbours keep theirs.
+      await dispatch('do not explain complexity of this file');
+      assert.doesNotMatch(spoken.at(-1), /^Complexity of complexity-monster/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /^Complexity of complexity-monster/);
+      await dispatch('help with complexity');
+      assert.match(spoken.at(-1), /Help with reading code/);
+    } finally {
+      delete FAKE_FILES['/workspace/src/complexity-monster.ts'];
+    }
+  });
+
   await check('jenkinsfile reader: explain, stages, stage (english + hindi)', async () => {
     FAKE_FILES['/workspace/Jenkinsfile'] = [
       "@Library('my-lib@v1.2') _",
