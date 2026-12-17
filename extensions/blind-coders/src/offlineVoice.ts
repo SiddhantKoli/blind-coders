@@ -51,6 +51,7 @@ import * as http from 'http';
 import * as path from 'path';
 import { createWriteStream } from 'fs';
 import { pipeline } from 'stream/promises';
+import { clampSpeechRate, sapiRate } from './settingsVoicePure';
 
 /** Whisper input is 16 kHz in the model, but whisper-cli resamples wavs. */
 export const OFFLINE_SAMPLE_RATE = 24000;
@@ -396,7 +397,12 @@ export function buildTtsCommand(
   voice: string,
   text: string,
   wavPath: string,
+  speechRate?: number,
 ): { command: string; args: string[]; writesWav: boolean } | undefined {
+  // Words per minute (blindCoders.speechRate, clamped 80-400):
+  // espeak-ng -s and say -r take wpm directly; SAPI takes a relative
+  // -10..10 rate mapped from the same wpm (see settingsVoicePure).
+  const wpm = clampSpeechRate(speechRate);
   // Only a plain language tag may reach espeak's -v / SAPI culture:
   // anything else (a path, an option) falls back to English.
   const safeVoice = /^[a-z]{2,3}$/.test(voice.trim().toLowerCase())
@@ -408,7 +414,7 @@ export function buildTtsCommand(
       // "--" stops option parsing: readback text starting with "-f"
       // must be spoken, never treated as espeak's speak-a-file flag
       // (verified: "-f/etc/passwd" otherwise reads that file aloud).
-      args: ['-v', safeVoice, '-s', '150', '-w', wavPath, '--', text],
+      args: ['-v', safeVoice, '-s', String(wpm), '-w', wavPath, '--', text],
       writesWav: true,
     };
   }
@@ -422,6 +428,7 @@ export function buildTtsCommand(
       `try { $s.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::NotSet, ` +
       `[System.Speech.Synthesis.VoiceAge]::NotSet, 0, ` +
       `[System.Globalization.CultureInfo]::new('${culture}')) } catch {}; ` +
+      `$s.Rate = ${sapiRate(wpm)}; ` +
       `$s.SetOutputToWaveFile('${wavPath.replace(/'/g, "''")}'); ` +
       `$s.Speak('${escapePowerShellString(text)}'); $s.Dispose()`;
     return {
@@ -432,7 +439,11 @@ export function buildTtsCommand(
   }
   if (platform === 'darwin') {
     // A leading space keeps dash-leading text out of say's options.
-    return { command: 'say', args: [text.startsWith('-') ? ` ${text}` : text], writesWav: false };
+    return {
+      command: 'say',
+      args: ['-r', String(wpm), text.startsWith('-') ? ` ${text}` : text],
+      writesWav: false,
+    };
   }
   return undefined;
 }
@@ -736,6 +747,7 @@ export class OfflineVoice {
     text: string,
     voice: string,
     signal?: AbortSignal,
+    speechRate?: number,
   ): Promise<'ok' | 'unavailable' | 'cancelled'> {
     if (signal?.aborted) {
       return 'cancelled';
@@ -745,7 +757,7 @@ export class OfflineVoice {
       return 'unavailable';
     }
     const wavPath = this.tempWavPath();
-    const spec = buildTtsCommand(process.platform, voice, clean, wavPath);
+    const spec = buildTtsCommand(process.platform, voice, clean, wavPath, speechRate);
     if (!spec) {
       return 'unavailable';
     }

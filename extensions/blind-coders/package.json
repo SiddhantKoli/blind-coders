@@ -461,6 +461,50 @@
         "title": "Blind Coders: Turn Off Screen Reader Mode"
       },
       {
+        "command": "blindCoders.verbosityBrief",
+        "title": "Blind Coders: Verbosity Brief (Shorter Confirmations)"
+      },
+      {
+        "command": "blindCoders.verbosityNormal",
+        "title": "Blind Coders: Verbosity Normal"
+      },
+      {
+        "command": "blindCoders.speechRateFaster",
+        "title": "Blind Coders: Speak Faster (On-Device Voice)"
+      },
+      {
+        "command": "blindCoders.speechRateSlower",
+        "title": "Blind Coders: Speak Slower (On-Device Voice)"
+      },
+      {
+        "command": "blindCoders.setSpeechRate",
+        "title": "Blind Coders: Set Speech Rate (Words per Minute)"
+      },
+      {
+        "command": "blindCoders.themeDark",
+        "title": "Blind Coders: Dark Theme"
+      },
+      {
+        "command": "blindCoders.themeLight",
+        "title": "Blind Coders: Light Theme"
+      },
+      {
+        "command": "blindCoders.setFontSize",
+        "title": "Blind Coders: Set Font Size"
+      },
+      {
+        "command": "blindCoders.languageHindi",
+        "title": "Blind Coders: Language Hindi"
+      },
+      {
+        "command": "blindCoders.languageEnglish",
+        "title": "Blind Coders: Language English"
+      },
+      {
+        "command": "blindCoders.readSettings",
+        "title": "Blind Coders: Read My Settings Aloud"
+      },
+      {
         "command": "blindCoders.readForBraille",
         "title": "Blind Coders: Read for Braille (clean text copy)"
       },
@@ -899,6 +943,13 @@
           "enum": ["brief", "normal"],
           "type": "string"
         },
+        "blindCoders.speechRate": {
+          "default": 150,
+          "description": "On-device voice speed in words per minute (80-400), set by voice with 'speak faster', 'speak slower' or 'set speech rate to 200'. Applies to the offline OS voice (espeak-ng, SAPI, say); the Gradium voice has no rate setting.",
+          "maximum": 400,
+          "minimum": 80,
+          "type": "number"
+        },
         "blindCoders.macros": {
           "default": [],
           "scope": "application",
@@ -1008,7 +1059,7 @@
     "test": "npm run test:unit && npm run test:e2e",
     "watch": "tsc -watch -p ./",
     "test:vscode": "node ./out/test/runTest.js",
-                "test:unit": "node --test out/test/aiProvider.test.js out/test/gradiumKey.test.js out/test/parser.test.js out/test/terminal.test.js out/test/codegen.test.js out/test/appTemplates.test.js out/test/voiceSample.test.js out/test/errorExplanations.test.js out/test/understand.test.js out/test/editUtils.test.js out/test/testResults.test.js out/test/diffReview.test.js out/test/earcons.test.js out/test/cues.test.js out/test/macros.test.js out/test/offlineVoice.test.js out/test/museExplain.test.js out/test/museReview.test.js out/test/brailleCells.test.js out/test/brailleDisplay.test.js out/test/testgen.test.js out/test/settingsSync.test.js out/test/codebase.test.js out/test/githubApi.test.js out/test/sonify.test.js out/test/tddLoop.test.js out/test/pendingConfirm.test.js out/test/previewReader.test.js out/test/retrieval.test.js out/test/offlineMatrix.test.js out/test/localModel.test.js out/test/debugPure.test.js out/test/displayPure.test.js out/test/redact.test.js out/test/commandRegistration.test.js out/test/help.test.js out/test/spoken.test.js out/test/onboarding.test.js out/test/indexCache.test.js out/test/speechQueue.test.js out/test/fuzz.test.js out/test/contextPure.test.js out/test/bookmarks.test.js out/test/clipboardPure.test.js out/test/sessionRecap.test.js out/test/errorNavPure.test.js out/test/symbolNav.test.js out/test/fileExplorer.test.js out/test/searchPure.test.js out/test/gitDetailPure.test.js out/test/terminalVoice.test.js out/test/refactorPure.test.js out/test/testRunnerPure.test.js",
+                "test:unit": "node --test out/test/aiProvider.test.js out/test/gradiumKey.test.js out/test/parser.test.js out/test/terminal.test.js out/test/codegen.test.js out/test/appTemplates.test.js out/test/voiceSample.test.js out/test/errorExplanations.test.js out/test/understand.test.js out/test/editUtils.test.js out/test/testResults.test.js out/test/diffReview.test.js out/test/earcons.test.js out/test/cues.test.js out/test/macros.test.js out/test/offlineVoice.test.js out/test/museExplain.test.js out/test/museReview.test.js out/test/brailleCells.test.js out/test/brailleDisplay.test.js out/test/testgen.test.js out/test/settingsSync.test.js out/test/codebase.test.js out/test/githubApi.test.js out/test/sonify.test.js out/test/tddLoop.test.js out/test/pendingConfirm.test.js out/test/previewReader.test.js out/test/retrieval.test.js out/test/offlineMatrix.test.js out/test/localModel.test.js out/test/debugPure.test.js out/test/displayPure.test.js out/test/redact.test.js out/test/commandRegistration.test.js out/test/help.test.js out/test/spoken.test.js out/test/onboarding.test.js out/test/indexCache.test.js out/test/speechQueue.test.js out/test/fuzz.test.js out/test/contextPure.test.js out/test/bookmarks.test.js out/test/clipboardPure.test.js out/test/sessionRecap.test.js out/test/errorNavPure.test.js out/test/symbolNav.test.js out/test/fileExplorer.test.js out/test/searchPure.test.js out/test/gitDetailPure.test.js out/test/terminalVoice.test.js out/test/refactorPure.test.js out/test/testRunnerPure.test.js out/test/settingsVoice.test.js",
     "test:e2e": "node test/simulate-e2e.cjs",
     "verify": "npx tsc --noEmit && npm run compile && npm run test:unit && npm run test:e2e"
   },
