@@ -1216,6 +1216,38 @@
       {
         "command": "blindCoders.findReferences",
         "title": "Blind Coders: Find References Aloud (Every Use, With Its Line)"
+      },
+      {
+        "command": "blindCoders.goToMatchingBracket",
+        "title": "Blind Coders: Go to Matching Bracket Aloud"
+      },
+      {
+        "command": "blindCoders.selectInsideBrackets",
+        "title": "Blind Coders: Select Inside Brackets Aloud"
+      },
+      {
+        "command": "blindCoders.selectInsideParentheses",
+        "title": "Blind Coders: Select Inside Parentheses Aloud"
+      },
+      {
+        "command": "blindCoders.selectInsideBraces",
+        "title": "Blind Coders: Select Inside Braces Aloud"
+      },
+      {
+        "command": "blindCoders.selectInsideQuotes",
+        "title": "Blind Coders: Select Inside Quotes Aloud"
+      },
+      {
+        "command": "blindCoders.selectIncludingBrackets",
+        "title": "Blind Coders: Select Including Brackets Aloud"
+      },
+      {
+        "command": "blindCoders.expandSelection",
+        "title": "Blind Coders: Expand Selection Aloud (Word, Pair, Line, Block, Function)"
+      },
+      {
+        "command": "blindCoders.shrinkSelection",
+        "title": "Blind Coders: Shrink Selection Aloud"
       }
     ],
     "configuration": {
