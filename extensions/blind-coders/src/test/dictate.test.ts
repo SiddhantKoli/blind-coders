@@ -1,0 +1,125 @@
+/**
+ * Dictation code-speak tests — plain node:test, no VS Code host.
+ * Run with: npm run test:unit   (after `npm run compile`)
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { expandDictation } from '../dictatePure';
+
+test('plain dictation passes through unchanged', () => {
+  assert.equal(expandDictation('hello world'), 'hello world');
+  assert.equal(expandDictation('  please  '), 'please');
+  assert.equal(expandDictation(''), '');
+});
+
+test('spoken punctuation becomes punctuation with prose spacing', () => {
+  assert.equal(
+    expandDictation('hello comma world period'),
+    'hello, world.',
+  );
+  assert.equal(
+    expandDictation('wait semicolon really question mark yes exclamation mark'),
+    'wait; really? yes!',
+  );
+  assert.equal(expandDictation('note colon check this'), 'note: check this');
+});
+
+test('code speak writes a call with brackets, quotes and semicolon', () => {
+  assert.equal(
+    expandDictation(
+      'console dot log open paren double quote hi double quote close paren semicolon',
+    ),
+    'console.log("hi");',
+  );
+  assert.equal(
+    expandDictation('items open bracket 0 close bracket'),
+    'items[0]',
+  );
+  assert.equal(
+    expandDictation('open brace name colon double quote x double quote close brace'),
+    '{name: "x"}',
+  );
+});
+
+test('operators are spaced, longest name wins', () => {
+  assert.equal(expandDictation('count equals count plus 1'), 'count = count + 1');
+  assert.equal(expandDictation('a double equals b'), 'a == b');
+  assert.equal(expandDictation('a triple equals b'), 'a === b');
+  assert.equal(expandDictation('a not equal to b'), 'a != b');
+  assert.equal(
+    expandDictation('x greater than or equal to 5'),
+    'x >= 5',
+  );
+  assert.equal(expandDictation('x less than 5'), 'x < 5');
+  assert.equal(expandDictation('fn arrow x'), 'fn => x');
+  assert.equal(expandDictation('i plus plus'), 'i++');
+  assert.equal(expandDictation('total plus equals price'), 'total += price');
+});
+
+test('unary minus hugs its operand after an operator', () => {
+  assert.equal(expandDictation('x equals minus 5'), 'x = -5');
+  assert.equal(expandDictation('a minus b'), 'a - b');
+});
+
+test('identifier and path joiners hug both sides', () => {
+  assert.equal(expandDictation('user underscore name'), 'user_name');
+  assert.equal(expandDictation('my hyphen file'), 'my-file');
+  assert.equal(expandDictation('src slash auth dot ts'), 'src/auth.ts');
+  assert.equal(expandDictation('a backslash b'), 'a\\b');
+});
+
+test('quotes toggle open and close', () => {
+  assert.equal(
+    expandDictation('say double quote hello world double quote now'),
+    'say "hello world" now',
+  );
+  assert.equal(
+    expandDictation('single quote x single quote'),
+    "'x'",
+  );
+  assert.equal(expandDictation('backtick name backtick'), '`name`');
+});
+
+test('layout names insert breaks', () => {
+  assert.equal(expandDictation('one new line two'), 'one\ntwo');
+  assert.equal(expandDictation('one new paragraph two'), 'one\n\ntwo');
+  assert.equal(expandDictation('a tab b'), 'a\tb');
+});
+
+test('literal keeps the symbol name as words', () => {
+  assert.equal(
+    expandDictation('the literal comma is a punctuation mark'),
+    'the comma is a punctuation mark',
+  );
+  assert.equal(
+    expandDictation('write literal double quote here'),
+    'write double quote here',
+  );
+});
+
+test('Hindi punctuation and operator names expand', () => {
+  assert.equal(
+    expandDictation('नमस्ते अल्पविराम दुनिया पूर्ण विराम'),
+    'नमस्ते, दुनिया.',
+  );
+  assert.equal(expandDictation('x बराबर 5 जोड़ 3'), 'x = 5 + 3');
+  assert.equal(
+    expandDictation('log खुला ब्रैकेट x बंद ब्रैकेट'),
+    'log(x)',
+  );
+  assert.equal(expandDictation('एक नई लाइन दो'), 'एक\nदो');
+});
+
+test('Roman Hindi punctuation and operator names expand', () => {
+  assert.equal(
+    expandDictation('hello alpviram world poorn viram'),
+    'hello, world.',
+  );
+  assert.equal(expandDictation('x barabar 5 jod 3'), 'x = 5 + 3');
+  assert.equal(
+    expandDictation('log khula bracket x band bracket'),
+    'log(x)',
+  );
+  assert.equal(expandDictation('ek nayi line do'), 'ek\ndo');
+});
