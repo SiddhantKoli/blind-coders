@@ -10858,6 +10858,106 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('dagger module reader: walk-up discovery, functions, dependencies, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/ci/dagger.json'] = [
+      '{',
+      '  "name": "ci-tools",',
+      '  "sdk": { "source": "python" },',
+      '  "engineVersion": "v0.18.0",',
+      '  "source": "src",',
+      '  "dependencies": [',
+      '    { "name": "wolfi", "source": "github.com/dagger/dagger/modules/wolfi@v0.18.0" },',
+      '    { "name": "private-lib", "source": "https://user:e2e-dep-pass@git.example.com/org/lib.git" },',
+      '    { "name": "local-lib", "source": "../local-lib" }',
+      '  ]',
+      '}',
+    ];
+    FAKE_FILES['/workspace/ci/src/ci_tools/main.py'] = [
+      'import dagger',
+      'from dagger import function, object_type',
+      '',
+      '@object_type',
+      'class CiTools:',
+      '    @function',
+      '    async def build(self) -> str:',
+      '        return "built with e2e-py-secret"',
+      '',
+      '    @function',
+      '    def test(self) -> str:',
+      '        return "ok"',
+      '',
+      '    def helper(self) -> str:',
+      '        return "not a dagger function"',
+    ];
+    FAKE_FILES['/workspace/ci/src/ci_tools/release.py'] = [
+      'from dagger import function',
+      '',
+      '@function',
+      'def publish() -> str:',
+      '    return "published"',
+    ];
+    FAKE_FILES['/workspace/ci/nested/ci-notes.txt'] = ['notes'];
+    try {
+      // Open a nested file: discovery walks up to the module,
+      // and the source folder is scanned statically.
+      await dispatch('open file ci-notes.txt');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/ci/nested/ci-notes.txt',
+      );
+      await dispatch('explain this dagger module');
+      assert.match(spoken.at(-1), /^Dagger module ci-tools at ci\/dagger\.json: python SDK, engine version v0\.18\.0, source folder src\./);
+      assert.match(spoken.at(-1), /3 dependencies: wolfi \(remote from github\.com, never fetched\), private-lib \(remote from git\.example\.com, never fetched\), local-lib \(local \.\.\/local-lib\)\./);
+      assert.match(spoken.at(-1), /3 functions found by scanning the source folder statically — the code was not run: build in ci_tools\/main\.py, test in ci_tools\/main\.py, publish in ci_tools\/release\.py\./);
+      assert.match(spoken.at(-1), /Read-only: dagger was not run, no engine was started, and no dependency was fetched\./);
+      assert.doesNotMatch(spoken.at(-1), /e2e-dep-pass|e2e-py-secret|helper/);
+      await dispatch('list dagger functions');
+      assert.match(spoken.at(-1), /^3 dagger functions in ci-tools, grouped by file — found by scanning statically, the code was not run: ci_tools\/main\.py: build, test; ci_tools\/release\.py: publish\./);
+      await dispatch('what dependencies does this dagger module use');
+      assert.match(spoken.at(-1), /^ci-tools uses 3 dependencies: wolfi \(remote from github\.com, path dagger\/dagger\/modules\/wolfi, never fetched\)/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-dep-pass/);
+      // The open dagger.json itself is read too.
+      await dispatch('open file dagger.json');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/ci/dagger.json',
+      );
+      await dispatch('explain this dagger module');
+      assert.match(spoken.at(-1), /^Dagger module ci-tools at ci\/dagger\.json:/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('dagger module samjhao');
+      assert.match(spoken.at(-1), /में dagger module ci-tools/);
+      assert.match(spoken.at(-1), /dagger नहीं चलाया गया, कोई engine शुरू नहीं किया गया/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-dep-pass|e2e-py-secret/);
+      await dispatch('यह dagger समझाओ');
+      assert.match(spoken.at(-1), /में dagger module ci-tools/);
+      await dispatch('dagger functions batao');
+      assert.match(spoken.at(-1), /ci-tools में 3 dagger functions, file के हिसाब से/);
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this dagger module');
+      assert.doesNotMatch(spoken.at(-1), /Dagger module ci-tools/);
+      await dispatch('dagger module mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /में dagger module ci-tools/);
+      await dispatch('explain this dockerfile');
+      assert.doesNotMatch(spoken.at(-1), /Dagger module ci-tools/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /Dagger module ci-tools/);
+      await dispatch('what keys are here');
+      assert.doesNotMatch(spoken.at(-1), /Dagger module ci-tools/);
+      await dispatch('help with dagger');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+      // Outside any module: honest no.
+      await dispatch('open file scratch.js');
+      await dispatch('explain this dagger module');
+      assert.match(spoken.at(-1), /^No dagger\.json found beside the open file/);
+    } finally {
+      delete FAKE_FILES['/workspace/ci/dagger.json'];
+      delete FAKE_FILES['/workspace/ci/src/ci_tools/main.py'];
+      delete FAKE_FILES['/workspace/ci/src/ci_tools/release.py'];
+      delete FAKE_FILES['/workspace/ci/nested/ci-notes.txt'];
+    }
+  });
+
   await check('jenkinsfile reader: explain, stages, stage (english + hindi)', async () => {
     FAKE_FILES['/workspace/Jenkinsfile'] = [
       "@Library('my-lib@v1.2') _",
