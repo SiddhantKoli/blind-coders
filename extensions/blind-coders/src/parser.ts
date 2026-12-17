@@ -119,6 +119,8 @@ export type Intent =
   | { type: 'mergePullRequest' }
   | { type: 'setGitHubToken' }
   | { type: 'clearGitHubToken' }
+  | { type: 'setGradiumApiKey' }
+  | { type: 'clearGradiumApiKey' }
   | { type: 'buildApp'; template: AppTemplateId }
   | { type: 'describeLastBuild' }
   | { type: 'confirmAppBuild' }
@@ -2629,6 +2631,25 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'delete github token'
   ) {
     return { type: 'clearGitHubToken' };
+  }
+  if (
+    text === 'set gradium api key' ||
+    text === 'set my gradium api key' ||
+    text === 'set the gradium api key' ||
+    text === 'save gradium api key' ||
+    text === 'set gradium key' ||
+    text === 'set my gradium key'
+  ) {
+    return { type: 'setGradiumApiKey' };
+  }
+  if (
+    text === 'clear gradium api key' ||
+    text === 'remove gradium api key' ||
+    text === 'delete gradium api key' ||
+    text === 'clear gradium key' ||
+    text === 'remove gradium key'
+  ) {
+    return { type: 'clearGradiumApiKey' };
   }
 
   // --- Diff review -------------------------------------------------------

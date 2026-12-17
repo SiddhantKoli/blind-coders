@@ -1733,6 +1733,27 @@ export async function executeIntent(
         await speak('Could not clear the GitHub token from secure storage.');
       }
       return;
+    case 'setGradiumApiKey':
+      // The key itself is typed into a masked box owned by
+      // extension.ts — never spoken, so it cannot land in a
+      // transcript, a log or the sidebar history.
+      if (hooks.onSetGradiumApiKey) {
+        await hooks.onSetGradiumApiKey();
+      } else {
+        await speak(
+          'To set a Gradium API key, run Blind Coders: Set Gradium API Key from the Command Palette.',
+        );
+      }
+      return;
+    case 'clearGradiumApiKey':
+      if (hooks.onClearGradiumApiKey) {
+        await hooks.onClearGradiumApiKey();
+      } else {
+        await speak(
+          'To clear the Gradium API key, run Blind Coders: Clear Gradium API Key from the Command Palette.',
+        );
+      }
+      return;
     case 'highContrastOn':
       await display.setHighContrast(true, speak);
       return;
