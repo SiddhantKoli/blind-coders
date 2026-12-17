@@ -21,7 +21,7 @@ import { parseNumber } from './parserHelpers';
 import type { Intent } from './parser';
 import type { StashLanguage, StashMutation } from './stashPure';
 
-const KEYWORD = /\bstash(?:es)?\b|स्टैश/;
+const KEYWORD = /\bstash(?:es|ed)?\b|स्टैश/;
 
 const LIST_EN = new Set([
   'list stashes',
