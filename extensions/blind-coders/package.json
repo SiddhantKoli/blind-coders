@@ -694,5 +694,5 @@
     "test:e2e": "node test/simulate-e2e.cjs",
     "verify": "npx tsc --noEmit && npm run compile && npm run test:unit && npm run test:e2e"
   },
-  "version": "0.1.0"
+  "version": "0.2.0"
 }
