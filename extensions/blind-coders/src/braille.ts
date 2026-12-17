@@ -29,6 +29,7 @@
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
 import type { BrailleGrade } from './brailleCells';
+import { stripAnsi } from './terminal';
 import {
   BrailleSession,
   ScreenReaderBrailleDisplay,
@@ -59,8 +60,12 @@ export function formatForBraille(
   const last = lines[lines.length - 1].line;
   const header = `${fileName} — lines ${first} to ${last} of ${totalLines}`;
   const rows = lines.map((l) => {
-    const clean = l.text.replace(/\t/g, '  ').replace(/[ \t]+$/, '');
-    return `${l.line}: ${clean}`;
+    // Plain text only: escape sequences and control bytes have no
+    // braille meaning and waste cells / confuse the screen reader.
+    const clean = stripAnsi(l.text)
+      .replace(/\t/g, '  ')
+      .replace(/[ \t]+$/, '');
+    return clean ? `${l.line}: ${clean}` : `${l.line}:`;
   });
   return [header, ...rows].join('\n');
 }
@@ -83,9 +88,12 @@ export async function readForBraille(speak: SpeakFn): Promise<void> {
   const startLine = selection.isEmpty
     ? selection.active.line
     : selection.start.line;
+  // A selection ending at column 0 does not include that last line.
   const endLine = selection.isEmpty
     ? selection.active.line
-    : selection.end.line;
+    : selection.end.character === 0 && selection.end.line > startLine
+      ? selection.end.line - 1
+      : selection.end.line;
   const lines: BrailleLine[] = [];
   for (let i = startLine; i <= endLine; i++) {
     lines.push({ line: i + 1, text: doc.lineAt(i).text });
@@ -187,9 +195,12 @@ export async function showBraille(speak: SpeakFn): Promise<void> {
   const startLine = selection.isEmpty
     ? selection.active.line
     : selection.start.line;
+  // A selection ending at column 0 does not include that last line.
   const endLine = selection.isEmpty
     ? selection.active.line
-    : selection.end.line;
+    : selection.end.character === 0 && selection.end.line > startLine
+      ? selection.end.line - 1
+      : selection.end.line;
   const lines: string[] = [];
   for (let i = startLine; i <= endLine; i++) {
     lines.push(doc.lineAt(i).text.replace(/\t/g, '  '));
@@ -206,7 +217,11 @@ export async function showBraille(speak: SpeakFn): Promise<void> {
     },
   );
   await liveDisplay.connect();
-  await liveDisplay.write(session.windowCells(), 0);
+  const written = await liveDisplay.write(session.windowCells(), 0);
+  if (!written.connected) {
+    await speak(written.detail);
+    return;
+  }
   const gradeName =
     settings.grade === 'grade1' ? 'grade 1 braille' : 'computer braille';
   await speak(
@@ -235,7 +250,11 @@ export async function panBraille(
     );
     return;
   }
-  await liveDisplay.write(liveSession.windowCells(), 0);
+  const written = await liveDisplay.write(liveSession.windowCells(), 0);
+  if (!written.connected) {
+    await speak(written.detail);
+    return;
+  }
   await speak(`Braille: ${liveSession.statusText()}.`);
 }
 
@@ -251,6 +270,10 @@ export async function routeBrailleCursorToCell(
 ): Promise<void> {
   if (!liveSession || !liveSource) {
     await speak('No braille view open. Say "show braille" first.');
+    return;
+  }
+  if (!Number.isInteger(cellNumber) || cellNumber < 1) {
+    await speak('Which cell? Say route to cell, followed by a cell number from 1.');
     return;
   }
   const globalCell = liveSession.windowStart + cellNumber - 1;
