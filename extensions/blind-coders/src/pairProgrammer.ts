@@ -38,6 +38,7 @@ import {
   summarizeWorkspace,
 } from './codebase';
 import type { CodebaseFile, CodebaseEntry, RankedHit } from './codebase';
+import { AsyncCache, mapWithConcurrency } from './indexCache';
 
 /** How many files the index reads per question (keeps indexing quick). */
 const INDEX_FILE_LIMIT = 500;
@@ -78,52 +79,99 @@ function relativePath(uri: vscode.Uri): string {
   return baseName(uri.fsPath);
 }
 
-/**
- * Read one document's text through the editor API (line by line, so
- * it works for any openable document, including untitled ones).
- */
-async function readDocumentText(uri: vscode.Uri): Promise<string> {
-  const doc = await vscode.workspace.openTextDocument(uri);
-  const lines: string[] = [];
-  for (let i = 0; i < doc.lineCount; i++) {
-    lines.push(doc.lineAt(i).text);
-  }
-  return lines.join('\n');
+interface WorkspaceIndex {
+  entries: CodebaseEntry[];
+  files: CodebaseFile[];
 }
 
 /**
- * Build the workspace index: every indexable file under the first
- * workspace folder, excluding node_modules, .git, out, dist and build.
- * Returns the entries plus the file contents, so excerpts for Muse
- * can be cut from the same read.
+ * The built index, cached per workspace root. Rebuilding read up to
+ * 500 files on every question; now only the first question pays, and
+ * any document change, save, create, delete or rename invalidates
+ * the cache so answers never come from stale text.
  */
-async function buildIndex(): Promise<{ entries: CodebaseEntry[]; files: CodebaseFile[] }> {
-  const folders = vscode.workspace.workspaceFolders;
-  if (!folders || folders.length === 0) {
-    return { entries: [], files: [] };
+const indexCache = new AsyncCache<WorkspaceIndex>();
+let invalidationListeners: vscode.Disposable[] | undefined;
+
+function ensureIndexInvalidation(): void {
+  if (invalidationListeners) {
+    return;
   }
+  const invalidate = (): void => indexCache.invalidate();
+  invalidationListeners = [
+    vscode.workspace.onDidChangeTextDocument(invalidate),
+    vscode.workspace.onDidSaveTextDocument(invalidate),
+    vscode.workspace.onDidCreateFiles(invalidate),
+    vscode.workspace.onDidDeleteFiles(invalidate),
+    vscode.workspace.onDidRenameFiles(invalidate),
+    vscode.workspace.onDidChangeWorkspaceFolders(invalidate),
+  ];
+}
+
+/** Drop the cached index and its listeners (extension deactivation). */
+export function disposeIndexCache(): void {
+  indexCache.invalidate();
+  for (const listener of invalidationListeners ?? []) {
+    listener.dispose();
+  }
+  invalidationListeners = undefined;
+}
+
+/**
+ * Read one file's text for indexing. An open document with unsaved
+ * changes wins over disk; everything else is read straight from the
+ * filesystem, capped before decoding — openTextDocument per file
+ * created an editor model for every file in the workspace.
+ */
+async function readIndexableFile(uri: vscode.Uri): Promise<string> {
+  const open = vscode.workspace.textDocuments.find(
+    (doc) => doc.uri.toString() === uri.toString(),
+  );
+  if (open?.isDirty) {
+    return open.getText().slice(0, MAX_FILE_CHARS);
+  }
+  const bytes = await vscode.workspace.fs.readFile(uri);
+  return new TextDecoder('utf-8').decode(bytes.subarray(0, MAX_FILE_CHARS));
+}
+
+/** Read and index the workspace (the cache miss path). */
+async function loadIndex(): Promise<WorkspaceIndex> {
   const uris = await vscode.workspace.findFiles(
     '**/*',
     '**/{node_modules,.git,out,dist,build}/**',
     INDEX_FILE_LIMIT,
   );
-  const files: CodebaseFile[] = [];
-  for (const uri of uris) {
-    const path = relativePath(uri);
-    if (!isIndexablePath(path)) {
-      continue;
-    }
+  const candidates = uris
+    .map((uri) => ({ uri, path: relativePath(uri) }))
+    .filter(({ path }) => isIndexablePath(path));
+  const read = await mapWithConcurrency(candidates, 16, async ({ uri, path }) => {
     try {
-      const content = await readDocumentText(uri);
-      // Cap what is kept: the indexer only reads this much anyway,
-      // and a huge file must not sit in memory whole.
-      files.push({ path, content: content.slice(0, MAX_FILE_CHARS) });
+      return { path, content: await readIndexableFile(uri) };
     } catch {
       // An unreadable file (binary, locked) is skipped, not fatal.
-      continue;
+      return undefined;
     }
-  }
+  });
+  const files = read.filter(
+    (file): file is CodebaseFile => file !== undefined,
+  );
   return { entries: buildWorkspaceIndex(files), files };
+}
+
+/**
+ * The workspace index: every indexable file under the first workspace
+ * folder, excluding node_modules, .git, out, dist and build. Cached
+ * until something changes; returns entries plus file contents, so
+ * excerpts for the AI provider can be cut from the same read.
+ */
+async function buildIndex(): Promise<WorkspaceIndex> {
+  const folders = vscode.workspace.workspaceFolders;
+  if (!folders || folders.length === 0) {
+    return { entries: [], files: [] };
+  }
+  ensureIndexInvalidation();
+  const root = folders[0].uri.fsPath;
+  return indexCache.get(root, loadIndex);
 }
 
 /** Cut the lines around a hit out of its file, for Muse context. */
@@ -269,13 +317,15 @@ export async function describeFile(
     return;
   }
   const path = relativePath(editor.document.uri);
-  let entries: CodebaseEntry[];
-  try {
-    ({ entries } = await buildIndex());
-  } catch {
-    await speak('I could not read this workspace. Try again in a moment.');
-    return;
-  }
+  // Describe this file from this file only: indexing the whole
+  // workspace to answer "what does this file do" read up to 500
+  // files for one file's summary.
+  const entries = buildWorkspaceIndex([
+    {
+      path,
+      content: editor.document.getText().slice(0, MAX_FILE_CHARS),
+    },
+  ]);
   const { fileEntry, symbols } = entriesForFile(entries, path);
   if (!fileEntry) {
     await speak(
