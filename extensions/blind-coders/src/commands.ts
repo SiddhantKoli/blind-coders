@@ -238,6 +238,9 @@ const runtimeHandlers = lazyNamespace<
 const makefileHandlers = lazyNamespace<
   typeof import('./makefileHandlers')
 >(() => require('./makefileHandlers'));
+const bazelHandlers = lazyNamespace<typeof import('./bazelHandlers')>(() =>
+  require('./bazelHandlers'),
+);
 const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
   require('./cmakeHandlers'),
 );
@@ -2942,6 +2945,19 @@ async function executeIntentInner(
       return;
     case 'explainMakefileTarget':
       await makefileHandlers.explainMakefileTarget(
+        speak,
+        intent.target,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'explainBazel':
+      await bazelHandlers.explainBazel(speak, intent.language ?? 'en');
+      return;
+    case 'listBazelTargets':
+      await bazelHandlers.listBazelTargets(speak, intent.language ?? 'en');
+      return;
+    case 'bazelTargetDeps':
+      await bazelHandlers.bazelTargetDeps(
         speak,
         intent.target,
         intent.language ?? 'en',

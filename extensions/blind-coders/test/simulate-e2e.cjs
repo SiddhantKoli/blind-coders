@@ -7839,6 +7839,75 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/lib/CMakeLists.txt'];
     }
   });
+  await check('bazel reader: explain, targets, deps (english + hindi)', async () => {
+    FAKE_FILES['/workspace/src/BUILD.bazel'] = [
+      'load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")',
+      'package(default_visibility = ["//visibility:public"])',
+      'cc_library(name = "core", srcs = ["core.cpp"], tags = ["manual"])',
+      'cc_binary(',
+      '    name = "app",',
+      '    srcs = glob(["*.cpp"]),',
+      '    deps = [":core"] + select({"//conditions:default": [":core"]}),',
+      '    api_token = "e2e-secret-value",',
+      ')',
+      'cc_test(name = "core_test", srcs = ["core_test.cpp"], deps = [":core"])',
+    ];
+    FAKE_FILES['/workspace/MODULE.bazel'] = [
+      'module(name = "demo", version = "1.2.3")',
+      'bazel_dep(name = "abseil-cpp", version = "20240116.0")',
+    ];
+    try {
+      // Found beside the open file in src/, with the module
+      // walking up to the root; bazel not run, secrets hidden,
+      // select()/glob() noted rather than evaluated.
+      await dispatch('open file script.py');
+      await dispatch('explain this bazel build');
+      assert.match(spoken.at(-1), /did not run bazel; this is read-only/);
+      assert.match(spoken.at(-1), /3 targets \(1 binary, 1 library, 1 test\)/);
+      assert.match(spoken.at(-1), /app \(cc_binary, binary\)/);
+      assert.match(spoken.at(-1), /package default visibility is: \/\/visibility:public/);
+      assert.match(spoken.at(-1), /module is demo, version 1\.2\.3/);
+      assert.match(spoken.at(-1), /api_token/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      await dispatch('what targets does this bazel file have');
+      assert.match(spoken.at(-1), /has 3 targets \(/);
+      assert.match(spoken.at(-1), /core_test \(cc_test, test\)/);
+      await dispatch('what does the app target depend on');
+      assert.match(spoken.at(-1), /It depends on: :core, :core/);
+      assert.match(spoken.at(-1), /select\(\), so they are conditional/);
+      assert.match(spoken.at(-1), /srcs come from glob\(\)/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      // The open BUILD.bazel itself is read too.
+      await dispatch('open file BUILD.bazel');
+      await dispatch('explain this bazel build');
+      assert.match(spoken.at(-1), /This is BUILD\.bazel/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('bazel build samjhao');
+      assert.match(spoken.at(-1), /यह BUILD\.bazel है। मैंने bazel नहीं चलाया/);
+      await dispatch('bazel targets batao');
+      assert.match(spoken.at(-1), /targets हैं/);
+      await dispatch('do not explain this bazel build');
+      assert.doesNotMatch(spoken.at(-1), /module is demo/);
+      await dispatch('bazel mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /targets हैं/);
+      // Neighbours keep their intents.
+      await dispatch('what targets does this makefile have');
+      assert.doesNotMatch(spoken.at(-1), /cc_binary/);
+      await dispatch('what targets does this cmake have');
+      assert.doesNotMatch(spoken.at(-1), /cc_binary/);
+      await dispatch('explain this gradle build');
+      assert.doesNotMatch(spoken.at(-1), /cc_binary/);
+      await dispatch('list tasks');
+      assert.doesNotMatch(spoken.at(-1), /targets:/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /module is demo/);
+      await dispatch('help with bazel');
+      assert.match(spoken.at(-1), /explain this makefile/);
+    } finally {
+      delete FAKE_FILES['/workspace/src/BUILD.bazel'];
+      delete FAKE_FILES['/workspace/MODULE.bazel'];
+    }
+  });
   await check('gitlab ci reader: explain, jobs, job (english + hindi)', async () => {
     FAKE_FILES['/workspace/.gitlab-ci.yml'] = [
       'stages: [build, test, deploy]',
