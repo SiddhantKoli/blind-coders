@@ -10858,6 +10858,83 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('tiltfile reader: walk-up discovery, images, local resources, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/tiltapp/Tiltfile'] = [
+      "load('ext://restart_process', 'docker_build_with_restart')",
+      "allow_k8s_contexts('kind-kind')",
+      "docker_build('example/web', './web', live_update=[sync('./web/src', '/app/src'), run('npm install --token e2e-run-secret')])",
+      "k8s_yaml(['k8s/web.yaml'])",
+      "k8s_yaml(helm('./charts/worker', name='worker', namespace='dev'))",
+      "k8s_resource('web', port_forwards=[8080, port_forward(7000, 70, name='metrics')])",
+      "local_resource('db', serve_cmd='DB_PASSWORD=e2e-db-secret pg_ctl start', deps=['db/schema.sql'], env={'SESSION_TOKEN': 'e2e-env-secret'})",
+      "local_resource('lint', cmd='npm run lint', resource_deps=['db'])",
+    ];
+    FAKE_FILES['/workspace/tiltapp/web/tilt-notes.txt'] = ['notes'];
+    try {
+      // Open a nested file: discovery walks up to the Tiltfile.
+      await dispatch('open file tilt-notes.txt');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/tiltapp/web/tilt-notes.txt',
+      );
+      await dispatch('explain this tiltfile');
+      assert.match(spoken.at(-1), /^This is Tiltfile\. I did not run tilt; this is read-only and offline, and no cluster was contacted\./);
+      assert.match(spoken.at(-1), /1 image is built: example\/web \(context \.\/web, 2 live_update steps\)\./);
+      assert.match(spoken.at(-1), /Kubernetes YAML comes from: k8s\/web\.yaml\./);
+      assert.match(spoken.at(-1), /1 helm chart \(not rendered here\): \.\/charts\/worker \(name worker, namespace dev\)\./);
+      assert.match(spoken.at(-1), /1 k8s resource: web \(port forwards: 8080, 7000 to 70 \(metrics\)\)\./);
+      assert.match(spoken.at(-1), /2 local resources: db \(serve_cmd starts with pg_ctl\), lint \(cmd starts with npm\)\./);
+      assert.match(spoken.at(-1), /allow_k8s_contexts allows these contexts: kind-kind\./);
+      assert.match(spoken.at(-1), /Extensions loaded: ext:\/\/restart_process/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-run-secret|e2e-db-secret|e2e-env-secret/);
+      await dispatch('what images does tilt build');
+      assert.match(spoken.at(-1), /^Tilt builds 1 image: example\/web/);
+      assert.match(spoken.at(-1), /\[live_update: sync, run\]/);
+      await dispatch('what local resources does this tiltfile define');
+      assert.match(spoken.at(-1), /^This tiltfile defines 2 local resources:/);
+      assert.match(spoken.at(-1), /db \(serve_cmd starts with pg_ctl; deps: db\/schema\.sql\)/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-db-secret|e2e-env-secret/);
+      // The open Tiltfile itself is read too.
+      await dispatch('open file Tiltfile');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/tiltapp/Tiltfile',
+      );
+      await dispatch('explain this tiltfile');
+      assert.match(spoken.at(-1), /^This is Tiltfile\./);
+      // Hindi ask, Devanagari answer.
+      await dispatch('tiltfile samjhao');
+      assert.match(spoken.at(-1), /मैंने tilt नहीं चलाया/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-db-secret/);
+      await dispatch('यह tiltfile समझाओ');
+      assert.match(spoken.at(-1), /मैंने tilt नहीं चलाया/);
+      await dispatch('tilt images batao');
+      assert.match(spoken.at(-1), /tilt 1 images बनाता है:/);
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this tiltfile');
+      assert.doesNotMatch(spoken.at(-1), /^This is Tiltfile\./);
+      await dispatch('tiltfile mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /मैंने tilt नहीं चलाया/);
+      await dispatch('explain this bazel build');
+      assert.doesNotMatch(spoken.at(-1), /^This is Tiltfile\./);
+      await dispatch('explain this manifest');
+      assert.doesNotMatch(spoken.at(-1), /^This is Tiltfile\./);
+      await dispatch('explain this helm chart');
+      assert.doesNotMatch(spoken.at(-1), /^This is Tiltfile\./);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /^This is Tiltfile\./);
+      await dispatch('help with tiltfile');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+      // Outside any Tiltfile: honest no.
+      await dispatch('open file scratch.js');
+      await dispatch('explain this tiltfile');
+      assert.match(spoken.at(-1), /not a Tiltfile, and I found no Tiltfile beside it/);
+    } finally {
+      delete FAKE_FILES['/workspace/tiltapp/Tiltfile'];
+      delete FAKE_FILES['/workspace/tiltapp/web/tilt-notes.txt'];
+    }
+  });
+
   await check('jenkinsfile reader: explain, stages, stage (english + hindi)', async () => {
     FAKE_FILES['/workspace/Jenkinsfile'] = [
       "@Library('my-lib@v1.2') _",
