@@ -317,8 +317,10 @@ export async function readTerminalAll(
   * "which tests failed and why?" — parse the captured terminal output
   * as test-runner output and speak a structured summary (counts, failing
   * tests, first reason per failure), not a raw dump. Prefers output not
-  * yet read aloud; falls back to everything buffered. Marks it read
-  * afterwards, so a second ask does not repeat the same run.
+  * yet read aloud; falls back to everything buffered. Marks the
+  * snapshot read before speaking, so output arriving while the
+  * summary is spoken stays unread for the next ask instead of being
+  * silently swallowed by the watermark.
   */
 export async function readTestResults(
   speak: SpeakFn,
@@ -338,8 +340,9 @@ export async function readTestResults(
     );
     return;
   }
-  await speak(formatTestSummary(parseTestOutput(lines)));
+  const summary = formatTestSummary(parseTestOutput(lines));
   reader.markAllRead();
+  await speak(summary);
 }
 
 /**
