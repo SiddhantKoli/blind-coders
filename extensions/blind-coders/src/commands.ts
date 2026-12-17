@@ -256,6 +256,9 @@ const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
 const conanHandlers = lazyNamespace<typeof import('./conanHandlers')>(() =>
   require('./conanHandlers'),
 );
+const mavenHandlers = lazyNamespace<typeof import('./mavenHandlers')>(() =>
+  require('./mavenHandlers'),
+);
 const gitlabCiHandlers = lazyNamespace<
   typeof import('./gitlabCiHandlers')
 >(() => require('./gitlabCiHandlers'));
@@ -3011,6 +3014,18 @@ async function executeIntentInner(
         speak,
         intent.language ?? 'en',
       );
+      return;
+    case 'explainMavenPom':
+      await mavenHandlers.explainMavenPom(speak, intent.language ?? 'en');
+      return;
+    case 'listMavenDependencies':
+      await mavenHandlers.listMavenDependencies(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'listMavenPlugins':
+      await mavenHandlers.listMavenPlugins(speak, intent.language ?? 'en');
       return;
     case 'explainGitlabCi':
       await gitlabCiHandlers.explainGitlabCi(speak, intent.language ?? 'en');

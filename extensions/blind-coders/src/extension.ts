@@ -271,6 +271,9 @@ const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
 const conanHandlers = lazyNamespace<typeof import('./conanHandlers')>(() =>
   require('./conanHandlers'),
 );
+const mavenHandlers = lazyNamespace<typeof import('./mavenHandlers')>(() =>
+  require('./mavenHandlers'),
+);
 const gitlabCiHandlers = lazyNamespace<
   typeof import('./gitlabCiHandlers')
 >(() => require('./gitlabCiHandlers'));
@@ -2679,6 +2682,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('explainVcpkgManifest', () =>
     void conanHandlers.explainVcpkgManifest(speak),
+  );
+  register('explainMavenPom', () =>
+    void mavenHandlers.explainMavenPom(speak),
+  );
+  register('listMavenDependencies', () =>
+    void mavenHandlers.listMavenDependencies(speak),
+  );
+  register('listMavenPlugins', () =>
+    void mavenHandlers.listMavenPlugins(speak),
   );
   register('explainGitlabCi', () =>
     void gitlabCiHandlers.explainGitlabCi(speak),

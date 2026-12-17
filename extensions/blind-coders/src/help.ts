@@ -501,6 +501,10 @@ export const HELP_TOPICS: HelpTopic[] = [
       // aliases only; this topic stays at 479 spoken chars).
       'conan',
       'vcpkg',
+      // Maven pom.xml reader aliases (same: no example,
+      // aliases only; this topic stays at 479 spoken chars).
+      'maven',
+      'pom',
     ],
     examples: [
       'list dependencies',
