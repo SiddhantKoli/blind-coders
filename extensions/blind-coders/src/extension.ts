@@ -118,6 +118,9 @@ const docsVoiceHandlers = lazyNamespace<typeof import('./docsVoiceHandlers')>(()
 const selectEditHandlers = lazyNamespace<typeof import('./selectEditHandlers')>(() =>
   require('./selectEditHandlers'),
 );
+const multiCursorHandlers = lazyNamespace<
+  typeof import('./multiCursorHandlers')
+>(() => require('./multiCursorHandlers'));
 const tabVoiceHandlers = lazyNamespace<typeof import('./tabVoiceHandlers')>(() =>
   require('./tabVoiceHandlers'),
 );
@@ -2135,6 +2138,19 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('workspaceSummary', () =>
     void workspaceSummaryHandlers.workspaceSummary(speak),
+  );
+  register('addCursorAbove', () =>
+    void multiCursorHandlers.addCursor('above', speak),
+  );
+  register('addCursorBelow', () =>
+    void multiCursorHandlers.addCursor('below', speak),
+  );
+  register('selectAllOccurrencesAtCursor', () =>
+    void multiCursorHandlers.selectAllOccurrencesAtCursor(speak),
+  );
+  register('cursorCount', () => void multiCursorHandlers.cursorCount(speak));
+  register('collapseCursors', () =>
+    void multiCursorHandlers.collapseCursors(speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
