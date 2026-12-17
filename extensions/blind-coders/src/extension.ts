@@ -247,6 +247,9 @@ const runtimeHandlers = lazyNamespace<
 const makefileHandlers = lazyNamespace<
   typeof import('./makefileHandlers')
 >(() => require('./makefileHandlers'));
+const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
+  require('./cmakeHandlers'),
+);
 const editorconfigHandlers = lazyNamespace<
   typeof import('./editorconfigHandlers')
 >(() => require('./editorconfigHandlers'));
@@ -2591,6 +2594,21 @@ export function activate(context: vscode.ExtensionContext): void {
       await makefileHandlers.explainMakefileTarget(speak, target.trim());
     } else {
       await speak('Type a target name, like build.');
+    }
+  });
+  register('explainCMake', () => void cmakeHandlers.explainCMake(speak));
+  register('listCMakeTargets', () =>
+    void cmakeHandlers.listCMakeTargets(speak),
+  );
+  register('cmakeTargetLinks', async () => {
+    const target = await vscode.window.showInputBox({
+      prompt: 'CMake target whose libraries to read aloud (cmake is not run)',
+      placeHolder: 'app',
+    });
+    if (target?.trim()) {
+      await cmakeHandlers.cmakeTargetLinks(speak, target.trim());
+    } else {
+      await speak('Type a target name, like app.');
     }
   });
   register('explainPyproject', () =>
