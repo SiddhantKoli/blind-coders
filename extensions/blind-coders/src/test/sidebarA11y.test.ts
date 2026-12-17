@@ -161,10 +161,10 @@ test('hold Space in the sidebar is push-to-talk, release stops', () => {
   );
 });
 
-test('Where am I button and Ctrl+Alt+L speak the breadcrumb', () => {
+test('Where am I button and F9 speak the breadcrumb', () => {
   assert.match(html, /id="btn-where"[^>]*aria-label="Where am I: speak file, line and function breadcrumb"/);
   assert.match(html, /btn-where[\s\S]*command: 'whereAmI'/);
-  assert.match(html, /Ctrl\+Alt\+L/);
+  assert.match(html, /F9/);
   const sidebar = read('src/sidebar.ts');
   assert.match(sidebar, /'whereAmI'/);
   const extension = read('src/extension.ts');
@@ -174,7 +174,6 @@ test('Where am I button and Ctrl+Alt+L speak the breadcrumb', () => {
     (b: { command: string }) => b.command === 'blindCoders.whereAmI',
   );
   assert.ok(binding, 'whereAmI keybinding declared');
-  assert.equal(binding.key, 'ctrl+alt+l');
-  assert.equal(binding.mac, 'cmd+alt+l');
+  assert.equal(binding.key, 'f9');
   assert.equal(binding.when, undefined, 'works from editor and sidebar');
 });
