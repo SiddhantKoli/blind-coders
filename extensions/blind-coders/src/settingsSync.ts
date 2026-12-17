@@ -40,6 +40,8 @@ export interface VoiceSettings {
   offlineFallback: boolean;
   pushToTalkKey: string;
   verbosity: 'brief' | 'normal';
+  /** On-device voice speed, words per minute (80-400). */
+  speechRate: number;
 }
 
 /** Defaults for the exported voice settings (match package.json). */
@@ -53,6 +55,7 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   offlineFallback: true,
   pushToTalkKey: 'ctrl+alt+space',
   verbosity: 'normal',
+  speechRate: 150,
 };
 
 /** The keys a settings file may carry, in a fixed order. */
@@ -66,6 +69,7 @@ export const VOICE_SETTING_KEYS: (keyof VoiceSettings)[] = [
   'offlineFallback',
   'pushToTalkKey',
   'verbosity',
+  'speechRate',
 ];
 
 /** One exported settings file: versioned, dated, macros + settings. */
@@ -223,6 +227,20 @@ export function validateVoiceSettings(
       };
     }
     settings.verbosity = raw.verbosity;
+  }
+  if (raw.speechRate !== undefined) {
+    if (
+      typeof raw.speechRate !== 'number' ||
+      !Number.isFinite(raw.speechRate) ||
+      raw.speechRate < 80 ||
+      raw.speechRate > 400
+    ) {
+      return {
+        ok: false,
+        error: 'the setting "speechRate" must be a number between 80 and 400',
+      };
+    }
+    settings.speechRate = Math.round(raw.speechRate);
   }
   if (raw.silenceTimeoutMs !== undefined) {
     if (

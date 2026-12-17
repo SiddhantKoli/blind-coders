@@ -29,6 +29,7 @@ const SETTINGS: VoiceSettings = {
   targetLanguage: 'en',
   voiceId: 'voice-123',
   silenceTimeoutMs: 3000,
+  speechRate: 200,
 };
 
 function validFile(overrides: Record<string, unknown> = {}): string {
@@ -68,6 +69,7 @@ test('export never carries an API key field', () => {
     'pushToTalkKey',
     'silenceTimeoutMs',
     'sourceLanguage',
+    'speechRate',
     'targetLanguage',
     'verbosity',
     'voiceId',
@@ -298,4 +300,25 @@ test('export and import strip secret fields nested inside macro args', () => {
   // refused whole rather than persisted.
   const parsed = parseSettingsExport(validFile({ macros: [dirty] }));
   assert.equal(parsed.ok, false);
+});
+
+test('speechRate travels in the file and is range-checked on import', () => {
+  const ok = validateVoiceSettings({ speechRate: 225 });
+  assert.equal(ok.ok, true);
+  if (ok.ok) {
+    assert.equal(ok.settings.speechRate, 225);
+  }
+  for (const bad of [10, 9999, 'fast', Number.NaN]) {
+    const result = validateVoiceSettings({ speechRate: bad });
+    assert.equal(result.ok, false, String(bad));
+    if (!result.ok) {
+      assert.match(result.error, /speechRate/);
+    }
+  }
+  // An older file without speechRate imports at the default.
+  const older = validateVoiceSettings({});
+  assert.equal(older.ok, true);
+  if (older.ok) {
+    assert.equal(older.settings.speechRate, DEFAULT_VOICE_SETTINGS.speechRate);
+  }
 });

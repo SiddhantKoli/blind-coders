@@ -47,6 +47,7 @@ import * as symbolHandlers from './symbolHandlers';
 import * as bookmarkHandlers from './bookmarkHandlers';
 import * as fileExplorerHandlers from './fileExplorerHandlers';
 import * as terminalVoiceHandlers from './terminalVoiceHandlers';
+import * as settingsVoiceHandlers from './settingsVoiceHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
 import {
@@ -1203,6 +1204,7 @@ export function readVoiceSettingsForExport(): VoiceSettings {
       DEFAULT_VOICE_SETTINGS.pushToTalkKey,
     ),
     verbosity: resolveVerbosity(cfg.get('verbosity')),
+    speechRate: settingsVoiceHandlers.currentSpeechRate(),
   };
 }
 
@@ -2278,6 +2280,30 @@ async function executeIntentInner(
       return;
     case 'screenReaderOff':
       await display.setScreenReaderMode(false, speak);
+      return;
+    case 'setVerbosity':
+      await settingsVoiceHandlers.setVerbosity(intent.verbosity, speak);
+      return;
+    case 'speechRateFaster':
+      await settingsVoiceHandlers.adjustSpeechRate('faster', speak);
+      return;
+    case 'speechRateSlower':
+      await settingsVoiceHandlers.adjustSpeechRate('slower', speak);
+      return;
+    case 'setSpeechRate':
+      await settingsVoiceHandlers.setSpeechRate(intent.rate, speak);
+      return;
+    case 'setTheme':
+      await settingsVoiceHandlers.setTheme(intent.theme, speak);
+      return;
+    case 'setFontSize':
+      await settingsVoiceHandlers.setFontSize(intent.size, speak);
+      return;
+    case 'setLanguage':
+      await settingsVoiceHandlers.setLanguage(intent.language, speak);
+      return;
+    case 'readSettings':
+      await settingsVoiceHandlers.readSettings(speak);
       return;
     case 'readForBraille':
       await braille.readForBraille(speak);
