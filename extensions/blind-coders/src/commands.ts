@@ -256,6 +256,9 @@ const gitlabCiHandlers = lazyNamespace<
 const precommitHandlers = lazyNamespace<
   typeof import('./precommitHandlers')
 >(() => require('./precommitHandlers'));
+const circleCiHandlers = lazyNamespace<
+  typeof import('./circleCiHandlers')
+>(() => require('./circleCiHandlers'));
 const ansibleHandlers = lazyNamespace<
   typeof import('./ansibleHandlers')
 >(() => require('./ansibleHandlers'));
@@ -3013,6 +3016,18 @@ async function executeIntentInner(
     case 'precommitHooksOnCommit':
       await precommitHandlers.precommitHooksOnCommit(
         speak,
+      );
+      return;
+    case 'explainCircleCi':
+      await circleCiHandlers.explainCircleCi(speak, intent.language ?? 'en');
+      return;
+    case 'listCircleCiJobs':
+      await circleCiHandlers.listCircleCiJobs(speak, intent.language ?? 'en');
+      return;
+    case 'explainCircleCiJob':
+      await circleCiHandlers.explainCircleCiJob(
+        speak,
+        intent.job,
         intent.language ?? 'en',
       );
       return;
