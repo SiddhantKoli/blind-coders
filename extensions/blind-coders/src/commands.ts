@@ -2842,9 +2842,11 @@ async function executeIntentInner(
       await manifestHandlers.goVersionNeeded(speak, intent.language ?? 'en');
       return;
     case 'listGoDependencies':
-      await manifestHandlers.listGoDependencies(
+      await manifestHandlers.listGoDependencies(speak, intent.language ?? 'en');
+      return;
     case 'explainPyproject':
-      await pyprojectHandlers.explainPyproject(
+      await pyprojectHandlers.explainPyproject(speak, intent.language ?? 'en');
+      return;
     case 'explainTsconfig':
       await tsconfigHandlers.explainTsconfig(speak, intent.language ?? 'en');
       return;
@@ -2858,7 +2860,8 @@ async function executeIntentInner(
       await manifestHandlers.explainCargoFile(speak, intent.language ?? 'en');
       return;
     case 'cargoVersionNeeded':
-      await manifestHandlers.cargoVersionNeeded(
+      await manifestHandlers.cargoVersionNeeded(speak, intent.language ?? 'en');
+      return;
     case 'pythonVersionNeeded':
       await pyprojectHandlers.pythonVersionNeeded(
         speak,
@@ -2866,9 +2869,11 @@ async function executeIntentInner(
       );
       return;
     case 'listRustDependencies':
-      await manifestHandlers.listRustDependencies(
+      await manifestHandlers.listRustDependencies(speak, intent.language ?? 'en');
+      return;
     case 'listPythonDependencies':
-      await pyprojectHandlers.listPythonDependencies(
+      await pyprojectHandlers.listPythonDependencies(speak, intent.language ?? 'en');
+      return;
     case 'tsconfigTarget':
       await tsconfigHandlers.tsconfigTargetStatus(
         speak,
