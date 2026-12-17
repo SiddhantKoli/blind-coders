@@ -39,9 +39,12 @@ import { parseIssueTemplatePhrase } from './issueTemplatePhrase';
 import { parseMdLinksPhrase } from './mdLinksPhrase';
 import { parseChangelogPhrase } from './changelogPhrase';
 import { parseTerraformPhrase } from './terraformPhrase';
+import { parseK8sPhrase } from './k8sPhrase';
 import { parseSemverPhrase } from './semverPhrase';
 import { parseManifestPhrase } from './manifestPhrase';
+import { parseRuntimePhrase } from './runtimePhrase';
 import { parseMakefilePhrase } from './makefilePhrase';
+import { parseCMakePhrase } from './cmakePhrase';
 import { parseEditorconfigPhrase } from './editorconfigPhrase';
 import { parsePyprojectPhrase } from './pyprojectPhrase';
 import { parseTsconfigPhrase } from './tsconfigPhrase';
@@ -274,9 +277,15 @@ export type Intent =
   | { type: 'explainCargoFile'; language?: 'hi' | 'en' }
   | { type: 'cargoVersionNeeded'; language?: 'hi' | 'en' }
   | { type: 'listRustDependencies'; language?: 'hi' | 'en' }
+  | { type: 'nodeVersionNeeded'; language?: 'hi' | 'en' }
+  | { type: 'runtimeVersionsNeeded'; language?: 'hi' | 'en' }
+  | { type: 'pinnedPythonVersion'; language?: 'hi' | 'en' }
   | { type: 'explainMakefile'; language?: 'hi' | 'en' }
   | { type: 'listMakefileTargets'; language?: 'hi' | 'en' }
   | { type: 'explainMakefileTarget'; target?: string; language?: 'hi' | 'en' }
+  | { type: 'explainCMake'; language?: 'hi' | 'en' }
+  | { type: 'listCMakeTargets'; language?: 'hi' | 'en' }
+  | { type: 'cmakeTargetLinks'; target?: string; language?: 'hi' | 'en' }
   | { type: 'explainPyproject'; language?: 'hi' | 'en' }
   | { type: 'pythonVersionNeeded'; language?: 'hi' | 'en' }
   | { type: 'listPythonDependencies'; language?: 'hi' | 'en' }
@@ -340,6 +349,9 @@ export type Intent =
   | { type: 'terraformExplain'; language?: 'hi' | 'en' }
   | { type: 'terraformListResources'; language?: 'hi' | 'en' }
   | { type: 'terraformVariables'; language?: 'hi' | 'en' }
+  | { type: 'k8sExplain'; language?: 'hi' | 'en' }
+  | { type: 'k8sContainers'; language?: 'hi' | 'en' }
+  | { type: 'k8sListResources'; language?: 'hi' | 'en' }
   | { type: 'identifyToken'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
@@ -2834,6 +2846,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   if (terraformIntent) {
     return terraformIntent;
   }
+  // Kubernetes manifest reader (explain this kubernetes manifest /
+  // what containers does this run / list kubernetes resources) —
+  // exact phrases in k8sPhrase.ts, scanner in k8sPure.ts. Before
+  // the ask-codebase catch-all and the AI explain phrases, so
+  // "what is in this manifest" is the static reader while
+  // "explain this dockerfile", "explain this terraform",
+  // "explain this file" and "what keys are here" (JSON/YAML
+  // navigation) keep their intents. Read-only: kubectl is never
+  // run and no cluster is contacted.
+  const k8sIntent = parseK8sPhrase(text, raw);
+  if (k8sIntent) {
+    return k8sIntent;
+  }
 
   // --- Guided tutorial ---------------------------------------------------
   // Exact phrases only, like help: "start tutorial" teaches, but a
@@ -3142,6 +3167,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   // ("format this document", "read my settings", "explain this
   // file", "what indent does this file use", "what is the tab
   // size") keep their intents.
+  // CMake reader (explain this cmake / what targets does this
+  // cmake have / what does the app target link) — static
+  // parsing, cmake is never run, phrases in cmakePhrase.ts.
+  // Before the makefile phrases and the ask-codebase catch-all
+  // below; every phrase names cmake or a target plus linking,
+  // so neighbours ("what targets does this makefile have",
+  // "what does the build target do", "list tasks", "explain
+  // this file") keep their intents.
+  const cmakeIntent = parseCMakePhrase(text, raw);
+  if (cmakeIntent) {
+    return cmakeIntent;
+  }
   const editorconfigIntent = parseEditorconfigPhrase(text, raw);
   if (editorconfigIntent) {
     return editorconfigIntent;
@@ -3331,6 +3368,20 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const manifestIntent = parseManifestPhrase(text, raw);
   if (manifestIntent) {
     return manifestIntent;
+  }
+  // Runtime version reader (what node version does this project
+  // need / what runtime versions does this project need / what
+  // python version is pinned) — static reading of .nvmrc,
+  // .tool-versions, package.json engines/volta/packageManager
+  // and friends, phrases in runtimePhrase.ts. Before the
+  // pyproject phrases (which own "what python version does this
+  // need"), the Hindi tables, package phrases and the AI explain
+  // phrases; neighbours ("list runtime dependencies", "what
+  // version is this package", semver range phrases) match
+  // nothing there.
+  const runtimeIntent = parseRuntimePhrase(text, raw);
+  if (runtimeIntent) {
+    return runtimeIntent;
   }
   // Pyproject reader (explain this pyproject / what python
   // version does this need / list python dependencies) —

@@ -226,6 +226,9 @@ const changelogHandlers = lazyNamespace<
 const terraformHandlers = lazyNamespace<
   typeof import('./terraformHandlers')
 >(() => require('./terraformHandlers'));
+const k8sHandlers = lazyNamespace<typeof import('./k8sHandlers')>(() =>
+  require('./k8sHandlers'),
+);
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -238,9 +241,15 @@ const tokenHandlers = lazyNamespace<typeof import('./tokenHandlers')>(() =>
 const manifestHandlers = lazyNamespace<
   typeof import('./manifestHandlers')
 >(() => require('./manifestHandlers'));
+const runtimeHandlers = lazyNamespace<
+  typeof import('./runtimeHandlers')
+>(() => require('./runtimeHandlers'));
 const makefileHandlers = lazyNamespace<
   typeof import('./makefileHandlers')
 >(() => require('./makefileHandlers'));
+const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
+  require('./cmakeHandlers'),
+);
 const editorconfigHandlers = lazyNamespace<
   typeof import('./editorconfigHandlers')
 >(() => require('./editorconfigHandlers'));
@@ -2561,6 +2570,15 @@ export function activate(context: vscode.ExtensionContext): void {
   register('listRustDependencies', () =>
     void manifestHandlers.listRustDependencies(speak),
   );
+  register('nodeVersionNeeded', () =>
+    void runtimeHandlers.nodeVersionNeeded(speak),
+  );
+  register('runtimeVersionsNeeded', () =>
+    void runtimeHandlers.runtimeVersionsNeeded(speak),
+  );
+  register('pinnedPythonVersion', () =>
+    void runtimeHandlers.pinnedPythonVersion(speak),
+  );
   register('explainMakefile', () =>
     void makefileHandlers.explainMakefile(speak),
   );
@@ -2576,6 +2594,21 @@ export function activate(context: vscode.ExtensionContext): void {
       await makefileHandlers.explainMakefileTarget(speak, target.trim());
     } else {
       await speak('Type a target name, like build.');
+    }
+  });
+  register('explainCMake', () => void cmakeHandlers.explainCMake(speak));
+  register('listCMakeTargets', () =>
+    void cmakeHandlers.listCMakeTargets(speak),
+  );
+  register('cmakeTargetLinks', async () => {
+    const target = await vscode.window.showInputBox({
+      prompt: 'CMake target whose libraries to read aloud (cmake is not run)',
+      placeHolder: 'app',
+    });
+    if (target?.trim()) {
+      await cmakeHandlers.cmakeTargetLinks(speak, target.trim());
+    } else {
+      await speak('Type a target name, like app.');
     }
   });
   register('explainPyproject', () =>
@@ -2782,6 +2815,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('terraformVariablesAloud', () =>
     void terraformHandlers.readTerraformVariables(speak),
+  );
+  register('explainKubernetesManifestAloud', () =>
+    void k8sHandlers.explainKubernetesManifest(speak),
+  );
+  register('kubernetesContainersAloud', () =>
+    void k8sHandlers.kubernetesContainers(speak),
+  );
+  register('listKubernetesResourcesAloud', () =>
+    void k8sHandlers.listKubernetesResources(speak),
   );
   register('checkLinksInThisFileAloud', () =>
     void mdLinksHandlers.checkLinksInThisFile(speak),

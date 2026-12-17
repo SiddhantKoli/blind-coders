@@ -272,7 +272,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     // and this topic comes first, so it shadowed that topic entirely
     // ("help with building" spoke running/testing). The build phrase
     // itself stays in the examples below.
-    aliases: ['running', 'run', 'testing', 'tests', 'tasks', 'task', 'coverage', 'makefile', 'make', 'targets'],
+    aliases: ['running', 'run', 'testing', 'tests', 'tasks', 'task', 'coverage', 'makefile', 'make', 'targets', 'cmake', 'cmakelists'],
     examples: [
       'run tests',
       'run tests in this file',
@@ -460,6 +460,18 @@ export const HELP_TOPICS: HelpTopic[] = [
       'terraform',
       'infrastructure',
       'resources',
+      // Runtime version reader aliases (aliases only, same cap).
+      'node version',
+      'runtime',
+      'nvmrc',
+      'tool versions',
+      'volta',
+      'engines',
+      // Kubernetes reader aliases (same: no example, aliases
+      // only; 'manifest'/'manifests' above already route here).
+      'kubernetes',
+      'k8s',
+      'kubectl',
     ],
     examples: [
       'list dependencies',

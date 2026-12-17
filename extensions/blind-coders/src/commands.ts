@@ -211,6 +211,9 @@ const changelogHandlers = lazyNamespace<
 const terraformHandlers = lazyNamespace<
   typeof import('./terraformHandlers')
 >(() => require('./terraformHandlers'));
+const k8sHandlers = lazyNamespace<typeof import('./k8sHandlers')>(() =>
+  require('./k8sHandlers'),
+);
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -223,9 +226,15 @@ const tokenHandlers = lazyNamespace<typeof import('./tokenHandlers')>(() =>
 const manifestHandlers = lazyNamespace<
   typeof import('./manifestHandlers')
 >(() => require('./manifestHandlers'));
+const runtimeHandlers = lazyNamespace<
+  typeof import('./runtimeHandlers')
+>(() => require('./runtimeHandlers'));
 const makefileHandlers = lazyNamespace<
   typeof import('./makefileHandlers')
 >(() => require('./makefileHandlers'));
+const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
+  require('./cmakeHandlers'),
+);
 const editorconfigHandlers = lazyNamespace<
   typeof import('./editorconfigHandlers')
 >(() => require('./editorconfigHandlers'));
@@ -2889,6 +2898,18 @@ async function executeIntentInner(
     case 'listRustDependencies':
       await manifestHandlers.listRustDependencies(speak, intent.language ?? 'en');
       return;
+    case 'nodeVersionNeeded':
+      await runtimeHandlers.nodeVersionNeeded(speak, intent.language ?? 'en');
+      return;
+    case 'runtimeVersionsNeeded':
+      await runtimeHandlers.runtimeVersionsNeeded(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'pinnedPythonVersion':
+      await runtimeHandlers.pinnedPythonVersion(speak, intent.language ?? 'en');
+      return;
     case 'explainMakefile':
       await makefileHandlers.explainMakefile(speak, intent.language ?? 'en');
       return;
@@ -2900,6 +2921,19 @@ async function executeIntentInner(
       return;
     case 'explainMakefileTarget':
       await makefileHandlers.explainMakefileTarget(
+        speak,
+        intent.target,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'explainCMake':
+      await cmakeHandlers.explainCMake(speak, intent.language ?? 'en');
+      return;
+    case 'listCMakeTargets':
+      await cmakeHandlers.listCMakeTargets(speak, intent.language ?? 'en');
+      return;
+    case 'cmakeTargetLinks':
+      await cmakeHandlers.cmakeTargetLinks(
         speak,
         intent.target,
         intent.language ?? 'en',
@@ -3136,6 +3170,24 @@ async function executeIntentInner(
       return;
     case 'terraformVariables':
       await terraformHandlers.readTerraformVariables(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'k8sExplain':
+      await k8sHandlers.explainKubernetesManifest(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'k8sContainers':
+      await k8sHandlers.kubernetesContainers(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'k8sListResources':
+      await k8sHandlers.listKubernetesResources(
         speak,
         intent.language ?? 'en',
       );

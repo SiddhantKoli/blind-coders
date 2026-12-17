@@ -7770,6 +7770,75 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/Makefile'];
     }
   });
+  await check('cmake reader: explain, targets, links (english + hindi)', async () => {
+    FAKE_FILES['/workspace/CMakeLists.txt'] = [
+      'cmake_minimum_required(VERSION 3.20)',
+      'project(demo VERSION 1.2.3 LANGUAGES CXX)',
+      'set(CMAKE_CXX_STANDARD 17)',
+      'set(API_TOKEN e2e-secret-value)',
+      'option(BUILD_TESTS "Build tests" ON)',
+      'find_package(Boost REQUIRED COMPONENTS system)',
+      'add_library(core STATIC src/core.cpp src/util.cpp)',
+      'add_executable(app src/main.cpp)',
+      'target_link_libraries(app PRIVATE core Boost::system $<CONFIG:Debug>)',
+      'target_include_directories(app PUBLIC include)',
+      'add_subdirectory(lib)',
+      'install(TARGETS app)',
+      'enable_testing()',
+      'add_test(NAME smoke COMMAND app)',
+    ];
+    FAKE_FILES['/workspace/lib/CMakeLists.txt'] = [
+      'add_library(widget SHARED widget.cpp)',
+      'target_link_libraries(widget PUBLIC core)',
+    ];
+    try {
+      // Found from a file in the workspace root; cmake not run,
+      // secret values and generator expressions never spoken raw,
+      // subdirectory targets named as such.
+      await dispatch('open file script.py');
+      await dispatch('explain this cmake');
+      assert.match(spoken.at(-1), /did not run cmake; this is read-only/);
+      assert.match(spoken.at(-1), /project is demo, version 1\.2\.3/);
+      assert.match(spoken.at(-1), /2 targets \(1 executable, 1 library\)/);
+      assert.match(spoken.at(-1), /API_TOKEN \(value hidden\)/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      assert.match(spoken.at(-1), /Subdirectory lib defines 1 target: widget/);
+      assert.match(spoken.at(-1), /Testing is enabled/);
+      await dispatch('what targets does this cmake have');
+      assert.match(spoken.at(-1), /has 3 targets:/);
+      assert.match(spoken.at(-1), /widget \(shared library, 1 source file\) in subdirectory lib/);
+      await dispatch('what does the app target link');
+      assert.match(spoken.at(-1), /It links: private: core, Boost::system, generator expression/);
+      assert.doesNotMatch(spoken.at(-1), /\$</);
+      assert.match(spoken.at(-1), /Include directories: public: include/);
+      await dispatch('what libraries does the widget target use');
+      assert.match(spoken.at(-1), /in subdirectory lib/);
+      assert.match(spoken.at(-1), /It links: public: core/);
+      // The open CMakeLists.txt itself is read too.
+      await dispatch('open file CMakeLists.txt');
+      await dispatch('explain this cmakelists');
+      assert.match(spoken.at(-1), /project is demo/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('cmake samjhao');
+      assert.match(spoken.at(-1), /यह CMakeLists\.txt है। मैंने cmake नहीं चलाया/);
+      await dispatch('cmake ke targets batao');
+      assert.match(spoken.at(-1), /targets हैं/);
+      await dispatch('do not explain this cmake');
+      assert.doesNotMatch(spoken.at(-1), /project is demo/);
+      await dispatch('cmake mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /project demo/);
+      // Neighbours keep their intents.
+      await dispatch('list tasks');
+      assert.doesNotMatch(spoken.at(-1), /targets:/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /project is demo/);
+      await dispatch('help with cmake');
+      assert.match(spoken.at(-1), /explain this makefile/);
+    } finally {
+      delete FAKE_FILES['/workspace/CMakeLists.txt'];
+      delete FAKE_FILES['/workspace/lib/CMakeLists.txt'];
+    }
+  });
   await check('tsconfig reader: explain, strict, target (english + hindi)', async () => {
     FAKE_FILES['/workspace/tsconfig.base.json'] = [
       '{',
@@ -9171,6 +9240,181 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/infra/variables.tf'];
       delete FAKE_FILES['/workspace/infra/terraform.tfvars'];
       delete FAKE_FILES['/workspace/infra/terraform.tfstate'];
+    }
+  });
+
+
+  await check('runtime version reader: discovery, disagreement, hindi, negation, neighbours', async () => {
+    // Nearest .nvmrc (src/, beside scratch.js) wins over the root
+    // one; package.json and the other version files are found by
+    // walking up to the workspace root.
+    FAKE_FILES['/workspace/src/.nvmrc'] = ['18.19.0'];
+    FAKE_FILES['/workspace/.nvmrc'] = ['16.0.0'];
+    FAKE_FILES['/workspace/.python-version'] = ['3.11.4'];
+    FAKE_FILES['/workspace/.ruby-version'] = ['ruby-3.2.2'];
+    FAKE_FILES['/workspace/.tool-versions'] = [
+      '# asdf pins',
+      'python 3.11.4 3.10.12',
+      'golang 1.22.0',
+    ];
+    FAKE_FILES['/workspace/package.json'] = [
+      JSON.stringify({
+        name: 'demo',
+        engines: { node: '>=20 <21' },
+        volta: { node: '20.11.0' },
+        packageManager: 'pnpm@9.1.0',
+      }),
+    ];
+    try {
+      await dispatch('open file scratch.js');
+      await dispatch('what node version does this project need');
+      assert.match(spoken.at(-1), /^This project asks for node, as written:/);
+      assert.match(spoken.at(-1), /node 18\.19\.0 \(in src\/\.nvmrc\)/);
+      assert.doesNotMatch(spoken.at(-1), /16\.0\.0/);
+      assert.match(spoken.at(-1), /node >=20 <21 \(engines\.node in package\.json\)/);
+      assert.match(spoken.at(-1), /node 20\.11\.0 \(volta\.node in package\.json\)/);
+      assert.match(spoken.at(-1), /package manager pnpm 9\.1\.0/);
+      // Disagreement named, neither silently picked.
+      assert.match(spoken.at(-1), /The sources disagree:/);
+      assert.match(spoken.at(-1), /neither was silently picked/);
+      assert.match(spoken.at(-1), /what is installed on this machine was not checked/);
+      assert.match(spoken.at(-1), /nothing was installed or switched/);
+      // All runtimes, each with its source file.
+      await dispatch('what runtime versions does this project need');
+      assert.match(spoken.at(-1), /python 3\.11\.4 \(in \.python-version\)/);
+      assert.match(spoken.at(-1), /ruby ruby-3\.2\.2 \(in \.ruby-version\)/);
+      assert.match(spoken.at(-1), /golang 1\.22\.0 \(in \.tool-versions\)/);
+      assert.match(spoken.at(-1), /also lists 3\.10\.12/);
+      // Pinned python is the version-files question.
+      await dispatch('what python version is pinned');
+      assert.match(spoken.at(-1), /^The pinned Python version, as written:/);
+      assert.match(spoken.at(-1), /pyproject\.toml is not read here/);
+      // Hindi ask, Devanagari answer with the disagreement.
+      await dispatch('node ka kaunsa version chahiye');
+      assert.match(spoken.at(-1), /इस project को node चाहिए/);
+      assert.match(spoken.at(-1), /sources आपस में सहमत नहीं हैं/);
+      await dispatch('इस project को node का कौन सा version चाहिए');
+      assert.match(spoken.at(-1), /इस project को node चाहिए/);
+      await dispatch('runtime versions batao');
+      assert.match(spoken.at(-1), /ये runtime versions चाहिए/);
+      // Negations read nothing.
+      await dispatch('do not tell me what node version does this project need');
+      assert.doesNotMatch(spoken.at(-1), /This project asks for node/);
+      await dispatch('runtime versions mat batao');
+      assert.doesNotMatch(spoken.at(-1), /runtime versions चाहिए/);
+      // Neighbours keep their intents.
+      await dispatch('what python version does this need');
+      assert.doesNotMatch(spoken.at(-1), /^The pinned Python version/);
+      await dispatch('explain this pyproject');
+      assert.doesNotMatch(spoken.at(-1), /runtime versions/);
+      await dispatch('list runtime dependencies');
+      assert.doesNotMatch(spoken.at(-1), /This project asks for/);
+      await dispatch('what version is this package');
+      assert.doesNotMatch(spoken.at(-1), /This project asks for node/);
+      await dispatch('explain this version range');
+      assert.doesNotMatch(spoken.at(-1), /This project asks for node/);
+      await dispatch('help with nvmrc');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+      await dispatch('help with runtime');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+    } finally {
+      delete FAKE_FILES['/workspace/src/.nvmrc'];
+      delete FAKE_FILES['/workspace/.nvmrc'];
+      delete FAKE_FILES['/workspace/.python-version'];
+      delete FAKE_FILES['/workspace/.ruby-version'];
+      delete FAKE_FILES['/workspace/.tool-versions'];
+      FAKE_FILES['/workspace/package.json'] = ['{ "name": "demo" }'];
+    }
+  });
+  await check('kubernetes reader: folder discovery, single file, containers, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/k8s/deployment.yaml'] = [
+      'apiVersion: apps/v1',
+      'kind: Deployment',
+      'metadata: {name: web, namespace: prod}',
+      'spec:',
+      '  replicas: 3',
+      '  template:',
+      '    spec:',
+      '      containers:',
+      '        - name: web',
+      '          image: nginx:1.25',
+      '          ports: [{containerPort: 80, name: http}]',
+      '          env:',
+      '            - name: MODE',
+      '              value: env-secret-value',
+      '          envFrom:',
+      '            - secretRef: {name: db-creds}',
+      '          resources: {requests: {cpu: 250m, memory: 128Mi}}',
+      '---',
+      'apiVersion: v1',
+      'kind: Secret',
+      'metadata: {name: db-creds, namespace: prod}',
+      'data: {password: cGFzc3dvcmQtc2VjcmV0}',
+    ];
+    FAKE_FILES['/workspace/k8s/service.yaml'] = [
+      'apiVersion: v1',
+      'kind: Service',
+      'metadata: {name: web, namespace: prod}',
+      'spec: {type: LoadBalancer, selector: {app: web}, ports: [{port: 80, targetPort: 8080}]}',
+    ];
+    FAKE_FILES['/workspace/k8s/ci.yaml'] = ['name: ci', 'on: [push]'];
+    FAKE_FILES['/workspace/k8s/notes.md'] = ['# deploy notes'];
+    try {
+      // Beside a non-manifest file, the folder's YAML is read together.
+      await dispatch('open file notes.md');
+      assert.equal(currentEditor.document.fileName, '/workspace/k8s/notes.md');
+      await dispatch('explain this kubernetes manifest');
+      assert.match(spoken.at(-1), /^Kubernetes manifests in k8s: 3 YAML files read/);
+      assert.match(spoken.at(-1), /Deployment web in namespace prod: 3 replicas; containers: web \(image nginx:1\.25, ports 80 \(http\)\)\./);
+      assert.match(spoken.at(-1), /Secret db-creds in namespace prod: type Opaque by default; 1 key \(password\); values are never read out\./);
+      assert.match(spoken.at(-1), /Service web in namespace prod: type LoadBalancer; ports 80 to 8080; selector app=web\./);
+      assert.match(spoken.at(-1), /1 document is not a Kubernetes manifest/);
+      assert.match(spoken.at(-1), /kubectl was not run and no cluster was contacted/);
+      assert.doesNotMatch(spoken.at(-1), /env-secret-value|cGFzc3dvcmQtc2VjcmV0/);
+      await dispatch('what containers does this run');
+      assert.match(spoken.at(-1), /^The manifests in k8s run 1 container\./);
+      assert.match(spoken.at(-1), /requests cpu 250m, memory 128Mi; env names: MODE \(values are not read out\); env from Secret db-creds/);
+      assert.doesNotMatch(spoken.at(-1), /env-secret-value/);
+      await dispatch('list kubernetes resources');
+      assert.match(spoken.at(-1), /^3 Kubernetes resources in k8s: Deployment web in namespace prod, Secret db-creds in namespace prod, Service web in namespace prod\./);
+      // The open file is itself a manifest: only it is read.
+      await dispatch('open file deployment.yaml');
+      assert.equal(currentEditor.document.fileName, '/workspace/k8s/deployment.yaml');
+      await dispatch('explain this kubernetes manifest');
+      assert.match(spoken.at(-1), /^The open file deployment\.yaml is a Kubernetes manifest with 2 resources\. Only the open file was read\./);
+      assert.doesNotMatch(spoken.at(-1), /Service web/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('kubernetes manifest samjhao');
+      assert.match(spoken.at(-1), /एक Kubernetes manifest है/);
+      assert.match(spoken.at(-1), /kubectl नहीं चलाया गया/);
+      await dispatch('यह manifest समझाओ');
+      assert.match(spoken.at(-1), /एक Kubernetes manifest है/);
+      await dispatch('kaun se containers chalte hain');
+      assert.match(spoken.at(-1), /containers चलाते हैं/);
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this kubernetes manifest');
+      assert.doesNotMatch(spoken.at(-1), /Kubernetes manifest with/);
+      await dispatch('manifest mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /एक Kubernetes manifest है/);
+      await dispatch('explain this dockerfile');
+      assert.doesNotMatch(spoken.at(-1), /Kubernetes manifest with/);
+      await dispatch('explain this terraform');
+      assert.doesNotMatch(spoken.at(-1), /Kubernetes manifest with/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /Kubernetes manifest with/);
+      await dispatch('what keys are here');
+      assert.doesNotMatch(spoken.at(-1), /Kubernetes manifest with/);
+      await dispatch('help with kubernetes');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+      // Beside a file with no YAML neighbours: honest no.
+      await dispatch('open file scratch.js');
+      await dispatch('explain this kubernetes manifest');
+      assert.match(spoken.at(-1), /^No \.yaml or \.yml files found in src\./);
+    } finally {
+      delete FAKE_FILES['/workspace/k8s/deployment.yaml'];
+      delete FAKE_FILES['/workspace/k8s/service.yaml'];
+      delete FAKE_FILES['/workspace/k8s/ci.yaml'];
+      delete FAKE_FILES['/workspace/k8s/notes.md'];
     }
   });
 
