@@ -5249,6 +5249,75 @@ let stopSpeakingCancelled = 0;
     assert.equal(bookmarkState.get('blindCoders.bookmarks').length, 2);
   });
 
+  await check('notes: add anchored, persist, list, read by number/keyword, delete', async () => {
+    resetBookmarks();
+    await dispatch('open file auth');
+    await dispatch('go to line 2');
+    await dispatch('add note check the token expiry before friday');
+    assert.match(spoken.at(-1), /Note 1 saved, src\/auth\.js line 2: check the token expiry/);
+    // Persisted in the fake workspaceState, not just spoken.
+    const stored = bookmarkState.get('blindCoders.notes');
+    assert.equal(stored.length, 1);
+    assert.equal(stored[0].text, 'check the token expiry before friday');
+    assert.equal(stored[0].pathLabel, 'src/auth.js');
+    assert.equal(stored[0].line, 2);
+    await dispatch('go to line 9');
+    await dispatch('add note logout should clear the session');
+    assert.match(spoken.at(-1), /Note 2 saved, src\/auth\.js line 9/);
+    await dispatch('list notes');
+    assert.match(spoken.at(-1), /2 notes: Note 1, src\/auth\.js line 2: check the token/);
+    await dispatch('notes for this file');
+    assert.match(spoken.at(-1), /2 notes for src\/auth\.js/);
+    await dispatch('notes on this line');
+    assert.match(spoken.at(-1), /1 note on src\/auth\.js line 9: Note 2/);
+    await dispatch('read note 1');
+    assert.match(spoken.at(-1), /Note 1, taken \d{4}-\d{2}-\d{2}, src\/auth\.js line 2: check the token expiry before friday/);
+    await dispatch('read latest note');
+    assert.match(spoken.at(-1), /Note 2.*logout should clear the session/);
+    await dispatch('read note about expiry');
+    assert.match(spoken.at(-1), /Note 1.*check the token expiry/);
+    await dispatch('delete note 1');
+    assert.match(spoken.at(-1), /Deleted note 1: check the token expiry.*1 note left/);
+    assert.equal(bookmarkState.get('blindCoders.notes').length, 1);
+    // The survivor renumbered to note 1.
+    await dispatch('read note 1');
+    assert.match(spoken.at(-1), /Note 1.*logout should clear the session/);
+    await dispatch('read note 5');
+    assert.match(spoken.at(-1), /There is no note 5\. You have 1 note/);
+  });
+
+  await check('notes: Hindi add/list/read/delete, ambiguous keyword, empty journal', async () => {
+    resetBookmarks();
+    await dispatch('list notes');
+    assert.match(spoken.at(-1), /No notes yet\. Say, add note/);
+    await dispatch('open file auth');
+    await dispatch('go to line 2');
+    await dispatch('नोट जोड़ो टोकन की expiry देखनी है');
+    assert.match(spoken.at(-1), /Note 1 saved, src\/auth\.js line 2/);
+    await dispatch('note jodo token refresh slow hai');
+    assert.match(spoken.at(-1), /Note 2 saved/);
+    await dispatch('मेरे नोट');
+    assert.match(spoken.at(-1), /2 notes:/);
+    await dispatch('is file ke notes');
+    assert.match(spoken.at(-1), /2 notes for src\/auth\.js/);
+    // Both notes mention token (one in Devanagari text, one Roman):
+    // a keyword matching several names them instead of guessing.
+    await dispatch('add note token cache idea');
+    await dispatch('read note about token');
+    assert.match(spoken.at(-1), /"token" matches 2 notes/);
+    await dispatch('नोट तीन पढ़ो');
+    assert.match(spoken.at(-1), /Note 3.*token cache idea/);
+    await dispatch('note teen hatao');
+    assert.match(spoken.at(-1), /Deleted note 3: token cache idea\. 2 notes left/);
+    await dispatch('note mat hatao');
+    assert.match(spoken.at(-1), /don't know that command/);
+    assert.equal(bookmarkState.get('blindCoders.notes').length, 2);
+    // Bare add teaches the form and journals nothing.
+    await dispatch('add a note');
+    assert.match(spoken.at(-1), /Say, add note, then your thought/);
+    assert.equal(bookmarkState.get('blindCoders.notes').length, 2);
+  });
+
   await check('clipboard: copy line and selection, read back, blank line keeps clipboard', async () => {
     resetBookmarks();
     await dispatch('open file auth');

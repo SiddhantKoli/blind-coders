@@ -91,6 +91,9 @@ const symbolHandlers = lazyNamespace<typeof import('./symbolHandlers')>(() =>
 const bookmarkHandlers = lazyNamespace<typeof import('./bookmarkHandlers')>(() =>
   require('./bookmarkHandlers'),
 );
+const noteHandlers = lazyNamespace<typeof import('./noteHandlers')>(() =>
+  require('./noteHandlers'),
+);
 const fileExplorerHandlers = lazyNamespace<typeof import('./fileExplorerHandlers')>(() =>
   require('./fileExplorerHandlers'),
 );
@@ -464,6 +467,7 @@ async function dispatchVoiceCommand(transcript: string): Promise<void> {
     onPlaySonify: (pcm) => audioPlayer?.play(pcm),
     offlineStatus: async () => offlineStatusLine(),
     bookmarkStore,
+    noteStore: bookmarkStore,
     tutorialStore,
     testHistoryStore: bookmarkStore,
   });
@@ -2162,6 +2166,59 @@ export function activate(context: vscode.ExtensionContext): void {
   register('pasteClipboard', () => void bookmarkHandlers.pasteClipboard(speak));
   register('confirmPaste', () => void bookmarkHandlers.confirmPaste(speak));
   register('cancelPaste', () => void bookmarkHandlers.cancelPaste(speak));
+  register('addNote', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Note for this file and line (journaled in this workspace)',
+      placeHolder: 'check the token expiry',
+    });
+    if (text === undefined) {
+      return;
+    }
+    await noteHandlers.addNote(text.trim() || undefined, speak, context.workspaceState);
+  });
+  register('listNotes', () =>
+    void noteHandlers.listNotes(undefined, speak, context.workspaceState),
+  );
+  register('readNote', async () => {
+    const arg = await vscode.window.showInputBox({
+      prompt: 'Note to read: its number, or a word it mentions (leave empty for the latest)',
+      placeHolder: '3',
+    });
+    if (arg === undefined) {
+      return;
+    }
+    const trimmed = arg.trim();
+    const number = /^\d+$/.test(trimmed) ? Number(trimmed) : undefined;
+    await noteHandlers.readNote(
+      number !== undefined
+        ? { number }
+        : trimmed
+          ? { keyword: trimmed }
+          : { latest: true },
+      speak,
+      context.workspaceState,
+    );
+  });
+  register('deleteNote', async () => {
+    const arg = await vscode.window.showInputBox({
+      prompt: 'Note to delete: its number, or a word it mentions (leave empty for the latest)',
+      placeHolder: '3',
+    });
+    if (arg === undefined) {
+      return;
+    }
+    const trimmed = arg.trim();
+    const number = /^\d+$/.test(trimmed) ? Number(trimmed) : undefined;
+    await noteHandlers.deleteNote(
+      number !== undefined
+        ? { number }
+        : trimmed
+          ? { keyword: trimmed }
+          : { latest: true },
+      speak,
+      context.workspaceState,
+    );
+  });
   register('listFiles', () =>
     void fileExplorerHandlers.listEntries(speak),
   );
