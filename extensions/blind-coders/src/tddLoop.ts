@@ -95,6 +95,14 @@ export function findExpectedReceived(
   let expected: string | undefined;
   let received: string | undefined;
   for (let i = from; i < Math.min(outputLines.length, from + 15); i++) {
+    // A new failure's marker ends this block — never borrow its values.
+    if (
+      i > from &&
+      (/[●✕✗]/.test(outputLines[i]) ||
+        /^\s*(FAILED|ERROR)\s/.test(outputLines[i]))
+    ) {
+      break;
+    }
     const line = outputLines[i].trim();
     const expectedMatch = line.match(/^expected:?\s+(.+)$/i);
     if (expectedMatch && expected === undefined) {
@@ -159,25 +167,41 @@ function languageForFile(fileName: string): 'javascript' | 'python' {
  * received. Returns `undefined` when the block, the assertion, or a
  * matching expected value cannot be found.
  */
+/**
+ * The received value is pasted into test code that then runs, so it
+ * must be a plain literal — a number, a quoted string, or a
+ * boolean/null word. Anything else (objects, expressions, crafted
+ * runner output) is refused rather than executed.
+ */
+function isSafeLiteral(value: string): boolean {
+  return (
+    /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(value) ||
+    /^"[^"\\\n]*"$/.test(value) ||
+    /^'[^'\\\n]*'$/.test(value) ||
+    /^(true|false|null|undefined|True|False|None)$/.test(value)
+  );
+}
+
 function sketchExpectedValueFix(
   failure: TestFailure,
   testFileLines: string[],
   expected?: string,
   received?: string,
 ): FixEdit | undefined {
-  if (received === undefined || !failure.file) {
+  if (received === undefined || !failure.file || !isSafeLiteral(received)) {
     return undefined;
   }
   const language = languageForFile(failure.file);
   const blocks = findTestBlocks(testFileLines, language);
   const block = blocks.find(
     (b) =>
-      failure.name.includes(b.title) ||
+      b.title.length > 0 &&
+      (failure.name.includes(b.title) ||
       b.title.includes(failure.name) ||
       // Python titles are `test_add_returns…`; the runner prints the
       // same name, while JS prints the quoted title.
       failure.name.replace(/^test_/, '').replace(/_/g, ' ') ===
-        b.title.replace(/^test_/, '').replace(/_/g, ' '),
+        b.title.replace(/^test_/, '').replace(/_/g, ' ')),
   );
   if (!block) {
     return undefined;
@@ -190,9 +214,14 @@ function sketchExpectedValueFix(
         continue;
       }
       const current = match[2].trim();
-      // The runner's Expected value must agree with the assertion —
-      // or, when the runner printed none, the assertion must be the
-      // sketch's TODO placeholder (`0`).
+      // Only the generated sketch's placeholder may be replaced (its
+      // exact TODO wording is the marker, and it survives the first
+      // fill-in, so a second round can still adjust): a real
+      // assertion that disagrees with the code is evidence of a bug,
+      // and rewriting it to match would hide that bug.
+      if (!hasSketchTodoAbove(testFileLines, block.startLine, i)) {
+        continue;
+      }
       if (expected !== undefined && current !== expected) {
         continue;
       }
@@ -211,6 +240,9 @@ function sketchExpectedValueFix(
       continue;
     }
     const current = match[2].trim();
+    if (!hasSketchTodoAbove(testFileLines, block.startLine, i)) {
+      continue;
+    }
     if (expected !== undefined && current !== expected) {
       continue;
     }
@@ -225,6 +257,20 @@ function sketchExpectedValueFix(
     };
   }
   return undefined;
+}
+
+/** True when the generated sketch's TODO sits above the assertion. */
+function hasSketchTodoAbove(
+  lines: string[],
+  blockStart: number,
+  lineIndex: number,
+): boolean {
+  for (let i = blockStart; i < lineIndex; i++) {
+    if (/TODO:\s*replace 0 with/i.test(lines[i])) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function undefinedName(reason: string): string | undefined {
@@ -321,6 +367,12 @@ export function proposeFix(
   suggestion: FixSuggestion,
   testFileName?: string,
 ): string {
+  if (session.phase === 'stopped') {
+    return (
+      `Stopped: I already tried ${session.fixAttempts} fixes and the tests still fail. ` +
+      'I will not keep guessing — look at the failure and say what the fix should be, or start the loop again.'
+    );
+  }
   session.failure = failure;
   session.suggestion = suggestion;
   session.testFileName = testFileName;

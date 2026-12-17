@@ -38,6 +38,8 @@ interface PendingAppBuild {
   template: AppTemplate;
   files: ScaffoldFile[];
   existing: string[];
+  /** Folder the overwrite was confirmed for — never another root. */
+  rootPath: string;
 }
 
 let pendingAppBuild: PendingAppBuild | undefined;
@@ -95,10 +97,52 @@ async function writeAndDescribe(
   speak: SpeakFn,
   intro: string,
 ): Promise<void> {
-  await writeScaffold(root, files);
+  try {
+    await writeScaffold(root, files);
+  } catch {
+    await speak(
+      'I could not write all the files — the folder may be read-only. Some files may already have been written; check the folder before trying again.',
+    );
+    return;
+  }
   lastBuiltTemplate = { ...template, files };
-  await openMainFile(root, template);
+  try {
+    await openMainFile(root, template);
+  } catch {
+    // The files are written; failing to open one is not a failed build.
+  }
   await speak(`${intro}${describeTemplate({ ...template, files })}`);
+}
+
+/** Which of the template's target files already exist under root. */
+async function existingTargets(
+  root: vscode.Uri,
+  files: ScaffoldFile[],
+): Promise<string[]> {
+  const existing: string[] = [];
+  for (const file of files) {
+    if (await fileExists(vscode.Uri.joinPath(root, file.path))) {
+      existing.push(file.path);
+    }
+  }
+  return existing;
+}
+
+/** Hold the build and ask before overwriting (shared by both checks). */
+async function holdForOverwrite(
+  template: AppTemplate,
+  files: ScaffoldFile[],
+  root: vscode.Uri,
+  existing: string[],
+  speak: SpeakFn,
+): Promise<void> {
+  pendingAppBuild = { template, files, existing, rootPath: root.fsPath };
+  const noun = existing.length === 1 ? 'already exists' : 'already exist';
+  const pronoun = existing.length === 1 ? 'it' : 'them';
+  await speak(
+    `${joinList(existing)} ${noun} in this folder. ` +
+      `Say yes, replace it to overwrite ${pronoun}, or no, keep it to leave ${pronoun} alone.`,
+  );
 }
 
 /**
@@ -154,28 +198,28 @@ export async function buildApp(
   secrets?: vscode.SecretStorage,
 ): Promise<void> {
   const template = APP_TEMPLATES[templateId];
+  if (!template) {
+    await speak('I do not know that template. Say build me a login page, a signup page, a form, a navbar, or a dashboard.');
+    return;
+  }
   const root = workspaceRoot();
   if (!root) {
     await speak('Open a folder first, so I have somewhere to put the files.');
     return;
   }
-  const existing: string[] = [];
-  for (const file of template.files) {
-    if (await fileExists(vscode.Uri.joinPath(root, file.path))) {
-      existing.push(file.path);
-    }
-  }
+  const existing = await existingTargets(root, template.files);
   if (existing.length > 0) {
-    pendingAppBuild = { template, files: template.files, existing };
-    const noun = existing.length === 1 ? 'already exists' : 'already exist';
-    const pronoun = existing.length === 1 ? 'it' : 'them';
-    await speak(
-      `${joinList(existing)} ${noun} in this folder. ` +
-        `Say yes, replace it to overwrite ${pronoun}, or no, keep it to leave ${pronoun} alone.`,
-    );
+    await holdForOverwrite(template, template.files, root, existing, speak);
     return;
   }
   const { files, enhanced } = await maybeEnhanceWithMuse(template, speak, secrets);
+  // Overwrite protection, second check: the Muse call above can take
+  // seconds — a file created meanwhile must not be clobbered silently.
+  const appeared = await existingTargets(root, files);
+  if (appeared.length > 0) {
+    await holdForOverwrite(template, files, root, appeared, speak);
+    return;
+  }
   await writeAndDescribe(
     template,
     files,
@@ -192,12 +236,28 @@ export async function confirmAppBuild(speak: SpeakFn): Promise<void> {
     await speak('Nothing is waiting to be replaced.');
     return;
   }
-  pendingAppBuild = undefined;
   const root = workspaceRoot();
-  if (!root) {
-    await speak('Open a folder first, so I have somewhere to put the files.');
+  if (!root || root.fsPath !== pending.rootPath) {
+    pendingAppBuild = undefined;
+    await speak(
+      'The open folder changed since I asked, so I did not overwrite anything. Say the build command again in this folder.',
+    );
     return;
   }
+  // If more target files appeared since the prompt, the yes only
+  // covered the ones named — ask again about the full set.
+  const nowExisting = await existingTargets(root, pending.files);
+  if (nowExisting.some((f) => !pending.existing.includes(f))) {
+    await holdForOverwrite(
+      pending.template,
+      pending.files,
+      root,
+      nowExisting,
+      speak,
+    );
+    return;
+  }
+  pendingAppBuild = undefined;
   await writeAndDescribe(
     pending.template,
     pending.files,

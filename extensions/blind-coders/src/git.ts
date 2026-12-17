@@ -24,6 +24,7 @@ import {
   buildHunkPatch,
 } from './diffReview';
 import type { DiffHunk } from './diffReview';
+import { redactUrlCredentials } from './githubApi';
 
 const execFileAsync = promisify(execFile);
 
@@ -64,6 +65,23 @@ interface GitApi {
 
 /** Branch names come from speech: allow only safe characters. */
 const SAFE_BRANCH = /^[A-Za-z0-9._/-]+$/;
+
+/**
+ * A spoken branch name must also be a plausible ref: never starting
+ * with `-` (git would read it as an option, e.g. `--force` discards
+ * local changes), no `..`, `//`, trailing `/` or `.lock`.
+ */
+function isSafeBranchName(name: string): boolean {
+  return (
+    SAFE_BRANCH.test(name) &&
+    !name.startsWith('-') &&
+    !name.startsWith('.') &&
+    !name.includes('..') &&
+    !name.includes('//') &&
+    !name.endsWith('/') &&
+    !name.endsWith('.lock')
+  );
+}
 
 /** First workspace folder — where git commands run. */
 function workspaceFolder(): vscode.WorkspaceFolder | undefined {
@@ -124,7 +142,9 @@ function gitFailureMessage(err: unknown): string {
   if (/no upstream/i.test(output) || /has no upstream branch/i.test(output)) {
     return 'Push failed: the current branch has no upstream branch set.';
   }
-  const detail = (e.stderr ?? e.stdout ?? e.message ?? '').trim().split('\n')[0];
+  const detail = redactUrlCredentials(
+    (e.stderr ?? e.stdout ?? e.message ?? '').trim().split('\n')[0],
+  );
   return detail ? `Git failed: ${detail}` : 'Git failed.';
 }
 
@@ -179,14 +199,23 @@ export async function gitStatus(speak: SpeakFn): Promise<void> {
   }
   try {
     const { stdout } = await runGit(
-      ['status', '--porcelain=v1', '-b'],
+      ['status', '--porcelain=v1', '-z', '-b'],
       folder.uri.fsPath,
     );
-    const lines = stdout.split('\n').filter(Boolean);
-    const header = lines[0] ?? '';
+    // -z: NUL-separated, paths unquoted (spaces/unicode survive);
+    // a rename/copy entry is followed by its original path field.
+    const fields = stdout.split('\0').filter(Boolean);
+    const header = fields[0] ?? '';
     const branch =
       header.replace(/^##\s*/, '').split('...')[0].split(' ')[0] || 'unknown branch';
-    const changed = lines.slice(1).map((l) => l.slice(3).trim());
+    const changed: string[] = [];
+    for (let i = 1; i < fields.length; i++) {
+      const entry = fields[i];
+      changed.push(entry.slice(3));
+      if (/^[RC]/.test(entry) || /^.[RC]/.test(entry)) {
+        i += 1; // Skip the rename's original-path field.
+      }
+    }
     if (changed.length === 0) {
       await speak(`On branch ${branch}. Nothing changed.`);
     } else {
@@ -252,19 +281,30 @@ export async function gitCommit(message: string, speak: SpeakFn): Promise<void> 
   }
   const repo = await getRepository();
   if (repo) {
+    let committed = false;
+    let nothingToCommit = false;
     try {
       await repo.status();
       const changed = changedPaths(repo);
       if (changed.length === 0) {
-        await speak('Nothing to commit.');
-        return;
+        nothingToCommit = true;
+      } else {
+        await repo.add(changed);
+        await repo.commit(trimmed);
+        committed = true;
       }
-      await repo.add(changed);
-      await repo.commit(trimmed);
+    } catch {
+      // Fall through to the CLI below. The speak calls stay outside
+      // this try: a speech failure after a successful commit must
+      // not fall through and commit a second time via the CLI.
+    }
+    if (nothingToCommit) {
+      await speak('Nothing to commit.');
+      return;
+    }
+    if (committed) {
       await speak(`Committed: ${trimmed}.`);
       return;
-    } catch {
-      // Fall through to the CLI below.
     }
   }
   try {
@@ -285,12 +325,17 @@ export async function gitPush(speak: SpeakFn): Promise<void> {
   }
   const repo = await getRepository();
   if (repo) {
+    let pushed = false;
     try {
       await repo.push();
+      pushed = true;
+    } catch {
+      // Fall through to the CLI below (speak stays outside the try,
+      // so a speech failure cannot trigger a second push).
+    }
+    if (pushed) {
       await speak('Pushed.');
       return;
-    } catch {
-      // Fall through to the CLI below.
     }
   }
   try {
@@ -307,7 +352,7 @@ export async function gitPush(speak: SpeakFn): Promise<void> {
   */
 export async function gitCheckout(branch: string, speak: SpeakFn): Promise<void> {
   const name = branch.trim().replace(/\s+branch$/, '');
-  if (!name || !SAFE_BRANCH.test(name)) {
+  if (!name || !isSafeBranchName(name)) {
     await speak(`I cannot switch to a branch named ${branch}.`);
     return;
   }
@@ -318,17 +363,25 @@ export async function gitCheckout(branch: string, speak: SpeakFn): Promise<void>
   }
   const repo = await getRepository();
   if (repo) {
+    let outcome: 'switched' | 'missing' | undefined;
     try {
       const branches = await repo.getBranches();
       if (!branches.some((b) => b.name === name)) {
-        await speak(`No branch named ${name}.`);
-        return;
+        outcome = 'missing';
+      } else {
+        await repo.checkout(name);
+        outcome = 'switched';
       }
-      await repo.checkout(name);
+    } catch {
+      // Fall through to the CLI below (speak stays outside the try).
+    }
+    if (outcome === 'missing') {
+      await speak(`No branch named ${name}.`);
+      return;
+    }
+    if (outcome === 'switched') {
       await speak(`Switched to branch ${name}.`);
       return;
-    } catch {
-      // Fall through to the CLI below.
     }
   }
   try {

@@ -974,6 +974,9 @@ export function describeTemplate(template: AppTemplate): string {
   * constructor, which throws on a syntax error without running it).
   */
 export function validateScaffoldFile(path: string, content: string): string | undefined {
+  if (content.length > 200_000) {
+    return `${path} is far too large for a starter page.`;
+  }
   if (!content.trim()) {
     return `${path} is empty.`;
   }

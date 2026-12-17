@@ -61,19 +61,37 @@ async function findTestFile(
   fileName: string,
 ): Promise<vscode.TextDocument | undefined> {
   const base = fileName.split(/[\\/]/).pop() ?? fileName;
+  const wanted = fileName.replace(/\\/g, '/');
   const editor = vscode.window.activeTextEditor;
-  if (editor && editor.document.fileName.endsWith(base)) {
+  // Exact base-name match: `my-math.test.js` must not match a fix
+  // meant for `math.test.js`.
+  if (
+    editor &&
+    (editor.document.fileName.split(/[\\/]/).pop() ?? '') === base
+  ) {
     return editor.document;
   }
+  // Escape glob metacharacters in the file name itself.
+  const globBase = base.replace(/([*?{[\\]])/g, '[$1]');
   const found = await vscode.workspace.findFiles(
-    `**/${base}`,
+    `**/${globBase}`,
     '**/node_modules/**',
     5,
   );
   if (found.length === 0) {
     return undefined;
   }
-  return vscode.workspace.openTextDocument(found[0]);
+  // Prefer the candidate whose path matches the failure's path; with
+  // several same-named files and no path match, editing the first
+  // would risk changing the wrong file.
+  const exact = found.filter((uri) =>
+    uri.fsPath.replace(/\\/g, '/').endsWith(`/${wanted}`),
+  );
+  const pick = exact.length === 1 ? exact[0] : found.length === 1 ? found[0] : undefined;
+  if (!pick) {
+    return undefined;
+  }
+  return vscode.workspace.openTextDocument(pick);
 }
 
 /** Ask Muse for a fix suggestion; `undefined` when there is no key or Muse fails (caller falls back). */
@@ -125,7 +143,13 @@ async function applyFixEdit(edit: FixEdit): Promise<boolean> {
   );
   const workspaceEdit = new vscode.WorkspaceEdit();
   workspaceEdit.set(doc.uri, [new vscode.TextEdit(range, edit.newText)]);
-  return vscode.workspace.applyEdit(workspaceEdit);
+  const applied = await vscode.workspace.applyEdit(workspaceEdit);
+  if (!applied) {
+    return false;
+  }
+  // The test runner reads the file from disk: an unsaved buffer edit
+  // would re-run the old test and condemn a fix that was never tried.
+  return doc.save();
 }
 
 /** Suggest a fix for the first failure and wait for the two yeses. */
@@ -245,7 +269,9 @@ export async function fixThisFailure(
       return;
     }
     // Still failing and attempts remain: suggest a new fix.
-    await proposeFixForFailure(verdict.failures[0], fresh, speak, hooks);
+    if (verdict.failures.length > 0) {
+      await proposeFixForFailure(verdict.failures[0], fresh, speak, hooks);
+    }
     return;
   }
 
@@ -269,6 +295,10 @@ export async function fixThisFailure(
     await speak('All tests pass — nothing to fix.');
     return;
   }
+  if (summary.failures.length === 0) {
+    await speak('Tests failed, but I could not read which ones. Run them again and ask me to read the results.');
+    return;
+  }
   await proposeFixForFailure(summary.failures[0], lines, speak, hooks);
 }
 
@@ -290,6 +320,10 @@ export async function confirmTddFix(speak: SpeakFn): Promise<void> {
       await speak('There is no fix waiting for confirmation.');
       return;
     }
+    // Consume the confirmation synchronously: a second "yes" racing
+    // this one must not apply the same edit again.
+    session.phase = 'idle';
+    session.suggestion = undefined;
     const applied = await applyFixEdit(suggestion.edit);
     if (!applied) {
       session = tdd.createTddSession();

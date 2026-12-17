@@ -75,7 +75,7 @@ function splitParams(raw: string): string[] {
 
 const JS_SIGNATURES: RegExp[] = [
   // `async function login(user) {` / `function login(user) {`
-  /^(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(([^)]*)\)/,
+  /^(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\s*\(([^)]*)\)/,
   // `const login = async (user) => {` / `let login = (user) => {`
   /^(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s+)?\(([^)]*)\)\s*=>/,
   // `const login = async user => {` (single unparenthesised parameter)
@@ -100,12 +100,22 @@ export function parseFunctionSignature(
   const lines = code.split('\n').slice(0, 3);
   const head = lines.join(' ').replace(/\s+/g, ' ').trim();
   if (language === 'python') {
-    const match = head.match(PY_SIGNATURE);
+    // Strip leading decorators (`@property`, `@app.route('/x')`):
+    // the symbol range can start on the decorator line.
+    const undecorated = head.replace(/^(?:@[\w.]+(?:\([^)]*\))?\s+)+/, '');
+    const match = undecorated.match(PY_SIGNATURE);
     if (!match) {
       return undefined;
     }
-    const params = splitParams(match[2]).filter((p) => p !== 'self' && p !== 'cls');
-    return { name: match[1], params, isAsync: /^async\s+def/.test(head), isMethod: false };
+    const rawParams = splitParams(match[2]);
+    const isMethod = rawParams[0] === 'self' || rawParams[0] === 'cls';
+    const params = rawParams.filter((p) => p !== 'self' && p !== 'cls');
+    return {
+      name: match[1],
+      params,
+      isAsync: /^async\s+def/.test(undecorated),
+      isMethod,
+    };
   }
   for (const pattern of JS_SIGNATURES) {
     const match = head.match(pattern);
@@ -113,6 +123,14 @@ export function parseFunctionSignature(
       continue;
     }
     const isMethod = pattern === JS_SIGNATURES[3];
+    // `if (x) {`, `for (;;) {` etc. match the method shape but are
+    // control flow, not functions to generate tests for.
+    if (
+      isMethod &&
+      /^(if|for|while|switch|catch|return|function|else|do|with)$/.test(match[1])
+    ) {
+      return undefined;
+    }
     // Class methods have no `function` keyword and no `=`; the
     // method pattern is last, so a plain `function` declaration
     // never falls through to it. `async` can sit before `function`,
@@ -220,9 +238,17 @@ export function generateTests(
     const instanceNote = signature.isMethod && signature.className
       ? `# TODO: pass constructor arguments to ${signature.className}() if it needs any.\n`
       : '';
-    const importLine = signature.isMethod && signature.className
-      ? `from ${moduleBase} import ${signature.className}`
-      : `from ${moduleBase} import ${name}`;
+    const imported = signature.isMethod && signature.className
+      ? signature.className
+      : name;
+    // A hyphenated module name is not a valid import identifier.
+    const importLine = /^[A-Za-z_]\w*$/.test(moduleBase)
+      ? `from ${moduleBase} import ${imported}`
+      : `import importlib.util as _ilu\n` +
+        `_spec = _ilu.spec_from_file_location('source_module', '${moduleBase}.py')\n` +
+        `_mod = _ilu.module_from_spec(_spec)\n` +
+        `_spec.loader.exec_module(_mod)\n` +
+        `${imported} = _mod.${imported}`;
     // Async functions need pytest-asyncio to run; say so at the top
     // rather than generating tests that fail for an unclear reason.
     const asyncNote = isAsync
