@@ -3,8 +3,9 @@
  *
  * A new blind user cannot scan a menu or a README to learn the voice
  * commands, and the one-shot welcome (onboarding.ts) can only name a
- * few phrases. The tutorial teaches five core skills one short lesson
- * at a time — help, where am i, bookmarks, errors, git — each ending
+ * few phrases. The tutorial teaches core skills one short lesson
+ * at a time — talking, seeing, help, where am i, open/read/edit,
+ * bookmarks, errors, git, Hindi and stopping — each ending
  * in a practice prompt: a real phrase to say out loud before moving
  * on. "Next lesson" / "previous lesson" walk the list at the user's
  * pace, and progress is persisted by the handler (globalState, so it
@@ -41,6 +42,26 @@ export interface TutorialLesson {
 
 export const TUTORIAL_LESSONS: TutorialLesson[] = [
   {
+    id: 'talking',
+    title: 'talking to Blind Coders',
+    body:
+      'In the Blind Coders sidebar, hold Space to talk and release Space when you finish. ' +
+      'Double-tap Space to hear where am I. Control Alt Space starts listening from anywhere. ' +
+      'Say "stop speaking" any time to silence my voice.',
+    practicePhrase: 'help',
+    practiceIntent: 'help',
+  },
+  {
+    id: 'seeing',
+    title: 'light mode and large text',
+    body:
+      'If you can see light, shapes, or colours, say "light mode" for a bright white screen, ' +
+      'strong colours, and a big purple cursor. Say "large text on" for bigger words and buttons, ' +
+      'or "large text off" to return to normal size.',
+    practicePhrase: 'light mode',
+    practiceIntent: 'setTheme',
+  },
+  {
     id: 'help',
     title: 'getting help',
     body:
@@ -54,11 +75,21 @@ export const TUTORIAL_LESSONS: TutorialLesson[] = [
     id: 'where-am-i',
     title: 'where am i',
     body:
-      'Say "where am i" to hear the file, the function or class, and ' +
+      'Double-tap Space, or say "where am i", to hear the file, the function or class, and ' +
       'the line your cursor is on. Say "read this line" to hear the ' +
       'line itself. Together they are how you look around without eyes.',
     practicePhrase: 'where am i',
     practiceIntent: 'whereAmI',
+  },
+  {
+    id: 'open-read-edit',
+    title: 'open, read and edit',
+    body:
+      'Say "open file" plus a name, even an approximate name, to find and open it. ' +
+      'Say "read file" or "read this line" to hear code. Edit by voice, then say "save file"; ' +
+      'say "undo" if an edit was wrong.',
+    practicePhrase: 'read file',
+    practiceIntent: 'readFile',
   },
   {
     id: 'bookmarks',
@@ -94,6 +125,15 @@ export const TUTORIAL_LESSONS: TutorialLesson[] = [
       'history. None of these change anything.',
     practicePhrase: 'what changed',
     practiceIntent: 'gitStatus',
+  },
+  {
+    id: 'hindi-and-stop',
+    title: 'Hindi and stopping',
+    body:
+      'For Hindi, say "hindi mein bolo" or "हिंदी में बोलो". Commands also work in Hindi and Hinglish. ' +
+      'Say "stop speaking" to silence me, "stop listening" to end listening, and "help" whenever you are lost.',
+    practicePhrase: 'stop speaking',
+    practiceIntent: 'stopSpeaking',
   },
 ];
 
