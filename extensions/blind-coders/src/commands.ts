@@ -217,6 +217,9 @@ const terraformHandlers = lazyNamespace<
 const pulumiHandlers = lazyNamespace<
   typeof import('./pulumiHandlers')
 >(() => require('./pulumiHandlers'));
+const packerHandlers = lazyNamespace<
+  typeof import('./packerHandlers')
+>(() => require('./packerHandlers'));
 const k8sHandlers = lazyNamespace<typeof import('./k8sHandlers')>(() =>
   require('./k8sHandlers'),
 );
@@ -3419,18 +3422,24 @@ async function executeIntentInner(
       return;
     case 'pulumiExplain':
       await pulumiHandlers.explainPulumiProject(
+    case 'packerExplain':
+      await packerHandlers.explainPackerTemplate(
         speak,
         intent.language ?? 'en',
       );
       return;
     case 'pulumiListStacks':
       await pulumiHandlers.listPulumiStacks(
+    case 'packerListProvisioners':
+      await packerHandlers.listPackerProvisioners(
         speak,
         intent.language ?? 'en',
       );
       return;
     case 'pulumiConfig':
       await pulumiHandlers.readPulumiConfig(
+    case 'packerVariables':
+      await packerHandlers.readPackerVariables(
         speak,
         intent.language ?? 'en',
       );

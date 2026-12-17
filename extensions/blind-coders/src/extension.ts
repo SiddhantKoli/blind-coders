@@ -232,6 +232,9 @@ const terraformHandlers = lazyNamespace<
 const pulumiHandlers = lazyNamespace<
   typeof import('./pulumiHandlers')
 >(() => require('./pulumiHandlers'));
+const packerHandlers = lazyNamespace<
+  typeof import('./packerHandlers')
+>(() => require('./packerHandlers'));
 const k8sHandlers = lazyNamespace<typeof import('./k8sHandlers')>(() =>
   require('./k8sHandlers'),
 );
@@ -3049,6 +3052,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('pulumiConfigAloud', () =>
     void pulumiHandlers.readPulumiConfig(speak),
+  );
+  register('explainPackerTemplateAloud', () =>
+    void packerHandlers.explainPackerTemplate(speak),
+  );
+  register('listPackerProvisionersAloud', () =>
+    void packerHandlers.listPackerProvisioners(speak),
+  );
+  register('packerVariablesAloud', () =>
+    void packerHandlers.readPackerVariables(speak),
   );
   register('explainKubernetesManifestAloud', () =>
     void k8sHandlers.explainKubernetesManifest(speak),
