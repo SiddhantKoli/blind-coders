@@ -1016,6 +1016,19 @@ const vscodeStub = {
         }
         return Promise.resolve([]);
       }
+      if (command === 'vscode.executeFoldingRangeProvider') {
+        // Ranges match AUTH_LINES the way a language provider reports
+        // them: folding hides up to the line before the closing brace.
+        // Other files have no provider, so the scan fallback answers.
+        if (args[0] && args[0].fsPath === '/workspace/src/auth.js') {
+          return Promise.resolve([
+            { start: 0, end: 5 },
+            { start: 2, end: 3 },
+            { start: 8, end: 9 },
+          ]);
+        }
+        return Promise.resolve([]);
+      }
       if (command === 'vscode.executeHoverProvider') {
         return Promise.resolve([
           { contents: [{ value: '**Logs** a user in and `returns` a token.' }] },
@@ -6263,6 +6276,69 @@ let stopSpeakingCancelled = 0;
     // Neighbouring asks are not hijacked.
     await dispatch('summarize this file');
     assert.doesNotMatch(spoken.at(-1), /Project summary for/);
+  });
+
+  await check('folding: function/block/all, spoken list, hindi (english + hindi)', async () => {
+    const foldCalls = () =>
+      calls.executeCommand.filter((c) => c === 'editor.fold').length;
+    // Earlier checks edit auth.js; folding ranges are line-exact, so
+    // start from the pristine fixture the provider stub describes.
+    FAKE_FILES['/workspace/src/auth.js'] = [...AUTH_LINES];
+    await dispatch('open file auth');
+    currentEditor.selection = new Selection(new Position(1, 0), new Position(1, 0));
+    await dispatch('fold this function');
+    assert.match(spoken.at(-1), /^Folded function login, lines 1 to 6, 5 lines hidden\.$/);
+    assert.equal(currentEditor.selection.active.line, 0);
+    assert.ok(calls.executeCommand.includes('editor.fold'));
+    // Folding again says so instead of folding the parent region.
+    const before = foldCalls();
+    await dispatch('fold this function');
+    assert.match(spoken.at(-1), /already folded/);
+    assert.equal(foldCalls(), before);
+    await dispatch('what is folded');
+    assert.match(spoken.at(-1), /^1 region folded by voice in auth\.js: function login/);
+    await dispatch('unfold this function');
+    assert.match(spoken.at(-1), /^Unfolded function login/);
+    assert.ok(calls.executeCommand.includes('editor.unfold'));
+
+    // Block at the cursor, then toggle it back open from its header.
+    currentEditor.selection = new Selection(new Position(3, 0), new Position(3, 0));
+    await dispatch('fold this block');
+    assert.match(spoken.at(-1), /^Folded if \(!token\), lines 3 to 4, 1 line hidden\.$/);
+    await dispatch('toggle fold');
+    assert.match(spoken.at(-1), /^Unfolded if \(!token\)/);
+
+    // Named function from elsewhere in the file.
+    await dispatch('fold function logout');
+    assert.match(spoken.at(-1), /^Folded function logout, lines 9 to 10, 1 line hidden\.$/);
+    assert.equal(currentEditor.selection.active.line, 8);
+
+    await dispatch('fold all');
+    assert.match(spoken.at(-1), /^Folded all 3 regions in auth\.js\./);
+    assert.ok(calls.executeCommand.includes('editor.foldAll'));
+    await dispatch('क्या फोल्ड है');
+    assert.match(spoken.at(-1), /auth\.js में आवाज़ से 3 हिस्से फोल्ड हैं/);
+    assert.match(spoken.at(-1), /function login, लाइन 1 से 6/);
+    await dispatch('सब खोलो');
+    assert.match(spoken.at(-1), /auth\.js में सब खोला: 3 हिस्से खुले।/);
+    assert.ok(calls.executeCommand.includes('editor.unfoldAll'));
+    await dispatch('what is folded');
+    assert.match(spoken.at(-1), /Nothing is folded by voice in auth\.js/);
+
+    // Hinglish asks are answered in Hindi.
+    currentEditor.selection = new Selection(new Position(1, 0), new Position(1, 0));
+    await dispatch('is function ko fold karo');
+    assert.match(spoken.at(-1), /^फोल्ड किया: function login, लाइन 1 से 6/);
+    await dispatch('sab unfold karo');
+    assert.match(spoken.at(-1), /सब खोला: 1 हिस्सा खुला।/);
+
+    // A negated ask never folds, and help teaches the phrases.
+    const foldsBeforeNegation = foldCalls();
+    await dispatch('do not fold this function');
+    assert.equal(foldCalls(), foldsBeforeNegation);
+    await dispatch('help with folding');
+    assert.match(spoken.at(-1), /fold this function/);
+    assert.match(spoken.at(-1), /what is folded/);
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);

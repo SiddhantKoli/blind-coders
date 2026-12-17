@@ -121,6 +121,9 @@ const taskVoiceHandlers = lazyNamespace<typeof import('./taskVoiceHandlers')>(()
 const workspaceSummaryHandlers = lazyNamespace<
   typeof import('./workspaceSummaryHandlers')
 >(() => require('./workspaceSummaryHandlers'));
+const foldHandlers = lazyNamespace<typeof import('./foldHandlers')>(() =>
+  require('./foldHandlers'),
+);
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2890,6 +2893,24 @@ async function executeIntentInner(
         speak,
         intent.language ?? 'en',
       );
+      return;
+    case 'foldCode':
+      await foldHandlers.foldOrUnfold('fold', intent.scope, speak, {
+        name: intent.name,
+        language: intent.language ?? 'en',
+      });
+      return;
+    case 'unfoldCode':
+      await foldHandlers.foldOrUnfold('unfold', intent.scope, speak, {
+        name: intent.name,
+        language: intent.language ?? 'en',
+      });
+      return;
+    case 'toggleFold':
+      await foldHandlers.toggleFoldHere(speak, intent.language ?? 'en');
+      return;
+    case 'listFoldedRegions':
+      await foldHandlers.listFoldedRegions(speak, intent.language ?? 'en');
       return;
     case 'sessionRecap':
       await sessionRecap(speak);
