@@ -1333,6 +1333,36 @@ negated ask ("do not describe this colour", "rang mat batao")
 never describes anything, and "turn on high contrast" still means
 the accessibility theme.
 
+## Safe env reader by voice
+
+A `.env` file is the one file you should never have read aloud in
+full — the values are secrets. These commands answer questions
+about it using key names only; values are discarded while parsing
+and are never spoken, logged or stored:
+
+| Say | Does |
+|---|---|
+| what variables are in this env file / list env keys | Every key name in the open `.env` (or `.env.local` etc.), duplicates grouped with their line numbers, empty-value keys named, and malformed lines counted by line number only — their content is never quoted, in case one is a leaked secret. Capped at twenty distinct keys, the rest counted |
+| is DATABASE_URL set in this env | Yes or no, the line number, and whether the value is empty — never the value and never its length. Spoken forms work too: "is database url set". A near miss suggests the closest key name |
+| compare env with env example | Keys missing from `.env`, keys missing from `.env.example`, and keys present in both but empty in `.env` — names only, capped per side. Uses the open example if there is one, else the `.env.example` (or `.env.sample` / `.env.template`) beside the open env file |
+| what env files are in this project | The project's env filenames only (workspace scan capped, `node_modules` and friends excluded) — no file is opened |
+
+Asking for a value ("what is the value of database_url", "read the
+env values") is refused out loud, and asking on a non-env file is
+refused by name ("theme.css is not an env file"). Multiline quoted
+values are consumed as value, so a private key spanning lines is
+never misread as extra variables. The same four commands are in the
+Command Palette (**Blind Coders: List Env Keys Aloud (Names Only)**,
+**Check Env Key Is Set Aloud (Never the Value)**, **Compare Env With
+Env Example Aloud**, **List Env Files in This Project Aloud**; 363
+commands in total), "help with env" lists the phrases, and they work
+in Hindi too — asked in Hindi, the answer is spoken back in Hindi:
+"env keys batao" / "env keys बताओ", "is env file mein kaunse
+variables hain", "database_url set hai kya", "env example se compare
+karo", "project mein kaunsi env files hain". A negated ask ("do not
+list env keys", "env keys mat batao") lists nothing, and "list keys"
+still means JSON/YAML keys while "file info" still means file format.
+
 ## Voice find and replace
 
 Search by ear, walk the matches one at a time, and replace only
