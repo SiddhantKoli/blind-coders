@@ -52,20 +52,12 @@ export type VoiceSidebarAction =
 
 const MAX_HISTORY = 10;
 
-const STATUS_TEXT: Record<VoiceStatus, string> = {
-  idle: 'Idle — press Ctrl+Alt+Space to listen',
-  listening: 'Listening…',
-  hearing: 'Hearing you…',
-  translating: 'Translating speech…',
-  'no-key': 'No Gradium API key — set blindCoders.apiKey to use voice',
-  offline: 'Offline voice — no API key, using on-device speech',
-};
-
 function sidebarHtml(): string {
   return `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
 <style>
   body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); background: var(--vscode-sideBar-background); margin: 0; padding: 12px; }
   h2 { font-size: 13px; margin: 0 0 8px; }
@@ -211,7 +203,16 @@ export class VoiceSidebarProvider implements vscode.WebviewViewProvider {
     view.webview.options = { enableScripts: true };
     view.webview.html = sidebarHtml();
     view.webview.onDidReceiveMessage((msg: { command?: string }) => {
-      if (msg.command) {
+      // Only the five known actions may cross from the webview;
+      // anything else a compromised/buggy page posts is dropped.
+      const allowed: VoiceSidebarAction[] = [
+        'startListening',
+        'stopListening',
+        'startTranslation',
+        'stopTranslation',
+        'cloneVoice',
+      ];
+      if (msg.command && allowed.includes(msg.command as VoiceSidebarAction)) {
         this.onAction?.(msg.command as VoiceSidebarAction);
       }
     });
