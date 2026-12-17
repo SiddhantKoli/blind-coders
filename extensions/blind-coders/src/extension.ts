@@ -1334,6 +1334,60 @@ export function activate(context: vscode.ExtensionContext): void {
       await debug.debugValue(name, speak);
     }
   });
+  register('setBreakpointAtLine', async () => {
+    const line = await vscode.window.showInputBox({
+      prompt: 'Line number for the breakpoint in this file',
+      placeHolder: '12',
+    });
+    if (line?.trim()) {
+      await debug.setBreakpointAtLine(Number(line.trim()), speak);
+    }
+  });
+  register('removeBreakpointAtLine', async () => {
+    const line = await vscode.window.showInputBox({
+      prompt: 'Line number of the breakpoint to remove in this file',
+      placeHolder: '12',
+    });
+    if (line?.trim()) {
+      await debug.removeBreakpointAtLine(Number(line.trim()), speak);
+    }
+  });
+  register('toggleBreakpoint', () =>
+    void debug.toggleBreakpointAtCursor(speak),
+  );
+  register('enableBreakpoint', () =>
+    void debug.setBreakpointEnabledAtCursor(true, speak),
+  );
+  register('disableBreakpoint', () =>
+    void debug.setBreakpointEnabledAtCursor(false, speak),
+  );
+  register('removeAllBreakpoints', () =>
+    void debug.removeAllBreakpoints(speak),
+  );
+  register('pauseDebugging', () => void debug.debugPause(speak));
+  register('restartDebugging', () => void debug.debugRestart(speak));
+  register('readCallStack', () => void debug.debugCallStack(speak));
+  register('readVariables', () => void debug.debugVariables(speak));
+  register('addWatch', async () => {
+    const expression = await vscode.window.showInputBox({
+      prompt: 'Expression to watch while debugging',
+      placeHolder: 'count',
+    });
+    if (expression?.trim()) {
+      await debug.addWatch(expression, speak);
+    }
+  });
+  register('readWatchList', () => void debug.listWatch(speak));
+  register('removeWatch', async () => {
+    const target = await vscode.window.showInputBox({
+      prompt: 'Watch expression or its number to remove',
+      placeHolder: 'count',
+    });
+    if (target?.trim()) {
+      await debug.removeWatch(target, speak);
+    }
+  });
+  register('clearWatchList', () => void debug.clearWatch(speak));
   register('gitStatus', () => void git.gitStatus(speak));
   register('gitBranch', () => void git.gitBranch(speak));
   register('gitStatusDetailed', () => void git.gitStatusDetailed(speak));
