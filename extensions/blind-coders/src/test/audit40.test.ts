@@ -32,6 +32,12 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { parseVoiceCommand } from '../parser';
+import {
+  analyseHotFiles,
+  formatCoChange,
+  formatHotFiles,
+  formatHotFolders,
+} from '../hotFilesPure';
 
 const SRC = path.join(__dirname, '..', '..', 'src');
 
@@ -143,4 +149,50 @@ test('audit40: every intent hot-files/test-names produce has a dispatch case', (
       );
     }
   }
+});
+
+const TOKEN = 'sk-live-ABCDEFGHIJKLMNOP1234567890';
+const MARKER = '\x01';
+
+test('audit40: credential-shaped hot-file paths never reach report or speech', () => {
+  const log = [
+    `${MARKER}a`,
+    `10\t2\tsrc/${TOKEN}.ts`,
+    `10\t2\t${TOKEN}/inner.ts`,
+    `10\t2\tdist/${TOKEN}.js`,
+    `10\t2\tsrc/authentication-service-v2.ts`,
+    `${MARKER}b`,
+    `10\t2\tsrc/${TOKEN}.ts`,
+    `10\t2\t${TOKEN}/inner.ts`,
+  ].join('\n');
+  const report = analyseHotFiles(log);
+  const spoken = [
+    JSON.stringify(report),
+    formatHotFiles(report),
+    formatHotFolders(report),
+    formatCoChange(report),
+    formatHotFiles(report, {}, 'hi'),
+  ];
+  for (const text of spoken) {
+    assert.ok(!text.includes(TOKEN), text.slice(0, 200));
+  }
+  // An ordinary long file name is not a token and survives.
+  assert.match(formatHotFiles(report), /authentication-service-v2/);
+});
+
+test('audit40: NUL/control paths and huge paths stay bounded in speech', () => {
+  const report = analyseHotFiles(
+    `${MARKER}a\n1\t1\tsrc/a\0b\x07c.ts\n1\t1\t${'a/'.repeat(50_000)}x.ts\n`,
+  );
+  const spoken = formatHotFiles(report);
+  assert.ok(!/[\0-\x1f\x7f]/.test(spoken), 'no control chars spoken');
+  assert.ok(
+    !/[\0-\x1f\x7f]/.test(JSON.stringify(report)),
+    'no control chars in report',
+  );
+  assert.ok(spoken.length < 2_000, `spoken is ${spoken.length} chars`);
+  assert.ok(
+    formatHotFolders(report).length < 2_000,
+    'folder speech bounded',
+  );
 });
