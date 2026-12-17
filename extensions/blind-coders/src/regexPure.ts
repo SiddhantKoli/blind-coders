@@ -213,6 +213,9 @@ export function findRegexOnLine(
     if (candidates.some((c) => token.start >= c.start && token.start < c.end)) {
       continue;
     }
+    if (token.quote === '`' && token.body.includes('${')) {
+      continue; // interpolated template: the pattern is not static
+    }
     const before = line.slice(Math.max(0, token.start - 24), token.start);
     const inReCall = /\bre\.(?:compile|search|match|fullmatch|findall|finditer|sub|split)\s*\(\s*$/.test(before);
     if (token.raw || inReCall) {
@@ -955,7 +958,10 @@ class Parser {
             : 'a conditional group (depends on whether an earlier group matched) — I am not unpacking its details',
           branchStarts: ['('],
         };
-      } else if (flagsGroup && /[a-zA-Z]/.test(flagsGroup[1])) {
+      } else if (
+        flagsGroup &&
+        /^[aiLmsux]+(?:-[aiLmsux]+)?$/.test(flagsGroup[1])
+      ) {
         kind = flagsGroup[2] === ')' ? 'inlineFlags' : 'nonCapturing';
         inlineFlags = flagsGroup[1];
         this.pos += flagsGroup[0].length;
