@@ -43,6 +43,7 @@ import { parseTerraformPhrase } from './terraformPhrase';
 import { parseK8sPhrase } from './k8sPhrase';
 import { parseHelmPhrase } from './helmPhrase';
 import { parseNixPhrase } from './nixPhrase';
+import { parseVagrantPhrase } from './vagrantPhrase';
 import { parseSemverPhrase } from './semverPhrase';
 import { parseManifestPhrase } from './manifestPhrase';
 import { parseRuntimePhrase } from './runtimePhrase';
@@ -50,6 +51,8 @@ import { parseMakefilePhrase } from './makefilePhrase';
 import { parseBazelPhrase } from './bazelPhrase';
 import { parseCMakePhrase } from './cmakePhrase';
 import { parseGitlabCiPhrase } from './gitlabCiPhrase';
+import { parsePrecommitPhrase } from './precommitPhrase';
+import { parseCircleCiPhrase } from './circleCiPhrase';
 import { parseAnsiblePhrase } from './ansiblePhrase';
 import { parseAzurePhrase } from './azurePhrase';
 import { parseJenkinsPhrase } from './jenkinsPhrase';
@@ -301,6 +304,12 @@ export type Intent =
   | { type: 'explainGitlabCi'; language?: 'hi' | 'en' }
   | { type: 'listGitlabJobs'; language?: 'hi' | 'en' }
   | { type: 'explainGitlabJob'; job?: string; language?: 'hi' | 'en' }
+  | { type: 'explainPrecommitConfig'; language?: 'hi' | 'en' }
+  | { type: 'listPrecommitHooks'; language?: 'hi' | 'en' }
+  | { type: 'precommitHooksOnCommit'; language?: 'hi' | 'en' }
+  | { type: 'explainCircleCi'; language?: 'hi' | 'en' }
+  | { type: 'listCircleCiJobs'; language?: 'hi' | 'en' }
+  | { type: 'explainCircleCiJob'; job?: string; language?: 'hi' | 'en' }
   | { type: 'explainAnsiblePlaybook'; language?: 'hi' | 'en' }
   | { type: 'listAnsibleTasks'; language?: 'hi' | 'en' }
   | { type: 'listAnsibleRoles'; language?: 'hi' | 'en' }
@@ -388,6 +397,9 @@ export type Intent =
   | { type: 'nixExplain'; language?: 'hi' | 'en' }
   | { type: 'nixShellPackages'; language?: 'hi' | 'en' }
   | { type: 'nixFlakeInputs'; language?: 'hi' | 'en' }
+  | { type: 'explainVagrantfile'; language?: 'hi' | 'en' }
+  | { type: 'vagrantPorts'; language?: 'hi' | 'en' }
+  | { type: 'vagrantProvisioners'; language?: 'hi' | 'en' }
   | { type: 'identifyToken'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
@@ -2933,6 +2945,20 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   if (nixIntent) {
     return nixIntent;
   }
+  // Vagrantfile reader (explain this vagrantfile / what ports
+  // does this vagrant box forward / what provisioners does
+  // this vagrantfile run) — exact phrases in vagrantPhrase.ts,
+  // scanner in vagrantPure.ts. Before the ask-codebase
+  // catch-all and the AI explain phrases, so "what does this
+  // vagrantfile do" is the static reader while "what ports
+  // does this expose" (docker), "explain this playbook"
+  // (ansible), "explain this terraform" and "explain this
+  // file" keep their intents. Read-only: vagrant is never run
+  // and no box is downloaded.
+  const vagrantIntent = parseVagrantPhrase(text, raw);
+  if (vagrantIntent) {
+    return vagrantIntent;
+  }
 
   // --- Guided tutorial ---------------------------------------------------
   // Exact phrases only, like help: "start tutorial" teaches, but a
@@ -3278,6 +3304,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   // ("explain this pipeline", "what does the build job do",
   // "list azure stages", "explain this workflow", "explain
   // this file") keep their intents.
+  // pre-commit config reader (explain this pre-commit config /
+  // list pre-commit hooks / what hooks run on commit) — static
+  // parsing, hooks are never installed or run, phrases in
+  // precommitPhrase.ts. Before the ask-codebase "what does …
+  // do" catch-all below and well before the git phrases, so
+  // the commit question is never a commit message; neighbours
+  // ("what changed", "commit with message fix hooks", "explain
+  // this file", "what keys are here") match nothing there.
+  const precommitIntent = parsePrecommitPhrase(text, raw);
+  if (precommitIntent) {
+    return precommitIntent;
+  }
   const jenkinsIntent = parseJenkinsPhrase(text, raw);
   if (jenkinsIntent) {
     return jenkinsIntent;
@@ -3285,6 +3323,21 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const azureIntent = parseAzurePhrase(text, raw);
   if (azureIntent) {
     return azureIntent;
+  }
+  // CircleCI config reader (explain this circleci config /
+  // list circleci jobs / what does the build job do in
+  // circleci) — static parsing, a pipeline is never
+  // triggered, phrases in circleCiPhrase.ts. Before the
+  // GitLab phrases, which would read "circleci build" as a
+  // GitLab job name, and before the ask-codebase catch-all;
+  // every phrase names circleci or circle ci, so the bare
+  // "explain this pipeline" and "what does the build job
+  // do" stay GitLab's, and neighbours ("explain this
+  // workflow", "list gitlab jobs", "explain this file",
+  // "what keys are here") match nothing there.
+  const circleCiIntent = parseCircleCiPhrase(text, raw);
+  if (circleCiIntent) {
+    return circleCiIntent;
   }
   const gitlabCiIntent = parseGitlabCiPhrase(text, raw);
   if (gitlabCiIntent) {

@@ -223,6 +223,9 @@ const helmHandlers = lazyNamespace<typeof import('./helmHandlers')>(() =>
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
+const vagrantHandlers = lazyNamespace<
+  typeof import('./vagrantHandlers')
+>(() => require('./vagrantHandlers'));
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -250,6 +253,12 @@ const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
 const gitlabCiHandlers = lazyNamespace<
   typeof import('./gitlabCiHandlers')
 >(() => require('./gitlabCiHandlers'));
+const precommitHandlers = lazyNamespace<
+  typeof import('./precommitHandlers')
+>(() => require('./precommitHandlers'));
+const circleCiHandlers = lazyNamespace<
+  typeof import('./circleCiHandlers')
+>(() => require('./circleCiHandlers'));
 const ansibleHandlers = lazyNamespace<
   typeof import('./ansibleHandlers')
 >(() => require('./ansibleHandlers'));
@@ -2992,6 +3001,36 @@ async function executeIntentInner(
         intent.language ?? 'en',
       );
       return;
+    case 'explainPrecommitConfig':
+      await precommitHandlers.explainPrecommitConfig(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'listPrecommitHooks':
+      await precommitHandlers.listPrecommitHooks(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'precommitHooksOnCommit':
+      await precommitHandlers.precommitHooksOnCommit(
+        speak,
+      );
+      return;
+    case 'explainCircleCi':
+      await circleCiHandlers.explainCircleCi(speak, intent.language ?? 'en');
+      return;
+    case 'listCircleCiJobs':
+      await circleCiHandlers.listCircleCiJobs(speak, intent.language ?? 'en');
+      return;
+    case 'explainCircleCiJob':
+      await circleCiHandlers.explainCircleCiJob(
+        speak,
+        intent.job,
+        intent.language ?? 'en',
+      );
+      return;
     case 'explainAnsiblePlaybook':
       await ansibleHandlers.explainAnsiblePlaybook(
         speak,
@@ -3330,6 +3369,21 @@ async function executeIntentInner(
       return;
     case 'nixFlakeInputs':
       await nixHandlers.listFlakeInputs(speak, intent.language ?? 'en');
+      return;
+    case 'explainVagrantfile':
+      await vagrantHandlers.explainVagrantfile(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'vagrantPorts':
+      await vagrantHandlers.vagrantPorts(speak, intent.language ?? 'en');
+      return;
+    case 'vagrantProvisioners':
+      await vagrantHandlers.vagrantProvisioners(
+        speak,
+        intent.language ?? 'en',
+      );
       return;
     case 'mdCheckLinks':
       await mdLinksHandlers.checkLinksInThisFile(speak, intent.language ?? 'en');

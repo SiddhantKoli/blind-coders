@@ -7991,6 +7991,192 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/ci/templates.yml'];
     }
   });
+  await check('pre-commit reader: explain, hooks, commit (english + hindi)', async () => {
+    FAKE_FILES['/workspace/.pre-commit-config.yaml'] = [
+      'default_stages: [commit, push]',
+      'default_language_version:',
+      '  python: python3.11',
+      "exclude: '^docs/'",
+      'ci:',
+      '  autofix_prs: true',
+      '  skip: [check-yaml]',
+      'repos:',
+      '  - repo: https://user:e2e-secret-value@github.com/pre-commit/pre-commit-hooks',
+      '    rev: v4.5.0',
+      '    hooks:',
+      '      - id: trailing-whitespace',
+      '      - id: check-yaml',
+      '        stages: [commit]',
+      '        args: [--unsafe]',
+      '      - id: manual-thing',
+      '        stages: [manual]',
+      '  - repo: local',
+      '    hooks:',
+      '      - id: my-check',
+      '        entry: python scripts/check.py --token e2e-entry-secret',
+      '        language: python',
+      '        stages: [push]',
+    ];
+    try {
+      // Found walking up from src/script.py; repo spoken as host
+      // only, credentials and full entry never spoken, no hook run.
+      await dispatch('open file script.py');
+      await dispatch('explain this pre-commit config');
+      assert.match(spoken.at(-1), /2 repos and 4 hooks in total, 1 of them local/);
+      assert.match(spoken.at(-1), /default stages are set to commit and push/);
+      assert.match(spoken.at(-1), /A ci section is present: autofix_prs is on, hooks skipped in ci: check-yaml/);
+      assert.match(spoken.at(-1), /top-level exclude pattern is present/);
+      assert.match(spoken.at(-1), /I did not install or run any hooks; this is read-only and offline/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      await dispatch('list pre-commit hooks');
+      assert.match(spoken.at(-1), /Repo 1, a repo from github\.com, rev v4\.5\.0, 3 hooks:/);
+      assert.match(spoken.at(-1), /check-yaml \(stages commit; 1 arg\)/);
+      assert.match(spoken.at(-1), /my-check \(stages push; language python; entry starts with python\)/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value|e2e-entry-secret|pre-commit\/pre-commit-hooks/);
+      await dispatch('what hooks run on commit');
+      assert.match(spoken.at(-1), /^2 hooks run on commit\./);
+      assert.match(spoken.at(-1), /With commit in their stages: check-yaml\./);
+      assert.match(spoken.at(-1), /default_stages \(commit and push\) applies and includes commit: trailing-whitespace\./);
+      assert.match(spoken.at(-1), /Manual-only hooks, which do not run on commit by themselves: manual-thing\./);
+      // The open config itself is read too, and YAML key
+      // navigation on it keeps its own intent.
+      await dispatch('open file .pre-commit-config.yaml');
+      await dispatch('explain this pre-commit config');
+      assert.match(spoken.at(-1), /Default language versions: python python3\.11/);
+      await dispatch('what keys are here');
+      assert.match(spoken.at(-1), /keys: default_stages/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('pre-commit config samjhao');
+      assert.match(spoken.at(-1), /यह \.pre-commit-config\.yaml है, एक pre-commit config।/);
+      assert.match(spoken.at(-1), /मैंने कोई hook install या run नहीं किया/);
+      await dispatch('pre-commit hooks batao');
+      assert.match(spoken.at(-1), /hooks हैं।/);
+      await dispatch('do not explain this pre-commit config');
+      assert.doesNotMatch(spoken.at(-1), /repos and .* hooks in total/);
+      await dispatch('pre-commit hooks mat batao');
+      assert.doesNotMatch(spoken.at(-1), /Repo 1/);
+      // Neighbours keep their intents.
+      await dispatch('what changed');
+      assert.doesNotMatch(spoken.at(-1), /pre-commit config/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /a pre-commit config/);
+      await dispatch('help with pre-commit');
+      assert.match(spoken.at(-1), /explain this workflow/);
+      await dispatch('help with hooks');
+      assert.match(spoken.at(-1), /explain this workflow/);
+    } finally {
+      delete FAKE_FILES['/workspace/.pre-commit-config.yaml'];
+    }
+  });
+  await check('circleci reader: explain, jobs, job (english + hindi)', async () => {
+    FAKE_FILES['/workspace/.circleci/config.yml'] = [
+      'version: 2.1',
+      'orbs:',
+      '  node: circleci/node@7.1.0',
+      'parameters:',
+      '  run_tests:',
+      '    type: boolean',
+      '    default: true',
+      'executors:',
+      '  node-exec:',
+      '    docker:',
+      '      - image: cimg/node:20.11',
+      '    resource_class: medium',
+      'jobs:',
+      '  build:',
+      '    docker:',
+      '      - image: cimg/node:20.11',
+      '    parallelism: 4',
+      '    resource_class: large',
+      '    environment:',
+      '      API_KEY: e2e-secret-value',
+      '    steps:',
+      '      - checkout',
+      '      - run: npm ci',
+      '      - run:',
+      '          name: Run tests',
+      '          command: TOKEN=e2e-token-secret npm test',
+      '      - restore_cache:',
+      '          keys:',
+      '            - v1-deps-{{ checksum "package-lock.json" }}',
+      '      - store_artifacts:',
+      '          path: /tmp/artifacts',
+      '  test:',
+      '    executor: node-exec',
+      '    steps:',
+      '      - attach_workspace:',
+      '          at: /tmp/workspace',
+      'workflows:',
+      '  build_and_test:',
+      '    jobs:',
+      '      - build',
+      '      - test:',
+      '          requires: [build]',
+      '    triggers:',
+      '      - schedule:',
+      '          cron: "0 0 * * *"',
+      '          filters:',
+      '            branches:',
+      '              only: main',
+    ];
+    try {
+      // Found walking up from src/script.py to
+      // .circleci/config.yml; orbs named not fetched, secrets
+      // never spoken, no pipeline triggered.
+      await dispatch('open file script.py');
+      await dispatch('explain this circleci config');
+      assert.match(spoken.at(-1), /a CircleCI config, version 2\.1/);
+      assert.match(spoken.at(-1), /node is circleci\/node version 7\.1\.0/);
+      assert.match(spoken.at(-1), /build_and_test \(2 jobs, a schedule trigger, cron 0 0 \* \* \*, only on main\)/);
+      assert.match(spoken.at(-1), /Pipeline parameters: run_tests \(boolean\)/);
+      assert.match(spoken.at(-1), /I did not trigger a pipeline; this is read-only and offline/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      await dispatch('list circleci jobs');
+      assert.match(spoken.at(-1), /Job build, docker image cimg\/node:20\.11, resource class large, parallelism 4, in workflow build_and_test/);
+      assert.match(spoken.at(-1), /Job test, on executor node-exec, docker image cimg\/node:20\.11, resource class medium, in workflow build_and_test, requires build/);
+      await dispatch('what does the build job do in circleci');
+      assert.match(spoken.at(-1), /Environment variables set, names only: API_KEY/);
+      assert.match(spoken.at(-1), /run named "Run tests": 1 command, starting with npm/);
+      assert.match(spoken.at(-1), /restore_cache, keys: v1-deps-\(checksum of package-lock\.json\)/);
+      assert.match(spoken.at(-1), /store_artifacts, path \/tmp\/artifacts/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value|e2e-token-secret/);
+      // The open .circleci/config.yml itself is read too, and
+      // YAML key navigation on it keeps its own intent.
+      await dispatch('open file config.yml');
+      await dispatch('explain this circleci config');
+      assert.match(spoken.at(-1), /There are 2 jobs in total: build and test/);
+      await dispatch('what keys are here');
+      assert.match(spoken.at(-1), /keys: version/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('circleci config samjhao');
+      assert.match(spoken.at(-1), /यह config\.yml है, एक CircleCI config, version 2\.1।/);
+      assert.match(spoken.at(-1), /मैंने कोई pipeline नहीं चलाया/);
+      await dispatch('circleci jobs batao');
+      assert.match(spoken.at(-1), /jobs हैं।/);
+      await dispatch('do not explain this circleci config');
+      assert.doesNotMatch(spoken.at(-1), /a CircleCI config, version/);
+      await dispatch('circleci config mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /version 2\.1/);
+      // Neighbours keep their intents: the bare job form is
+      // still GitLab's, and the other CI readers keep theirs.
+      await dispatch('what does the build job do');
+      assert.doesNotMatch(spoken.at(-1), /CircleCI config has/);
+      await dispatch('list gitlab jobs');
+      assert.doesNotMatch(spoken.at(-1), /CircleCI/);
+      await dispatch('list azure jobs');
+      assert.doesNotMatch(spoken.at(-1), /CircleCI/);
+      await dispatch('list jenkins stages');
+      assert.doesNotMatch(spoken.at(-1), /CircleCI/);
+      await dispatch('explain this workflow');
+      assert.match(spoken.at(-1), /does not look like a GitHub Actions workflow/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /a CircleCI config, version/);
+      await dispatch('help with circleci');
+      assert.match(spoken.at(-1), /explain this workflow/);
+    } finally {
+      delete FAKE_FILES['/workspace/.circleci/config.yml'];
+    }
+  });
   await check('ansible reader: explain, tasks, roles (english + hindi)', async () => {
     FAKE_FILES['/workspace/site.yml'] = [
       '- name: Deploy web',
@@ -10229,6 +10415,83 @@ let stopSpeakingCancelled = 0;
     await dispatch('open file scratch.js');
     await dispatch('explain this flake');
     assert.match(spoken.at(-1), /^No flake\.nix, shell\.nix or default\.nix found in src/);
+  });
+
+
+  await check('vagrant reader: walk-up discovery, explain, ports, provisioners, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/Vagrantfile'] = [
+      'Vagrant.configure("2") do |config|',
+      '  config.vm.box = "ubuntu/jammy64"',
+      '  config.vm.hostname = "dev.local"',
+      '  config.vm.network "forwarded_port", guest: 80, host: 8080',
+      '  config.vm.network "private_network", ip: "192.168.56.10"',
+      '  config.vm.synced_folder "../data", "/vagrant_data"',
+      '  config.vm.provider "virtualbox" do |vb|',
+      '    vb.memory = "2048"',
+      '    vb.cpus = 2',
+      '  end',
+      '  config.vm.provision "shell", inline: <<-SHELL',
+      '    apt-get update',
+      '    apt-get install -y nginx',
+      '  SHELL',
+      '  config.vm.provision "ansible", playbook: "site.yml",',
+      '    extra_vars: { api_token: "sekrit-token" }',
+      'end',
+    ];
+    try {
+      // Walk-up discovery: scratch.js is in src/, the
+      // Vagrantfile is at the workspace root.
+      await dispatch('open file scratch.js');
+      await dispatch('explain this vagrantfile');
+      assert.match(spoken.at(-1), /^Vagrantfile is a Vagrantfile \(API version 2\)\./);
+      assert.match(spoken.at(-1), /Box ubuntu\/jammy64\. Hostname dev\.local\./);
+      assert.match(spoken.at(-1), /Provider: virtualbox \(memory 2048 MB, 2 CPUs\)\./);
+      assert.match(spoken.at(-1), /forwarded port guest 80 to host 8080, private network at 192\.168\.56\.10/);
+      assert.match(spoken.at(-1), /\.\.\/data to \/vagrant_data in the guest/);
+      assert.match(spoken.at(-1), /1 shell, inline script with 2 commands, first program apt-get, 2 ansible, playbook site\.yml, secret values hidden \(api_token\)/);
+      assert.match(spoken.at(-1), /I did not run vagrant or download a box; this is read-only\./);
+      assert.doesNotMatch(spoken.at(-1), /apt-get install|sekrit-token/);
+      await dispatch('what ports does this vagrant box forward');
+      assert.match(spoken.at(-1), /^Vagrantfile forwards 1 port: forwarded port guest 80 to host 8080\./);
+      await dispatch('what provisioners does this vagrantfile run');
+      assert.match(spoken.at(-1), /^Vagrantfile runs 2 provisioners, in this order: 1 shell/);
+      assert.doesNotMatch(spoken.at(-1), /sekrit-token/);
+      // The active Vagrantfile itself wins.
+      await dispatch('open file Vagrantfile');
+      assert.equal(currentEditor.document.fileName, '/workspace/Vagrantfile');
+      await dispatch('explain this vagrantfile');
+      assert.match(spoken.at(-1), /^Vagrantfile is a Vagrantfile/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('open file scratch.js');
+      await dispatch('vagrantfile samjhao');
+      assert.match(spoken.at(-1), /एक vagrant फाइल है/);
+      assert.match(spoken.at(-1), /मैंने vagrant नहीं चलाया/);
+      await dispatch('यह vagrantfile समझाओ');
+      assert.match(spoken.at(-1), /एक vagrant फाइल है/);
+      await dispatch('vagrant ke ports batao');
+      assert.match(spoken.at(-1), /ports forward करता है/);
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this vagrantfile');
+      assert.doesNotMatch(spoken.at(-1), /^Vagrantfile is a Vagrantfile/);
+      await dispatch('vagrantfile mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /एक vagrant फाइल है/);
+      await dispatch('what ports does this expose');
+      assert.doesNotMatch(spoken.at(-1), /forwards 1 port/);
+      await dispatch('explain this playbook');
+      assert.doesNotMatch(spoken.at(-1), /^Vagrantfile is a Vagrantfile/);
+      await dispatch('explain this terraform');
+      assert.doesNotMatch(spoken.at(-1), /^Vagrantfile is a Vagrantfile/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /^Vagrantfile is a Vagrantfile/);
+      await dispatch('help with vagrant');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+    } finally {
+      delete FAKE_FILES['/workspace/Vagrantfile'];
+    }
+    // No Vagrantfile anywhere up to the root: honest no.
+    await dispatch('open file scratch.js');
+    await dispatch('explain this vagrantfile');
+    assert.match(spoken.at(-1), /no Vagrantfile beside it or up to the project folder/);
   });
 
 

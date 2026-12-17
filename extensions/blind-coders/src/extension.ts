@@ -238,6 +238,9 @@ const helmHandlers = lazyNamespace<typeof import('./helmHandlers')>(() =>
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
+const vagrantHandlers = lazyNamespace<
+  typeof import('./vagrantHandlers')
+>(() => require('./vagrantHandlers'));
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -265,6 +268,12 @@ const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
 const gitlabCiHandlers = lazyNamespace<
   typeof import('./gitlabCiHandlers')
 >(() => require('./gitlabCiHandlers'));
+const precommitHandlers = lazyNamespace<
+  typeof import('./precommitHandlers')
+>(() => require('./precommitHandlers'));
+const circleCiHandlers = lazyNamespace<
+  typeof import('./circleCiHandlers')
+>(() => require('./circleCiHandlers'));
 const ansibleHandlers = lazyNamespace<
   typeof import('./ansibleHandlers')
 >(() => require('./ansibleHandlers'));
@@ -2670,6 +2679,32 @@ export function activate(context: vscode.ExtensionContext): void {
       await speak('Type a job name, like build.');
     }
   });
+  register('explainPrecommitConfig', () =>
+    void precommitHandlers.explainPrecommitConfig(speak),
+  );
+  register('listPrecommitHooks', () =>
+    void precommitHandlers.listPrecommitHooks(speak),
+  );
+  register('precommitHooksOnCommit', () =>
+    void precommitHandlers.precommitHooksOnCommit(speak),
+  );
+  register('explainCircleCi', () =>
+    void circleCiHandlers.explainCircleCi(speak),
+  );
+  register('listCircleCiJobs', () =>
+    void circleCiHandlers.listCircleCiJobs(speak),
+  );
+  register('explainCircleCiJob', async () => {
+    const job = await vscode.window.showInputBox({
+      prompt: 'CircleCI job to explain aloud (no pipeline is triggered)',
+      placeHolder: 'build',
+    });
+    if (job?.trim()) {
+      await circleCiHandlers.explainCircleCiJob(speak, job.trim());
+    } else {
+      await speak('Type a job name, like build.');
+    }
+  });
   register('explainAnsiblePlaybook', () =>
     void ansibleHandlers.explainAnsiblePlaybook(speak),
   );
@@ -2958,6 +2993,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('listFlakeInputsAloud', () =>
     void nixHandlers.listFlakeInputs(speak),
+  );
+  register('explainVagrantfileAloud', () =>
+    void vagrantHandlers.explainVagrantfile(speak),
+  );
+  register('vagrantPortsAloud', () =>
+    void vagrantHandlers.vagrantPorts(speak),
+  );
+  register('vagrantProvisionersAloud', () =>
+    void vagrantHandlers.vagrantProvisioners(speak),
   );
   register('checkLinksInThisFileAloud', () =>
     void mdLinksHandlers.checkLinksInThisFile(speak),
