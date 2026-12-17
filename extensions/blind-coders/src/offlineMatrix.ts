@@ -52,7 +52,7 @@ export const OFFLINE_MATRIX: CapabilityRow[] = [
     note: 'Deterministic explanations grounded in the workspace: comments, README, the built-in error guide, and where the symbol lives.',
   },
   {
-    capability: 'File outline, where is this used, go to symbol',
+    capability: 'File outline, where am I, spell word, where is this used, go to symbol',
     state: 'offline',
     needs: 'Nothing',
     note: 'Uses the language server already in the editor. No network involved.',

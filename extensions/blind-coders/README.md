@@ -495,7 +495,7 @@ commands are ready on your machine.
 | Voice commands (open, go to, save, run, git, debug) | works offline | Offline STT download (~85 MB, once) | Commands are parsed and run on the machine. Needs the one-time whisper download; without it, no commands are heard offline. |
 | Readback (read code, errors, terminal aloud) | works offline | OS text-to-speech (SAPI on Windows) | Windows reads aloud with its built-in SAPI voices. No download and no key needed. |
 | Explain this function / explain this error | works offline | Nothing | Deterministic explanations grounded in the workspace: comments, README, the built-in error guide, and where the symbol lives. |
-| File outline, where is this used, go to symbol | works offline | Nothing | Uses the language server already in the editor. No network involved. |
+| File outline, where am I, spell word, where is this used, go to symbol | works offline | Nothing | Uses the language server already in the editor. No network involved. |
 | Dictate code | partly works offline | Offline STT download (~85 MB, once) | Short dictation works offline, but the tiny model mishears long or unusual words. Free-form dictation is more reliable through Gradium. |
 | Hindi voice commands | partly works offline | Offline STT base model (~142 MB, once) | The tiny model barely understands Romanised Hindi; the base model is better but still not reliable. Full Hindi speech-to-speech needs Gradium. |
 | Translation (speak Hindi, hear English) | needs the internet | Gradium S2S | Live speech-to-speech translation has no offline equivalent. It needs Gradium and a network connection. |
