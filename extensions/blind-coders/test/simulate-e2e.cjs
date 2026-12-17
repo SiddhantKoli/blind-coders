@@ -6228,6 +6228,11 @@ let stopSpeakingCancelled = 0;
   });
 
   await check('hover/definition/references: spoken F12 family (english + hindi)', async () => {
+    // An earlier rename check rewrote login -> signin in this fixture.
+    FAKE_FILES['/workspace/src/index.ts'] = [
+      'import { login } from "./auth";',
+      'login("siddhant");',
+    ];
     await dispatch('open file auth');
     // Cursor on the word "login" in "function login(user) {".
     currentEditor.selection = new Selection(new Position(0, 10), new Position(0, 10));
