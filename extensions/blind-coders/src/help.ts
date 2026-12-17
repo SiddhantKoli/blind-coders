@@ -1,7 +1,7 @@
 /**
  * Spoken help — pure TypeScript, no VS Code dependency.
  *
- * There are 120+ palette commands and over a hundred voice phrases; a
+ * There are 333 palette commands and over a hundred voice phrases; a
  * blind user cannot scan a menu to discover them, so "help" must work
  * by voice and must not dump everything at once. The overview names
  * the topics only (one short utterance); "help with git" then speaks
@@ -43,6 +43,14 @@ export const HELP_TOPICS: HelpTopic[] = [
       'sentence',
       'sentences',
       'document',
+      'csv',
+      'tsv',
+      'table',
+      'tables',
+      'rows',
+      'row',
+      'columns',
+      'column',
     ],
     examples: [
       'where am i',
@@ -57,15 +65,15 @@ export const HELP_TOPICS: HelpTopic[] = [
       'read selection',
       'what is selected',
       'spell this word',
-      'read character by character',
       'read file',
-      'continue reading',
       'read problems',
       'next error',
       'read the terminal',
       'what keys are here',
       'go to key scripts',
-      'next key',
+      'how many rows and columns',
+      'read this row',
+      'read column age',
     ],
   },
   {
@@ -250,7 +258,11 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'running',
     label: 'running and testing',
-    aliases: ['running', 'run', 'testing', 'tests', 'building', 'tasks', 'task'],
+    // No 'building' alias here: it is the building-apps topic's id,
+    // and this topic comes first, so it shadowed that topic entirely
+    // ("help with building" spoke running/testing). The build phrase
+    // itself stays in the examples below.
+    aliases: ['running', 'run', 'testing', 'tests', 'tasks', 'task'],
     examples: [
       'run tests',
       'run tests in this file',
@@ -325,7 +337,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'building',
     label: 'building apps',
-    aliases: ['apps', 'app builder', 'scaffolding'],
+    aliases: ['building', 'apps', 'app builder', 'scaffolding'],
     examples: ['build me a login page', 'what did you just build'],
   },
   {
@@ -358,7 +370,19 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'settings',
     label: 'settings by voice',
-    aliases: ['settings', 'setting', 'verbosity', 'speech rate', 'theme', 'language', 'font size'],
+    aliases: [
+      'settings',
+      'setting',
+      'verbosity',
+      'speech rate',
+      'theme',
+      'language',
+      'font size',
+      'indentation',
+      'line endings',
+      'file info',
+      'file format',
+    ],
     examples: [
       'read my settings',
       'be brief',
@@ -372,6 +396,11 @@ export const HELP_TOPICS: HelpTopic[] = [
       'set font size to 18',
       'set language to hindi',
       'set language to english',
+      'file info',
+      'what indentation does this file use',
+      'what line endings',
+      'convert indentation to spaces',
+      'trim trailing whitespace',
     ],
   },
   {
@@ -499,7 +528,14 @@ export function formatHelp(rawTopic?: string): string {
   if (rawTopic?.trim()) {
     const topic = resolveHelpTopic(rawTopic);
     if (!topic) {
-      return `I don't have help on "${rawTopic.trim()}". Topics are: ${topicList}. Say help with git.`;
+      // Re-list by sayable id, not label: the label list plus the
+      // echoed topic pushed this past the 500-char utterance cap
+      // (519 chars for "cooking", unbounded for a long topic), and
+      // ids are what the user actually says after "help with".
+      const said = rawTopic.trim();
+      const echo = said.length > 40 ? `${said.slice(0, 40)}…` : said;
+      const ids = HELP_TOPICS.map((t) => t.id).join(', ');
+      return `I don't have help on "${echo}". Say help with git, or help with one of: ${ids}.`;
     }
     const examples = topic.examples.map((example) => `"${example}"`).join(', ');
     return `Help with ${topic.label}. Try saying: ${examples}. Say help for the other topics.`;

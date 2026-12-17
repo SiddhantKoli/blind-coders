@@ -13,8 +13,12 @@ import { parseStructuralPhrase } from './structuralPhrase';
 import type { RequestedPair } from './structuralPure';
 import { parseDocReadPhrase } from './docReadPhrase';
 import type { DocDirection } from './docReadPure';
+import { parseCsvTablePhrase } from './csvTablePhrase';
+import type { CsvDirection } from './csvTablePure';
 import { parseBlamePhrase } from './blamePhrase';
 import { parseImportPhrase } from './importPhrase';
+import { parseFileFormatPhrase } from './fileFormatPhrase';
+import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
 import { parsePackagePhrase } from './packagePhrase';
 import {
@@ -175,9 +179,29 @@ export type Intent =
   | { type: 'readParagraph'; direction: DocDirection; language?: 'hi' | 'en' }
   | { type: 'readSentence'; direction: DocDirection; language?: 'hi' | 'en' }
   | { type: 'documentStats'; language?: 'hi' | 'en' }
+  | { type: 'csvStats'; language?: 'hi' | 'en' }
+  | { type: 'readCsvRow'; direction: CsvDirection; language?: 'hi' | 'en' }
+  | { type: 'goToCsvRow'; row: number; language?: 'hi' | 'en' }
+  | { type: 'readCsvColumn'; name: string; language?: 'hi' | 'en' }
+  | {
+      type: 'findCsvRow';
+      column: string;
+      value: string;
+      language?: 'hi' | 'en';
+    }
   | { type: 'listImports'; language?: 'hi' | 'en' }
   | { type: 'goToImport'; name?: string; language?: 'hi' | 'en' }
   | { type: 'checkUnusedImports'; language?: 'hi' | 'en' }
+  | { type: 'fileIndentationInfo'; language?: 'hi' | 'en' }
+  | { type: 'fileLineEndingsInfo'; language?: 'hi' | 'en' }
+  | { type: 'fileInfo'; language?: 'hi' | 'en' }
+  | {
+      type: 'convertFileFormat';
+      conversion: FileFormatConversionKind;
+      language?: 'hi' | 'en';
+    }
+  | { type: 'confirmFileFormatConversion'; language?: 'hi' | 'en' }
+  | { type: 'cancelFileFormatConversion'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -2525,7 +2549,7 @@ function parseEnglishNotesCommand(
   return undefined;
 }
 
-export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Intent {
+function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent {
   const raw = input.trim();
   const text = normalizeTranscript(raw);
   if (!text) {
@@ -2914,6 +2938,17 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   if (docReadIntent) {
     return docReadIntent;
   }
+  // CSV/TSV table reading (rows and columns, this / next /
+  // previous row, go to row 5, read column age, find row where
+  // city is Mumbai) — exact phrases in csvTablePhrase.ts. Before
+  // "go to symbol", voice search and the reading phrases below,
+  // so "next row" is never a search; neighbours ("read this
+  // line", "next error", "go to line 5", "find login in this
+  // file") match nothing there.
+  const csvTableIntent = parseCsvTablePhrase(text, raw);
+  if (csvTableIntent) {
+    return csvTableIntent;
+  }
   // Git blame ("who wrote this line / this function", "when was
   // this line last changed") — exact phrases in blamePhrase.ts,
   // before the Hindi tables and the generic git phrases far below,
@@ -2932,6 +2967,16 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const importIntent = parseImportPhrase(text, raw);
   if (importIntent) {
     return importIntent;
+  }
+  // File format info + safe conversion (indentation / line endings /
+  // file info; conversions only preview) — exact phrases in
+  // fileFormatPhrase.ts. Before the Hindi tables, "go to symbol"
+  // and voice search; neighbours ("format document", "indent this
+  // line", "set font size to 18", "next tab") match nothing there
+  // and keep their intents.
+  const fileFormatIntent = parseFileFormatPhrase(text, raw);
+  if (fileFormatIntent) {
+    return fileFormatIntent;
   }
   // Workspace-wide search and result navigation — phrases in
   // workspaceSearchPhrase.ts. Before the Hindi tables, the repo
@@ -4580,4 +4625,73 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   }
 
   return { type: 'unknown', raw };
+}
+
+/**
+ * Intents that mutate or destroy. A trailing negation must veto
+ * these even when a free-text capture swallowed it: "replace foo
+ * with bar mat karo" used to parse as replace foo -> "bar mat
+ * karo", "install package lodash mat karo" as installing a package
+ * literally named "lodash mat karo", and "delete bookmark login
+ * mat karo" as a delete. The exact cancel phrases ("paste mat
+ * karo", "install mat karo", "band mat karo") are cancel* intents,
+ * not in this set, so they still cancel a pending confirmation.
+ * Content intents are deliberately absent: "dictate hello mat
+ * karo" and "add note hello mat karo" are the user dictating those
+ * words, not negating a command.
+ */
+const NEGATION_VETOED_INTENTS = new Set([
+  'replace',
+  'renameSymbol',
+  'renameFile',
+  'deleteFile',
+  'deleteLine',
+  'deleteBookmark',
+  'deleteNote',
+  'installPackage',
+  'forgetMacro',
+  'createFile',
+  'generateCode',
+  'insertSnippet',
+  'extractFunction',
+  'organizeImports',
+  'applyQuickFix',
+  'approveDiffHunk',
+  'undoDiffHunk',
+  'pasteClipboard',
+  'duplicateLine',
+  'moveLine',
+  'gitCommit',
+  'gitPush',
+  'gitCheckout',
+  'mergePullRequest',
+  'createPullRequest',
+  'runTerminalCommand',
+  'killTerminal',
+  'closeTab',
+  'closeEditor',
+]);
+
+/** Trailing Hindi/English negation: "… mat karo", "… do not". */
+const TRAILING_NEGATION =
+  /(?:^|\s)(?:(?:mat|nahi|nahin)\s+karo|(?:मत|नहीं|नही)\s+करो|do\s+not|dont|don't)$/;
+
+/**
+ * Parse one (already transcribed) voice command into an Intent,
+ * with a final negation veto (see NEGATION_VETOED_INTENTS) so a
+ * negated destructive command is refused as unknown, never read
+ * as the command it negates.
+ */
+export function parseVoiceCommand(
+  input: string,
+  macros: MacroLike[] = [],
+): Intent {
+  const intent = parseVoiceCommandInner(input, macros);
+  if (
+    NEGATION_VETOED_INTENTS.has(intent.type) &&
+    TRAILING_NEGATION.test(normalizeTranscript(input.trim()))
+  ) {
+    return { type: 'unknown', raw: input.trim() };
+  }
+  return intent;
 }

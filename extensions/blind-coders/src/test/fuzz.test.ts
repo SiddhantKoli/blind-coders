@@ -179,6 +179,78 @@ test('normalizeTranscript is idempotent, including repeated politeness', () => {
   }
 });
 
+test('property: negated destructive commands are never destructive intents', () => {
+  // A trailing Hindi negation swallowed by a free-text capture used
+  // to execute the negated command with the negation glued onto the
+  // argument ("replace foo with bar mat karo" replaced foo with
+  // "bar mat karo"). Leading negations were already refused.
+  const destructive = [
+    'replace foo with bar',
+    'rename symbol to foo',
+    'install package lodash',
+    'delete bookmark login',
+    'delete file auth',
+    'forget command foo',
+    'create file foo',
+  ];
+  for (const phrase of destructive) {
+    assert.notEqual(parseVoiceCommand(phrase).type, 'unknown', phrase);
+    for (const negated of [
+      `${phrase} mat karo`,
+      `${phrase} nahi karo`,
+      `${phrase} मत करो`,
+      `${phrase} do not`,
+      `do not ${phrase}`,
+      `don't ${phrase}`,
+      `never ${phrase}`,
+    ]) {
+      assert.equal(
+        parseVoiceCommand(negated).type,
+        'unknown',
+        `"${negated}" must be refused, not executed`,
+      );
+    }
+  }
+  // The exact cancel phrases still cancel a pending confirmation…
+  assert.equal(parseVoiceCommand('paste mat karo').type, 'cancelPaste');
+  assert.equal(
+    parseVoiceCommand('install mat karo').type,
+    'cancelInstallPackage',
+  );
+  assert.equal(parseVoiceCommand('band mat karo').type, 'cancelKillTerminal');
+  assert.equal(parseVoiceCommand('tab band mat karo').type, 'cancelCloseTab');
+  // …and dictated content keeps its words, negation included.
+  assert.deepEqual(parseVoiceCommand('dictate hello mat karo'), {
+    type: 'dictate',
+    text: 'hello mat karo',
+  });
+  assert.equal(parseVoiceCommand('add note hello mat karo').type, 'addNote');
+});
+
+test('property: garbage, caps, emoji and mixed Hindi/English never throw', () => {
+  const cases: [string, string][] = [
+    ['', 'unknown'],
+    ['   \t\n  ', 'unknown'],
+    ['😀😀😀', 'unknown'],
+    ['😀 delete this line 😀', 'unknown'],
+    ['blah blah delete this line blah', 'unknown'],
+    ['save save save', 'unknown'],
+    ['delete delete delete', 'unknown'],
+    ['SAVE', 'save'],
+    ['DELETE THIS LINE', 'deleteLine'],
+    ['Save!!!', 'save'],
+    ['please please please save please', 'save'],
+    ['सहेजो', 'save'],
+  ];
+  for (const [phrase, type] of cases) {
+    assert.equal(parseVoiceCommand(phrase).type, type, JSON.stringify(phrase));
+  }
+  // Mixed-script garbage is refused, never guessed into an edit.
+  for (const phrase of ['हिंदी save karo', 'save करो', 'file खोलो']) {
+    assert.equal(parseVoiceCommand(phrase).type, 'unknown', phrase);
+  }
+});
+
 // --- Number properties -----------------------------------------------------
 
 const ONES = [

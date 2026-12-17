@@ -145,6 +145,12 @@ const jsonNavHandlers = lazyNamespace<
 const importVoiceHandlers = lazyNamespace<
   typeof import('./importVoiceHandlers')
 >(() => require('./importVoiceHandlers'));
+const csvTableHandlers = lazyNamespace<
+  typeof import('./csvTableHandlers')
+>(() => require('./csvTableHandlers'));
+const fileFormatHandlers = lazyNamespace<
+  typeof import('./fileFormatHandlers')
+>(() => require('./fileFormatHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -773,11 +779,6 @@ export async function readPageMissingAlt(speak: SpeakFn): Promise<void> {
   await readLastPageSection('missingAlt', speak);
 }
 
-/** Clear the remembered page (used by tests; navigation follows a read). */
-export function clearPreviewPage(): void {
-  previewReader.clearLastPage();
-}
-
 function toErrorItem(d: vscode.Diagnostic, file?: string): ErrorItem {
   const code =
     typeof d.code === 'object' && d.code !== null
@@ -1059,10 +1060,6 @@ export async function runTask(kind: TaskKind, speak: SpeakFn): Promise<void> {
   * touch this state.
   */
 let dictationSpellMode = false;
-
-export function isDictationSpellMode(): boolean {
-  return dictationSpellMode;
-}
 
 export async function setDictationSpellMode(
   enabled: boolean,
@@ -1909,6 +1906,7 @@ const EDITING_INTENTS = new Set([
   'insertSnippet',
   'confirmFix',
   'confirmAiPreview',
+  'confirmFileFormatConversion',
   'tddConfirmFix',
   'undoEdit',
   'redoEdit',
@@ -2656,8 +2654,62 @@ async function executeIntentInner(
         intent.language ?? 'en',
       );
       return;
+    case 'fileIndentationInfo':
+      await fileFormatHandlers.indentationInfo(speak, intent.language ?? 'en');
+      return;
+    case 'fileLineEndingsInfo':
+      await fileFormatHandlers.lineEndingsInfo(speak, intent.language ?? 'en');
+      return;
+    case 'fileInfo':
+      await fileFormatHandlers.fileInfo(speak, intent.language ?? 'en');
+      return;
+    case 'convertFileFormat':
+      await fileFormatHandlers.proposeConversion(
+        intent.conversion,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'confirmFileFormatConversion':
+      await fileFormatHandlers.confirmConversion(speak, intent.language ?? 'en');
+      return;
+    case 'cancelFileFormatConversion':
+      await fileFormatHandlers.cancelConversion(speak, intent.language ?? 'en');
+      return;
     case 'documentStats':
       await docReadHandlers.documentStats(speak, intent.language ?? 'en');
+      return;
+    case 'csvStats':
+      await csvTableHandlers.csvStats(speak, intent.language ?? 'en');
+      return;
+    case 'readCsvRow':
+      await csvTableHandlers.readCsvRow(
+        intent.direction,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'goToCsvRow':
+      await csvTableHandlers.goToCsvRow(
+        intent.row,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'readCsvColumn':
+      await csvTableHandlers.readCsvColumn(
+        intent.name,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'findCsvRow':
+      await csvTableHandlers.findCsvRow(
+        intent.column,
+        intent.value,
+        speak,
+        intent.language ?? 'en',
+      );
       return;
     case 'explainError':
       await understand.explainError(speak);

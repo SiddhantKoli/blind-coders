@@ -51,7 +51,6 @@ import { downloadFile } from './offlineVoice';
 
 /** llama.cpp release whose prebuilt binaries we download. */
 export const LLAMA_RELEASE = 'b13146';
-export const LLAMA_VERSION = '1.1.1-dev (build 13146)';
 /** Qwen2.5-Coder-0.5B-Instruct, Q4_K_M — the smallest usable code model. */
 export const MODEL_REPO = 'Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF';
 export const MODEL_FILE = 'qwen2.5-coder-0.5b-instruct-q4_k_m.gguf';

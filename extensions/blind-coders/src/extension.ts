@@ -160,6 +160,12 @@ const jsonNavHandlers = lazyNamespace<
 const importVoiceHandlers = lazyNamespace<
   typeof import('./importVoiceHandlers')
 >(() => require('./importVoiceHandlers'));
+const csvTableHandlers = lazyNamespace<
+  typeof import('./csvTableHandlers')
+>(() => require('./csvTableHandlers'));
+const fileFormatHandlers = lazyNamespace<
+  typeof import('./fileFormatHandlers')
+>(() => require('./fileFormatHandlers'));
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2317,6 +2323,77 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('checkUnusedImports', () =>
     void importVoiceHandlers.checkUnusedImports(speak),
+  );
+  register('tableStats', () => void csvTableHandlers.csvStats(speak));
+  register('readTableRow', () =>
+    void csvTableHandlers.readCsvRow('current', speak),
+  );
+  register('nextTableRow', () =>
+    void csvTableHandlers.readCsvRow('next', speak),
+  );
+  register('previousTableRow', () =>
+    void csvTableHandlers.readCsvRow('previous', speak),
+  );
+  register('goToTableRow', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Data row to jump to in this CSV/TSV table (0 for the header)',
+      placeHolder: '5',
+    });
+    if (text?.trim()) {
+      const row = Number.parseInt(text.trim(), 10);
+      if (Number.isInteger(row) && row >= 0) {
+        await csvTableHandlers.goToCsvRow(row, speak);
+      } else {
+        await speak('That is not a row number. Type a number like 5.');
+      }
+    }
+  });
+  register('readTableColumn', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Column to read aloud in this CSV/TSV table',
+      placeHolder: 'age',
+    });
+    if (text?.trim()) {
+      await csvTableHandlers.readCsvColumn(text.trim(), speak);
+    }
+  });
+  register('findTableRow', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Find a row by exact cell value, as column = value',
+      placeHolder: 'city = Mumbai',
+    });
+    if (text?.trim()) {
+      const split = text.indexOf('=');
+      const column = split > 0 ? text.slice(0, split).trim() : '';
+      const value = split > 0 ? text.slice(split + 1).trim() : '';
+      if (column && value) {
+        await csvTableHandlers.findCsvRow(column, value, speak);
+      } else {
+        await speak('Type it as column = value, like city = Mumbai.');
+      }
+    }
+  });
+  register('fileIndentationInfo', () =>
+    void fileFormatHandlers.indentationInfo(speak),
+  );
+  register('fileLineEndingsInfo', () =>
+    void fileFormatHandlers.lineEndingsInfo(speak),
+  );
+  register('fileInfo', () => void fileFormatHandlers.fileInfo(speak));
+  register('convertIndentationToSpaces', () =>
+    void fileFormatHandlers.proposeConversion('indentToSpaces', speak),
+  );
+  register('convertIndentationToTabs', () =>
+    void fileFormatHandlers.proposeConversion('indentToTabs', speak),
+  );
+  register('convertLineEndingsToLf', () =>
+    void fileFormatHandlers.proposeConversion('lineEndingsToLf', speak),
+  );
+  register('convertLineEndingsToCrlf', () =>
+    void fileFormatHandlers.proposeConversion('lineEndingsToCrlf', speak),
+  );
+  register('trimTrailingWhitespace', () =>
+    void fileFormatHandlers.proposeConversion('trimTrailingWhitespace', speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));

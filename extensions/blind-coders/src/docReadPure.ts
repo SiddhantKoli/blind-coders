@@ -232,14 +232,21 @@ export interface SentenceRange {
  */
 function maskNonSentenceDots(raw: string): string {
   const blank = (match: string): string => ' '.repeat(match.length);
+  // Quantifiers are bounded on purpose: the unbounded email pattern
+  // rescanned to end-of-text from every position of a long
+  // whitespace-free run (a minified line, a base64 blob), making
+  // segmentation quadratic — 20 KB of one word took over a second,
+  // 500 KB effectively hung. Bounds are the real maxima (64-char
+  // email local part, 63-char DNS labels) or far past any real
+  // link destination / HTML tag, so masking is unchanged in prose.
   return raw
     .replace(/``[^`]*``|`[^`\n]*`/g, blank)
-    .replace(/\]\([^)]*\)/g, blank)
-    .replace(/\]\[[^\]]*\]/g, blank)
-    .replace(/\[\^[^\]]+\]/g, blank)
+    .replace(/\]\([^)]{0,2048}\)/g, blank)
+    .replace(/\]\[[^\]]{0,512}\]/g, blank)
+    .replace(/\[\^[^\]]{1,512}\]/g, blank)
     .replace(/https?:\/\/\S+/g, blank)
-    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, blank)
-    .replace(/<[^>]+>/g, blank);
+    .replace(/[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63})+/g, blank)
+    .replace(/<[^>]{1,1024}>/g, blank);
 }
 
 const CLOSERS = new Set(['"', "'", '”', '’', ')', ']', '}', '»']);
@@ -333,7 +340,21 @@ function isSentenceDot(masked: string, i: number): boolean {
   if (/[A-Za-z0-9]/.test(after)) {
     return false; // file.txt, example.com — no space, no stop
   }
-  const wordMatch = masked.slice(0, i).match(/([A-Za-z]+(?:\.[A-Za-z]+)*)$/);
+  // Bounded lookback for the word before the dot: slicing from the
+  // start of the document for every dot made sentence splitting
+  // quadratic in document length. 64 chars covers every
+  // abbreviation/initial/acronym; a longer run is a plain word.
+  let wordStart = i;
+  while (
+    wordStart > 0 &&
+    i - wordStart < 64 &&
+    /[A-Za-z.]/.test(masked[wordStart - 1])
+  ) {
+    wordStart--;
+  }
+  const wordMatch = masked
+    .slice(wordStart, i)
+    .match(/([A-Za-z]+(?:\.[A-Za-z]+)*)$/);
   if (wordMatch) {
     const word = wordMatch[1].toLowerCase();
     if (ABBREVIATIONS.has(word)) {
