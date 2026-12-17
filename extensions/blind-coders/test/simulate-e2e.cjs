@@ -10256,6 +10256,117 @@ let stopSpeakingCancelled = 0;
   });
 
 
+  await check('pulumi reader: discovery, explain, stacks, config, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/pulumi-app/program.ts'] = [
+      'import * as aws from "@pulumi/aws";',
+      'export const bucket = new aws.s3.Bucket("my-bucket");',
+    ];
+    FAKE_FILES['/workspace/pulumi-app/Pulumi.yaml'] = [
+      'name: my-app',
+      'runtime: nodejs',
+      'description: A small web app.',
+      'backend:',
+      '  url: https://user:backend-pass@api.example.com/state',
+      'config:',
+      '  aws:region:',
+      '    type: string',
+      '    default: us-east-1',
+      '  dbPassword:',
+      '    type: string',
+      '    secret: true',
+      '    default: hunter2',
+      '  greeting:',
+      '    type: string',
+    ];
+    FAKE_FILES['/workspace/pulumi-app/Pulumi.dev.yaml'] = [
+      'encryptionsalt: v1:salt-secret',
+      'config:',
+      '  aws:region: eu-west-1',
+      '  my-app:dbPassword:',
+      '    secure: v1:ciphertext-secret',
+    ];
+    FAKE_FILES['/workspace/pulumi-app/Pulumi.prod.yaml'] = [
+      'config:',
+      '  aws:region: us-west-2',
+    ];
+    const assertNoPulumiSecrets = () => {
+      assert.doesNotMatch(
+        spoken.at(-1),
+        /hunter2|backend-pass|ciphertext-secret|salt-secret|eu-west-1/,
+      );
+    };
+    try {
+      // Discovery: Pulumi.yaml beside the open program file.
+      await dispatch('open file program.ts');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/pulumi-app/program.ts',
+      );
+      await dispatch('explain this pulumi project');
+      assert.match(
+        spoken.at(-1),
+        /^Pulumi project my-app in pulumi-app: runtime nodejs\./,
+      );
+      assert.match(spoken.at(-1), /Backend host is api\.example\.com/);
+      assert.match(spoken.at(-1), /dbPassword \(type string, marked secret, default hidden\)/);
+      assert.match(spoken.at(-1), /2 Pulumi stacks in pulumi-app: dev \(2 config keys, 1 secret\), prod \(1 config key\)/);
+      assert.match(spoken.at(-1), /program code .* was not evaluated/);
+      assert.match(spoken.at(-1), /pulumi was not run and no backend was contacted/);
+      assertNoPulumiSecrets();
+      await dispatch('list pulumi stacks');
+      assert.match(spoken.at(-1), /^2 Pulumi stacks in pulumi-app:/);
+      assert.match(spoken.at(-1), /Only stack config key names were read, never their values/);
+      assertNoPulumiSecrets();
+      await dispatch('what config does this pulumi project need');
+      assert.match(spoken.at(-1), /^This Pulumi project declares 3 config keys\./);
+      assert.match(spoken.at(-1), /Required, with no default: greeting/);
+      assert.match(spoken.at(-1), /aws:region \(type string, default us-east-1\)/);
+      assertNoPulumiSecrets();
+      // The open stack file itself counts for discovery.
+      await dispatch('open file Pulumi.dev.yaml');
+      await dispatch('list pulumi stacks');
+      assert.match(spoken.at(-1), /^2 Pulumi stacks in pulumi-app:/);
+      assertNoPulumiSecrets();
+      // Hindi ask, Devanagari answer.
+      await dispatch('pulumi project samjhao');
+      assert.match(spoken.at(-1), /Pulumi project my-app/);
+      assert.match(spoken.at(-1), /pulumi नहीं चलाया गया/);
+      assertNoPulumiSecrets();
+      await dispatch('यह pulumi समझाओ');
+      assert.match(spoken.at(-1), /Pulumi project my-app/);
+      await dispatch('pulumi stacks batao');
+      assert.match(spoken.at(-1), /Pulumi stacks मिले/);
+      assertNoPulumiSecrets();
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this pulumi project');
+      assert.doesNotMatch(spoken.at(-1), /^Pulumi project my-app/);
+      await dispatch('pulumi project mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /Pulumi project my-app/);
+      await dispatch('explain this terraform');
+      assert.doesNotMatch(spoken.at(-1), /^Pulumi project my-app/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /^Pulumi project my-app/);
+      await dispatch('what keys are here');
+      assert.doesNotMatch(spoken.at(-1), /config keys घोषित|declares 3 config/);
+      await dispatch('help with pulumi');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+      await dispatch('help with stacks');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+    } finally {
+      delete FAKE_FILES['/workspace/pulumi-app/program.ts'];
+      delete FAKE_FILES['/workspace/pulumi-app/Pulumi.yaml'];
+      delete FAKE_FILES['/workspace/pulumi-app/Pulumi.dev.yaml'];
+      delete FAKE_FILES['/workspace/pulumi-app/Pulumi.prod.yaml'];
+    }
+    // No Pulumi.yaml anywhere up to the root: honest no.
+    await dispatch('open file scratch.js');
+    await dispatch('explain this pulumi project');
+    assert.match(
+      spoken.at(-1),
+      /^No Pulumi project found: no Pulumi\.yaml in any folder from src up to the workspace root\./,
+    );
+  });
+
   await check('runtime version reader: discovery, disagreement, hindi, negation, neighbours', async () => {
     // Nearest .nvmrc (src/, beside scratch.js) wins over the root
     // one; package.json and the other version files are found by
