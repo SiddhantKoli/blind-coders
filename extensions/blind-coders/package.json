@@ -1654,6 +1654,18 @@
         "title": "Blind Coders: What Variables Does This Terraform Need Aloud"
       },
       {
+        "command": "blindCoders.explainPackerTemplateAloud",
+        "title": "Blind Coders: Explain This Packer Template Aloud"
+      },
+      {
+        "command": "blindCoders.listPackerProvisionersAloud",
+        "title": "Blind Coders: List Packer Provisioners Aloud"
+      },
+      {
+        "command": "blindCoders.packerVariablesAloud",
+        "title": "Blind Coders: What Variables Does This Packer Template Need Aloud"
+      },
+      {
         "command": "blindCoders.explainKubernetesManifestAloud",
         "title": "Blind Coders: Explain This Kubernetes Manifest Aloud"
       },

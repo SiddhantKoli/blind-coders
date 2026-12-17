@@ -509,6 +509,10 @@ export const HELP_TOPICS: HelpTopic[] = [
       // aliases only; this topic stays at 479 spoken chars).
       'airflow',
       'dag',
+      // Packer template reader aliases (same: no example,
+      // aliases only; this topic stays at 479 spoken chars).
+      'packer',
+      'image template',
     ],
     examples: [
       'list dependencies',
