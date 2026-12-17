@@ -121,7 +121,7 @@ function logicalLines(
       i += 1;
       // Make folds the backslash-newline (and leading space on
       // the next line, outside recipes) into one space.
-      line = `${line.slice(0, -1)} ${physical[i].replace(/^\t/, '').trimStart()}`;
+      line = `${line.slice(0, -1).replace(/\s+$/, '')} ${physical[i].replace(/^\t/, '').trimStart()}`;
     }
     out.push({ text: line, line: start, recipe });
   }
