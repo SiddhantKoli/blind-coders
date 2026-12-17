@@ -7991,6 +7991,83 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/ci/templates.yml'];
     }
   });
+  await check('pre-commit reader: explain, hooks, commit (english + hindi)', async () => {
+    FAKE_FILES['/workspace/.pre-commit-config.yaml'] = [
+      'default_stages: [commit, push]',
+      'default_language_version:',
+      '  python: python3.11',
+      "exclude: '^docs/'",
+      'ci:',
+      '  autofix_prs: true',
+      '  skip: [check-yaml]',
+      'repos:',
+      '  - repo: https://user:e2e-secret-value@github.com/pre-commit/pre-commit-hooks',
+      '    rev: v4.5.0',
+      '    hooks:',
+      '      - id: trailing-whitespace',
+      '      - id: check-yaml',
+      '        stages: [commit]',
+      '        args: [--unsafe]',
+      '      - id: manual-thing',
+      '        stages: [manual]',
+      '  - repo: local',
+      '    hooks:',
+      '      - id: my-check',
+      '        entry: python scripts/check.py --token e2e-entry-secret',
+      '        language: python',
+      '        stages: [push]',
+    ];
+    try {
+      // Found walking up from src/script.py; repo spoken as host
+      // only, credentials and full entry never spoken, no hook run.
+      await dispatch('open file script.py');
+      await dispatch('explain this pre-commit config');
+      assert.match(spoken.at(-1), /2 repos and 4 hooks in total, 1 of them local/);
+      assert.match(spoken.at(-1), /default stages are set to commit and push/);
+      assert.match(spoken.at(-1), /A ci section is present: autofix_prs is on, hooks skipped in ci: check-yaml/);
+      assert.match(spoken.at(-1), /top-level exclude pattern is present/);
+      assert.match(spoken.at(-1), /I did not install or run any hooks; this is read-only and offline/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      await dispatch('list pre-commit hooks');
+      assert.match(spoken.at(-1), /Repo 1, a repo from github\.com, rev v4\.5\.0, 3 hooks:/);
+      assert.match(spoken.at(-1), /check-yaml \(stages commit; 1 arg\)/);
+      assert.match(spoken.at(-1), /my-check \(stages push; language python; entry starts with python\)/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value|e2e-entry-secret|pre-commit\/pre-commit-hooks/);
+      await dispatch('what hooks run on commit');
+      assert.match(spoken.at(-1), /^2 hooks run on commit\./);
+      assert.match(spoken.at(-1), /With commit in their stages: check-yaml\./);
+      assert.match(spoken.at(-1), /default_stages \(commit and push\) applies and includes commit: trailing-whitespace\./);
+      assert.match(spoken.at(-1), /Manual-only hooks, which do not run on commit by themselves: manual-thing\./);
+      // The open config itself is read too, and YAML key
+      // navigation on it keeps its own intent.
+      await dispatch('open file .pre-commit-config.yaml');
+      await dispatch('explain this pre-commit config');
+      assert.match(spoken.at(-1), /Default language versions: python python3\.11/);
+      await dispatch('what keys are here');
+      assert.match(spoken.at(-1), /keys: default_stages/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('pre-commit config samjhao');
+      assert.match(spoken.at(-1), /यह \.pre-commit-config\.yaml है, एक pre-commit config।/);
+      assert.match(spoken.at(-1), /मैंने कोई hook install या run नहीं किया/);
+      await dispatch('pre-commit hooks batao');
+      assert.match(spoken.at(-1), /hooks हैं।/);
+      await dispatch('do not explain this pre-commit config');
+      assert.doesNotMatch(spoken.at(-1), /repos and .* hooks in total/);
+      await dispatch('pre-commit hooks mat batao');
+      assert.doesNotMatch(spoken.at(-1), /Repo 1/);
+      // Neighbours keep their intents.
+      await dispatch('what changed');
+      assert.doesNotMatch(spoken.at(-1), /pre-commit config/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /a pre-commit config/);
+      await dispatch('help with pre-commit');
+      assert.match(spoken.at(-1), /explain this workflow/);
+      await dispatch('help with hooks');
+      assert.match(spoken.at(-1), /explain this workflow/);
+    } finally {
+      delete FAKE_FILES['/workspace/.pre-commit-config.yaml'];
+    }
+  });
   await check('ansible reader: explain, tasks, roles (english + hindi)', async () => {
     FAKE_FILES['/workspace/site.yml'] = [
       '- name: Deploy web',
