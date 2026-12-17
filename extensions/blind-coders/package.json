@@ -1785,6 +1785,18 @@
         "command": "blindCoders.workflowCapabilitiesAloud",
         "title": "Blind Coders: What Am I Missing for This Workflow Aloud"
       },
+      {
+        "command": "blindCoders.explainFileComplexityAloud",
+        "title": "Blind Coders: Explain Complexity of This File Aloud"
+      },
+      {
+        "command": "blindCoders.mostComplexFunctionAloud",
+        "title": "Blind Coders: What Is the Most Complex Function Here Aloud"
+      },
+      {
+        "command": "blindCoders.listComplexFunctionsAloud",
+        "title": "Blind Coders: List Complex Functions Aloud"
+      },
         {
           "command": "blindCoders.explainNixFlakeAloud",
           "title": "Blind Coders: Explain This Nix Flake Aloud"
