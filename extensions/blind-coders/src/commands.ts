@@ -220,6 +220,9 @@ const k8sHandlers = lazyNamespace<typeof import('./k8sHandlers')>(() =>
 const helmHandlers = lazyNamespace<typeof import('./helmHandlers')>(() =>
   require('./helmHandlers'),
 );
+const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
+  require('./nixHandlers'),
+);
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -238,6 +241,9 @@ const runtimeHandlers = lazyNamespace<
 const makefileHandlers = lazyNamespace<
   typeof import('./makefileHandlers')
 >(() => require('./makefileHandlers'));
+const bazelHandlers = lazyNamespace<typeof import('./bazelHandlers')>(() =>
+  require('./bazelHandlers'),
+);
 const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
   require('./cmakeHandlers'),
 );
@@ -247,6 +253,9 @@ const gitlabCiHandlers = lazyNamespace<
 const ansibleHandlers = lazyNamespace<
   typeof import('./ansibleHandlers')
 >(() => require('./ansibleHandlers'));
+const jenkinsHandlers = lazyNamespace<typeof import('./jenkinsHandlers')>(
+  () => require('./jenkinsHandlers'),
+);
 const azureHandlers = lazyNamespace<typeof import('./azureHandlers')>(() =>
   require('./azureHandlers'),
 );
@@ -2944,6 +2953,19 @@ async function executeIntentInner(
         intent.language ?? 'en',
       );
       return;
+    case 'explainBazel':
+      await bazelHandlers.explainBazel(speak, intent.language ?? 'en');
+      return;
+    case 'listBazelTargets':
+      await bazelHandlers.listBazelTargets(speak, intent.language ?? 'en');
+      return;
+    case 'bazelTargetDeps':
+      await bazelHandlers.bazelTargetDeps(
+        speak,
+        intent.target,
+        intent.language ?? 'en',
+      );
+      return;
     case 'explainCMake':
       await cmakeHandlers.explainCMake(speak, intent.language ?? 'en');
       return;
@@ -2981,6 +3003,19 @@ async function executeIntentInner(
       return;
     case 'listAnsibleRoles':
       await ansibleHandlers.listAnsibleRoles(speak, intent.language ?? 'en');
+      return;
+    case 'explainJenkinsfile':
+      await jenkinsHandlers.explainJenkinsfile(speak, intent.language ?? 'en');
+      return;
+    case 'listJenkinsStages':
+      await jenkinsHandlers.listJenkinsStages(speak, intent.language ?? 'en');
+      return;
+    case 'explainJenkinsStage':
+      await jenkinsHandlers.explainJenkinsStage(
+        speak,
+        intent.stage,
+        intent.language ?? 'en',
+      );
       return;
     case 'explainAzurePipeline':
       await azureHandlers.explainAzurePipeline(speak, intent.language ?? 'en');
@@ -3286,6 +3321,15 @@ async function executeIntentInner(
       return;
     case 'helmTemplates':
       await helmHandlers.listHelmTemplates(speak, intent.language ?? 'en');
+      return;
+    case 'nixExplain':
+      await nixHandlers.explainNixFlake(speak, intent.language ?? 'en');
+      return;
+    case 'nixShellPackages':
+      await nixHandlers.nixShellPackages(speak, intent.language ?? 'en');
+      return;
+    case 'nixFlakeInputs':
+      await nixHandlers.listFlakeInputs(speak, intent.language ?? 'en');
       return;
     case 'mdCheckLinks':
       await mdLinksHandlers.checkLinksInThisFile(speak, intent.language ?? 'en');

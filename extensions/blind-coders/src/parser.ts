@@ -42,14 +42,17 @@ import { parseChangelogPhrase } from './changelogPhrase';
 import { parseTerraformPhrase } from './terraformPhrase';
 import { parseK8sPhrase } from './k8sPhrase';
 import { parseHelmPhrase } from './helmPhrase';
+import { parseNixPhrase } from './nixPhrase';
 import { parseSemverPhrase } from './semverPhrase';
 import { parseManifestPhrase } from './manifestPhrase';
 import { parseRuntimePhrase } from './runtimePhrase';
 import { parseMakefilePhrase } from './makefilePhrase';
+import { parseBazelPhrase } from './bazelPhrase';
 import { parseCMakePhrase } from './cmakePhrase';
 import { parseGitlabCiPhrase } from './gitlabCiPhrase';
 import { parseAnsiblePhrase } from './ansiblePhrase';
 import { parseAzurePhrase } from './azurePhrase';
+import { parseJenkinsPhrase } from './jenkinsPhrase';
 import { parseGradlePhrase } from './gradlePhrase';
 import { parseEditorconfigPhrase } from './editorconfigPhrase';
 import { parsePyprojectPhrase } from './pyprojectPhrase';
@@ -289,6 +292,9 @@ export type Intent =
   | { type: 'explainMakefile'; language?: 'hi' | 'en' }
   | { type: 'listMakefileTargets'; language?: 'hi' | 'en' }
   | { type: 'explainMakefileTarget'; target?: string; language?: 'hi' | 'en' }
+  | { type: 'explainBazel'; language?: 'hi' | 'en' }
+  | { type: 'listBazelTargets'; language?: 'hi' | 'en' }
+  | { type: 'bazelTargetDeps'; target?: string; language?: 'hi' | 'en' }
   | { type: 'explainCMake'; language?: 'hi' | 'en' }
   | { type: 'listCMakeTargets'; language?: 'hi' | 'en' }
   | { type: 'cmakeTargetLinks'; target?: string; language?: 'hi' | 'en' }
@@ -298,6 +304,9 @@ export type Intent =
   | { type: 'explainAnsiblePlaybook'; language?: 'hi' | 'en' }
   | { type: 'listAnsibleTasks'; language?: 'hi' | 'en' }
   | { type: 'listAnsibleRoles'; language?: 'hi' | 'en' }
+  | { type: 'explainJenkinsfile'; language?: 'hi' | 'en' }
+  | { type: 'listJenkinsStages'; language?: 'hi' | 'en' }
+  | { type: 'explainJenkinsStage'; stage?: string; language?: 'hi' | 'en' }
   | { type: 'explainAzurePipeline'; language?: 'hi' | 'en' }
   | { type: 'listAzureJobs'; language?: 'hi' | 'en' }
   | { type: 'explainAzureJob'; job?: string; language?: 'hi' | 'en' }
@@ -376,6 +385,9 @@ export type Intent =
   | { type: 'helmExplain'; language?: 'hi' | 'en' }
   | { type: 'helmValues'; language?: 'hi' | 'en' }
   | { type: 'helmTemplates'; language?: 'hi' | 'en' }
+  | { type: 'nixExplain'; language?: 'hi' | 'en' }
+  | { type: 'nixShellPackages'; language?: 'hi' | 'en' }
+  | { type: 'nixFlakeInputs'; language?: 'hi' | 'en' }
   | { type: 'identifyToken'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
@@ -2908,6 +2920,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   if (helmIntent) {
     return helmIntent;
   }
+  // Nix flake / shell reader (explain this flake / what packages
+  // does this shell provide / list flake inputs) — exact phrases
+  // in nixPhrase.ts, scanner in nixPure.ts. Before the
+  // ask-codebase catch-all and the AI explain phrases, so "what
+  // does this flake do" is the static reader while "explain this
+  // file", "list dependencies" (package voice), "explain this
+  // terraform" and "explain this flake with ai" keep their
+  // intents. Read-only: nix is never run and nothing is
+  // evaluated or fetched.
+  const nixIntent = parseNixPhrase(text, raw);
+  if (nixIntent) {
+    return nixIntent;
+  }
 
   // --- Guided tutorial ---------------------------------------------------
   // Exact phrases only, like help: "start tutorial" teaches, but a
@@ -3242,6 +3267,21 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   // job do" stay GitLab's, and neighbours ("explain this
   // workflow", "list gitlab jobs", "explain this file",
   // "what keys are here") match nothing there.
+  // Jenkinsfile reader (explain this jenkinsfile / list
+  // jenkins stages / what does the build stage do) — static
+  // parsing, Jenkins is never run, phrases in
+  // jenkinsPhrase.ts. Before the Azure and GitLab phrases
+  // and the ask-codebase catch-all, which would otherwise
+  // swallow the stage question; explain/list phrases name
+  // jenkins, and the bare stage question is Jenkins's
+  // because no other reader owns "stage", so neighbours
+  // ("explain this pipeline", "what does the build job do",
+  // "list azure stages", "explain this workflow", "explain
+  // this file") keep their intents.
+  const jenkinsIntent = parseJenkinsPhrase(text, raw);
+  if (jenkinsIntent) {
+    return jenkinsIntent;
+  }
   const azureIntent = parseAzurePhrase(text, raw);
   if (azureIntent) {
     return azureIntent;
@@ -3272,6 +3312,20 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const gradleIntent = parseGradlePhrase(text, raw);
   if (gradleIntent) {
     return gradleIntent;
+  }
+  // Bazel reader (explain this bazel build / what targets
+  // does this bazel file have / what does the app target
+  // depend on) — static parsing, bazel is never run,
+  // phrases in bazelPhrase.ts. Before the cmake and
+  // makefile phrases and the ask-codebase catch-all below;
+  // every phrase names bazel/starlark or a target plus
+  // depending, so neighbours ("what targets does this
+  // makefile have", "what does the build target do", "what
+  // does the app target link", "explain this gradle build",
+  // "list tasks", "explain this file") keep their intents.
+  const bazelIntent = parseBazelPhrase(text, raw);
+  if (bazelIntent) {
+    return bazelIntent;
   }
   const cmakeIntent = parseCMakePhrase(text, raw);
   if (cmakeIntent) {

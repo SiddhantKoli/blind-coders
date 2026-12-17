@@ -235,6 +235,9 @@ const k8sHandlers = lazyNamespace<typeof import('./k8sHandlers')>(() =>
 const helmHandlers = lazyNamespace<typeof import('./helmHandlers')>(() =>
   require('./helmHandlers'),
 );
+const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
+  require('./nixHandlers'),
+);
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -253,6 +256,9 @@ const runtimeHandlers = lazyNamespace<
 const makefileHandlers = lazyNamespace<
   typeof import('./makefileHandlers')
 >(() => require('./makefileHandlers'));
+const bazelHandlers = lazyNamespace<typeof import('./bazelHandlers')>(() =>
+  require('./bazelHandlers'),
+);
 const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
   require('./cmakeHandlers'),
 );
@@ -262,6 +268,9 @@ const gitlabCiHandlers = lazyNamespace<
 const ansibleHandlers = lazyNamespace<
   typeof import('./ansibleHandlers')
 >(() => require('./ansibleHandlers'));
+const jenkinsHandlers = lazyNamespace<typeof import('./jenkinsHandlers')>(
+  () => require('./jenkinsHandlers'),
+);
 const azureHandlers = lazyNamespace<typeof import('./azureHandlers')>(() =>
   require('./azureHandlers'),
 );
@@ -2614,6 +2623,21 @@ export function activate(context: vscode.ExtensionContext): void {
       await speak('Type a target name, like build.');
     }
   });
+  register('explainBazel', () => void bazelHandlers.explainBazel(speak));
+  register('listBazelTargets', () =>
+    void bazelHandlers.listBazelTargets(speak),
+  );
+  register('bazelTargetDeps', async () => {
+    const target = await vscode.window.showInputBox({
+      prompt: 'Bazel target whose deps to read aloud (bazel is not run)',
+      placeHolder: 'app',
+    });
+    if (target?.trim()) {
+      await bazelHandlers.bazelTargetDeps(speak, target.trim());
+    } else {
+      await speak('Type a target name, like app.');
+    }
+  });
   register('explainCMake', () => void cmakeHandlers.explainCMake(speak));
   register('listCMakeTargets', () =>
     void cmakeHandlers.listCMakeTargets(speak),
@@ -2655,6 +2679,23 @@ export function activate(context: vscode.ExtensionContext): void {
   register('listAnsibleRoles', () =>
     void ansibleHandlers.listAnsibleRoles(speak),
   );
+  register('explainJenkinsfile', () =>
+    void jenkinsHandlers.explainJenkinsfile(speak),
+  );
+  register('listJenkinsStages', () =>
+    void jenkinsHandlers.listJenkinsStages(speak),
+  );
+  register('explainJenkinsStage', async () => {
+    const stage = await vscode.window.showInputBox({
+      prompt: 'Jenkins stage to explain aloud (Jenkins is not run)',
+      placeHolder: 'Build',
+    });
+    if (stage?.trim()) {
+      await jenkinsHandlers.explainJenkinsStage(speak, stage.trim());
+    } else {
+      await speak('Type a stage name, like Build.');
+    }
+  });
   register('explainAzurePipeline', () =>
     void azureHandlers.explainAzurePipeline(speak),
   );
@@ -2908,6 +2949,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('listHelmTemplatesAloud', () =>
     void helmHandlers.listHelmTemplates(speak),
+  );
+  register('explainNixFlakeAloud', () =>
+    void nixHandlers.explainNixFlake(speak),
+  );
+  register('nixShellPackagesAloud', () =>
+    void nixHandlers.nixShellPackages(speak),
+  );
+  register('listFlakeInputsAloud', () =>
+    void nixHandlers.listFlakeInputs(speak),
   );
   register('checkLinksInThisFileAloud', () =>
     void mdLinksHandlers.checkLinksInThisFile(speak),

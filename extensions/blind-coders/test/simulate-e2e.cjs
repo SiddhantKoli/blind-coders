@@ -7839,6 +7839,75 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/lib/CMakeLists.txt'];
     }
   });
+  await check('bazel reader: explain, targets, deps (english + hindi)', async () => {
+    FAKE_FILES['/workspace/src/BUILD.bazel'] = [
+      'load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")',
+      'package(default_visibility = ["//visibility:public"])',
+      'cc_library(name = "core", srcs = ["core.cpp"], tags = ["manual"])',
+      'cc_binary(',
+      '    name = "app",',
+      '    srcs = glob(["*.cpp"]),',
+      '    deps = [":core"] + select({"//conditions:default": [":core"]}),',
+      '    api_token = "e2e-secret-value",',
+      ')',
+      'cc_test(name = "core_test", srcs = ["core_test.cpp"], deps = [":core"])',
+    ];
+    FAKE_FILES['/workspace/MODULE.bazel'] = [
+      'module(name = "demo", version = "1.2.3")',
+      'bazel_dep(name = "abseil-cpp", version = "20240116.0")',
+    ];
+    try {
+      // Found beside the open file in src/, with the module
+      // walking up to the root; bazel not run, secrets hidden,
+      // select()/glob() noted rather than evaluated.
+      await dispatch('open file script.py');
+      await dispatch('explain this bazel build');
+      assert.match(spoken.at(-1), /did not run bazel; this is read-only/);
+      assert.match(spoken.at(-1), /3 targets \(1 binary, 1 library, 1 test\)/);
+      assert.match(spoken.at(-1), /app \(cc_binary, binary\)/);
+      assert.match(spoken.at(-1), /package default visibility is: \/\/visibility:public/);
+      assert.match(spoken.at(-1), /module is demo, version 1\.2\.3/);
+      assert.match(spoken.at(-1), /api_token/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      await dispatch('what targets does this bazel file have');
+      assert.match(spoken.at(-1), /has 3 targets \(/);
+      assert.match(spoken.at(-1), /core_test \(cc_test, test\)/);
+      await dispatch('what does the app target depend on');
+      assert.match(spoken.at(-1), /It depends on: :core, :core/);
+      assert.match(spoken.at(-1), /select\(\), so they are conditional/);
+      assert.match(spoken.at(-1), /srcs come from glob\(\)/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      // The open BUILD.bazel itself is read too.
+      await dispatch('open file BUILD.bazel');
+      await dispatch('explain this bazel build');
+      assert.match(spoken.at(-1), /This is BUILD\.bazel/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('bazel build samjhao');
+      assert.match(spoken.at(-1), /यह BUILD\.bazel है। मैंने bazel नहीं चलाया/);
+      await dispatch('bazel targets batao');
+      assert.match(spoken.at(-1), /targets हैं/);
+      await dispatch('do not explain this bazel build');
+      assert.doesNotMatch(spoken.at(-1), /module is demo/);
+      await dispatch('bazel mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /targets हैं/);
+      // Neighbours keep their intents.
+      await dispatch('what targets does this makefile have');
+      assert.doesNotMatch(spoken.at(-1), /cc_binary/);
+      await dispatch('what targets does this cmake have');
+      assert.doesNotMatch(spoken.at(-1), /cc_binary/);
+      await dispatch('explain this gradle build');
+      assert.doesNotMatch(spoken.at(-1), /cc_binary/);
+      await dispatch('list tasks');
+      assert.doesNotMatch(spoken.at(-1), /targets:/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /module is demo/);
+      await dispatch('help with bazel');
+      assert.match(spoken.at(-1), /explain this makefile/);
+    } finally {
+      delete FAKE_FILES['/workspace/src/BUILD.bazel'];
+      delete FAKE_FILES['/workspace/MODULE.bazel'];
+    }
+  });
   await check('gitlab ci reader: explain, jobs, job (english + hindi)', async () => {
     FAKE_FILES['/workspace/.gitlab-ci.yml'] = [
       'stages: [build, test, deploy]',
@@ -9973,6 +10042,195 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/charts/web/templates/tests/test-connection.yaml'];
     }
   });
+
+  await check('jenkinsfile reader: explain, stages, stage (english + hindi)', async () => {
+    FAKE_FILES['/workspace/Jenkinsfile'] = [
+      "@Library('my-lib@v1.2') _",
+      'pipeline {',
+      "  agent { label 'linux' }",
+      "  environment { APP = 'demo'; TOKEN = credentials('tok-id'); SECRET = 'e2e-env-secret' }",
+      '  parameters {',
+      "    string(name: 'TAG', defaultValue: 'latest')",
+      "    password(name: 'PW', defaultValue: 'e2e-pw-secret')",
+      '  }',
+      "  triggers { cron('H 2 * * *') }",
+      '  stages {',
+      "    stage('Build') { steps { checkout scm; sh 'make build'; echo 'built' } }",
+      "    stage('Deploy') { when { branch 'main' } steps { withCredentials([string(credentialsId: 'deploy-token', variable: 'DEPLOY_TOKEN')]) { sh 'deploy.sh --token e2e-inline-secret' } junit 'reports/*.xml' } }",
+      '  }',
+      "  post { always { cleanWs() } }",
+      '}',
+    ];
+    try {
+      // Found walking up from src/script.py; secrets never
+      // spoken, Jenkins never run.
+      await dispatch('open file script.py');
+      await dispatch('explain this jenkinsfile');
+      assert.match(spoken.at(-1), /declarative Jenkins pipeline/);
+      assert.match(spoken.at(-1), /Shared libraries: my-lib version v1\.2/);
+      assert.match(spoken.at(-1), /The agent is label linux/);
+      assert.match(spoken.at(-1), /2 stages, in order: Build and Deploy/);
+      assert.match(spoken.at(-1), /Environment variables, names only: APP, TOKEN and SECRET/);
+      assert.match(spoken.at(-1), /PW \(password, default never read\)/);
+      assert.match(spoken.at(-1), /Triggers: cron 'H 2 \* \* \*'/);
+      assert.match(spoken.at(-1), /Post conditions: always/);
+      assert.match(spoken.at(-1), /I did not run Jenkins; this is read-only and offline/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-env-secret|e2e-pw-secret/);
+      await dispatch('list jenkins stages');
+      assert.match(spoken.at(-1), /Stage 1, Build/);
+      assert.match(spoken.at(-1), /Stage 2, Deploy; runs only when: branch main/);
+      await dispatch('what does the build stage do');
+      assert.match(spoken.at(-1), /Stage Build in Jenkinsfile/);
+      assert.match(spoken.at(-1), /a shell step with 1 command, starting with: make/);
+      await dispatch('what does the deploy stage do');
+      assert.match(spoken.at(-1), /credentials binding \(variables: DEPLOY_TOKEN; credential IDs: deploy-token\)/);
+      assert.match(spoken.at(-1), /publishes JUnit results from 'reports\/\*\.xml'/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-inline-secret/);
+      // The open Jenkinsfile itself is read too.
+      await dispatch('open file Jenkinsfile');
+      await dispatch('explain this jenkinsfile');
+      assert.match(spoken.at(-1), /The agent is label linux/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('jenkinsfile samjhao');
+      assert.match(spoken.at(-1), /यह Jenkinsfile है, एक declarative Jenkins pipeline।/);
+      assert.match(spoken.at(-1), /मैंने Jenkins नहीं चलाया/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-pw-secret/);
+      await dispatch('jenkins stages batao');
+      assert.match(spoken.at(-1), /stages हैं/);
+      await dispatch('do not explain this jenkinsfile');
+      assert.doesNotMatch(spoken.at(-1), /declarative Jenkins pipeline/);
+      await dispatch('jenkinsfile mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /declarative Jenkins pipeline/);
+      await dispatch('build stage mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /Stage Build in Jenkinsfile/);
+      // Neighbours keep their intents: the bare pipeline and
+      // job forms stay GitLab's, workflow stays Actions.
+      await dispatch('explain this pipeline');
+      assert.match(spoken.at(-1), /could not find a \.gitlab-ci\.yml/);
+      await dispatch('what does the build job do');
+      assert.doesNotMatch(spoken.at(-1), /Jenkins pipeline/);
+      await dispatch('explain this workflow');
+      assert.match(spoken.at(-1), /does not look like a GitHub Actions workflow/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /declarative Jenkins pipeline/);
+      await dispatch('help with jenkins');
+      assert.match(spoken.at(-1), /explain this workflow/);
+    } finally {
+      delete FAKE_FILES['/workspace/Jenkinsfile'];
+    }
+  });
+
+  await check('nix reader: walk-up discovery, explain, shell packages, inputs, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/flake.nix'] = [
+      '{',
+      '  description = "Demo flake";',
+      '  inputs = {',
+      '    nixpkgs.url = "github:NixOS/nixpkgs/nixos-24.05";',
+      '    home-manager = {',
+      '      url = "https://user:hunter2@github.com/nix-community/home-manager?ref=release-24.05&token=sekrit";',
+      '      inputs.nixpkgs.follows = "nixpkgs";',
+      '    };',
+      '  };',
+      '  outputs = { self, nixpkgs }: {',
+      '    packages.x86_64-linux.default = {};',
+      '    devShells.x86_64-linux.default = nixpkgs.legacyPackages.x86_64-linux.mkShell {',
+      '      packages = with nixpkgs.legacyPackages.x86_64-linux; [ git ripgrep ];',
+      "      shellHook = '' export API_TOKEN=hook-secret '';",
+      '    };',
+      '    nixosConfigurations.laptop = {};',
+      '  };',
+      '}',
+    ];
+    FAKE_FILES['/workspace/flake.lock'] = [
+      JSON.stringify({
+        nodes: {
+          root: { inputs: { nixpkgs: 'nixpkgs' } },
+          nixpkgs: { locked: { narHash: 'sha256-NARHASHSECRET' } },
+        },
+        root: 'root',
+        version: 7,
+      }),
+    ];
+    FAKE_FILES['/workspace/shell.nix'] = [
+      '{ pkgs ? import <nixpkgs> { } }:',
+      'pkgs.mkShell { buildInputs = with pkgs; [ nodejs_20 ]; }',
+    ];
+    try {
+      // Walk-up discovery: scratch.js is in src/, the flake is
+      // at the workspace root.
+      await dispatch('open file scratch.js');
+      await dispatch('explain this flake');
+      assert.match(spoken.at(-1), /^Nix flake in workspace \(flake\.nix\)\./);
+      assert.match(spoken.at(-1), /2 inputs: nixpkgs \(github, ref nixos-24\.05\), home-manager \(github\.com, ref release-24\.05\)/);
+      assert.match(spoken.at(-1), /Follows: home-manager\.nixpkgs follows nixpkgs\./);
+      assert.match(spoken.at(-1), /flake\.lock locks 1 input: nixpkgs\./);
+      assert.match(spoken.at(-1), /packages \(default; for x86_64-linux\)/);
+      assert.match(spoken.at(-1), /nixosConfigurations \(laptop\)/);
+      assert.match(spoken.at(-1), /Beside it: shell\.nix\./);
+      assert.match(spoken.at(-1), /nix was not run, nothing was evaluated or fetched/);
+      assert.doesNotMatch(spoken.at(-1), /hunter2|sekrit|hook-secret|NARHASHSECRET/);
+      await dispatch('what packages does this shell provide');
+      assert.match(spoken.at(-1), /^This shell \(devShells\.x86_64-linux\.default in flake\.nix\) provides 2 packages\./);
+      assert.match(spoken.at(-1), /packages: git, ripgrep\./);
+      assert.match(spoken.at(-1), /A shellHook is present/);
+      assert.doesNotMatch(spoken.at(-1), /hook-secret/);
+      await dispatch('list flake inputs');
+      assert.match(spoken.at(-1), /^2 flake inputs in flake\.nix:/);
+      assert.doesNotMatch(spoken.at(-1), /hunter2|NARHASHSECRET/);
+      // The active .nix file itself wins for explain and shell.
+      await dispatch('open file shell.nix');
+      assert.equal(currentEditor.document.fileName, '/workspace/shell.nix');
+      await dispatch('explain this flake');
+      assert.match(spoken.at(-1), /^shell\.nix in workspace: a mkShell development shell\./);
+      assert.match(spoken.at(-1), /A flake\.nix nearby has 2 inputs/);
+      await dispatch('what packages does this shell provide');
+      assert.match(spoken.at(-1), /^This shell \(shell\.nix mkShell in shell\.nix\) provides 1 package\./);
+      assert.match(spoken.at(-1), /buildInputs: nodejs_20\./);
+      // Hindi ask, Devanagari answer.
+      await dispatch('open file scratch.js');
+      await dispatch('flake samjhao');
+      assert.match(spoken.at(-1), /nix flake है/);
+      assert.match(spoken.at(-1), /nix चलाया नहीं गया/);
+      await dispatch('यह nix flake समझाओ');
+      assert.match(spoken.at(-1), /nix flake है/);
+      await dispatch('shell ke packages batao');
+      assert.match(spoken.at(-1), /packages देता है/);
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this flake');
+      assert.doesNotMatch(spoken.at(-1), /^Nix flake in workspace/);
+      await dispatch('flake mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /nix flake है/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /^Nix flake in workspace/);
+      await dispatch('list dependencies');
+      assert.doesNotMatch(spoken.at(-1), /flake inputs in flake\.nix/);
+      await dispatch('explain this terraform');
+      assert.doesNotMatch(spoken.at(-1), /^Nix flake in workspace/);
+      await dispatch('help with nix');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+      // A .nix module in a subfolder still finds the root flake
+      // for inputs, while explain stays on the module itself.
+      FAKE_FILES['/workspace/src/module.nix'] = [
+        '{ pkgs, ... }: { environment.systemPackages = [ pkgs.git ]; }',
+      ];
+      await dispatch('open file module.nix');
+      await dispatch('list flake inputs');
+      assert.match(spoken.at(-1), /^2 flake inputs in flake\.nix:/);
+      await dispatch('explain this flake');
+      assert.match(spoken.at(-1), /^module\.nix in src:/);
+      assert.match(spoken.at(-1), /A flake\.nix nearby has 2 inputs/);
+    } finally {
+      delete FAKE_FILES['/workspace/flake.nix'];
+      delete FAKE_FILES['/workspace/flake.lock'];
+      delete FAKE_FILES['/workspace/shell.nix'];
+      delete FAKE_FILES['/workspace/src/module.nix'];
+    }
+    // No nix file anywhere up to the root: honest no.
+    await dispatch('open file scratch.js');
+    await dispatch('explain this flake');
+    assert.match(spoken.at(-1), /^No flake\.nix, shell\.nix or default\.nix found in src/);
+  });
+
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
