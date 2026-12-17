@@ -484,7 +484,8 @@
       "properties": {
         "blindCoders.apiKey": {
           "default": "",
-          "description": "Gradium API key. Leave empty to use the GRADIUM_API_KEY environment variable instead. Never commit a key to the repo.",
+          "description": "Gradium API key. Leave empty to use the GRADIUM_API_KEY environment variable instead. Never commit a key to the repo. User settings only: a workspace cannot set this.",
+          "scope": "application",
           "type": "string"
         },
         "blindCoders.previewUrl": {
@@ -525,7 +526,9 @@
         },
         "blindCoders.silenceTimeoutMs": {
           "default": 2500,
-          "description": "Silence (server VAD) in milliseconds before auto-stop fires, when autoStopOnSilence is on. Minimum 500.",
+          "description": "Silence (server VAD) in milliseconds before auto-stop fires, when autoStopOnSilence is on. Between 500 and 30000.",
+          "maximum": 30000,
+          "minimum": 500,
           "type": "number"
         },
         "blindCoders.voiceId": {
@@ -551,6 +554,7 @@
         },
         "blindCoders.macros": {
           "default": [],
+          "scope": "application",
           "description": "Your custom voice commands. Each macro is a spoken phrase plus a sequence of up to 10 steps; each step runs one existing command (a blindCoders.* command or a safe built-in such as workbench.action.files.save), optionally with fixed arguments. Teach one by saying \"teach me a command\" or \"when I say ship it, do commit with message tidy up then push\". A phrase that already means a built-in command cannot be taught.",
           "items": {
             "additionalProperties": false,
