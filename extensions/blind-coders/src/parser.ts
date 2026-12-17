@@ -52,6 +52,7 @@ import { parseMakefilePhrase } from './makefilePhrase';
 import { parseBazelPhrase } from './bazelPhrase';
 import { parseCMakePhrase } from './cmakePhrase';
 import { parseConanPhrase } from './conanPhrase';
+import { parseMavenPhrase } from './mavenPhrase';
 import { parseGitlabCiPhrase } from './gitlabCiPhrase';
 import { parsePrecommitPhrase } from './precommitPhrase';
 import { parseCircleCiPhrase } from './circleCiPhrase';
@@ -307,6 +308,9 @@ export type Intent =
   | { type: 'explainConanfile'; language?: 'hi' | 'en' }
   | { type: 'listConanDependencies'; language?: 'hi' | 'en' }
   | { type: 'explainVcpkgManifest'; language?: 'hi' | 'en' }
+  | { type: 'explainMavenPom'; language?: 'hi' | 'en' }
+  | { type: 'listMavenDependencies'; language?: 'hi' | 'en' }
+  | { type: 'listMavenPlugins'; language?: 'hi' | 'en' }
   | { type: 'explainGitlabCi'; language?: 'hi' | 'en' }
   | { type: 'listGitlabJobs'; language?: 'hi' | 'en' }
   | { type: 'explainGitlabJob'; job?: string; language?: 'hi' | 'en' }
@@ -3431,6 +3435,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const conanIntent = parseConanPhrase(text, raw);
   if (conanIntent) {
     return conanIntent;
+  }
+  // Maven pom.xml reader (explain this pom / list maven
+  // dependencies / what plugins does this build use) — static
+  // parsing, mvn is never run, nothing is downloaded and
+  // settings.xml is never read, phrases in mavenPhrase.ts.
+  // Before the ask-codebase catch-all below; every phrase
+  // names maven or the pom, so neighbours ("explain this
+  // gradle build", "list dependencies", "explain this file",
+  // "what keys are here") keep their intents.
+  const mavenIntent = parseMavenPhrase(text, raw);
+  if (mavenIntent) {
+    return mavenIntent;
   }
   const editorconfigIntent = parseEditorconfigPhrase(text, raw);
   if (editorconfigIntent) {
