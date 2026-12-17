@@ -39,7 +39,6 @@ const HINDI_HOVER_PHRASES = new Set([
   'hover dikhao',
   'iska type batao',
   'is ka type batao',
-  'type batao',
   'yeh kya hai',
 ]);
 

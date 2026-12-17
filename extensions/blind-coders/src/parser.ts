@@ -1676,7 +1676,6 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'hover batao': { type: 'readHover', language: 'hi' },
   'hover sunao': { type: 'readHover', language: 'hi' },
   'iska type batao': { type: 'readHover', language: 'hi' },
-  'type batao': { type: 'readHover', language: 'hi' },
   'definition par jao': { type: 'goToDefinition', language: 'hi' },
   'paribhasha par jao': { type: 'goToDefinition', language: 'hi' },
   'references dikhao': { type: 'findReferences', language: 'hi' },
