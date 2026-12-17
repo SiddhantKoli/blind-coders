@@ -253,6 +253,9 @@ const workflowPlanHandlers = lazyNamespace<
 const complexityHandlers = lazyNamespace<
   typeof import('./complexityHandlers')
 >(() => require('./complexityHandlers'));
+const lockHealthHandlers = lazyNamespace<
+  typeof import('./lockHealthHandlers')
+>(() => require('./lockHealthHandlers'));
 const errorMemoryHandlers = lazyNamespace<
   typeof import('./errorMemoryHandlers')
 >(() => require('./errorMemoryHandlers'));
@@ -3629,6 +3632,24 @@ async function executeIntentInner(
       return;
     case 'complexityList':
       await complexityHandlers.listComplexFunctions(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'lockHealthExplain':
+      await lockHealthHandlers.explainLockfileHealth(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'lockHealthDuplicates':
+      await lockHealthHandlers.duplicateLockPackages(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'lockHealthScripts':
+      await lockHealthHandlers.installScriptPackages(
         speak,
         intent.language ?? 'en',
       );

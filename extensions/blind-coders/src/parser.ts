@@ -53,6 +53,7 @@ import { parseIntentRepairPhrase } from './intentRepairPhrase';
 import { parseListenBudgetPhrase } from './listenBudgetPhrase';
 import { parseWorkflowPlanPhrase } from './workflowPlanPhrase';
 import { parseComplexityPhrase } from './complexityPhrase';
+import { parseLockHealthPhrase } from './lockHealthPhrase';
 import { parseErrorMemoryPhrase } from './errorMemoryPhrase';
 import { parseDiffRiskPhrase } from './diffRiskPhrase';
 import { parseNixPhrase } from './nixPhrase';
@@ -474,6 +475,9 @@ export type Intent =
   | { type: 'complexityFile'; language?: 'hi' | 'en' }
   | { type: 'complexityWorst'; language?: 'hi' | 'en' }
   | { type: 'complexityList'; language?: 'hi' | 'en' }
+  | { type: 'lockHealthExplain'; language?: 'hi' | 'en' }
+  | { type: 'lockHealthDuplicates'; language?: 'hi' | 'en' }
+  | { type: 'lockHealthScripts'; language?: 'hi' | 'en' }
   | {
       type: 'workflowCapabilities';
       goal?: string;
@@ -3227,6 +3231,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const complexityIntent = parseComplexityPhrase(text, raw);
   if (complexityIntent) {
     return complexityIntent;
+  }
+  // Dependency lockfile health reader (explain this
+  // lockfile / what duplicate packages are there / which
+  // packages run install scripts) — exact phrases in
+  // lockHealthPhrase.ts, offline reader in
+  // lockHealthPure.ts. Before the ask-codebase catch-all,
+  // while "list dependencies" (package voice), the
+  // package.json reader, "explain this version range"
+  // (semver) and "explain this license" keep their
+  // intents. Read-only: no network, no audit.
+  const lockHealthIntent = parseLockHealthPhrase(text, raw);
+  if (lockHealthIntent) {
+    return lockHealthIntent;
   }
   // Error memory (have I seen this error before / what
   // errors keep coming back / forget remembered errors /

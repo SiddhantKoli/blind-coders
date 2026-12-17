@@ -554,6 +554,13 @@ export const HELP_TOPICS: HelpTopic[] = [
       // aliases only; this topic stays at 479 spoken chars).
       'dagger',
       'dagger module',
+      // Lockfile health reader aliases (same: no example,
+      // aliases only; overview stays 492/500).
+      'lockfile',
+      'lockfiles',
+      'dependency health',
+      'duplicate packages',
+      'install scripts',
     ],
     examples: [
       'list dependencies',
