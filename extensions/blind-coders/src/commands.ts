@@ -1985,6 +1985,27 @@ async function executeIntentInner(
     case 'gitBranch':
       await git.gitBranch(speak);
       return;
+    case 'gitStatusDetailed':
+      await git.gitStatusDetailed(speak);
+      return;
+    case 'gitDiffSummary':
+      await git.gitDiffSummary(speak);
+      return;
+    case 'gitLastCommits':
+      await git.gitLastCommits(intent.count, speak);
+      return;
+    case 'gitListBranches':
+      await git.gitListBranches(speak);
+      return;
+    case 'gitStashList':
+      await git.gitStashList(speak);
+      return;
+    case 'gitConfirmCheckout':
+      await git.gitConfirmCheckout(speak);
+      return;
+    case 'gitCancelCheckout':
+      await git.gitCancelCheckout(speak);
+      return;
     case 'fileOutline':
       await symbolHandlers.spokenFileOutline(speak);
       return;

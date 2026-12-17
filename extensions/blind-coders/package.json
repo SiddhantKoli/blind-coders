@@ -329,6 +329,26 @@
         "title": "Blind Coders: Git Switch Branch"
       },
       {
+        "command": "blindCoders.gitStatusDetailed",
+        "title": "Blind Coders: Git Status in Detail"
+      },
+      {
+        "command": "blindCoders.gitDiffSummary",
+        "title": "Blind Coders: Git Diff Summary per File"
+      },
+      {
+        "command": "blindCoders.gitLastCommits",
+        "title": "Blind Coders: Git Last Commits"
+      },
+      {
+        "command": "blindCoders.gitListBranches",
+        "title": "Blind Coders: Git List Branches"
+      },
+      {
+        "command": "blindCoders.gitStashList",
+        "title": "Blind Coders: Git List Stashes (Read-Only)"
+      },
+      {
         "command": "blindCoders.reviewDiff",
         "title": "Blind Coders: Review Changes Hunk by Hunk"
       },
