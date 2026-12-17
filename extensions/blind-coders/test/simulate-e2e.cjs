@@ -6726,6 +6726,11 @@ let stopSpeakingCancelled = 0;
       assert.match(spoken.at(-1), /auth\.js is not JSON or YAML/);
       await dispatch('where am i');
       assert.doesNotMatch(spoken.at(-1), /not JSON or YAML/);
+      // In a code file the value ask is still the debugger's.
+      await dispatch('what is the value of count');
+      assert.match(spoken.at(-1), /Not debugging/);
+      await dispatch('count ki value kya hai');
+      assert.match(spoken.at(-1), /Not debugging/);
       await dispatch('help with json');
       assert.match(spoken.at(-1), /what keys are here/);
     } finally {
