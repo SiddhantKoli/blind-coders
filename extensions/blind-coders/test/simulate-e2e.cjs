@@ -174,7 +174,22 @@ const CANNED_DIFF = [
   '+  clearSession("user");',
   '',
 ].join('\n');
-const gitCliCalls = { diff: 0, apply: [], add: [], blame: [] };
+const gitCliCalls = { diff: 0, apply: [], add: [], blame: [], stash: [] };
+/** Stash reader fixture: list output + show output per ref/kind. */
+let stashListFixture = '';
+let stashNotRepo = false;
+const STASH_SHOW_FIXTURE = {
+  'stash@{0}': {
+    'name-status': 'M\0src/auth.ts\0A\0.env\0',
+    numstat: '3\t1\tsrc/auth.ts\0' + '2\t0\t.env\0',
+    stat: ' .env        | 2 ++\n src/auth.ts | 4 +++-\n 2 files changed, 5 insertions(+), 1 deletion(-)\n',
+  },
+  'stash@{1}': {
+    'name-status': 'M\0README.md\0',
+    numstat: '1\t1\tREADME.md\0',
+    stat: ' README.md | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)\n',
+  },
+};
 /** Files `git diff --name-only --diff-filter=U` reports; set by the GitHub checks. */
 const conflictedFiles = [];
 function fakeExecFile(file, args, options, callback) {
@@ -278,6 +293,38 @@ function fakeExecFile(file, args, options, callback) {
     }
     return process.nextTick(() =>
       callback(null, { stdout: out.join('\n') + '\n', stderr: '' }),
+    );
+  }
+  if (args[0] === 'stash') {
+    gitCliCalls.stash.push({ args, cwd: options?.cwd });
+    if (stashNotRepo) {
+      const err = new Error('fatal: not a git repository');
+      err.stderr =
+        'fatal: not a git repository (or any of the parent directories): .git\n';
+      return process.nextTick(() => callback(err));
+    }
+    if (args[1] === 'list') {
+      return process.nextTick(() =>
+        callback(null, { stdout: stashListFixture, stderr: '' }),
+      );
+    }
+    if (args[1] === 'show') {
+      const ref = args[args.length - 1];
+      const kind = args.includes('--name-status')
+        ? 'name-status'
+        : args.includes('--numstat')
+          ? 'numstat'
+          : 'stat';
+      const stdout = STASH_SHOW_FIXTURE[ref]?.[kind];
+      if (stdout === undefined) {
+        const err = new Error(`error: ${ref} is not a valid reference`);
+        err.stderr = `error: ${ref} is not a valid reference\n`;
+        return process.nextTick(() => callback(err));
+      }
+      return process.nextTick(() => callback(null, { stdout, stderr: '' }));
+    }
+    return process.nextTick(() =>
+      callback(new Error(`unexpected git stash ${args[1]}`)),
     );
   }
   if (args[0] === 'log') {
@@ -7956,6 +8003,96 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/coverage/coverage-summary.json'];
       delete FAKE_FILES['/workspace/coverage/lcov.info'];
       delete FAKE_FILES['/workspace/src/auth.js'];
+    }
+  });
+
+  await check('git stash reader: list, count, show, hindi, refusals (read-only)', async () => {
+    stashListFixture = [
+      'stash@{0}\x1fOn feature/login: wip login fix\x1f5 minutes ago',
+      'stash@{1}\x1fWIP on main: abc1234 add login page\x1f2 days ago',
+      '',
+    ].join('\n');
+    gitCliCalls.stash.length = 0;
+    try {
+      await dispatch('list stashes');
+      assert.match(
+        spoken.at(-1),
+        /^2 stashes, newest first\. Stash 0: on branch feature\/login, wip login fix, 5 minutes ago\. Stash 1: on branch main, WIP: add login page, 2 days ago\./,
+      );
+      assert.match(spoken.at(-1), /I only read stashes/);
+      // Exact read-only argument array, run in the workspace folder.
+      assert.deepEqual(gitCliCalls.stash.at(-1).args, [
+        'stash', 'list', '--format=%gd%x1f%gs%x1f%ar',
+      ]);
+      assert.equal(gitCliCalls.stash.at(-1).cwd, '/workspace');
+      await dispatch('how many stashes');
+      assert.match(spoken.at(-1), /^There are 2 stashes\./);
+      // Show: files + insertions/deletions; the secret file is
+      // named, its contents never requested (summaries only).
+      gitCliCalls.stash.length = 0;
+      await dispatch('what is in stash 0');
+      assert.match(
+        spoken.at(-1),
+        /^Stash 0: on branch feature\/login, wip login fix, 5 minutes ago\. 2 files changed, 5 insertions, 1 deletion\./,
+      );
+      assert.match(spoken.at(-1), /Modified src\/auth\.ts, plus 3 minus 1/);
+      assert.match(
+        spoken.at(-1),
+        /Added \.env, plus 2 minus 0 \(secret-looking file; its contents were not read\)/,
+      );
+      const showCalls = gitCliCalls.stash.filter((c) => c.args[1] === 'show');
+      assert.deepEqual(
+        showCalls.map((c) => c.args).sort(),
+        [
+          ['stash', 'show', '--include-untracked', '--name-status', '-z', 'stash@{0}'],
+          ['stash', 'show', '--include-untracked', '--numstat', '-z', 'stash@{0}'],
+          ['stash', 'show', '--include-untracked', '--stat=200', 'stash@{0}'],
+        ].sort(),
+      );
+      await dispatch('show stash 1');
+      assert.match(spoken.at(-1), /1 file changed, 1 insertion, 1 deletion/);
+      // A number that does not exist: honest, with the real count.
+      await dispatch('show stash 5');
+      assert.match(
+        spoken.at(-1),
+        /^There is no stash 5; there are 2 stashes, 0 to 1\./,
+      );
+      // Hindi ask, Hinglish answer.
+      await dispatch('kitne stash hain');
+      assert.match(spoken.at(-1), /^2 stash hain\./);
+      await dispatch('stash 0 mein kya hai');
+      assert.match(spoken.at(-1), /2 files badli, 5 insertions, 1 deletion/);
+      await dispatch('स्टैश बताओ');
+      assert.match(spoken.at(-1), /^2 stash hain, sabse naya pehle\./);
+      // Mutation asks are refused aloud and run no git at all.
+      const stashCalls = gitCliCalls.stash.length;
+      await dispatch('pop the stash');
+      assert.match(spoken.at(-1), /^I only read stashes by voice, so I will not pop a stash\./);
+      await dispatch('stash my changes');
+      assert.match(spoken.at(-1), /will not create a stash/);
+      assert.equal(gitCliCalls.stash.length, stashCalls);
+      // Negation reads nothing; neighbours keep their intents.
+      await dispatch('do not list stashes');
+      assert.doesNotMatch(spoken.at(-1), /^2 stashes/);
+      assert.equal(gitCliCalls.stash.length, stashCalls);
+      await dispatch('git status');
+      assert.match(spoken.at(-1), /On branch/);
+      await dispatch('help with stash');
+      assert.match(spoken.at(-1), /what is in stash 0/);
+      // No repository: said plainly, never guessed at.
+      stashNotRepo = true;
+      await dispatch('list stashes');
+      assert.match(spoken.at(-1), /^This folder is not a git repository/);
+      stashNotRepo = false;
+      // No stashes at all.
+      stashListFixture = '';
+      await dispatch('list stashes');
+      assert.match(spoken.at(-1), /^No stashes\. Nothing is stashed\./);
+      await dispatch('what is in stash 0');
+      assert.match(spoken.at(-1), /^No stashes\./);
+    } finally {
+      stashListFixture = '';
+      stashNotRepo = false;
     }
   });
 
