@@ -509,8 +509,11 @@ export function findFileCoverage(
     const candidate = normalizePath(file.path);
     return (
       candidate === wanted ||
-      candidate.endsWith(`/${wanted}`) ||
-      wanted.endsWith(`/${candidate}`)
+      // A bare basename is not a suffix match: two util.js files
+      // would both match and one would be guessed. That case falls
+      // to the unique-basename rule below.
+      (wanted.includes('/') && candidate.endsWith(`/${wanted}`)) ||
+      (candidate.includes('/') && wanted.endsWith(`/${candidate}`))
     );
   });
   if (suffix.length === 1) {
