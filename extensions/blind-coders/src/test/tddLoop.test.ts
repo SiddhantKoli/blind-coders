@@ -257,3 +257,17 @@ test('proposeFix refuses to restart a stopped loop', () => {
   assert.equal(session.phase, 'stopped');
   assert.equal(session.suggestion, undefined);
 });
+
+test('suggestFix can adjust a sketch value again on the second round', () => {
+  const filled = JS_SKETCH.map((l) =>
+    l.replace('assert.equal(add(1, 1), 0);', 'assert.equal(add(1, 1), 2);'),
+  );
+  const output = [
+    '  ● math › add returns the expected result',
+    '    Expected: 2',
+    '    Received: 3',
+  ];
+  const suggestion = suggestFix(failure, output, filled);
+  assert.equal(suggestion.applicable, true);
+  assert.match(suggestion.edit?.newText ?? '', /, 3\);/);
+});
