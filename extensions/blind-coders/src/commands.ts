@@ -205,6 +205,9 @@ const mdLinksHandlers = lazyNamespace<
 const changelogHandlers = lazyNamespace<
   typeof import('./changelogHandlers')
 >(() => require('./changelogHandlers'));
+const terraformHandlers = lazyNamespace<
+  typeof import('./terraformHandlers')
+>(() => require('./terraformHandlers'));
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -3087,6 +3090,24 @@ async function executeIntentInner(
       return;
     case 'codeownersExplain':
       await codeownersHandlers.explainCodeowners(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'terraformExplain':
+      await terraformHandlers.explainTerraform(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'terraformListResources':
+      await terraformHandlers.listTerraformResources(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'terraformVariables':
+      await terraformHandlers.readTerraformVariables(
         speak,
         intent.language ?? 'en',
       );

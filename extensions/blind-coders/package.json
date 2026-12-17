@@ -1606,6 +1606,18 @@
         "title": "Blind Coders: Explain the Codeowners File Aloud"
       },
       {
+        "command": "blindCoders.explainTerraformAloud",
+        "title": "Blind Coders: Explain This Terraform Aloud"
+      },
+      {
+        "command": "blindCoders.listTerraformResourcesAloud",
+        "title": "Blind Coders: List Terraform Resources Aloud"
+      },
+      {
+        "command": "blindCoders.terraformVariablesAloud",
+        "title": "Blind Coders: What Variables Does This Terraform Need Aloud"
+      },
+      {
         "command": "blindCoders.checkLinksInThisFileAloud",
         "title": "Blind Coders: Check Links in This File Aloud"
       },

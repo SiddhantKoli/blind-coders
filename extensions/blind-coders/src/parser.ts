@@ -37,6 +37,7 @@ import { parseGitignorePhrase } from './gitignorePhrase';
 import { parseCodeownersPhrase } from './codeownersPhrase';
 import { parseMdLinksPhrase } from './mdLinksPhrase';
 import { parseChangelogPhrase } from './changelogPhrase';
+import { parseTerraformPhrase } from './terraformPhrase';
 import { parseSemverPhrase } from './semverPhrase';
 import { parseManifestPhrase } from './manifestPhrase';
 import { parseMakefilePhrase } from './makefilePhrase';
@@ -328,6 +329,9 @@ export type Intent =
   | { type: 'changelogLatest'; language?: 'hi' | 'en' }
   | { type: 'changelogVersion'; version: string; language?: 'hi' | 'en' }
   | { type: 'changelogVersions'; language?: 'hi' | 'en' }
+  | { type: 'terraformExplain'; language?: 'hi' | 'en' }
+  | { type: 'terraformListResources'; language?: 'hi' | 'en' }
+  | { type: 'terraformVariables'; language?: 'hi' | 'en' }
   | { type: 'identifyToken'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
@@ -2795,6 +2799,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const changelogIntent = parseChangelogPhrase(text, raw);
   if (changelogIntent) {
     return changelogIntent;
+  }
+  // Terraform reader (explain this terraform / list terraform
+  // resources / what variables does this terraform need) — exact
+  // phrases in terraformPhrase.ts, scanner in terraformPure.ts.
+  // Before the ask-codebase catch-all and the AI explain phrases,
+  // so "what does this terraform do" is the static reader while
+  // "explain this terraform with ai", "explain this dockerfile",
+  // "explain this file" and "list variables" (the debugger) keep
+  // their intents. Read-only: terraform is never run.
+  const terraformIntent = parseTerraformPhrase(text, raw);
+  if (terraformIntent) {
+    return terraformIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------
