@@ -18,7 +18,7 @@ export type VoiceStatus =
 
 /** Human status line per state — also the sidebar view description. */
 export const VOICE_STATUS_TEXT: Record<VoiceStatus, string> = {
-  idle: 'Idle — press Ctrl+Alt+Space to listen',
+  idle: 'Idle — hold Space here, or press Ctrl+Alt+Space, to listen',
   listening: 'Listening…',
   hearing: 'Hearing you…',
   translating: 'Translating speech…',
@@ -46,6 +46,7 @@ export function voiceSidebarHtml(): string {
   /* Essential text uses the theme foreground, never the muted
      description colour, so it keeps full contrast in every theme. */
   .pair { color: var(--vscode-foreground); margin: 0 0 12px; }
+  .hint { color: var(--vscode-foreground); margin: 0 0 12px; }
   .transcript { min-height: 48px; padding: 8px; border: 1px solid var(--vscode-panel-border); border-radius: 6px; margin-bottom: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .transcript .partial { color: var(--vscode-foreground); font-style: italic; border-left: 3px solid var(--vscode-progressBar-background); padding-left: 6px; }
   .buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
@@ -75,6 +76,7 @@ export function voiceSidebarHtml(): string {
   <h1>Voice status</h1>
   <div class="status" id="status" data-status="idle" role="status" aria-live="polite" aria-atomic="true">${VOICE_STATUS_TEXT.idle}</div>
   <p class="pair" id="pair" hidden></p>
+  <p class="hint">Hold <strong>Space</strong> in this view to talk, release to stop. Press <strong>Ctrl+Alt+L</strong> any time to hear where you are.</p>
   <h2 id="transcript-heading">Transcript</h2>
   <div class="transcript" id="transcript" role="region" aria-labelledby="transcript-heading">Nothing heard yet.</div>
   <div class="visually-hidden" id="announcer" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -82,6 +84,7 @@ export function voiceSidebarHtml(): string {
     <button type="button" id="btn-listen" aria-pressed="false" aria-label="Start listening for voice commands">Start listening</button>
     <button type="button" id="btn-translate" aria-pressed="false" aria-label="Start translating speech">Translate</button>
     <button type="button" id="btn-clone" aria-label="Clone my voice from a recording sample">Clone my voice</button>
+    <button type="button" id="btn-where" aria-label="Where am I: speak file, line and function breadcrumb">Where am I</button>
   </div>
   <h2 id="history-heading">Recent commands</h2>
   <ul id="history" aria-labelledby="history-heading"><li class="empty">No commands yet.</li></ul>
@@ -107,6 +110,38 @@ export function voiceSidebarHtml(): string {
     document.getElementById('btn-clone').addEventListener('click', () => {
       vscode.postMessage({ command: 'cloneVoice' });
     });
+    document.getElementById('btn-where').addEventListener('click', () => {
+      vscode.postMessage({ command: 'whereAmI' });
+    });
+    // Hold Space in this view = push-to-talk: keydown starts,
+    // keyup (or losing focus) stops. Scoped to this webview only,
+    // so Space still types normally in the editor. Buttons keep
+    // Enter activation; Space is reserved for talking here.
+    let spaceHeld = false;
+    function isTextEntry(target) {
+      return !!target && (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' ||
+        target.isContentEditable);
+    }
+    window.addEventListener('keydown', (event) => {
+      if (event.code !== 'Space' || event.repeat || spaceHeld ||
+          event.ctrlKey || event.altKey || event.metaKey ||
+          isTextEntry(event.target)) { return; }
+      event.preventDefault();
+      spaceHeld = true;
+      vscode.postMessage({ command: 'startListening' });
+    });
+    function releaseSpace() {
+      if (!spaceHeld) { return; }
+      spaceHeld = false;
+      vscode.postMessage({ command: 'stopListening' });
+    }
+    window.addEventListener('keyup', (event) => {
+      if (event.code !== 'Space') { return; }
+      event.preventDefault();
+      releaseSpace();
+    });
+    window.addEventListener('blur', releaseSpace);
     listenBtn.addEventListener('click', () => {
       vscode.postMessage({ command: state && (state.status === 'listening' || state.status === 'hearing') ? 'stopListening' : 'startListening' });
     });
@@ -123,7 +158,7 @@ export function voiceSidebarHtml(): string {
       if (!state) { return; }
       statusEl.dataset.status = state.status;
       const statusText = {
-        'idle': 'Idle \\u2014 press Ctrl+Alt+Space to listen',
+        'idle': 'Idle \\u2014 hold Space here, or press Ctrl+Alt+Space, to listen',
         'listening': 'Listening\\u2026',
         'hearing': 'Hearing you\\u2026',
         'translating': 'Translating speech\\u2026',
