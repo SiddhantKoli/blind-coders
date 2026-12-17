@@ -29,6 +29,8 @@ import {
   parseConflictMarkers,
   parseRepoSlug,
   prFilesToHunks,
+  redactUrlCredentials,
+  safeWorkspaceRelativePath,
   resolveConflictContent,
 } from './githubApi';
 import type {
@@ -168,7 +170,7 @@ function apiFailureMessage(err: unknown): string {
     if (err.status === 404) {
       return 'GitHub could not find that pull request or repository. Check the number and the remote.';
     }
-    return `GitHub failed: ${err.message}`;
+    return `GitHub failed: ${redactUrlCredentials(err.message)}`;
   }
   return 'GitHub failed.';
 }
@@ -262,6 +264,8 @@ interface PrDraft {
 }
 
 let pendingDraft: PrDraft | undefined;
+/** True while a confirm/merge/review submit is in flight (double-say guard). */
+let githubWriteInFlight = false;
 let activePr:
   | { slug: RepoSlug; number: number; title: string; url: string }
   | undefined;
@@ -316,6 +320,10 @@ export async function setPrTitle(
     await speak('No pull request draft. Say create a pull request first.');
     return;
   }
+  if (!title.trim()) {
+    await speak('The title cannot be empty. Say title it, followed by the new title.');
+    return;
+  }
   pendingDraft.title = title.trim();
   await speak(
     `Title is now: ${pendingDraft.title}. Say confirm pull request to create it.`,
@@ -361,6 +369,11 @@ export async function confirmPullRequest(
     await speak(TOKEN_NEEDED);
     return;
   }
+  if (githubWriteInFlight) {
+    await speak('Already working on that — give it a moment.');
+    return;
+  }
+  githubWriteInFlight = true;
   const draft = pendingDraft;
   try {
     const created = await clientFor(token, deps).createPullRequest({
@@ -383,6 +396,8 @@ export async function confirmPullRequest(
     );
   } catch (err) {
     await speak(apiFailureMessage(err));
+  } finally {
+    githubWriteInFlight = false;
   }
 }
 
@@ -491,6 +506,8 @@ export async function reviewPullRequest(
     );
   } catch (err) {
     await speak(apiFailureMessage(err));
+  } finally {
+    githubWriteInFlight = false;
   }
 }
 
@@ -532,9 +549,10 @@ async function submitPrReview(
 ): Promise<void> {
   const token = await resolveGitHubToken(deps);
   if (!token) {
-    prReview = undefined;
     await speak(
-      'All changes decided, but I could not submit the review. ' + TOKEN_NEEDED,
+      'All changes decided, but I could not submit the review. ' +
+        TOKEN_NEEDED +
+        ' Then say approve this change to try submitting again.',
     );
     return;
   }
@@ -551,6 +569,10 @@ async function submitPrReview(
           return `- Change ${i + 1} of ${state.hunks.length}, file ${h.file}, old lines ${h.oldStart} to ${h.oldStart + Math.max(h.oldCount, 1) - 1}`;
         })
         .join('\n');
+  if (githubWriteInFlight) {
+    return;
+  }
+  githubWriteInFlight = true;
   try {
     await clientFor(token, deps).createReview(
       state.slug.owner,
@@ -566,10 +588,13 @@ async function submitPrReview(
         : `Review submitted: changes requested on ${needsChanges.length} ${needsChanges.length === 1 ? 'change' : 'changes'} in pull request ${state.pr.number}.`,
     );
   } catch (err) {
-    prReview = undefined;
+    // Keep the decisions so the user can retry instead of re-walking
+    // every hunk: saying approve/undo on the current hunk resubmits.
     await speak(
-      `I decided all the changes but could not submit the review. ${apiFailureMessage(err)}`,
+      `I decided all the changes but could not submit the review. ${apiFailureMessage(err)} Say approve this change to try submitting again.`,
     );
+  } finally {
+    githubWriteInFlight = false;
   }
 }
 
@@ -652,9 +677,13 @@ async function listConflictedFiles(
     const out = await runGit(deps, folder, [
       'diff',
       '--name-only',
+      '-z',
       '--diff-filter=U',
     ]);
-    return out.split('\n').map((l) => l.trim()).filter(Boolean);
+    return out
+      .split('\0')
+      .map((l) => safeWorkspaceRelativePath(l))
+      .filter((l): l is string => l !== undefined);
   } catch {
     return [];
   }
@@ -683,7 +712,7 @@ function baseName(p: string): string {
 }
 
 async function startConflictSession(
-  deps: GitHubDeps,
+  _deps: GitHubDeps,
   folder: string,
   files: string[],
   speak: SpeakFn,
@@ -717,13 +746,33 @@ async function finishConflictFile(
 ): Promise<void> {
   const file = session.files[session.fileIndex];
   const resolved = resolveConflictContent(session.content, session.choices);
+  // Overwrite protection: if the file changed on disk while the user
+  // was deciding, writing the stale resolution would clobber that edit.
+  const current = await readWorkspaceFile(session.folder, file).catch(
+    () => undefined,
+  );
+  if (current !== session.content) {
+    conflictSession = undefined;
+    await speak(
+      `${baseName(file)} changed while you were deciding, so I did not overwrite it. Say resolve the conflict to start again.`,
+    );
+    return;
+  }
   try {
     await writeWorkspaceFile(session.folder, file, resolved);
-    await runGit(deps, session.folder, ['add', file]);
   } catch {
     conflictSession = undefined;
     await speak(
       `I resolved the conflicts in ${baseName(file)} but could not save it.`,
+    );
+    return;
+  }
+  try {
+    await runGit(deps, session.folder, ['add', '--', file]);
+  } catch {
+    conflictSession = undefined;
+    await speak(
+      `I saved the resolved ${baseName(file)}, but could not stage it with git add.`,
     );
     return;
   }
@@ -788,6 +837,12 @@ export async function resolveConflict(
     return;
   }
   if (file) {
+    const safeFile = safeWorkspaceRelativePath(file);
+    if (!safeFile) {
+      await speak('That file is outside this workspace, so I will not touch it.');
+      return;
+    }
+    file = safeFile;
     const content = await readWorkspaceFile(folder, file).catch(() => undefined);
     if (content === undefined) {
       await speak(`I could not read ${baseName(file)}.`);
@@ -817,7 +872,7 @@ export async function resolveConflict(
     );
     try {
       await writeWorkspaceFile(folder, file, resolved);
-      await runGit(deps, folder, ['add', file]);
+      await runGit(deps, folder, ['add', '--', file]);
       await speak(
         `Resolved ${blocks.length} ${blocks.length === 1 ? 'conflict' : 'conflicts'} in ${baseName(file)}, keeping ${choice}.`,
       );
@@ -846,7 +901,7 @@ export async function resolveConflict(
     );
     try {
       await writeWorkspaceFile(folder, first, resolved);
-      await runGit(deps, folder, ['add', first]);
+      await runGit(deps, folder, ['add', '--', first]);
     } catch {
       await speak(`I could not save ${baseName(first)}.`);
       return;
@@ -871,7 +926,12 @@ export async function resolveConflict(
     );
     return;
   }
-  await startConflictSession(deps, folder, files, speak);
+  try {
+    await startConflictSession(deps, folder, files, speak);
+  } catch {
+    conflictSession = undefined;
+    await speak(`I could not read ${baseName(files[0])}.`);
+  }
 }
 
 /** "keep ours" / "keep theirs" / "keep both" — decide the current block. */
@@ -924,6 +984,11 @@ export async function mergePullRequest(
     await speak(TOKEN_NEEDED);
     return;
   }
+  if (githubWriteInFlight) {
+    await speak('Already working on that — give it a moment.');
+    return;
+  }
+  githubWriteInFlight = true;
   const pr = activePr;
   const client = clientFor(token, deps);
   try {
@@ -973,5 +1038,7 @@ export async function mergePullRequest(
     }
   } catch (err) {
     await speak(apiFailureMessage(err));
+  } finally {
+    githubWriteInFlight = false;
   }
 }

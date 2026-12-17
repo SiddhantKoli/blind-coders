@@ -298,3 +298,77 @@ test('SonifySession with no functions has nowhere to go', () => {
   assert.equal(session.nextFunction(), undefined);
   assert.equal(session.prevFunction(), undefined);
 });
+
+test('function boundaries are detected for Python, Go, Rust and Java', () => {
+  assert.deepEqual(detectFunctionBoundary('def login(user):'), {
+    name: 'login',
+    kindLabel: 'function',
+  });
+  assert.deepEqual(detectFunctionBoundary('    async def fetch(self):'), {
+    name: 'fetch',
+    kindLabel: 'function',
+  });
+  assert.deepEqual(detectFunctionBoundary('func Login(user string) error {'), {
+    name: 'Login',
+    kindLabel: 'function',
+  });
+  assert.deepEqual(
+    detectFunctionBoundary('func (s *Service) Login(user string) error {'),
+    { name: 'Login', kindLabel: 'method' },
+  );
+  assert.deepEqual(detectFunctionBoundary('pub async fn fetch_all() -> bool {'), {
+    name: 'fetch_all',
+    kindLabel: 'function',
+  });
+  assert.deepEqual(
+    detectFunctionBoundary('public boolean login(String user) {'),
+    { name: 'login', kindLabel: 'method' },
+  );
+  assert.deepEqual(
+    detectFunctionBoundary('  async fetchAll<T>(): Promise<T[]> {'),
+    { name: 'fetchAll', kindLabel: 'method' },
+  );
+  assert.deepEqual(detectFunctionBoundary('  handleClick = (e) => {'), {
+    name: 'handleClick',
+    kindLabel: 'method',
+  });
+  // Calls and control flow are still not boundaries.
+  assert.equal(detectFunctionBoundary('  login(user);'), undefined);
+  assert.equal(detectFunctionBoundary('  if (login(user)) {'), undefined);
+});
+
+test('analyzeFile counts Python functions instead of reporting zero', () => {
+  const structure = analyzeFile([
+    'def login(user):',
+    '    return True',
+    '',
+    'class Auth:',
+    '    def logout(self):',
+    '        pass',
+  ], 4);
+  assert.equal(structure.functionCount, 2);
+  assert.equal(structure.classCount, 1);
+});
+
+test('indent and pitch guards survive a bad tab size or level', () => {
+  assert.equal(indentLevel('    x', 0), 2);
+  assert.equal(indentLevel('    x', -2), 2);
+  assert.equal(indentLevel('    x', Number.NaN), 2);
+  assert.equal(indentToFreqHz(Number.NaN), 220);
+});
+
+test('sonify PCM chunks concatenate to the whole walkthrough', async () => {
+  const { sonifyPcmChunks } = await import('../sonify');
+  const notes = sonifyFile(
+    Array.from({ length: 100 }, (_, i) => `const x${i} = ${i};`),
+  );
+  const chunks = [...sonifyPcmChunks(notes, 1000)];
+  assert.ok(chunks.length > 1);
+  for (const chunk of chunks) {
+    // 1000 ms at 48 kHz 16-bit mono, plus at most one note of slack.
+    assert.ok(chunk.length <= (1000 + 320) * 96, `${chunk.length} bytes`);
+  }
+  const joined = Buffer.concat(chunks.map((c) => Buffer.from(c)));
+  assert.ok(joined.equals(Buffer.from(sonifyPcm(notes))));
+  assert.deepEqual([...sonifyPcmChunks([])], []);
+});

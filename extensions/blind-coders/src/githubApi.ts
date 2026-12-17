@@ -54,7 +54,15 @@ export function parseRepoSlug(remoteUrl: string): RepoSlug | undefined {
   if (!match) {
     return undefined;
   }
-  return { owner: match[1], repo: match[2] };
+  const [, owner, repo] = match;
+  // Reject path tricks a remote URL should never carry (`..`, `.git`
+  // alone, percent-escapes, leading dashes): the slug is interpolated
+  // into API paths, so it must be plain GitHub name characters.
+  const safe = /^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?$/;
+  if (!safe.test(owner) || !safe.test(repo) || repo.includes('..')) {
+    return undefined;
+  }
+  return { owner, repo };
 }
 
 /**
@@ -100,21 +108,42 @@ export interface ConflictBlock {
   theirs: string[];
 }
 
+/**
+ * A real conflict marker: exactly seven of the same character, then
+ * end-of-line or a space + label. Eight-plus (`<<<<<<<<`) or glued
+ * text (`<<<<<<<HEAD`) is content, not a marker.
+ */
+function isConflictMarker(line: string, ch: string): boolean {
+  const marker = ch.repeat(7);
+  return (
+    line === marker ||
+    line.startsWith(`${marker} `) ||
+    line.startsWith(`${marker}\t`)
+  );
+}
+
 /** Find every conflict block in file content, in order. */
 export function parseConflictMarkers(content: string): ConflictBlock[] {
   const lines = content.split('\n');
   const blocks: ConflictBlock[] = [];
   let i = 0;
   while (i < lines.length) {
-    if (!lines[i].startsWith('<<<<<<<')) {
+    if (!isConflictMarker(lines[i], '<')) {
       i += 1;
       continue;
     }
     const startLine = i;
     const ours: string[] = [];
     i += 1;
-    while (i < lines.length && !lines[i].startsWith('=======')) {
-      ours.push(lines[i]);
+    // diff3 style has a `|||||||` base section between ours and the
+    // separator; it is neither side, so it is skipped, never kept.
+    let inBase = false;
+    while (i < lines.length && !isConflictMarker(lines[i], '=')) {
+      if (isConflictMarker(lines[i], '|')) {
+        inBase = true;
+      } else if (!inBase) {
+        ours.push(lines[i]);
+      }
       i += 1;
     }
     if (i >= lines.length) {
@@ -122,7 +151,7 @@ export function parseConflictMarkers(content: string): ConflictBlock[] {
     }
     i += 1; // Skip the ======= line.
     const theirs: string[] = [];
-    while (i < lines.length && !lines[i].startsWith('>>>>>>>')) {
+    while (i < lines.length && !isConflictMarker(lines[i], '>')) {
       theirs.push(lines[i]);
       i += 1;
     }
@@ -178,7 +207,7 @@ export function resolveConflictContent(
   let i = 0;
   let blockIndex = 0;
   while (i < lines.length) {
-    if (!lines[i].startsWith('<<<<<<<')) {
+    if (!isConflictMarker(lines[i], '<')) {
       out.push(lines[i]);
       i += 1;
       continue;
@@ -186,8 +215,13 @@ export function resolveConflictContent(
     const start = i;
     const ours: string[] = [];
     i += 1;
-    while (i < lines.length && !lines[i].startsWith('=======')) {
-      ours.push(lines[i]);
+    let inBase = false;
+    while (i < lines.length && !isConflictMarker(lines[i], '=')) {
+      if (isConflictMarker(lines[i], '|')) {
+        inBase = true;
+      } else if (!inBase) {
+        ours.push(lines[i]);
+      }
       i += 1;
     }
     if (i >= lines.length) {
@@ -196,7 +230,7 @@ export function resolveConflictContent(
     }
     i += 1;
     const theirs: string[] = [];
-    while (i < lines.length && !lines[i].startsWith('>>>>>>>')) {
+    while (i < lines.length && !isConflictMarker(lines[i], '>')) {
       theirs.push(lines[i]);
       i += 1;
     }
@@ -328,7 +362,8 @@ export class GitHubClient {
           detail || `GitHub request failed with status ${response.status}.`,
         );
       }
-      return (await response.json()) as T;
+      const text = await response.text();
+      return (text ? JSON.parse(text) : undefined) as T;
     } catch (err) {
       if (err instanceof GitHubApiError) {
         throw err;
@@ -352,7 +387,7 @@ export class GitHubClient {
     body: string;
   }): Promise<CreatedPullRequest> {
     return this.request<CreatedPullRequest>(
-      `/repos/${input.owner}/${input.repo}/pulls`,
+      `/repos/${encodeURIComponent(input.owner)}/${encodeURIComponent(input.repo)}/pulls`,
       'POST',
       {
         title: input.title,
@@ -370,7 +405,7 @@ export class GitHubClient {
     number: number,
   ): Promise<PullRequest> {
     return this.request<PullRequest>(
-      `/repos/${owner}/${repo}/pulls/${number}`,
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls/${number}`,
       'GET',
     );
   }
@@ -385,13 +420,15 @@ export class GitHubClient {
     number: number,
   ): Promise<PrFile[]> {
     const files: PrFile[] = [];
-    let url: string | undefined =
-      `/repos/${owner}/${repo}/pulls/${number}/files?per_page=100`;
-    while (url) {
+    let path: string | undefined =
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls/${number}/files?per_page=100`;
+    // Bounded: a looping or hostile Link header must not spin forever
+    // (3000 files is already far beyond a reviewable PR).
+    for (let pageCount = 0; path && pageCount < 30; pageCount++) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 30_000);
       try {
-        const response = await this.fetchFn(`${this.base}${url}`, {
+        const response = await this.fetchFn(`${this.base}${path}`, {
           method: 'GET',
           headers: {
             Accept: 'application/vnd.github+json',
@@ -406,11 +443,34 @@ export class GitHubClient {
             `GitHub request failed with status ${response.status}.`,
           );
         }
-        const page = (await response.json()) as PrFile[];
-        files.push(...page);
+        const page = (await response.json()) as unknown;
+        if (!Array.isArray(page)) {
+          throw new GitHubApiError(0, 'GitHub returned an unexpected response.');
+        }
+        files.push(...(page as PrFile[]));
         const link = response.headers.get('link') ?? '';
         const next = link.match(/<([^>]+)>;\s*rel="next"/);
-        url = next ? next[1].replace(this.base, '') : undefined;
+        path = undefined;
+        if (next) {
+          // Only follow pagination on the API origin itself — the
+          // Authorization header must never ride to another host.
+          try {
+            const nextUrl = new URL(next[1], this.base);
+            if (nextUrl.origin === new URL(this.base).origin) {
+              path = `${nextUrl.pathname}${nextUrl.search}`;
+            }
+          } catch {
+            path = undefined;
+          }
+        }
+      } catch (err) {
+        if (err instanceof GitHubApiError) {
+          throw err;
+        }
+        if ((err as Error).name === 'AbortError') {
+          throw new GitHubApiError(0, 'GitHub request timed out.');
+        }
+        throw new GitHubApiError(0, 'Could not reach GitHub. Check the network.');
       } finally {
         clearTimeout(timer);
       }
@@ -432,7 +492,7 @@ export class GitHubClient {
     body?: string,
   ): Promise<{ id: number; state: string }> {
     return this.request<{ id: number; state: string }>(
-      `/repos/${owner}/${repo}/pulls/${number}/reviews`,
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls/${number}/reviews`,
       'POST',
       { event, ...(body !== undefined ? { body } : {}) },
     );
@@ -446,11 +506,61 @@ export class GitHubClient {
     mergeMethod: 'merge' | 'squash' | 'rebase' = 'merge',
   ): Promise<MergeResult> {
     return this.request<MergeResult>(
-      `/repos/${owner}/${repo}/pulls/${number}/merge`,
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls/${number}/merge`,
       'PUT',
       { merge_method: mergeMethod },
     );
   }
+}
+
+
+/**
+ * Resolve a spoken/workspace-relative file path, refusing anything
+ * that escapes the workspace folder (`../`, absolute paths, drive
+ * letters). Returns the normalised relative path, or undefined.
+ * Conflict resolution writes to the path it is given, so a misheard
+ * or crafted name must never point outside the folder.
+ */
+export function safeWorkspaceRelativePath(
+  file: string,
+): string | undefined {
+  const normalised = file.replace(/\\/g, '/').trim();
+  if (
+    !normalised ||
+    normalised.startsWith('/') ||
+    /^[A-Za-z]:/.test(normalised) ||
+    normalised.includes('\0')
+  ) {
+    return undefined;
+  }
+  const parts: string[] = [];
+  for (const part of normalised.split('/')) {
+    if (part === '' || part === '.') {
+      continue;
+    }
+    if (part === '..') {
+      if (parts.length === 0) {
+        return undefined;
+      }
+      parts.pop();
+      continue;
+    }
+    parts.push(part);
+  }
+  return parts.length > 0 ? parts.join('/') : undefined;
+}
+
+/**
+ * Strip credentials out of any URL embedded in git output before it
+ * is spoken or shown: a remote like
+ * `https://user:token@github.com/o/r.git` must never be read aloud
+ * in an error message.
+ */
+export function redactUrlCredentials(text: string): string {
+  return text.replace(
+    /([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)[^/@\s]+@/g,
+    '$1***@',
+  );
 }
 
 /** Spoken one-liner for a PR: number, title, state, mergeability. */

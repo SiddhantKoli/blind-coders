@@ -244,3 +244,46 @@ test('fetch to a closed port reports unreachable', async () => {
     return true;
   });
 });
+
+test('parser survives out-of-range entities and decodes only once', () => {
+  const page = parsePageAccessibility(
+    '<title>a &amp;lt; b &#x110000; &#0; c</title><h1>Hi</h1>',
+    URL,
+  );
+  assert.match(page.title ?? '', /a &lt; b/);
+  assert.equal(page.headings.length, 1);
+});
+
+test('data-href does not masquerade as href, self-closing script keeps the page', () => {
+  const page = parsePageAccessibility(
+    '<script src="app.js"/><h1>Still here</h1><a data-href="/fake" href="/real">Real</a>',
+    URL,
+  );
+  assert.deepEqual(page.headings, [{ level: 1, text: 'Still here' }]);
+  assert.deepEqual(page.links, [{ text: 'Real', href: '/real' }]);
+});
+
+test('fetch errors never speak URL credentials', async () => {
+  await assert.rejects(
+    () => fetchPageHtml('http://user:secretpass@127.0.0.1:9/'),
+    (err: unknown) => {
+      assert.ok(err instanceof PreviewFetchError);
+      assert.doesNotMatch((err as Error).message, /secretpass/);
+      return true;
+    },
+  );
+});
+
+test('prototype keys are not landmarks or entities', () => {
+  // Regression: role="constructor", a <constructor> tag and
+  // &constructor; resolved through Object.prototype and were spoken
+  // as "function Object() { [native code] }".
+  const page = parsePageAccessibility(
+    '<title>a &constructor; b</title><constructor>hi</constructor>' +
+      '<div role="__proto__">x</div><main>Body</main>',
+    URL,
+  );
+  assert.deepEqual(page.landmarks, ['main']);
+  assert.match(page.title ?? '', /&constructor;/);
+  assert.doesNotMatch(formatPageSummary(page), /function Object/);
+});

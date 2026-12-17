@@ -957,9 +957,9 @@ drive them), `extension.ts` + `package.json`
   the voice settings only: `sourceLanguage`, `targetLanguage`,
   `autoStopOnSilence`, `silenceTimeoutMs`, `voiceId`, `earconsEnabled`,
   `offlineFallback`, `pushToTalkKey`.
-- API keys are NEVER in the file: `blindCoders.apiKey` and the Muse key
-  (SecretStorage) stay on this machine, and import ignores any key-like
-  field a hand-edited file claims to carry.
+- API keys are NEVER in the file: the Gradium, Gemini, Muse and
+  GitHub secrets (all SecretStorage) stay on this machine, and import
+  ignores any key-like field a hand-edited file claims to carry.
 - Import validates the whole file before applying anything: unreadable
   JSON, a missing or newer `schemaVersion`, a file for another app, a
   bad macro (reusing the macro allowlist validation), or a wrong-typed

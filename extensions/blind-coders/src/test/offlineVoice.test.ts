@@ -22,9 +22,11 @@ import {
   downloadFile,
   escapePowerShellString,
   mergePartialTranscripts,
+  normalizeOfflineLanguage,
   parseWhisperOutput,
   pcmToChunks,
   probeTts,
+  probeTtsAsync,
   resampleTo48k,
   resolveTtsVoice,
   splitPcmWindows,
@@ -133,6 +135,18 @@ test('buildTtsCommand picks the OS TTS per platform', () => {
   assert.equal(buildTtsCommand('freebsd', 'en', 'hello', '/tmp/out.wav'), undefined);
 });
 
+test('buildTtsCommand applies the speech rate per platform', () => {
+  const linux = buildTtsCommand('linux', 'en', 'hello', '/tmp/out.wav', 200);
+  assert.deepEqual(linux?.args.slice(0, 4), ['-v', 'en', '-s', '200']);
+  // Default and junk rates fall back to 150 wpm; extremes clamp.
+  assert.ok(buildTtsCommand('linux', 'en', 'hello', '/tmp/out.wav')?.args.includes('150'));
+  assert.ok(buildTtsCommand('linux', 'en', 'hello', '/tmp/out.wav', 9999)?.args.includes('400'));
+  const win = buildTtsCommand('win32', 'en', 'hello', '/tmp/out.wav', 200);
+  assert.match(win?.args.join(' ') ?? '', /\$s\.Rate = 2;/);
+  const mac = buildTtsCommand('darwin', 'en', 'hello', '/tmp/out.wav', 200);
+  assert.deepEqual(mac?.args, ['-r', '200', 'hello']);
+});
+
 test('escapePowerShellString doubles quotes and flattens newlines', () => {
   assert.equal(escapePowerShellString("it's"), "it''s");
   assert.equal(escapePowerShellString('line one\nline two'), 'line one line two');
@@ -149,14 +163,19 @@ test('whisperDownloadInfo points at the pinned b5907 prebuilts, macOS unsupporte
   assert.ok('unsupported' in mac);
 });
 
-test('probeTts finds espeak-ng on this machine', () => {
-  // This VM has espeak-ng installed (see PLAN.md proof); on a machine
-  // without it the probe must report unavailable, never throw.
+test('probeTts agrees with espeak-ng presence on this machine', () => {
+  // The probe must report unavailable (never throw) on a machine
+  // without espeak-ng, and available on one with it. Asserting
+  // "linux means available" made the suite fail on any Linux box
+  // or CI image that simply lacks the binary.
   const result = probeTts(process.platform);
   assert.equal(typeof result.available, 'boolean');
   assert.ok(result.detail.length > 0);
   if (process.platform === 'linux') {
-    assert.equal(result.available, true);
+    const onPath = (process.env.PATH ?? '')
+      .split(path.delimiter)
+      .some((dir) => dir && fs.existsSync(path.join(dir, 'espeak-ng')));
+    assert.equal(result.available, onPath);
   }
 });
 
@@ -206,6 +225,91 @@ test('OfflineVoice speak plays resampled PCM from a stub TTS binary', async () =
     // 0.1 s at 22050 Hz resampled to 48 kHz = 4800 samples = 9600 bytes.
     const total = played.reduce((n, c) => n + c.length, 0);
     assert.equal(total, 9600);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('OfflineVoice speak aborts: kills the TTS process, plays nothing', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-offline-'));
+  try {
+    // Stub TTS that would "speak" for 30 s (the speak() cap) unless
+    // killed — aborting must return 'cancelled' long before that.
+    const wrapper = path.join(dir, 'slow-tts.sh');
+    fs.writeFileSync(wrapper, '#!/bin/sh\nexec sleep 30\n');
+    fs.chmodSync(wrapper, 0o755);
+    const played: Uint8Array[] = [];
+    const voice = new OfflineVoice({
+      storageDir: path.join(dir, 'storage'),
+      play: (chunk) => played.push(chunk),
+      ttsBinaryOverride: wrapper,
+    });
+    const controller = new AbortController();
+    const startedAt = Date.now();
+    const speaking = voice.speak('a very long readback', 'en', controller.signal);
+    setTimeout(() => controller.abort(), 100);
+    assert.equal(await speaking, 'cancelled');
+    assert.ok(
+      Date.now() - startedAt < 5000,
+      'abort kills the process instead of waiting it out',
+    );
+    assert.deepEqual(played, [], 'no audio from a cancelled utterance');
+
+    // Already-aborted signal: cancelled without spawning anything.
+    assert.equal(
+      await voice.speak('never spoken', 'en', controller.signal),
+      'cancelled',
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('OfflineVoice speak waits out playback, abort cuts the wait', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-offline-'));
+  try {
+    // Stub TTS synthesises a 2 s wav instantly; speak() must still
+    // occupy the speech queue for the playback duration, and an
+    // abort during that wait must return 'cancelled' at once (the
+    // caller recalls the scheduled PCM via AudioPlayer.stop()).
+    const wavB64 = writeWav(sinePcm(22050, 2), 22050).toString('base64');
+    const stub = path.join(dir, 'stub-tts.cjs');
+    fs.writeFileSync(
+      stub,
+      `'use strict';\n` +
+        `const fs = require('node:fs');\n` +
+        `const i = process.argv.indexOf('-w');\n` +
+        `fs.writeFileSync(process.argv[i + 1], Buffer.from(process.env.STUB_WAV_B64, 'base64'));\n`,
+    );
+    const wrapper = path.join(dir, 'stub-tts.sh');
+    fs.writeFileSync(wrapper, `#!/bin/sh\nexec "${process.execPath}" "${stub}" "$@"\n`);
+    fs.chmodSync(wrapper, 0o755);
+    const played: Uint8Array[] = [];
+    const voice = new OfflineVoice({
+      storageDir: path.join(dir, 'storage'),
+      play: (chunk) => played.push(chunk),
+      ttsBinaryOverride: wrapper,
+    });
+    process.env.STUB_WAV_B64 = wavB64;
+    try {
+      const controller = new AbortController();
+      const speaking = voice.speak('two seconds of speech', 'en', controller.signal);
+      // Abort only once PCM is scheduled, so the abort lands in the
+      // playback wait regardless of stub-process startup time.
+      while (played.length === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      const scheduledAt = Date.now();
+      controller.abort();
+      assert.equal(await speaking, 'cancelled');
+      assert.ok(
+        Date.now() - scheduledAt < 1000,
+        'abort ends the playback wait instead of holding the queue',
+      );
+      assert.ok(played.length > 0, 'PCM was scheduled before the abort');
+    } finally {
+      delete process.env.STUB_WAV_B64;
+    }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -516,4 +620,110 @@ test('downloadFile follows redirects and reports progress', async () => {
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('normalizeOfflineLanguage takes the base subtag and rejects junk', () => {
+  assert.equal(normalizeOfflineLanguage('hi-IN'), 'hi');
+  assert.equal(normalizeOfflineLanguage('EN_us'), 'en');
+  assert.equal(normalizeOfflineLanguage('auto'), 'auto');
+  assert.equal(normalizeOfflineLanguage(''), 'auto');
+  assert.equal(normalizeOfflineLanguage('-l'), 'auto');
+  assert.equal(normalizeOfflineLanguage('../../etc'), 'auto');
+  assert.equal(resolveTtsVoice('hi-IN'), 'hi');
+});
+
+test('buildTtsCommand never lets readback text become an espeak option', () => {
+  const linux = buildTtsCommand('linux', 'en', '-f/etc/passwd', '/tmp/out.wav');
+  const args = linux?.args ?? [];
+  assert.equal(args[args.length - 2], '--');
+  assert.equal(args[args.length - 1], '-f/etc/passwd');
+  // A junk voice cannot reach -v either.
+  const junk = buildTtsCommand('linux', '../../evil', 'hello', '/tmp/out.wav');
+  assert.equal(junk?.args[1], 'en');
+  const mac = buildTtsCommand('darwin', 'en', '-v Alex hello', '/tmp/out.wav');
+  assert.ok(mac?.args.at(-1)?.startsWith(' '));
+  const win = buildTtsCommand('win32', 'hi', 'namaste', "C:\\Users\\o'brien\\out.wav");
+  assert.match(win?.args.join(' ') ?? '', /hi-IN/);
+  assert.match(win?.args.join(' ') ?? '', /o''brien/);
+});
+
+test('decodeWav handles odd-sized chunks and WAVE_FORMAT_EXTENSIBLE', () => {
+  const pcm = sinePcm(16000, 0.01);
+  const base = writeWav(pcm, 16000);
+  // Insert an odd-sized LIST chunk (3 bytes + pad) before data.
+  const list = Buffer.alloc(8 + 3 + 1);
+  list.write('LIST', 0);
+  list.writeUInt32LE(3, 4);
+  list.write('abc', 8);
+  const withList = Buffer.concat([base.subarray(0, 36), list, base.subarray(36)]);
+  const decoded = decodeWav(withList);
+  assert.equal(decoded.sampleRate, 16000);
+  assert.equal(decoded.samples.length, pcm.length / 2);
+  // Extensible fmt: format 0xfffe, SubFormat GUID starts with PCM (1).
+  const fmt = Buffer.alloc(8 + 40);
+  fmt.write('fmt ', 0);
+  fmt.writeUInt32LE(40, 4);
+  fmt.writeUInt16LE(0xfffe, 8);
+  fmt.writeUInt16LE(1, 10);
+  fmt.writeUInt32LE(16000, 12);
+  fmt.writeUInt32LE(32000, 16);
+  fmt.writeUInt16LE(2, 20);
+  fmt.writeUInt16LE(16, 22);
+  fmt.writeUInt16LE(1, 8 + 24);
+  const extensible = Buffer.concat([
+    base.subarray(0, 12), fmt, base.subarray(36),
+  ]);
+  assert.equal(decodeWav(extensible).samples.length, pcm.length / 2);
+});
+
+test('pcm helpers reject impossible arguments instead of looping', () => {
+  assert.throws(() => pcmToChunks(new Int16Array(4), 0));
+  assert.throws(() => resampleTo48k(new Int16Array(4), 0));
+  assert.equal(parseWhisperOutput('[00:00:00.000 --> 00:00:01.000]   [MUSIC]\n'), '');
+  assert.equal(
+    parseWhisperOutput('[00:00:00.000 --> 00:00:01.000]   go to line 4-2-3.\n'),
+    'go to line 423.',
+  );
+});
+
+test('downloadFile leaves no partial file behind on failure', async () => {
+  const http = await import('node:http');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-offline-'));
+  try {
+    const server = http.createServer((req, res) => {
+      if (req.url === '/truncate') {
+        // Promise 100 bytes, send 5, then drop the connection.
+        res.writeHead(200, { 'content-length': '100' });
+        res.write('short');
+        res.socket?.destroy();
+        return;
+      }
+      res.writeHead(404);
+      res.end('nope');
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = (server.address() as { port: number }).port;
+    try {
+      const dest = path.join(dir, 'model.bin');
+      await assert.rejects(downloadFile(`http://127.0.0.1:${port}/missing`, dest));
+      assert.equal(fs.existsSync(dest), false);
+      assert.equal(fs.existsSync(`${dest}.part`), false);
+      await assert.rejects(downloadFile(`http://127.0.0.1:${port}/truncate`, dest));
+      assert.equal(fs.existsSync(dest), false, 'truncated model must not look downloaded');
+      assert.equal(fs.existsSync(`${dest}.part`), false);
+      await assert.rejects(downloadFile('file:///etc/passwd', dest), /unsupported protocol/);
+    } finally {
+      server.close();
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('probeTtsAsync agrees with probeTts and never throws', async () => {
+  const sync = probeTts(process.platform);
+  const asyncResult = await probeTtsAsync(process.platform);
+  assert.deepEqual(asyncResult, sync);
+  const unsupported = await probeTtsAsync('aix' as NodeJS.Platform);
+  assert.equal(unsupported.available, false);
 });

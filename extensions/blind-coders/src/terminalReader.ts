@@ -25,10 +25,11 @@
 import * as vscode from 'vscode';
 import {
   TerminalOutputBuffer,
-  formatAllTerminalLines,
+  chunkTerminalSpeech,
   summarizeTerminalLines,
 } from './terminal';
 import type { SpeakFn, TerminalReaderLike } from './terminal';
+import type { SpeechPriority } from './speechQueue';
 
 type WriteTerminalDataEvent = {
   terminal: vscode.Terminal;
@@ -38,17 +39,33 @@ type WriteTerminalDataEvent = {
 export class TerminalReader implements TerminalReaderLike, vscode.Disposable {
   private readonly buffer = new TerminalOutputBuffer();
   private readonly disposables: vscode.Disposable[] = [];
-  /** Buffer line count when each execution started, for the end summary. */
-  private readonly executionStart = new Map<vscode.TerminalShellExecution, number>();
+  /**
+    * Where output stood when each execution started (`totalSeen`, so the
+    * ring cap dropping old lines cannot shift the slice), plus a private
+    * buffer per execution on the stream path so a second terminal's
+    * output interleaved into the shared buffer is never announced as
+    * this command's last line.
+    */
+  private readonly executionStart = new Map<
+    vscode.TerminalShellExecution,
+    { seen: number; local?: TerminalOutputBuffer }
+  >();
   private readonly useRawDataEvents: boolean;
   private started = false;
 
   /**
     * @param announce speaks one-line summaries when a command finishes.
     *   Fire-and-forget: failures are swallowed so terminal events can
-    *   never break the editor.
+    *   never break the editor. A failed command announces at 'error'
+    *   priority (preempts readback, see speechQueue.ts); a successful
+    *   one queues normally behind whatever is speaking.
     */
-  constructor(private readonly announce: (text: string) => void) {
+  constructor(
+    private readonly announce: (
+      text: string,
+      priority: SpeechPriority,
+    ) => void,
+  ) {
     const windowWithProposed = vscode.window as unknown as {
       onDidWriteTerminalData?: vscode.Event<WriteTerminalDataEvent>;
     };
@@ -76,7 +93,13 @@ export class TerminalReader implements TerminalReaderLike, vscode.Disposable {
 
     this.disposables.push(
       vscode.window.onDidStartTerminalShellExecution((event) => {
-        this.executionStart.set(event.execution, this.buffer.lineCount);
+        const local = this.useRawDataEvents
+          ? undefined
+          : new TerminalOutputBuffer();
+        this.executionStart.set(event.execution, {
+          seen: this.buffer.totalSeen,
+          local,
+        });
         if (this.useRawDataEvents) {
           return;
         }
@@ -85,6 +108,7 @@ export class TerminalReader implements TerminalReaderLike, vscode.Disposable {
           try {
             for await (const chunk of event.execution.read()) {
               this.buffer.feed(chunk);
+              local?.feed(chunk);
             }
           } catch {
             // The stream ends when the terminal closes; nothing to report.
@@ -92,10 +116,12 @@ export class TerminalReader implements TerminalReaderLike, vscode.Disposable {
         })();
       }),
       vscode.window.onDidEndTerminalShellExecution((event) => {
-        const startIndex =
-          this.executionStart.get(event.execution) ?? this.buffer.lineCount;
+        const start = this.executionStart.get(event.execution);
         this.executionStart.delete(event.execution);
-        this.announceCommandFinished(event, startIndex);
+        const newLines = start?.local
+          ? start.local.getLines()
+          : this.buffer.linesSince(start?.seen ?? this.buffer.totalSeen);
+        this.announceCommandFinished(event, newLines);
       }),
     );
     for (const disposable of this.disposables) {
@@ -118,14 +144,29 @@ export class TerminalReader implements TerminalReaderLike, vscode.Disposable {
       }
       return;
     }
-    await speak(summarizeTerminalLines(unread));
-    this.buffer.markAllRead();
+    // Snapshot before speaking: output that arrives while this is being
+    // spoken stays unread instead of being marked read unheard. Short
+    // output is verbatim but still chunked, so a few enormous lines
+    // never reach the speech engine as one unbounded utterance.
+    const seen = this.buffer.totalSeen;
+    const summary = summarizeTerminalLines(unread);
+    if (summary.length <= 700) {
+      await speak(summary);
+    } else {
+      for (const chunk of chunkTerminalSpeech(unread)) {
+        await speak(chunk);
+      }
+    }
+    this.buffer.markReadUpTo(seen);
   }
 
-  /** Speak everything currently buffered, verbatim. */
+  /** Speak everything currently buffered, verbatim, in bounded chunks. */
   async readAll(speak: SpeakFn): Promise<void> {
-    await speak(formatAllTerminalLines(this.buffer.getLines()));
-    this.buffer.markAllRead();
+    const seen = this.buffer.totalSeen;
+    for (const chunk of chunkTerminalSpeech(this.buffer.getLines())) {
+      await speak(chunk);
+    }
+    this.buffer.markReadUpTo(seen);
   }
 
   /** Test / debug hook: the live buffer contents. */
@@ -153,15 +194,15 @@ export class TerminalReader implements TerminalReaderLike, vscode.Disposable {
       disposable.dispose();
     }
     this.disposables.length = 0;
+    this.executionStart.clear();
     this.started = false;
   }
 
   private announceCommandFinished(
     event: vscode.TerminalShellExecutionEndEvent,
-    startIndex: number,
+    newLines: string[],
   ): void {
     try {
-      const newLines = this.buffer.getLines().slice(startIndex);
       const exitCode = event.exitCode;
       const outcome =
         exitCode === undefined
@@ -169,14 +210,24 @@ export class TerminalReader implements TerminalReaderLike, vscode.Disposable {
           : exitCode === 0
             ? 'finished successfully'
             : `finished with exit code ${exitCode}`;
-      const command = event.execution.commandLine.value;
-      const commandPart = command ? ` Command ${command} ${outcome}.` : ` Command ${outcome}.`;
+      // One-line summary means one line: a huge command or last line is
+      // truncated for the announcement (the full text is one
+      // "read the terminal" away), never spoken unbounded.
+      const clip = (text: string): string =>
+        text.length > 200 ? `${text.slice(0, 200)}…` : text;
+      const command = clip(event.execution.commandLine.value.trim());
+      const commandPart = command
+        ? `Command ${command} ${outcome}.`
+        : `Command ${outcome}.`;
+      const priority: SpeechPriority =
+        exitCode !== undefined && exitCode !== 0 ? 'error' : 'normal';
       if (newLines.length === 0) {
-        this.announce(`${commandPart.trim()} No output.`);
+        this.announce(`${commandPart} No output.`, priority);
         return;
       }
       this.announce(
-        `${commandPart.trim()} Last line: ${newLines[newLines.length - 1]}`,
+        `${commandPart} Last line: ${clip(newLines[newLines.length - 1])}`,
+        priority,
       );
     } catch {
       // Auto-announce must never break terminal handling.

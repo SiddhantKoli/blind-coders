@@ -20,7 +20,7 @@
   */
 
 import * as vscode from 'vscode';
-import { GradiumVoice, readVoiceSettings } from './gradium';
+import { readVoiceSettings } from './gradium';
 import type { SpeakFn } from './commands';
 import { LANGUAGE_NAMES } from './parser';
 import {
@@ -101,7 +101,7 @@ export async function cloneVoiceFlow(
   if (!voice.hasKey()) {
     await speak(
       'To clone your voice I need a Gradium API key first. ' +
-        'Set the blindCoders.apiKey setting or the GRADIUM_API_KEY ' +
+        'Run "Blind Coders: Set Gradium API Key" or set the GRADIUM_API_KEY ' +
         'environment variable, then say clone my voice again.',
     );
     return;
@@ -153,9 +153,4 @@ export async function cloneVoiceFlow(
         'Check the recording and your API key, then try again.',
     );
   }
-}
-
-/** Type guard so callers can pass the real GradiumVoice directly. */
-export function asCloneVoiceClient(voice: GradiumVoice): CloneVoiceClient {
-  return voice;
 }

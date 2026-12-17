@@ -101,3 +101,26 @@ test('the two grades disagree where they should', () => {
   assert.equal(translateToBraille('5', 'computer').cells, '⠢');
   assert.equal(translateToBraille('Hello', 'computer').cells, '⠸⠓⠑⠇⠇⠕');
 });
+
+test('grade 1: decimal point stays in number mode', () => {
+  assert.equal(translateToBraille('3.14', 'grade1').cells, '⠼⠉⠨⠁⠙');
+  // A full stop after a number is still the literary full stop.
+  assert.equal(translateToBraille('3.', 'grade1').cells, '⠼⠉⠲');
+  assert.equal(translateToBraille('a.b', 'grade1').cells, '⠁⠲⠃');
+});
+
+test('grade 1: a capital run before a lowercase letter signs each capital', () => {
+  // The double sign would capitalise the whole word, d included.
+  assert.equal(translateToBraille('ABCd', 'grade1').cells, '⠠⠁⠠⠃⠠⠉⠙');
+  assert.equal(translateToBraille('NASA', 'grade1').cells, '⠠⠠⠝⠁⠎⠁');
+  assert.equal(translateToBraille('NASA!', 'grade1').cells, '⠠⠠⠝⠁⠎⠁⠖');
+});
+
+test('a surrogate pair is one unknown cell routed to its first unit', () => {
+  for (const grade of ['grade1', 'computer'] as const) {
+    const t = translateToBraille('a😀b', grade);
+    assert.equal(t.cells.length, 3, grade);
+    assert.equal(t.cells[1], '⣿', grade);
+    assert.deepEqual(t.map, [0, 1, 3], grade);
+  }
+});

@@ -124,6 +124,26 @@ export const MACRO_COMMANDS: Record<string, AllowlistEntry> = {
     label: 'reading the selection',
     describe: () => 'read the selection',
   },
+  'blindCoders.whereAmI': {
+    spokenNames: ['where am i'],
+    label: 'saying where you are',
+    describe: () => 'say where I am',
+  },
+  'blindCoders.spellWord': {
+    spokenNames: ['spell this word', 'spell word'],
+    label: 'spelling the word',
+    describe: () => 'spell this word',
+  },
+  'blindCoders.readCharacters': {
+    spokenNames: ['read character by character', 'spell it out'],
+    label: 'spelling character by character',
+    describe: () => 'read character by character',
+  },
+  'blindCoders.whatIsSelected': {
+    spokenNames: ['what is selected'],
+    label: 'describing the selection',
+    describe: () => 'say what is selected',
+  },
   'blindCoders.readErrors': {
     spokenNames: ['read errors', 'read problems'],
     label: 'reading problems',
@@ -236,6 +256,21 @@ export const MACRO_COMMANDS: Record<string, AllowlistEntry> = {
 /** Every command ID a macro step may use. */
 export const MACRO_COMMAND_IDS = Object.keys(MACRO_COMMANDS);
 
+/**
+ * Allowlist lookup that cannot be fooled by Object.prototype keys:
+ * a hand-edited macro naming "constructor" or "toString" must be
+ * refused, not resolved to an inherited function with no argKey
+ * (which previously validated as a no-argument step).
+ */
+export function macroCommandEntry(command: string): AllowlistEntry | undefined {
+  return Object.prototype.hasOwnProperty.call(MACRO_COMMANDS, command)
+    ? MACRO_COMMANDS[command]
+    : undefined;
+}
+
+/** Longest phrase a macro may be taught/imported with. */
+export const MAX_MACRO_PHRASE_LENGTH = 120;
+
 /** Normalize a macro phrase the same way transcripts are normalized. */
 export function normalizeMacroPhrase(phrase: string): string {
   return normalizeTranscript(phrase);
@@ -251,7 +286,7 @@ export function normalizeActionArgs(
   command: string,
   args: MacroAction['args'],
 ): Record<string, unknown> | undefined {
-  const entry = MACRO_COMMANDS[command];
+  const entry = macroCommandEntry(command);
   if (!entry) {
     return undefined;
   }
@@ -285,7 +320,7 @@ export function validateMacroAction(action: unknown): ValidationResult {
   if (typeof command !== 'string' || !command) {
     return fail('a step needs a command name');
   }
-  const entry = MACRO_COMMANDS[command];
+  const entry = macroCommandEntry(command);
   if (!entry) {
     return fail(`"${command}" is not a command a macro can run`);
   }
@@ -320,6 +355,9 @@ export function validateMacro(macro: unknown): ValidationResult {
   const { phrase, actions } = macro as Macro;
   if (typeof phrase !== 'string' || !normalizeMacroPhrase(phrase)) {
     return fail('a macro needs a phrase to trigger it');
+  }
+  if (phrase.length > MAX_MACRO_PHRASE_LENGTH) {
+    return fail(`a macro phrase can be at most ${MAX_MACRO_PHRASE_LENGTH} characters`);
   }
   if (!Array.isArray(actions) || actions.length === 0) {
     return fail('a macro needs at least one step');
@@ -371,7 +409,7 @@ export function findMacro(phrase: string, macros: Macro[]): Macro | undefined {
 
 /** Human-readable description of one step, for readback. */
 export function describeMacroAction(action: MacroAction): string {
-  const entry = MACRO_COMMANDS[action.command];
+  const entry = macroCommandEntry(action.command);
   if (!entry) {
     return action.command;
   }
@@ -386,7 +424,7 @@ export function describeMacro(macro: Macro): string {
 
 /** Spoken progress label for one step ("committing", "pushing", ...). */
 export function macroActionLabel(action: MacroAction): string {
-  const entry = MACRO_COMMANDS[action.command];
+  const entry = macroCommandEntry(action.command);
   if (!entry) {
     return action.command;
   }
@@ -442,7 +480,7 @@ export function parseSpokenAction(text: string): SpokenActionResult {
   names.sort((a, b) => b.name.length - a.name.length);
   for (const { name, command } of names) {
     if (normalized === name) {
-      const entry = MACRO_COMMANDS[command];
+      const entry = macroCommandEntry(command)!;
       if (entry.argKey) {
         const prompt =
           entry.argKey === 'message'
@@ -636,6 +674,12 @@ export class TeachSession {
         );
         return true;
       }
+      if (value.length > MAX_ARG_LENGTH) {
+        await this.callbacks.speak(
+          `That is too long — at most ${MAX_ARG_LENGTH} characters. ${this.pendingArg.prompt} Or say cancel.`,
+        );
+        return true;
+      }
       const { command, argKey } = this.pendingArg;
       this.pendingArg = undefined;
       this.actions.push({ command, args: { [argKey]: value } });
@@ -684,6 +728,12 @@ export class TeachSession {
       return true;
     }
     if (parsed.kind === 'needsArg') {
+      if (this.actions.length >= MAX_MACRO_STEPS) {
+        await this.callbacks.speak(
+          `That's already ${MAX_MACRO_STEPS} steps, the most a command can have. Say done to save it.`,
+        );
+        return true;
+      }
       this.pendingArg = parsed;
       await this.callbacks.speak(parsed.prompt);
       return true;

@@ -16,10 +16,12 @@
 
 import * as vscode from 'vscode';
 import { spawnSync } from 'child_process';
-import { record } from 'node-record-lpcm16';
+// node-record-lpcm16 loads on first mic capture, not at activation.
+type RecordFn = typeof import('node-record-lpcm16').record;
 import { earconPcm } from './earcons';
 import type { EarconKind } from './earcons';
-import { sonifyPcm } from './sonify';
+import { lazyNamespace } from './lazyModule';
+const sonify = lazyNamespace<typeof import('./sonify')>(() => require('./sonify'));
 import type { SonifyNote } from './sonify';
 
 export interface MicHandle {
@@ -42,37 +44,114 @@ export function createPcmChunker(
   onChunk: (chunk: Uint8Array) => void,
   frameBytes: number = INPUT_FRAME_BYTES,
 ): { push(data: Uint8Array): void; flush(): void } {
-  let pending = new Uint8Array(0);
+  if (!Number.isInteger(frameBytes) || frameBytes <= 0) {
+    throw new Error('frameBytes must be a positive integer');
+  }
+  // Queue of not-yet-framed chunks with a read offset into the head.
+  // The previous version merged pending+data into a fresh array on
+  // every push, so a recorder delivering small writes re-copied the
+  // whole partial frame each time. Here bytes are copied once, when
+  // their frame is assembled.
+  let queue: Uint8Array[] = [];
+  let headIndex = 0;
+  let headOffset = 0;
+  let queued = 0;
+  const takeFrame = (bytes: number, pad: boolean): Uint8Array => {
+    const frame = new Uint8Array(bytes);
+    let written = 0;
+    while (written < bytes && headIndex < queue.length) {
+      const head = queue[headIndex];
+      const available = head.length - headOffset;
+      const n = Math.min(available, bytes - written);
+      frame.set(head.subarray(headOffset, headOffset + n), written);
+      written += n;
+      headOffset += n;
+      queued -= n;
+      if (headOffset >= head.length) {
+        headIndex++;
+        headOffset = 0;
+      }
+    }
+    if (!pad && written < bytes) {
+      return frame.subarray(0, written);
+    }
+    return frame;
+  };
   return {
     push(data: Uint8Array): void {
-      const merged = new Uint8Array(pending.length + data.length);
-      merged.set(pending, 0);
-      merged.set(data, pending.length);
-      pending = merged;
-      while (pending.length >= frameBytes) {
-        onChunk(pending.slice(0, frameBytes));
-        pending = pending.slice(frameBytes);
+      if (data.length === 0) {
+        return;
+      }
+      queue.push(data);
+      queued += data.length;
+      while (queued >= frameBytes) {
+        onChunk(takeFrame(frameBytes, false));
+      }
+      if (headIndex > 64 && headIndex * 2 >= queue.length) {
+        queue = queue.slice(headIndex);
+        headIndex = 0;
       }
     },
     flush(): void {
-      if (pending.length > 0) {
+      if (queued > 0) {
         // Pad the tail with silence so the last partial frame stays aligned.
-        const padded = new Uint8Array(frameBytes);
-        padded.set(pending, 0);
-        onChunk(padded);
-        pending = new Uint8Array(0);
+        onChunk(takeFrame(frameBytes, true));
+        queue = [];
+        headIndex = 0;
+        headOffset = 0;
+        queued = 0;
       }
     },
   };
 }
 
-const RECORDER_BINARIES = ['sox', 'arecord', 'rec'] as const;
+/**
+ * Recorder binaries worth probing per platform. Windows (the target
+ * platform) has only SoX — arecord is ALSA/Linux and rec is a SoX
+ * alias that Windows SoX builds do not ship. macOS ships neither
+ * arecord nor rec by default.
+ */
+export function recorderCandidates(
+  platform: NodeJS.Platform,
+): readonly string[] {
+  if (platform === 'win32' || platform === 'darwin') {
+    return ['sox'];
+  }
+  return ['sox', 'arecord', 'rec'];
+}
+
+/** Platform-correct install guidance when no recorder is found. */
+export function recorderInstallMessage(platform: NodeJS.Platform): string {
+  const tail = ' Typed voice commands still work in the meantime.';
+  if (platform === 'win32') {
+    return (
+      'Blind Coders: microphone capture needs SoX installed and on your PATH ' +
+      '(sox.exe). Install it with: winget install ChrisBagwell.SoX — then ' +
+      'restart Blind Coders and try again.' + tail
+    );
+  }
+  if (platform === 'darwin') {
+    return (
+      'Blind Coders: microphone capture needs SoX installed. ' +
+      'Install it with: brew install sox — then try again.' + tail
+    );
+  }
+  return (
+    'Blind Coders: microphone capture needs sox, arecord, or rec installed. ' +
+    'Install sox (for example: sudo apt install sox), then try again.' + tail
+  );
+}
 
 /** Find a usable recorder binary, or undefined when none is installed. */
-export function findRecorderBinary(): string | undefined {
-  for (const bin of RECORDER_BINARIES) {
+export function findRecorderBinary(
+  platform: NodeJS.Platform = process.platform,
+): string | undefined {
+  for (const bin of recorderCandidates(platform)) {
     try {
-      const result = spawnSync(bin, ['--version'], { timeout: 3000 });
+      const result = spawnSync(bin, ['--version'], {
+        timeout: 3000,
+        windowsHide: true,
+      });
       if (!result.error && result.status === 0) {
         return bin;
       }
@@ -97,17 +176,16 @@ export function startMicCapture(
   };
   const recorder = findRecorderBinary();
   if (!recorder) {
-    report(
-      'Blind Coders: microphone capture needs sox, arecord, or rec installed. ' +
-        'Install sox (for example: sudo apt install sox), then try again. ' +
-        'Typed voice commands still work in the meantime.',
-    );
+    report(recorderInstallMessage(process.platform));
     return { stop: () => undefined };
   }
   const chunker = createPcmChunker(onChunk);
   let stopped = false;
-  let recording: ReturnType<typeof record> | undefined;
+  let recording: ReturnType<RecordFn> | undefined;
   try {
+    const { record } = require('node-record-lpcm16') as {
+      record: RecordFn;
+    };
     recording = record({
       sampleRate: INPUT_SAMPLE_RATE,
       channels: 1,
@@ -149,24 +227,48 @@ export function startMicCapture(
 
 function audioPanelHtml(): string {
   return `<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"></head>
+<html lang="en">
+<head><meta charset="utf-8"><title>Blind Coders Audio</title><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'"></head>
 <body>
+<main>
+  <h1>Blind Coders Audio</h1>
+  <p>Background speaker playback for Blind Coders speech, earcons and
+  sonified code maps. There is nothing to operate here; you can close
+  this panel or return to the editor and speech keeps working.</p>
+</main>
 <script>
   // Queues 48 kHz 16-bit mono PCM chunks from the extension host and plays
   // them gaplessly through the Web Audio API.
   const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
   let nextTime = 0;
+  // Every scheduled source, so 'stop' can recall audio that was
+  // handed over but has not sounded yet — chunks are scheduled
+  // gaplessly ahead of the playhead, so without this a cancelled
+  // utterance would keep speaking from the schedule.
+  const sources = new Set();
   window.addEventListener('message', (event) => {
     const msg = event.data;
-    if (!msg || msg.type !== 'play' || typeof msg.pcm !== 'string') {
+    if (!msg) {
+      return;
+    }
+    if (msg.type === 'stop') {
+      for (const src of sources) {
+        try { src.stop(); } catch (e) { /* already ended */ }
+        try { src.disconnect(); } catch (e) { /* already gone */ }
+      }
+      sources.clear();
+      nextTime = 0;
+      return;
+    }
+    if (msg.type !== 'play' || typeof msg.pcm !== 'string') {
       return;
     }
     if (ctx.state === 'suspended') {
       void ctx.resume();
     }
     const bytes = Uint8Array.from(atob(msg.pcm), (c) => c.charCodeAt(0));
-    const samples = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2);
+    const samples = new Int16Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 2));
+    if (samples.length === 0) { return; }
     const buffer = ctx.createBuffer(1, samples.length, 48000);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < samples.length; i++) {
@@ -175,6 +277,8 @@ function audioPanelHtml(): string {
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     src.connect(ctx.destination);
+    sources.add(src);
+    src.onended = () => { sources.delete(src); };
     const startAt = Math.max(ctx.currentTime, nextTime);
     src.start(startAt);
     nextTime = startAt + buffer.duration;
@@ -195,18 +299,28 @@ export class AudioPlayer {
   private panel: vscode.WebviewPanel | undefined;
   private disposed = false;
 
-  constructor(private readonly context: vscode.ExtensionContext) {}
+  constructor(context: vscode.ExtensionContext) {
+    void context; // kept for API symmetry; panel needs no context
+  }
 
   /** Play one 48 kHz PCM chunk. Safe to call before any panel exists. */
   play(chunk: Uint8Array): void {
-    if (this.disposed || chunk.length === 0) {
+    if (this.disposed || chunk.length < 2) {
       return;
+    }
+    // 16-bit PCM: a trailing odd byte is half a sample — drop it
+    // rather than letting the webview misalign every later chunk.
+    if (chunk.length % 2 !== 0) {
+      chunk = chunk.subarray(0, chunk.length - 1);
     }
     if (!this.panel) {
       this.panel = vscode.window.createWebviewPanel(
         'blindCodersAudio',
         'Blind Coders Audio',
-        vscode.ViewColumn.Beside,
+        // preserveFocus: this panel is created lazily on the first
+        // spoken chunk — without it, first speech would yank keyboard
+        // and screen-reader focus out of the editor into a blank panel.
+        { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
         { enableScripts: true, retainContextWhenHidden: true },
       );
       this.panel.webview.html = audioPanelHtml();
@@ -218,6 +332,21 @@ export class AudioPlayer {
       type: 'play',
       pcm: Buffer.from(chunk).toString('base64'),
     });
+  }
+
+  /**
+    * Silence everything already handed to the speakers: the speaking
+    * chunk and every chunk scheduled behind it. This is the recall
+    * half of cancellation (see speechQueue.ts) — aborting a TTS
+    * stream stops new audio arriving, but PCM already posted here
+    * would otherwise play out to the end of the utterance. Safe to
+    * call when no panel exists yet; later play() calls work normally.
+    */
+  stop(): void {
+    if (this.disposed || !this.panel) {
+      return;
+    }
+    void this.panel.webview.postMessage({ type: 'stop' });
   }
 
   dispose(): void {
@@ -241,6 +370,6 @@ export class AudioPlayer {
     * from the note sequence; no key, network or sound file is involved.
     */
   playSonify(notes: SonifyNote[]): void {
-    this.play(sonifyPcm(notes));
+    this.play(sonify.sonifyPcm(notes));
   }
 }

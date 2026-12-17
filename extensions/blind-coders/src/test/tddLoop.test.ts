@@ -200,3 +200,74 @@ test('suggestFix replaces a Python sketch expected value', () => {
   assert.equal(suggestion.edit?.lineIndex, 5);
   assert.equal(suggestion.edit?.newText, '    assert add(1, 1) == 2');
 });
+
+test('suggestFix never rewrites a real assertion to match the code', () => {
+  const realTest = [
+    "test('add returns the expected result', () => {",
+    '  assert.equal(add(1, 1), 2);',
+    '});',
+  ];
+  const output = [
+    '  ● math › add returns the expected result',
+    '    Expected: 2',
+    '    Received: 3',
+  ];
+  const suggestion = suggestFix(failure, output, realTest);
+  assert.equal(suggestion.applicable, false);
+  assert.equal(suggestion.edit, undefined);
+});
+
+test('suggestFix refuses a received value that is not a plain literal', () => {
+  const output = [
+    '  ● math › add returns the expected result',
+    '    Expected: 0',
+    '    Received: 2); process.exit(1);//',
+  ];
+  assert.equal(suggestFix(failure, output, JS_SKETCH).applicable, false);
+  const objectOutput = [
+    '  ● math › add returns the expected result',
+    '    Expected: 0',
+    '    Received: {"total": 2}',
+  ];
+  assert.equal(suggestFix(failure, objectOutput, JS_SKETCH).applicable, false);
+});
+
+test('findExpectedReceived does not borrow the next failure values', () => {
+  const output = [
+    '  ● math › first failure',
+    '    some detail without values',
+    '  ● math › second failure',
+    '    Expected: 1',
+    '    Received: 9',
+  ];
+  assert.equal(findExpectedReceived(output, 'first failure'), undefined);
+});
+
+test('proposeFix refuses to restart a stopped loop', () => {
+  const session = createTddSession();
+  session.phase = 'stopped';
+  session.fixAttempts = MAX_FIX_ATTEMPTS;
+  const spoken = proposeFix(session, failure, {
+    summary: 'try this',
+    detail: '',
+    applicable: true,
+    edit: { fileName: 'math.test.js', lineIndex: 0, oldText: 'a', newText: 'b' },
+  });
+  assert.match(spoken, /Stopped/);
+  assert.equal(session.phase, 'stopped');
+  assert.equal(session.suggestion, undefined);
+});
+
+test('suggestFix can adjust a sketch value again on the second round', () => {
+  const filled = JS_SKETCH.map((l) =>
+    l.replace('assert.equal(add(1, 1), 0);', 'assert.equal(add(1, 1), 2);'),
+  );
+  const output = [
+    '  ● math › add returns the expected result',
+    '    Expected: 2',
+    '    Received: 3',
+  ];
+  const suggestion = suggestFix(failure, output, filled);
+  assert.equal(suggestion.applicable, true);
+  assert.match(suggestion.edit?.newText ?? '', /, 3\);/);
+});

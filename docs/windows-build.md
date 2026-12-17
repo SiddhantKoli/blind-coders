@@ -69,12 +69,19 @@ GitHub Actions retains it for 14 days.
    GitHub Release publication.
 - The installer uses the Blind Coders icon set (dark tile, gold
   braille-dot "B") from `src/stable/resources/win32/`. Live microphone
-  capture requires SoX on Windows.
+  capture requires SoX on Windows (`winget install ChrisBagwell.SoX`,
+  then restart Blind Coders); it is not bundled in the installer.
 - The earlier Linux run verified extension bundling through VS Code's
    extension staging and stopped at the full client esbuild step under
    memory pressure. The Windows installer build and artifact upload require
    the GitHub Actions runner.
-- After a successful run, smoke-test installation and launch on Windows.
+- After a successful run on `master`, the **Smoke test - Windows
+  installer** workflow starts automatically (`workflow_run`, so it
+  tests that exact build's artifact, never an older one): it installs
+  the MSI silently, verifies the bundled extension (including the
+  `Blind Coders: Set Gemini API Key` command and runtime deps), and
+  launches the editor. It can also be run manually to re-test the
+  latest successful build. Then smoke-test by hand on Windows.
    Check the app branding and the Blind Coders commands, exercise voice
    input with SoX, and verify MSI installation and upgrade behavior before
    manually attaching the artifacts to a GitHub Release. Icons are the

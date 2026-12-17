@@ -13,7 +13,8 @@
  * - "offline" means it runs on the machine with no network at all.
  * - "needs Gradium" means it needs the Gradium cloud (STT/TTS/S2S)
  *   and therefore a network connection and an API key.
- * - "needs Muse" means it needs a network connection and a Muse key.
+ * - "needs AI" means it needs a network connection and a Gemini
+ *   (free) or Muse API key.
  * - "unproven" means the code exists as a scaffold but nobody has
  *   run it on a real machine yet — it is not claimed to work.
  */
@@ -51,7 +52,7 @@ export const OFFLINE_MATRIX: CapabilityRow[] = [
     note: 'Deterministic explanations grounded in the workspace: comments, README, the built-in error guide, and where the symbol lives.',
   },
   {
-    capability: 'File outline, where is this used, go to symbol',
+    capability: 'File outline, where am I, spell word, where is this used, go to symbol',
     state: 'offline',
     needs: 'Nothing',
     note: 'Uses the language server already in the editor. No network involved.',
@@ -81,10 +82,10 @@ export const OFFLINE_MATRIX: CapabilityRow[] = [
     note: 'Creating the clone and speaking with it both run on Gradium. Offline readback uses the OS voice instead.',
   },
   {
-    capability: 'AI explanations and code review (Muse)',
+    capability: 'AI explanations and code review (Gemini or Muse)',
     state: 'online',
-    needs: 'Muse API key + network',
-    note: 'Anything that says "ask Muse" or "review this" calls the Muse API. Without a key it falls back to the offline explainer.',
+    needs: 'Gemini (free) or Muse API key + network',
+    note: 'Anything that says "ask Muse" or "review this" calls the selected AI provider. Without a key it falls back to the offline explainer.',
   },
   {
     capability: 'Local small language model',

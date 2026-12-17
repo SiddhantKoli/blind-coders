@@ -50,8 +50,6 @@ export const BRAILLE_CAPITAL_SIGN = '⠠';
 export const BRAILLE_NUMBER_SIGN = '⠼';
 /** Grade-1 indicator, dots 56. */
 export const BRAILLE_GRADE1_SIGN = '⠰';
-/** Computer-braille shift prefix, dots 456. */
-export const BRAILLE_SHIFT_PREFIX = '⠸';
 
 /**
   * Dot bitmask -> Unicode braille cell. `dots` uses bit 0 = dot 1
@@ -207,8 +205,13 @@ function translateGrade1(text: string): BrailleTranslation {
   const out: string[] = [];
   const map: number[] = [];
   let inNumber = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
+  for (let i = 0; i < text.length; ) {
+    // One code point at a time: a surrogate pair is one unknown
+    // character (one cell), not two, and the map points at its start.
+    const ch = String.fromCodePoint(text.codePointAt(i)!);
+    const step = ch.length;
+    i += step;
+    const at = i - step;
     if (ch === '\n') {
       out.push('\n');
       map.push(-1);
@@ -216,70 +219,101 @@ function translateGrade1(text: string): BrailleTranslation {
       continue;
     }
     if (ch === '\t') {
-      emit(out, map, '⠀', i);
-      emit(out, map, '⠀', i);
+      emit(out, map, '⠀', at);
+      emit(out, map, '⠀', at);
       inNumber = false;
       continue;
     }
     if (ch === ' ') {
-      emit(out, map, '⠀', i);
+      emit(out, map, '⠀', at);
       inNumber = false;
       continue;
     }
     if (isDigit(ch)) {
       if (!inNumber) {
-        emit(out, map, BRAILLE_NUMBER_SIGN, i);
+        emit(out, map, BRAILLE_NUMBER_SIGN, at);
         inNumber = true;
       }
       // Digits reuse the cells of a–j: 1 is a, ..., 9 is i, 0 is j.
       const digitLetter = 'abcdefghij'[ch === '0' ? 9 : Number(ch) - 1];
-      emitDots(out, map, [GRADE1_LETTERS[digitLetter]], i);
+      emitDots(out, map, [GRADE1_LETTERS[digitLetter]], at);
       continue;
     }
     if (isAsciiLetter(ch)) {
       const lower = ch.toLowerCase();
       if (inNumber && 'abcdefghij'.includes(lower)) {
         // A letter a–j straight after digits would read as more digits.
-        emit(out, map, BRAILLE_GRADE1_SIGN, i);
+        emit(out, map, BRAILLE_GRADE1_SIGN, at);
       }
       inNumber = false;
       if (ch === lower) {
-        emitDots(out, map, [GRADE1_LETTERS[lower]], i);
+        emitDots(out, map, [GRADE1_LETTERS[lower]], at);
         continue;
       }
       // Capital: a run of two or more takes one double capital sign,
       // a lone capital takes a single one (UEB rule). The sign is
       // emitted once, at the start of the run.
-      const prev = text[i - 1];
+      const prev = text[at - 1];
       const runStart = prev === undefined || !(prev >= 'A' && prev <= 'Z');
+      let doubleSign = false;
       if (runStart) {
         let run = 0;
         while (
-          i + run < text.length &&
-          text[i + run] >= 'A' &&
-          text[i + run] <= 'Z'
+          at + run < text.length &&
+          text[at + run] >= 'A' &&
+          text[at + run] <= 'Z'
         ) {
           run++;
         }
+        // The double sign capitalises a whole word. A run followed by
+        // a lowercase letter (ABCd) is not a capitalised word — the
+        // double sign would swallow the d — so each capital there
+        // takes its own single sign.
+        const after = text[at + run];
+        doubleSign =
+          run >= 2 && !(after !== undefined && after >= 'a' && after <= 'z');
         emit(
           out,
           map,
-          run >= 2
+          doubleSign
             ? BRAILLE_CAPITAL_SIGN + BRAILLE_CAPITAL_SIGN
             : BRAILLE_CAPITAL_SIGN,
-          i,
+          at,
         );
+      } else {
+        // Inside a capitalised word the double sign already covered
+        // this letter; inside a mixed run it did not.
+        let runEnd = at;
+        while (
+          runEnd < text.length &&
+          text[runEnd] >= 'A' &&
+          text[runEnd] <= 'Z'
+        ) {
+          runEnd++;
+        }
+        const after = text[runEnd];
+        const covered =
+          !(after !== undefined && after >= 'a' && after <= 'z');
+        if (!covered) {
+          emit(out, map, BRAILLE_CAPITAL_SIGN, at);
+        }
       }
-      emitDots(out, map, [GRADE1_LETTERS[lower]], i);
+      emitDots(out, map, [GRADE1_LETTERS[lower]], at);
+      continue;
+    }
+    if (ch === '.' && inNumber && isDigit(text[i] ?? '')) {
+      // Decimal point inside a number: ⠨ (dots 46), number mode continues,
+      // so 3.14 does not restart with a second number sign.
+      emitDots(out, map, [40], at);
       continue;
     }
     inNumber = false;
     const punct = GRADE1_PUNCTUATION[ch];
     if (punct) {
-      emitDots(out, map, punct, i);
+      emitDots(out, map, punct, at);
       continue;
     }
-    emit(out, map, BRAILLE_UNKNOWN_CELL, i);
+    emit(out, map, BRAILLE_UNKNOWN_CELL, at);
   }
   return { cells: out.join(''), map, grade: 'grade1' };
 }
@@ -288,24 +322,26 @@ function translateGrade1(text: string): BrailleTranslation {
 function translateComputer(text: string): BrailleTranslation {
   const out: string[] = [];
   const map: number[] = [];
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
+  for (let i = 0; i < text.length; ) {
+    const ch = String.fromCodePoint(text.codePointAt(i)!);
+    const at = i;
+    i += ch.length;
     if (ch === '\n') {
       out.push('\n');
       map.push(-1);
       continue;
     }
     if (ch === '\t') {
-      emit(out, map, '⠀', i);
-      emit(out, map, '⠀', i);
+      emit(out, map, '⠀', at);
+      emit(out, map, '⠀', at);
       continue;
     }
     const cells = COMPUTER[ch];
     if (cells) {
-      emitDots(out, map, cells, i);
+      emitDots(out, map, cells, at);
       continue;
     }
-    emit(out, map, BRAILLE_UNKNOWN_CELL, i);
+    emit(out, map, BRAILLE_UNKNOWN_CELL, at);
   }
   return { cells: out.join(''), map, grade: 'computer' };
 }

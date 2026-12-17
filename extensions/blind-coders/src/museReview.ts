@@ -10,21 +10,22 @@
  * exactly once in the file, otherwise the fix is dropped, never applied
  * to the wrong place. "Cancel fix" drops the proposal unchanged.
  *
- * The Muse API key lives in VS Code SecretStorage only (same secret as
- * the explain commands) and is never written to a file, setting, or log.
+ * The AI key (Gemini or Muse, see aiProvider.ts) lives in VS Code
+ * SecretStorage only and is never written to a file, setting, or log.
  * A new proposal replaces any earlier one that is still waiting.
  */
 
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
 import {
-  MUSE_KEY_NEEDED,
+  aiProviderLabel,
   locateFixTarget,
   offsetToPosition,
   requestMuseFixSuggestion,
   requestMuseReview,
 } from './museExplain';
-import { MUSE_API_KEY_SECRET } from './understand';
+import type { AiSettings } from './museExplain';
+import { aiUnavailableMessage, resolveAiSettings } from './aiProvider';
 import { clearPendingConfirm, setPendingConfirm } from './pendingConfirm';
 
 /** A fix Muse proposed, waiting for "confirm fix" or "cancel fix". */
@@ -38,43 +39,24 @@ interface PendingFix {
 
 let pendingFix: PendingFix | undefined;
 
-/** Read the Muse key from SecretStorage: the key, or why it is missing. */
-async function readMuseApiKey(
-  secrets?: vscode.SecretStorage,
-): Promise<string | 'unreadable' | undefined> {
-  try {
-    return (await secrets?.get(MUSE_API_KEY_SECRET))?.trim() || undefined;
-  } catch {
-    return 'unreadable';
-  }
-}
-
 /**
- * Read the Muse key and speak the reason when it cannot be used.
- * Returns the key, or undefined after speaking.
+ * Resolve the AI provider settings, speaking the reason when no AI
+ * brain is available. Returns the settings, or undefined after
+ * speaking.
  */
-async function museApiKeyOrSpeak(
+async function aiSettingsOrSpeak(
   speak: SpeakFn,
   secrets?: vscode.SecretStorage,
-): Promise<string | undefined> {
-  const apiKey = await readMuseApiKey(secrets);
-  if (apiKey === 'unreadable') {
-    await speak('Could not read the Muse API key from secure storage.');
+): Promise<AiSettings | undefined> {
+  const resolution = await resolveAiSettings(
+    secrets,
+    vscode.workspace.getConfiguration('blindCoders'),
+  );
+  if ('problem' in resolution) {
+    await speak(aiUnavailableMessage(resolution.problem));
     return undefined;
   }
-  if (!apiKey) {
-    await speak(MUSE_KEY_NEEDED);
-    return undefined;
-  }
-  return apiKey;
-}
-
-function museSettings(): { model?: string; baseUrl?: string } {
-  const config = vscode.workspace.getConfiguration('blindCoders');
-  return {
-    model: config.get<string>('museModel'),
-    baseUrl: config.get<string>('museBaseUrl'),
-  };
+  return resolution.settings;
 }
 
 /** Whole document text, via an explicit range (works for any EOL style). */
@@ -179,8 +161,8 @@ export async function reviewFileWithMuse(
   speak: SpeakFn,
   secrets?: vscode.SecretStorage,
 ): Promise<void> {
-  const apiKey = await museApiKeyOrSpeak(speak, secrets);
-  if (!apiKey) {
+  const settings = await aiSettingsOrSpeak(speak, secrets);
+  if (!settings) {
     return;
   }
   const editor = vscode.window.activeTextEditor;
@@ -193,10 +175,7 @@ export async function reviewFileWithMuse(
     await speak('This file is empty, so there is nothing to review.');
     return;
   }
-  await speak(await requestMuseReview(
-    { apiKey, ...museSettings() },
-    { code },
-  ));
+  await speak(await requestMuseReview(settings, { code }));
 }
 
 /**
@@ -209,8 +188,8 @@ export async function suggestFix(
   speak: SpeakFn,
   secrets?: vscode.SecretStorage,
 ): Promise<void> {
-  const apiKey = await museApiKeyOrSpeak(speak, secrets);
-  if (!apiKey) {
+  const settings = await aiSettingsOrSpeak(speak, secrets);
+  if (!settings) {
     return;
   }
   const editor = vscode.window.activeTextEditor;
@@ -223,10 +202,7 @@ export async function suggestFix(
     await speak('Select code or move the cursor inside a function to ask Muse for a fix.');
     return;
   }
-  const result = await requestMuseFixSuggestion(
-    { apiKey, ...museSettings() },
-    target,
-  );
+  const result = await requestMuseFixSuggestion(settings, target);
   if (!result.ok) {
     await speak(result.message);
     return;
@@ -235,7 +211,7 @@ export async function suggestFix(
   const text = fullDocumentText(editor.document);
   if (!locateFixTarget(text, suggestion.oldText)) {
     await speak(
-      'Muse suggested a fix, but the code it refers to is missing or appears more than once, ' +
+      `${aiProviderLabel(settings)} suggested a fix, but the code it refers to is missing or appears more than once, ` +
         'so I did not keep it. Ask again to suggest a new fix.',
     );
     return;

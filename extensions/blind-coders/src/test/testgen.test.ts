@@ -71,7 +71,7 @@ test('signature parsing reads methods and Python defs', () => {
   );
   assert.deepEqual(
     parseFunctionSignature('def save(self, record):', 'python'),
-    { name: 'save', params: ['record'], isAsync: false, isMethod: false },
+    { name: 'save', params: ['record'], isAsync: false, isMethod: true },
   );
 });
 
@@ -178,4 +178,27 @@ test('JS sketch with no parameters still generates three cases', () => {
   );
   assert.match(generated.text, /assert\.equal\(logout\(\), 0\);/);
   assert.match(generated.text, /assert\.doesNotThrow\(\(\) => logout\(\)\);/);
+});
+
+test('signature parsing handles decorators, generics, and rejects control flow', () => {
+  assert.deepEqual(
+    parseFunctionSignature("@app.route('/x')\ndef handler(req):", 'python'),
+    { name: 'handler', params: ['req'], isAsync: false, isMethod: false },
+  );
+  assert.deepEqual(
+    parseFunctionSignature('function identity<T>(value: T) {', 'javascript'),
+    { name: 'identity', params: ['value'], isAsync: false, isMethod: false },
+  );
+  assert.equal(parseFunctionSignature('if (ready) {', 'javascript'), undefined);
+  assert.equal(parseFunctionSignature('while (running) {', 'javascript'), undefined);
+});
+
+test('python sketch for a hyphenated module uses importlib, not a syntax error', () => {
+  const generated = generateTests(
+    { name: 'add', params: ['a', 'b'], isAsync: false, isMethod: false },
+    'my-math.py',
+    'python',
+  );
+  assert.doesNotMatch(generated.text, /from my-math import/);
+  assert.match(generated.text, /spec_from_file_location/);
 });

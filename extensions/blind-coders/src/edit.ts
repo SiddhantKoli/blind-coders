@@ -14,14 +14,32 @@
 
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
-import { toCamelCase, toSnakeCase } from './codegen';
 import {
   describeMatchLines,
   findOccurrencesInLines,
   type TextMatch,
 } from './editUtils';
+import {
+  edgeMatch,
+  formatMatchCount,
+  formatMatchStep,
+  formatReplacePreview,
+  isPreviewExpired,
+  matchFingerprint,
+  sortMatches,
+  stepMatch,
+  validateReplace,
+  SEARCH_MATCH_LIMIT,
+  type SearchMatch,
+  type SearchScope,
+} from './searchPure';
+import { clearPendingConfirm, setPendingConfirm } from './pendingConfirm';
+import {
+  isWorkspaceSearchablePath,
+  looksBinaryText,
+  WS_SEARCH_MAX_FILE_CHARS,
+} from './workspaceSearchPure';
 
-const MAX_SEARCH_RESULTS = 200;
 const MAX_SPOKEN_FILES = 5;
 
 function fileNameOf(uri: vscode.Uri): string {
@@ -37,88 +55,6 @@ function activeEditorOrSpeak(
     return Promise.resolve(undefined);
   }
   return Promise.resolve(editor);
-}
-
-/** The identifier under the cursor, if the cursor is on one. */
-function wordAtCursor(
-  editor: vscode.TextEditor,
-): string | undefined {
-  const range = editor.document.getWordRangeAtPosition(
-    editor.selection.active,
-  );
-  return range ? editor.document.getText(range) : undefined;
-}
-
-// --- Rename ---------------------------------------------------------------
-
-/**
-  * Rename the symbol under the cursor via the language server's rename
-  * provider. When `expectedOldName` is given ("rename login to signin")
-  * the cursor must actually be on that symbol, so a stray cursor never
-  * renames the wrong thing. Success is only reported when the returned
-  * edit applied.
-  */
-export async function renameSymbol(
-  newName: string,
-  speak: SpeakFn,
-  expectedOldName?: string,
-): Promise<void> {
-  const editor = await activeEditorOrSpeak(speak);
-  if (!editor) {
-    return;
-  }
-  const trimmed = newName.trim();
-  if (!trimmed) {
-    await speak('Rename to what? Say a new name.');
-    return;
-  }
-  // Spoken names arrive as words ("sign in") — turn them into a real
-  // identifier in the file's convention before asking the provider.
-  const languageId = (editor.document as { languageId?: string }).languageId;
-  const identifier =
-    languageId === 'python' ? toSnakeCase(trimmed) : toCamelCase(trimmed);
-  if (!identifier) {
-    await speak(`I could not turn ${trimmed} into a name.`);
-    return;
-  }
-  const oldName = wordAtCursor(editor);
-  if (!oldName) {
-    await speak('Put the cursor on the name to rename first.');
-    return;
-  }
-  if (
-    expectedOldName &&
-    oldName.toLowerCase() !== expectedOldName.toLowerCase()
-  ) {
-    await speak(
-      `The cursor is on ${oldName}, not ${expectedOldName}. Move the cursor to ${expectedOldName} first.`,
-    );
-    return;
-  }
-  if (oldName === identifier) {
-    await speak(`That is already called ${identifier}.`);
-    return;
-  }
-  const edit = await vscode.commands.executeCommand<
-    vscode.WorkspaceEdit | undefined
-  >(
-    'vscode.executeDocumentRenameProvider',
-    editor.document.uri,
-    editor.selection.active,
-    identifier,
-  );
-  if (!edit || edit.size === 0) {
-    await speak(
-      `Could not rename ${oldName} — the language server does not offer rename here.`,
-    );
-    return;
-  }
-  const applied = await vscode.workspace.applyEdit(edit);
-  if (applied) {
-    await speak(`Renamed ${oldName} to ${identifier}.`);
-  } else {
-    await speak(`Rename failed — the edit could not be applied.`);
-  }
 }
 
 // --- Extract function -----------------------------------------------------
@@ -203,238 +139,540 @@ export async function extractFunction(
   }
 }
 
-// --- Find -----------------------------------------------------------------
+// --- Find / count / walk matches -------------------------------------------
 
-/** All matches of `text` in the active file's lines. */
-function matchesInDocument(
-  editor: vscode.TextEditor,
-  text: string,
-): TextMatch[] {
-  const lines: string[] = [];
-  for (let i = 0; i < editor.document.lineCount; i++) {
-    lines.push(editor.document.lineAt(i).text);
-  }
-  return findOccurrencesInLines(lines, text);
-}
-
-interface WorkspaceMatch {
+/** A match plus the document it lives in, for opening and editing. */
+interface LocatedMatch extends SearchMatch {
   uri: vscode.Uri;
-  ranges: vscode.Range[];
 }
+
+interface ScanResult {
+  matches: LocatedMatch[];
+  /** Files that contain at least one match. */
+  fileCount: number;
+  /** True when the scan stopped early; counts are then a floor. */
+  truncated: boolean;
+  /** Document version per fileKey at scan time (stale-preview check). */
+  versions: Map<string, number>;
+}
+
+function relativeName(uri: vscode.Uri): string {
+  try {
+    return vscode.workspace.asRelativePath(uri, false) || fileNameOf(uri);
+  } catch {
+    return fileNameOf(uri);
+  }
+}
+
+function scanDocument(
+  doc: vscode.TextDocument,
+  query: string,
+): LocatedMatch[] {
+  const lines: string[] = [];
+  for (let i = 0; i < doc.lineCount; i++) {
+    lines.push(doc.lineAt(i).text);
+  }
+  return findOccurrencesInLines(lines, query).map((m) => ({
+    uri: doc.uri,
+    file: relativeName(doc.uri),
+    fileKey: doc.uri.fsPath,
+    line: m.line,
+    character: m.character,
+    length: m.length,
+    lineText: lines[m.line],
+  }));
+}
+
+const WORKSPACE_SEARCH_MAX_FILES = 300;
 
 /**
-  * Workspace search without the (untyped in this SDK) findTextInFiles
-  * API: list text files, open each one, and scan it with the same
-  * case-insensitive matcher the file search uses. Binary files are
-  * skipped by extension, unreadable files are skipped silently, and the
-  * scan stops at MAX_SEARCH_RESULTS matches so a huge workspace cannot
-  * stall the voice loop.
-  */
-const WORKSPACE_SEARCH_MAX_FILES = 300;
-const BINARY_EXTENSIONS = new Set([
-  '.png', '.jpg', '.jpeg', '.gif', '.ico', '.webp', '.bmp', '.svg',
-  '.woff', '.woff2', '.ttf', '.otf', '.eot',
-  '.pdf', '.zip', '.tar', '.gz', '.exe', '.dll', '.so', '.dylib',
-  '.mp3', '.wav', '.ogg', '.mp4', '.mov', '.wasm', '.map',
-]);
-
-async function searchWorkspace(
-  text: string,
-): Promise<WorkspaceMatch[]> {
+ * Workspace search without the (untyped in this SDK) findTextInFiles
+ * API: list text files in path order (so match walking is stable),
+ * open each one, and scan it with the same case-insensitive literal
+ * matcher the file search uses. Safety matches workspace search
+ * (workspaceSearchPure.ts): secret files, dependency/generated
+ * folders and binary files are refused by name before opening,
+ * oversized files by size and content, binary-looking content is
+ * skipped — a replace preview must never speak a secret line. The
+ * scan stops at SEARCH_MATCH_LIMIT matches or
+ * WORKSPACE_SEARCH_MAX_FILES files and says so via `truncated` — a
+ * count past the cap is spoken as "at least", and a replace past
+ * the cap is refused, never partially applied.
+ */
+async function scanWorkspace(query: string): Promise<ScanResult> {
   const files = await vscode.workspace.findFiles(
     '**/*',
     '{**/node_modules/**,**/.git/**,**/out/**,**/dist/**,**/build/**}',
     WORKSPACE_SEARCH_MAX_FILES,
   );
-  const found: WorkspaceMatch[] = [];
-  let total = 0;
-  for (const uri of files) {
-    if (total >= MAX_SEARCH_RESULTS) {
+  const ordered = [...files].sort((a, b) =>
+    a.fsPath.localeCompare(b.fsPath),
+  );
+  const matches: LocatedMatch[] = [];
+  const versions = new Map<string, number>();
+  const filesWithMatches = new Set<string>();
+  let truncated = ordered.length >= WORKSPACE_SEARCH_MAX_FILES;
+  for (const uri of ordered) {
+    if (matches.length >= SEARCH_MATCH_LIMIT) {
+      truncated = true;
       break;
     }
-    const ext = uri.fsPath.slice(uri.fsPath.lastIndexOf('.')).toLowerCase();
-    if (BINARY_EXTENSIONS.has(ext)) {
+    if (!isWorkspaceSearchablePath(relativeName(uri))) {
       continue;
     }
+    // Prefer the live document when the file is open, so unsaved
+    // edits are searched (and previewed) as they really are.
+    const open = vscode.workspace.textDocuments?.find(
+      (d) => d.uri.fsPath === uri.fsPath,
+    );
     let doc: vscode.TextDocument;
     try {
-      doc = await vscode.workspace.openTextDocument(uri);
+      if (!open) {
+        const stat = await vscode.workspace.fs.stat(uri);
+        if (stat.size > WS_SEARCH_MAX_FILE_CHARS) {
+          continue;
+        }
+      }
+      doc = open ?? (await vscode.workspace.openTextDocument(uri));
     } catch {
       continue;
     }
-    const lines: string[] = [];
-    for (let i = 0; i < doc.lineCount; i++) {
-      lines.push(doc.lineAt(i).text);
-    }
-    const matches = findOccurrencesInLines(lines, text);
-    if (matches.length === 0) {
+    const text = doc.getText();
+    if (text.length > WS_SEARCH_MAX_FILE_CHARS || looksBinaryText(text)) {
       continue;
     }
-    found.push({
-      uri,
-      ranges: matches.map(
-        (m) =>
-          new vscode.Range(
-            new vscode.Position(m.line, m.character),
-            new vscode.Position(m.line, m.character + m.length),
-          ),
-      ),
-    });
-    total += matches.length;
+    const found = scanDocument(doc, query);
+    if (found.length === 0) {
+      continue;
+    }
+    filesWithMatches.add(uri.fsPath);
+    versions.set(uri.fsPath, doc.version);
+    for (const match of found) {
+      if (matches.length >= SEARCH_MATCH_LIMIT) {
+        truncated = true;
+        break;
+      }
+      matches.push(match);
+    }
   }
-  return found;
+  return {
+    matches: sortMatches(matches) as LocatedMatch[],
+    fileCount: filesWithMatches.size,
+    truncated,
+    versions,
+  };
+}
+
+async function scanScope(
+  query: string,
+  scope: SearchScope,
+  speak: SpeakFn,
+): Promise<ScanResult | undefined> {
+  if (scope === 'workspace') {
+    return scanWorkspace(query);
+  }
+  const editor = await activeEditorOrSpeak(speak);
+  if (!editor) {
+    return undefined;
+  }
+  const all = scanDocument(editor.document, query);
+  const matches = all.slice(0, SEARCH_MATCH_LIMIT);
+  return {
+    matches,
+    fileCount: matches.length > 0 ? 1 : 0,
+    truncated: all.length > SEARCH_MATCH_LIMIT,
+    versions: new Map([
+      [editor.document.uri.fsPath, editor.document.version],
+    ]),
+  };
+}
+
+/** The remembered search "next match" / "how many matches" refer to. */
+interface LastSearch {
+  text: string;
+  scope: SearchScope;
+  /** Index last landed on, to disambiguate same-position matches. */
+  index?: number;
+}
+
+let lastSearch: LastSearch | undefined;
+
+/** Select a match in its editor (opening the file when needed). */
+async function landOnMatch(match: LocatedMatch): Promise<void> {
+  const active = vscode.window.activeTextEditor;
+  let editor: vscode.TextEditor;
+  if (!active || active.document.uri.fsPath !== match.uri.fsPath) {
+    const doc = await vscode.workspace.openTextDocument(match.uri);
+    editor = await vscode.window.showTextDocument(doc);
+  } else {
+    editor = active;
+  }
+  const start = new vscode.Position(match.line, match.character);
+  const end = new vscode.Position(match.line, match.character + match.length);
+  // Reversed selection: the match is selected, but the cursor
+  // (active end) sits at its start, so "next match" steps past it
+  // and "previous match" steps before it — never back onto itself.
+  editor.selection = new vscode.Selection(end, start);
+  editor.revealRange(new vscode.Range(start, end));
 }
 
 /**
-  * "find all <text>": in the current file, or across the workspace
-  * (the default). Reads the match count and locations aloud and moves
-  * the cursor to the first match in the file case.
-  */
+ * "find all <text>" / "find <text>": in the current file or across
+ * the workspace. Speaks the count and places, lands on the first
+ * match at or after the cursor (file scope), and remembers the
+ * search so "next match" keeps walking it.
+ */
 export async function findAll(
   text: string,
-  scope: 'file' | 'workspace',
+  scope: SearchScope,
   speak: SpeakFn,
 ): Promise<void> {
   const query = text.trim();
   if (!query) {
-    await speak('Find all of what? Say the text to find.');
+    await speak('Find what? Say the text to find.');
+    return;
+  }
+  const editor = vscode.window.activeTextEditor;
+  const scan = await scanScope(query, scope, speak);
+  if (!scan) {
+    return;
+  }
+  lastSearch = { text: query, scope };
+  if (scan.matches.length === 0) {
+    await speak(formatMatchCount({ query, scope, count: 0 }));
     return;
   }
   if (scope === 'file') {
-    const editor = await activeEditorOrSpeak(speak);
-    if (!editor) {
-      return;
+    const cursor = editor?.selection.active;
+    let index = scan.matches.findIndex(
+      (m) =>
+        !cursor ||
+        m.line > cursor.line ||
+        (m.line === cursor.line &&
+          m.character + m.length > cursor.character),
+    );
+    if (index === -1) {
+      index = 0;
     }
-    const matches = matchesInDocument(editor, query);
-    if (matches.length === 0) {
-      await speak(`No matches for ${query} in this file.`);
-      return;
-    }
-    const first = matches[0];
-    const pos = new vscode.Position(first.line, first.character);
-    editor.selection = new vscode.Selection(pos, pos);
-    editor.revealRange(new vscode.Range(pos, pos));
-    const noun = matches.length === 1 ? 'match' : 'matches';
+    lastSearch.index = index;
+    await landOnMatch(scan.matches[index]);
+    const noun = scan.matches.length === 1 ? 'match' : 'matches';
     await speak(
-      `${matches.length} ${noun} for ${query} in this file: ${describeMatchLines(matches)}.`,
+      `${scan.matches.length} ${noun} for ${query} in this file: ` +
+        `${describeMatchLines(scan.matches)}. ` +
+        formatMatchStep(
+          {
+            match: scan.matches[index],
+            index,
+            total: scan.matches.length,
+            wrapped: false,
+          },
+          0,
+          query,
+        ),
     );
     return;
   }
-  const found = await searchWorkspace(query);
-  const total = found.reduce((n, f) => n + f.ranges.length, 0);
-  if (total === 0) {
-    await speak(`No matches for ${query} in the workspace.`);
-    return;
+  const perFile = new Map<string, number>();
+  for (const match of scan.matches) {
+    const name = match.file ?? '';
+    perFile.set(name, (perFile.get(name) ?? 0) + 1);
   }
-  const files = found
+  const files = [...perFile.entries()]
     .slice(0, MAX_SPOKEN_FILES)
-    .map(
-      (f) =>
-        `${fileNameOf(f.uri)} (${f.ranges.length})`,
-    )
+    .map(([name, count]) => `${name} (${count})`)
     .join(', ');
-  const extra = found.length - MAX_SPOKEN_FILES;
-  const noun = total === 1 ? 'match' : 'matches';
-  const fileNoun = found.length === 1 ? 'file' : 'files';
+  const extra = perFile.size - MAX_SPOKEN_FILES;
+  const atLeast = scan.truncated ? 'at least ' : '';
+  const noun = scan.matches.length === 1 ? 'match' : 'matches';
+  const fileNoun = scan.fileCount === 1 ? 'file' : 'files';
   await speak(
-    `${total} ${noun} for ${query} in ${found.length} ${fileNoun}: ${files}` +
-      (extra > 0 ? `, and ${extra} more ${extra === 1 ? 'file' : 'files'}` : '.'),
+    `${atLeast}${scan.matches.length} ${noun} for ${query} in ` +
+      `${scan.fileCount} ${fileNoun}: ${files}` +
+      (extra > 0 ? `, and ${extra} more ${extra === 1 ? 'file' : 'files'}` : '') +
+      (scan.truncated
+        ? `. The search stopped at ${SEARCH_MATCH_LIMIT} matches, so there may be more.`
+        : '. Say next match to jump to one.'),
   );
 }
 
-// --- Replace --------------------------------------------------------------
+/**
+ * "how many matches [for <text>]": a fresh count, never a
+ * remembered number. With a query it also becomes the remembered
+ * search; without one it counts the remembered search again.
+ */
+export async function countMatches(
+  text: string | undefined,
+  scope: SearchScope | undefined,
+  speak: SpeakFn,
+): Promise<void> {
+  const query = text?.trim() || lastSearch?.text;
+  if (!query) {
+    await speak(
+      'Count matches for what? Say find, then the text, or how many matches for, then the text.',
+    );
+    return;
+  }
+  const effectiveScope =
+    scope ??
+    (lastSearch && lastSearch.text === query ? lastSearch.scope : 'file');
+  const scan = await scanScope(query, effectiveScope, speak);
+  if (!scan) {
+    return;
+  }
+  lastSearch = { text: query, scope: effectiveScope };
+  await speak(
+    formatMatchCount({
+      query,
+      scope: effectiveScope,
+      count: scan.matches.length,
+      fileCount: scan.fileCount,
+      truncated: scan.truncated,
+    }),
+  );
+}
 
-/** A pending workspace replace, awaiting "confirm replace". */
+/**
+ * "next match" / "previous match" / "first match" / "last match":
+ * re-scan the remembered search and step from where the cursor
+ * actually is, opening the match's file in workspace scope. The
+ * landing selects the match and speaks its place and line.
+ */
+export async function stepToMatch(
+  direction: 1 | -1 | 'first' | 'last',
+  speak: SpeakFn,
+): Promise<void> {
+  if (!lastSearch) {
+    await speak(
+      'No search yet. Say find, then the text to find, in this file or in the workspace.',
+    );
+    return;
+  }
+  const { text: query, scope } = lastSearch;
+  const scan = await scanScope(query, scope, speak);
+  if (!scan) {
+    return;
+  }
+  if (scan.matches.length === 0) {
+    await speak(
+      `No matches for ${query} ${scope === 'workspace' ? 'in the workspace' : 'in this file'} anymore.`,
+    );
+    return;
+  }
+  const editor = vscode.window.activeTextEditor;
+  const cursor = {
+    fileKey:
+      scope === 'workspace' ? editor?.document.uri.fsPath : undefined,
+    line: editor?.selection.active.line ?? 0,
+    character: editor?.selection.active.character ?? 0,
+  };
+  const step =
+    direction === 'first' || direction === 'last'
+      ? edgeMatch(scan.matches, direction)
+      : stepMatch(scan.matches, cursor, direction, lastSearch.index);
+  if (!step) {
+    await speak(`No matches for ${query}.`);
+    return;
+  }
+  lastSearch.index = step.index;
+  await landOnMatch(step.match as LocatedMatch);
+  const truncatedNote = scan.truncated
+    ? ` The search stopped at ${SEARCH_MATCH_LIMIT} matches, so there may be more.`
+    : '';
+  await speak(
+    formatMatchStep(
+      step,
+      direction === 'first' || direction === 'last' ? 0 : direction,
+      query,
+    ) + truncatedNote,
+  );
+}
+
+export async function nextMatch(speak: SpeakFn): Promise<void> {
+  await stepToMatch(1, speak);
+}
+
+export async function prevMatch(speak: SpeakFn): Promise<void> {
+  await stepToMatch(-1, speak);
+}
+
+export async function firstMatch(speak: SpeakFn): Promise<void> {
+  await stepToMatch('first', speak);
+}
+
+export async function lastMatch(speak: SpeakFn): Promise<void> {
+  await stepToMatch('last', speak);
+}
+
+// --- Replace: preview, then confirm ----------------------------------------
+
+/** A previewed replace, awaiting "confirm replace" / "yes". */
 interface PendingReplace {
   from: string;
   to: string;
-  matches: WorkspaceMatch[];
+  scope: SearchScope;
+  matches: LocatedMatch[];
+  fingerprint: string;
+  versions: Map<string, number>;
+  createdAt: number;
 }
 
 let pendingReplace: PendingReplace | undefined;
 
-/** Replace every occurrence in the active file and report the count. */
+function dropPendingReplace(): void {
+  pendingReplace = undefined;
+  clearPendingConfirm('replace');
+}
+
+/**
+ * First step of every replace: search and preview aloud. Nothing
+ * changes until `confirmReplace`. A search too large to preview
+ * in full is refused — applying only the previewed part while the
+ * user believes everything changed is never acceptable.
+ */
+async function previewReplace(
+  from: string,
+  to: string,
+  scope: SearchScope,
+  speak: SpeakFn,
+): Promise<void> {
+  const query = from.trim();
+  const validation = validateReplace(query, to);
+  if (!validation.ok) {
+    await speak(validation.reason as string);
+    return;
+  }
+  const scan = await scanScope(query, scope, speak);
+  if (!scan) {
+    return;
+  }
+  lastSearch = { text: query, scope };
+  if (scan.matches.length === 0) {
+    dropPendingReplace();
+    await speak(
+      `No matches for ${query} ${scope === 'workspace' ? 'in the workspace' : 'in this file'} — nothing to replace.`,
+    );
+    return;
+  }
+  if (scan.truncated || scan.matches.length > SEARCH_MATCH_LIMIT) {
+    dropPendingReplace();
+    await speak(
+      `Too many matches for ${query} to preview safely — at least ` +
+        `${scan.matches.length}. Nothing was changed. Narrow the text, ` +
+        'or replace in one file at a time.',
+    );
+    return;
+  }
+  pendingReplace = {
+    from: query,
+    to,
+    scope,
+    matches: scan.matches,
+    fingerprint: matchFingerprint(scan.matches),
+    versions: scan.versions,
+    createdAt: Date.now(),
+  };
+  setPendingConfirm('replace');
+  await speak(
+    formatReplacePreview({
+      from: query,
+      to,
+      scope,
+      matches: scan.matches,
+      fileCount: scan.fileCount,
+    }),
+  );
+}
+
+/** Preview replacing every occurrence in the active file. */
 export async function replaceInFile(
   from: string,
   to: string,
   speak: SpeakFn,
 ): Promise<void> {
-  const editor = await activeEditorOrSpeak(speak);
-  if (!editor) {
-    return;
-  }
-  const query = from.trim();
-  if (!query) {
-    await speak('Replace what? Say the text to replace.');
-    return;
-  }
-  const matches = matchesInDocument(editor, query);
-  if (matches.length === 0) {
-    await speak(`No matches for ${query} in this file — nothing replaced.`);
-    return;
-  }
-  const applied = await editor.edit((edit) => {
-    for (const m of matches) {
-      edit.replace(
-        new vscode.Range(
-          new vscode.Position(m.line, m.character),
-          new vscode.Position(m.line, m.character + m.length),
-        ),
-        to,
-      );
-    }
-  });
-  if (!applied) {
-    await speak('Replace failed — the edit could not be applied.');
-    return;
-  }
-  const noun = matches.length === 1 ? 'occurrence' : 'occurrences';
-  await speak(`Replaced ${matches.length} ${noun} of ${query} with ${to}.`);
+  await previewReplace(from, to, 'file', speak);
 }
 
-/**
-  * First step of a workspace replace: search only, then ask aloud for
-  * confirmation. Nothing is changed until `confirmReplace` runs.
-  */
+/** Preview replacing every occurrence in the workspace. */
 export async function replaceInWorkspace(
   from: string,
   to: string,
   speak: SpeakFn,
 ): Promise<void> {
-  const query = from.trim();
-  if (!query) {
-    await speak('Replace what? Say the text to replace.');
-    return;
-  }
-  const found = await searchWorkspace(query);
-  const total = found.reduce((n, f) => n + f.ranges.length, 0);
-  if (total === 0) {
-    await speak(`No matches for ${query} in the workspace — nothing to replace.`);
-    return;
-  }
-  pendingReplace = { from: query, to, matches: found };
-  const noun = total === 1 ? 'match' : 'matches';
-  const fileNoun = found.length === 1 ? 'file' : 'files';
-  await speak(
-    `Found ${total} ${noun} of ${query} in ${found.length} ${fileNoun}. ` +
-      `Say confirm replace to replace them all with ${to}, or cancel replace to stop.`,
-  );
+  await previewReplace(from, to, 'workspace', speak);
 }
 
-/** Apply the pending workspace replace, if there is one. */
+/** Re-scan exactly what a pending replace previewed. */
+async function rescanPending(
+  pending: PendingReplace,
+): Promise<ScanResult> {
+  if (pending.scope === 'workspace') {
+    return scanWorkspace(pending.from);
+  }
+  const uri = pending.matches[0].uri;
+  const open = vscode.workspace.textDocuments?.find(
+    (d) => d.uri.fsPath === uri.fsPath,
+  );
+  const doc = open ?? (await vscode.workspace.openTextDocument(uri));
+  const matches = scanDocument(doc, pending.from);
+  return {
+    matches,
+    fileCount: matches.length > 0 ? 1 : 0,
+    truncated: matches.length > SEARCH_MATCH_LIMIT,
+    versions: new Map([[doc.uri.fsPath, doc.version]]),
+  };
+}
+
+/**
+ * Apply the previewed replace — only if the preview is fresh and
+ * still true. Expired, or any file changed since the preview:
+ * apply nothing and say to preview again.
+ */
 export async function confirmReplace(speak: SpeakFn): Promise<void> {
   const pending = pendingReplace;
   if (!pending) {
     await speak('Nothing to confirm — no replace is waiting.');
     return;
   }
-  pendingReplace = undefined;
+  dropPendingReplace();
+  if (isPreviewExpired(pending.createdAt, Date.now())) {
+    await speak(
+      'That replace preview has expired, so nothing was changed. Say the replace again to preview it fresh.',
+    );
+    return;
+  }
+  const fresh = await rescanPending(pending);
+  const versionsChanged = [...pending.versions.entries()].some(
+    ([fileKey, version]) => fresh.versions.get(fileKey) !== version,
+  );
+  if (
+    fresh.truncated ||
+    versionsChanged ||
+    matchFingerprint(fresh.matches) !== pending.fingerprint
+  ) {
+    await speak(
+      'The code changed since that preview, so nothing was replaced. Say the replace again to preview the current matches.',
+    );
+    return;
+  }
   const edit = new vscode.WorkspaceEdit();
-  for (const file of pending.matches) {
+  const byFile = new Map<string, LocatedMatch[]>();
+  for (const match of pending.matches) {
+    const key = match.uri.fsPath;
+    byFile.set(key, [...(byFile.get(key) ?? []), match]);
+  }
+  for (const matches of byFile.values()) {
     edit.set(
-      file.uri,
-      file.ranges.map(
-        (range) => new vscode.TextEdit(range, pending.to),
+      matches[0].uri,
+      matches.map(
+        (m) =>
+          new vscode.TextEdit(
+            new vscode.Range(
+              new vscode.Position(m.line, m.character),
+              new vscode.Position(m.line, m.character + m.length),
+            ),
+            pending.to,
+          ),
       ),
     );
   }
@@ -443,21 +681,36 @@ export async function confirmReplace(speak: SpeakFn): Promise<void> {
     await speak('Replace failed — the edit could not be applied.');
     return;
   }
-  const total = pending.matches.reduce((n, f) => n + f.ranges.length, 0);
+  const total = pending.matches.length;
   const noun = total === 1 ? 'occurrence' : 'occurrences';
+  const where =
+    pending.scope === 'workspace'
+      ? ` across ${byFile.size} ${byFile.size === 1 ? 'file' : 'files'}`
+      : ` in ${pending.matches[0].file ?? 'this file'}`;
+  if (pending.to.trim()) {
+    lastSearch = { text: pending.to, scope: pending.scope };
+  }
   await speak(
-    `Replaced ${total} ${noun} of ${pending.from} with ${pending.to} across ${pending.matches.length} ${pending.matches.length === 1 ? 'file' : 'files'}.`,
+    `Replaced ${total} ${noun} of ${pending.from} with ${pending.to || 'nothing'}${where}. Say undo to take it back.`,
   );
 }
 
-/** Drop the pending workspace replace without changing anything. */
+/** Drop the previewed replace without changing anything. */
 export async function cancelReplace(speak: SpeakFn): Promise<void> {
   if (!pendingReplace) {
     await speak('Nothing to cancel — no replace is waiting.');
     return;
   }
-  pendingReplace = undefined;
+  dropPendingReplace();
   await speak('Replace cancelled. Nothing was changed.');
+}
+
+/** All matches of `text` in the active file, for select-occurrences. */
+function matchesInDocument(
+  editor: vscode.TextEditor,
+  text: string,
+): TextMatch[] {
+  return scanDocument(editor.document, text);
 }
 
 // --- Select ---------------------------------------------------------------

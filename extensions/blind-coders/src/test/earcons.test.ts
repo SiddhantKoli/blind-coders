@@ -85,3 +85,10 @@ test('earcon synthesis is deterministic', () => {
     ),
   );
 });
+
+test('earconPcm hands out copies so callers cannot corrupt the cache', () => {
+  const first = earconPcm('commandAccepted');
+  const snapshot = Buffer.from(first);
+  first.fill(0);
+  assert.deepEqual(Buffer.from(earconPcm('commandAccepted')), snapshot);
+});

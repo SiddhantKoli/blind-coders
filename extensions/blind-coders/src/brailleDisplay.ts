@@ -126,6 +126,9 @@ export function describeBrailleTransport(platform: string): string {
   if (platform === 'linux') {
     return 'Linux: BRLTTY owns the display — this text also reaches it through your screen reader (Orca).';
   }
+  if (platform === 'darwin') {
+    return 'macOS: VoiceOver sends this to your braille display.';
+  }
   return 'Windows: your screen reader (Narrator, NVDA or JAWS) sends this to your braille display.';
 }
 
@@ -237,7 +240,11 @@ export class BrailleSession {
   routeToCell(
     cellIndex: number,
   ): { line: number; character: number } | undefined {
-    if (cellIndex < 0 || cellIndex >= this.translation.map.length) {
+    if (
+      !Number.isInteger(cellIndex) ||
+      cellIndex < 0 ||
+      cellIndex >= this.translation.map.length
+    ) {
       return undefined;
     }
     const sourceIndex = this.translation.map[cellIndex];
@@ -308,7 +315,15 @@ export class ScreenReaderBrailleDisplay implements BrailleDisplay {
         detail: 'Braille display is not connected. Say "show braille" first.',
       };
     }
-    await this.sink(cells, cursorCell);
+    try {
+      await this.sink(cells, cursorCell);
+    } catch {
+      return {
+        connected: false,
+        transport: 'screen-reader',
+        detail: 'Could not show the braille cells. Say "show braille" to try again.',
+      };
+    }
     return {
       connected: true,
       transport: 'screen-reader',
@@ -382,7 +397,16 @@ export class BrlApiBrailleDisplay implements BrailleDisplay {
         detail: 'BrlAPI display is not connected.',
       };
     }
-    await this.writeDots(cellsToDotBytes(cells));
+    try {
+      await this.writeDots(cellsToDotBytes(cells));
+    } catch {
+      this.connected = false;
+      return {
+        connected: false,
+        transport: 'brlapi',
+        detail: 'BrlAPI write failed. Check BRLTTY is running, then try again.',
+      };
+    }
     return {
       connected: true,
       transport: 'brlapi',
@@ -403,9 +427,12 @@ export function buildHidBrailleReport(
   cells: string,
   cellCount: number,
 ): Uint8Array {
-  const report = new Uint8Array(Math.max(0, cellCount));
+  const count = Number.isFinite(cellCount)
+    ? Math.max(0, Math.floor(cellCount))
+    : 0;
+  const report = new Uint8Array(count);
   const dots = cellsToDotBytes(cells);
-  report.set(dots.subarray(0, cellCount));
+  report.set(dots.subarray(0, count));
   return report;
 }
 
@@ -460,9 +487,18 @@ export class HidBrailleDisplay implements BrailleDisplay {
         detail: 'HID braille display is not connected.',
       };
     }
-    await this.device.writeReport(
-      buildHidBrailleReport(cells, this.device.cellCount),
-    );
+    try {
+      await this.device.writeReport(
+        buildHidBrailleReport(cells, this.device.cellCount),
+      );
+    } catch {
+      this.connected = false;
+      return {
+        connected: false,
+        transport: 'hid',
+        detail: 'HID braille write failed. Check the display is connected, then try again.',
+      };
+    }
     return {
       connected: true,
       transport: 'hid',

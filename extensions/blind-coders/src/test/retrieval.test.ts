@@ -179,3 +179,57 @@ test('formatSymbolOccurrences lists files and lines', () => {
   assert.match(spoken, /auth\.js, line 1/);
   assert.equal(formatSymbolOccurrences('nope', []), '');
 });
+
+test('findSymbolOccurrences handles $ symbols and empty input', () => {
+  const lines = ['const $el = get();', 'use($el);', 'const $element = 1;'];
+  const hits = findSymbolOccurrences('$el', lines, 'a.js');
+  assert.deepEqual(hits.map((h) => h.line), [1, 2]);
+  assert.deepEqual(findSymbolOccurrences('', lines, 'a.js'), []);
+  assert.deepEqual(findSymbolOccurrences('  ', lines, 'a.js'), []);
+});
+
+test('extractLeadingComment does not swallow code ending in a comment', () => {
+  const lines = [
+    'const config = load();',
+    'const x = 1; /* inline note */',
+    'function target() {}',
+  ];
+  assert.equal(extractLeadingComment(lines, 2), '');
+  const block = ['/*', ' * Does the thing.', ' */', 'function target() {}'];
+  assert.match(extractLeadingComment(block, 3), /Does the thing/);
+});
+
+test('extractErrorSymbol does not return module paths', () => {
+  assert.equal(
+    extractErrorSymbol("Cannot find module './utils/helpers'"),
+    undefined,
+  );
+  assert.equal(extractErrorSymbol("'save' is not a function"), 'save');
+});
+
+test('retrieve clamps a non-positive limit', () => {
+  const docs = [{ id: '1', kind: 'doc' as const, title: 'Login', text: 'login flow' }];
+  assert.deepEqual(retrieve('login', docs, 0), []);
+  assert.deepEqual(retrieve('login', docs, -2), []);
+});
+
+test('tokenize keeps whole identifier plus parts, deduped in order', () => {
+  assert.deepEqual(tokenize('login_user loginUser login'), [
+    'login_user',
+    'login',
+    'user',
+    'loginuser',
+  ]);
+});
+
+test('cached doc tokens never score a mutated doc from stale text', () => {
+  const doc = { id: '1', kind: 'doc' as const, title: 'Notes', text: 'login flow' };
+  assert.ok(scoreDoc(['login'], doc) > 0);
+  doc.text = 'deploy pipeline';
+  assert.equal(scoreDoc(['login'], doc), 0);
+  assert.ok(scoreDoc(['deploy'], doc) > 0);
+  doc.text = 'login flow';
+  const bodyOnly = scoreDoc(['login'], doc);
+  doc.title = 'Login';
+  assert.ok(scoreDoc(['login'], doc) > bodyOnly);
+});

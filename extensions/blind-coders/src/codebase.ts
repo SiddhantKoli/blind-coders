@@ -97,19 +97,55 @@ const TEXT_EXTENSIONS = new Set([
 /** How many characters of a file the indexer reads (the rest is skipped). */
 export const MAX_FILE_CHARS = 100_000;
 
-/** Is this path worth indexing? Skips binaries and generated output. */
-export function isIndexablePath(path: string): boolean {
-  const lower = path.toLowerCase();
+/**
+ * Secret-bearing files are never read by voice features: excerpts
+ * can be sent to an AI provider, and a search preview or summary
+ * could be spoken aloud. Shared by the indexer and workspace
+ * search so the exclusion list can never drift between them.
+ */
+export function isSecretPath(path: string): boolean {
+  const lower = path.replace(/\\/g, '/').toLowerCase();
+  const base = lower.split('/').pop() ?? lower;
   if (
+    lower.includes('/.ssh/') || lower.startsWith('.ssh/') ||
+    lower.includes('/.aws/') || lower.startsWith('.aws/') ||
+    lower.includes('/.gnupg/') || lower.startsWith('.gnupg/')
+  ) {
+    return true;
+  }
+  return (
+    base.startsWith('.env') ||
+    base.includes('credential') ||
+    base.includes('secret') ||
+    base.startsWith('service-account') ||
+    base.startsWith('id_rsa') ||
+    base.startsWith('id_ed25519') ||
+    base.startsWith('id_ecdsa') ||
+    base === '.npmrc' ||
+    base === '.netrc' ||
+    /\.(pem|key|p12|pfx|keystore|jks)$/.test(base)
+  );
+}
+
+/** Dependency / generated / VCS output: never worth searching aloud. */
+export function isGeneratedPath(path: string): boolean {
+  const lower = path.replace(/\\/g, '/').toLowerCase();
+  return (
     lower.includes('/node_modules/') || lower.startsWith('node_modules/') ||
     lower.includes('/.git/') || lower.startsWith('.git/') ||
     lower.includes('/out/') || lower.startsWith('out/') ||
     lower.includes('/dist/') || lower.startsWith('dist/') ||
     lower.includes('/build/') || lower.startsWith('build/') ||
     lower.includes('/.vscode-test/')
-  ) {
+  );
+}
+
+/** Is this path worth indexing? Skips binaries and generated output. */
+export function isIndexablePath(path: string): boolean {
+  if (isSecretPath(path) || isGeneratedPath(path)) {
     return false;
   }
+  const lower = path.replace(/\\/g, '/').toLowerCase();
   const ext = lower.split('.').pop() ?? '';
   return TEXT_EXTENSIONS.has(ext);
 }
@@ -141,13 +177,38 @@ const KIND_LABELS: Record<SymbolPattern['kind'], string> = {
 };
 
 /** Extract the symbols declared in one file's lines. */
+const SYMBOL_STARTERS = new Set([
+  'export', 'default', 'async', 'function', 'class', 'abstract',
+  'interface', 'enum', 'type', 'const', 'let', 'var', 'def',
+]);
+
 export function extractSymbols(
   path: string,
   lines: string[],
 ): CodebaseEntry[] {
   const entries: CodebaseEntry[] = [];
   const seen = new Set<string>();
+  const pathTokens = splitName(path);
   for (let i = 0; i < lines.length; i++) {
+    // Quick reject: every pattern starts with one of these words, so a
+    // line starting with anything else (most lines) skips all nine
+    // regexes. The first word is read by hand to avoid a match alloc.
+    const line = lines[i];
+    let start = 0;
+    while (start < line.length && (line[start] === ' ' || line[start] === '\t')) {
+      start++;
+    }
+    let end = start;
+    while (end < line.length) {
+      const c = line.charCodeAt(end);
+      if (!((c >= 65 && c <= 90) || (c >= 97 && c <= 122))) {
+        break;
+      }
+      end++;
+    }
+    if (!SYMBOL_STARTERS.has(line.slice(start, end))) {
+      continue;
+    }
     for (const { kind, pattern } of SYMBOL_PATTERNS) {
       const match = lines[i].match(pattern);
       if (!match) {
@@ -165,7 +226,7 @@ export function extractSymbols(
         kind: 'symbol',
         line: i + 1,
         summary: `${KIND_LABELS[kind]} ${name}`,
-        keywords: [...new Set([...splitName(name), ...splitName(path)])],
+        keywords: [...new Set([...splitName(name), ...pathTokens])],
       });
       break;
     }
@@ -228,7 +289,11 @@ export function extractFileSummary(path: string, lines: string[]): string {
 /** One index entry per Markdown heading, with its first paragraph. */
 export function extractDocEntries(path: string, lines: string[]): CodebaseEntry[] {
   const entries: CodebaseEntry[] = [];
+  const pathTokens = splitName(path);
   for (let i = 0; i < lines.length; i++) {
+    if (lines[i].charCodeAt(0) !== 35) {
+      continue; // headings start with '#'; most lines do not
+    }
     const heading = lines[i].match(/^(#{1,3})\s+(.+)$/);
     if (!heading) {
       continue;
@@ -252,11 +317,29 @@ export function extractDocEntries(path: string, lines: string[]): CodebaseEntry[
       kind: 'doc',
       line: i + 1,
       summary: summary || name,
-      keywords: [...new Set([...splitName(name), ...splitName(path)])],
+      keywords: [...new Set([...splitName(name), ...pathTokens])],
     });
   }
   return entries;
 }
+
+/**
+ * Per-file entries from the last index build, keyed by path and
+ * validated by exact content. Any keystroke invalidates the whole
+ * workspace index (pairProgrammer.ts), so the next question re-reads
+ * every file; without this, it also re-scanned every line of every
+ * unchanged file. String equality is a fast native compare, so an
+ * unchanged file costs a memcmp instead of a full symbol scan, and a
+ * changed file can never be served stale entries. Bounded, oldest
+ * evicted first. Returned arrays are copies; entry objects are
+ * shared and treated as immutable (as the token cache below already
+ * assumes).
+ */
+const fileEntryCache = new Map<
+  string,
+  { content: string; entries: CodebaseEntry[] }
+>();
+const FILE_ENTRY_CACHE_LIMIT = 600;
 
 /** Build the whole workspace index from file contents. */
 export function buildWorkspaceIndex(files: CodebaseFile[]): CodebaseEntry[] {
@@ -266,20 +349,39 @@ export function buildWorkspaceIndex(files: CodebaseFile[]): CodebaseEntry[] {
       continue;
     }
     const content = file.content.slice(0, MAX_FILE_CHARS);
+    const cached = fileEntryCache.get(file.path);
+    if (cached && cached.content === content) {
+      // Refresh recency so hot files survive eviction.
+      fileEntryCache.delete(file.path);
+      fileEntryCache.set(file.path, cached);
+      entries.push(...cached.entries);
+      continue;
+    }
     const lines = content.split('\n');
     const summary = extractFileSummary(file.path, lines);
-    entries.push({
-      path: file.path,
-      name: baseName(file.path),
-      kind: 'file',
-      line: 1,
-      summary,
-      keywords: [...new Set([...splitName(file.path), ...tokenize(summary)])],
-    });
-    entries.push(...extractSymbols(file.path, lines));
+    const fileEntries: CodebaseEntry[] = [
+      {
+        path: file.path,
+        name: baseName(file.path),
+        kind: 'file',
+        line: 1,
+        summary,
+        keywords: [...new Set([...splitName(file.path), ...tokenize(summary)])],
+      },
+      ...extractSymbols(file.path, lines),
+    ];
     if (file.path.toLowerCase().endsWith('.md')) {
-      entries.push(...extractDocEntries(file.path, lines));
+      fileEntries.push(...extractDocEntries(file.path, lines));
     }
+    fileEntryCache.delete(file.path);
+    fileEntryCache.set(file.path, { content, entries: fileEntries });
+    if (fileEntryCache.size > FILE_ENTRY_CACHE_LIMIT) {
+      const oldest = fileEntryCache.keys().next().value;
+      if (oldest !== undefined) {
+        fileEntryCache.delete(oldest);
+      }
+    }
+    entries.push(...fileEntries);
   }
   return entries;
 }
@@ -291,31 +393,60 @@ export function buildWorkspaceIndex(files: CodebaseFile[]): CodebaseEntry[] {
 /** How many hits a spoken answer names. */
 export const RETRIEVAL_LIMIT = 3;
 
+/**
+ * Per-entry search tokens, computed once. Scoring used to re-split
+ * every entry's name, summary and path on every question — thousands
+ * of entries times every ask, for values that never change.
+ */
+interface EntryTokens {
+  nameTokens: Set<string>;
+  summaryTokens: Set<string>;
+  pathTokens: Set<string>;
+  keywordTokens: Set<string>;
+  lowerName: string;
+}
+
+const entryTokens = new WeakMap<CodebaseEntry, EntryTokens>();
+
+function tokensFor(entry: CodebaseEntry): EntryTokens {
+  let cached = entryTokens.get(entry);
+  if (!cached) {
+    cached = {
+      nameTokens: new Set(splitName(entry.name)),
+      summaryTokens: new Set(tokenize(entry.summary)),
+      pathTokens: new Set(splitName(entry.path)),
+      keywordTokens: new Set(entry.keywords),
+      lowerName: entry.name.toLowerCase(),
+    };
+    entryTokens.set(entry, cached);
+  }
+  return cached;
+}
+
 function scoreEntry(entry: CodebaseEntry, tokens: string[]): number {
   let score = 0;
-  const nameTokens = splitName(entry.name);
-  const summaryTokens = tokenize(entry.summary);
-  const pathTokens = splitName(entry.path);
+  const { nameTokens, summaryTokens, pathTokens, keywordTokens, lowerName } =
+    tokensFor(entry);
   for (const token of tokens) {
-    if (nameTokens.includes(token)) {
+    if (nameTokens.has(token)) {
       score += 10;
-    } else if (entry.name.toLowerCase().includes(token)) {
+    } else if (lowerName.includes(token)) {
       score += 6;
     }
-    if (entry.keywords.includes(token)) {
+    if (keywordTokens.has(token)) {
       score += 3;
     }
-    if (pathTokens.includes(token)) {
+    if (pathTokens.has(token)) {
       score += 2;
     }
-    if (summaryTokens.includes(token)) {
+    if (summaryTokens.has(token)) {
       score += 1;
     }
   }
   if (score === 0) {
     return 0;
   }
-  if (tokens.length === 1 && nameTokens.includes(tokens[0])) {
+  if (tokens.length === 1 && nameTokens.has(tokens[0])) {
     score += 15;
   }
   // A symbol is a more precise answer than the file that holds it.
@@ -333,20 +464,45 @@ export function searchIndex(
   question: string,
   limit = RETRIEVAL_LIMIT,
 ): RankedHit[] {
-  const tokens = tokenize(question);
-  if (tokens.length === 0) {
+  const tokens = [...new Set(tokenize(question))];
+  if (tokens.length === 0 || limit <= 0) {
     return [];
   }
-  return index
-    .map((entry) => ({ entry, score: scoreEntry(entry, tokens) }))
-    .filter((hit) => hit.score > 0)
-    .sort(
-      (a, b) =>
-        b.score - a.score ||
-        a.entry.path.localeCompare(b.entry.path) ||
-        a.entry.line - b.entry.line,
-    )
-    .slice(0, limit);
+  // Ranking order: score, then path, then line. Exact ties keep index
+  // order, exactly as the previous stable full sort did.
+  const compare = (a: RankedHit, b: RankedHit): number =>
+    b.score - a.score ||
+    a.entry.path.localeCompare(b.entry.path) ||
+    a.entry.line - b.entry.line;
+  if (limit > 32) {
+    return index
+      .map((entry) => ({ entry, score: scoreEntry(entry, tokens) }))
+      .filter((hit) => hit.score > 0)
+      .sort(compare)
+      .slice(0, limit);
+  }
+  // Spoken answers name at most a few hits, so keep only the best
+  // `limit` instead of sorting every match in a 6,000-entry index.
+  const best: RankedHit[] = [];
+  for (const entry of index) {
+    const score = scoreEntry(entry, tokens);
+    if (score <= 0) {
+      continue;
+    }
+    const hit: RankedHit = { entry, score };
+    if (best.length === limit && compare(hit, best[best.length - 1]) >= 0) {
+      continue; // no better than the worst kept hit (ties: earlier wins)
+    }
+    let at = best.length;
+    while (at > 0 && compare(best[at - 1], hit) > 0) {
+      at--;
+    }
+    best.splice(at, 0, hit);
+    if (best.length > limit) {
+      best.pop();
+    }
+  }
+  return best;
 }
 
 // ---------------------------------------------------------------------------

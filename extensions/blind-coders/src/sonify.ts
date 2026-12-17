@@ -58,7 +58,8 @@ export interface SonifyNote {
  * semitone higher per level, capped at level 12 (440 Hz).
  */
 export function indentToFreqHz(level: number): number {
-  const capped = Math.max(0, Math.min(SONIFY_MAX_PITCH_LEVEL, level));
+  const safe = Number.isFinite(level) ? level : 0;
+  const capped = Math.max(0, Math.min(SONIFY_MAX_PITCH_LEVEL, safe));
   return SONIFY_BASE_HZ * Math.pow(2, capped / 12);
 }
 
@@ -83,12 +84,13 @@ export function noteDurationMs(kind: SonifyNoteKind): number {
  * is the count of whole indent units. Blank lines are level 0.
  */
 export function indentLevel(line: string, tabSize = 2): number {
+  const size = Number.isFinite(tabSize) && tabSize > 0 ? tabSize : 2;
   const leading = line.match(/^[ \t]*/)?.[0] ?? '';
   let spaces = 0;
   for (const ch of leading) {
-    spaces += ch === '\t' ? tabSize : 1;
+    spaces += ch === '\t' ? size : 1;
   }
-  return Math.floor(spaces / tabSize);
+  return Math.floor(spaces / size);
 }
 
 /** Count `{` minus `}` on one line (plain-text heuristic). */
@@ -119,7 +121,7 @@ export function detectFunctionBoundary(line: string): FunctionBoundary | undefin
     return undefined;
   }
   let match = trimmed.match(
-    /^(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/,
+    /^(?:export\s+)?(?:default\s+)?(?:async\s+)?function\*?\s+([A-Za-z_$][\w$]*)\s*\(/,
   );
   if (match) {
     return { name: match[1], kindLabel: 'function' };
@@ -136,9 +138,54 @@ export function detectFunctionBoundary(line: string): FunctionBoundary | undefin
   if (match) {
     return { name: match[1], kindLabel: 'class' };
   }
+  // Python: `def login(user):` / `async def fetch():`. Without this a
+  // Python file sonified as zero functions — a wrong spoken summary.
+  match = trimmed.match(/^(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(/);
+  if (match) {
+    return { name: match[1], kindLabel: 'function' };
+  }
+  // Go: `func Login(...)` and receiver methods `func (s *Svc) Login(...)`.
+  match = trimmed.match(
+    /^func\s+(\([^)]*\)\s*)?([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*\(/,
+  );
+  if (match) {
+    return {
+      name: match[2],
+      kindLabel: match[1] ? 'method' : 'function',
+    };
+  }
+  // Rust: `fn login(...)`, `pub async fn fetch(...)`.
+  match = trimmed.match(
+    /^(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:unsafe\s+)?fn\s+([A-Za-z_]\w*)\s*[<(]/,
+  );
+  if (match) {
+    return { name: match[1], kindLabel: 'function' };
+  }
+  // Class-field / property arrows: `handleClick = (e) => {`,
+  // `private save = async () => {`, `exports.login = () => {`.
+  match = trimmed.match(
+    /^(?:(?:public|private|protected|readonly|static)\s+)*([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:async\s+)?(?:function\s*\(|\([^)]*\)\s*=>|[A-Za-z_$][\w$]*\s*=>)/,
+  );
+  if (match && !FUNCTION_KEYWORDS.test(match[1])) {
+    return { name: match[1], kindLabel: 'method' };
+  }
+  match = trimmed.match(
+    /^[\w$]+\.([A-Za-z_$][\w$]*)\s*=\s*(?:async\s+)?(?:function\s*\(|\([^)]*\)\s*=>)/,
+  );
+  if (match) {
+    return { name: match[1], kindLabel: 'function' };
+  }
+  // Java / C# style: modifiers, a return type, then the name.
+  // `public boolean login(String user) {`, `public async Task<int> Fetch() {`.
+  match = trimmed.match(
+    /^(?:(?:public|private|protected|static|final|async|override|virtual|abstract|sealed|internal|partial|synchronized)\s+)+[A-Za-z_$][\w$]*(?:<[^>]*>)?(?:\[\])?\s+([A-Za-z_$][\w$]*)\s*\([^;]*\)\s*(?:throws[^{]+)?\{\s*$/,
+  );
+  if (match && !FUNCTION_KEYWORDS.test(match[1])) {
+    return { name: match[1], kindLabel: 'method' };
+  }
   // Method definition: `name(...) {` — but never a control keyword.
   match = trimmed.match(
-    /^(?:(?:public|private|protected|static|async|get|set)\s+)*([A-Za-z_$][\w$]*)\s*\([^;]*\)\s*(?::\s*[^{]+)?\{\s*$/,
+    /^(?:(?:public|private|protected|static|async|get|set)\s+)*([A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\s*\([^;]*\)\s*(?::\s*[^{]+)?\{\s*$/,
   );
   if (match && !FUNCTION_KEYWORDS.test(match[1])) {
     return { name: match[1], kindLabel: 'method' };
@@ -280,6 +327,39 @@ export function sonifyPcm(notes: SonifyNote[]): Uint8Array {
     }
   }
   return pcm;
+}
+
+/** Longest sonify PCM chunk handed to the player at once. */
+export const SONIFY_PCM_CHUNK_MS = 10000;
+
+/**
+  * The walkthrough PCM in bounded chunks, so sonifying a huge file
+  * never allocates (or base64-posts to the player) one enormous buffer:
+  * 10,000 lines is ~27 minutes of tones, ~150 MB as a single chunk.
+  * Concatenating the chunks gives exactly `sonifyPcm(notes)`.
+  */
+export function* sonifyPcmChunks(
+  notes: SonifyNote[],
+  maxDurationMs: number = SONIFY_PCM_CHUNK_MS,
+): Generator<Uint8Array> {
+  const limit =
+    Number.isFinite(maxDurationMs) && maxDurationMs > 0
+      ? maxDurationMs
+      : SONIFY_PCM_CHUNK_MS;
+  let batch: SonifyNote[] = [];
+  let batchMs = 0;
+  for (const note of notes) {
+    if (batch.length > 0 && batchMs + note.durationMs > limit) {
+      yield sonifyPcm(batch);
+      batch = [];
+      batchMs = 0;
+    }
+    batch.push(note);
+    batchMs += note.durationMs;
+  }
+  if (batch.length > 0) {
+    yield sonifyPcm(batch);
+  }
 }
 
 /**
