@@ -318,3 +318,139 @@ test('displaySource shortens absolute and exclude paths', () => {
   assert.equal(displaySource('/home/x/.config/git/ignore'), 'git/ignore');
   assert.equal(displaySource('/repo/.git/info/exclude'), '.git/info/exclude');
 });
+
+import { parseVoiceCommand } from '../parser';
+import { formatHelp, resolveHelpTopic } from '../help';
+
+test('phrases: check this file, named targets, committed wording', () => {
+  assert.deepEqual(parseVoiceCommand('is this file ignored'), {
+    type: 'gitignoreCheck',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('is .env ignored'), {
+    type: 'gitignoreCheck',
+    target: '.env',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('is dot env ignored'), {
+    type: 'gitignoreCheck',
+    target: '.env',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('is the env file ignored'), {
+    type: 'gitignoreCheck',
+    target: '.env',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('would node_modules be committed'), {
+    type: 'gitignoreCheck',
+    target: 'node_modules',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('would node modules be committed'), {
+    type: 'gitignoreCheck',
+    target: 'node_modules',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('is dist ignored'), {
+    type: 'gitignoreCheck',
+    target: 'dist',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('does gitignore cover auth dot js'), {
+    type: 'gitignoreCheck',
+    target: 'auth.js',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('check if this file is ignored'), {
+    type: 'gitignoreCheck',
+    language: 'en',
+  });
+});
+
+test('phrases: summary and tracked secrets, english and hindi', () => {
+  assert.deepEqual(parseVoiceCommand('what does gitignore cover'), {
+    type: 'gitignoreSummary',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('list ignore patterns'), {
+    type: 'gitignoreSummary',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('is anything secret tracked'), {
+    type: 'gitignoreTrackedSecrets',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('are any secrets tracked'), {
+    type: 'gitignoreTrackedSecrets',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('kya yeh file ignored hai'), {
+    type: 'gitignoreCheck',
+    language: 'hi',
+  });
+  assert.deepEqual(parseVoiceCommand('kya .env ignored hai'), {
+    type: 'gitignoreCheck',
+    target: '.env',
+    language: 'hi',
+  });
+  assert.deepEqual(parseVoiceCommand('.env ignored hai kya'), {
+    type: 'gitignoreCheck',
+    target: '.env',
+    language: 'hi',
+  });
+  assert.deepEqual(parseVoiceCommand('kya node modules commit hoga'), {
+    type: 'gitignoreCheck',
+    target: 'node_modules',
+    language: 'hi',
+  });
+  assert.deepEqual(parseVoiceCommand('gitignore mein kya hai'), {
+    type: 'gitignoreSummary',
+    language: 'hi',
+  });
+  assert.deepEqual(parseVoiceCommand('ignore patterns batao'), {
+    type: 'gitignoreSummary',
+    language: 'hi',
+  });
+  assert.deepEqual(parseVoiceCommand('kya koi secret tracked hai'), {
+    type: 'gitignoreTrackedSecrets',
+    language: 'hi',
+  });
+  assert.deepEqual(parseVoiceCommand('क्या कोई secret tracked है'), {
+    type: 'gitignoreTrackedSecrets',
+    language: 'hi',
+  });
+  // "or not?" is a question, not a negation.
+  assert.deepEqual(parseVoiceCommand('kya .env ignored hai ya nahi'), {
+    type: 'gitignoreCheck',
+    target: '.env',
+    language: 'hi',
+  });
+});
+
+test('phrases: negations refused, neighbours not hijacked', () => {
+  assert.equal(parseVoiceCommand('do not check gitignore').type, 'unknown');
+  assert.equal(parseVoiceCommand('do not tell me if .env is ignored').type, 'unknown');
+  assert.equal(parseVoiceCommand('gitignore mat batao').type, 'unknown');
+  // Env neighbours keep their intents.
+  assert.equal(parseVoiceCommand('list env files').type, 'listEnvFiles');
+  assert.equal(
+    parseVoiceCommand('what env files are in this project').type,
+    'listEnvFiles',
+  );
+  assert.equal(parseVoiceCommand('list env keys').type, 'listEnvKeys');
+  assert.equal(parseVoiceCommand('is database_url set').type, 'checkEnvKey');
+  // Git neighbours keep their intents.
+  assert.equal(parseVoiceCommand('git status').type, 'gitStatus');
+  assert.equal(parseVoiceCommand('what changed').type, 'gitStatus');
+  assert.equal(parseVoiceCommand('list branches').type, 'gitListBranches');
+  // Help stays help, and teaches the gitignore phrases under git.
+  assert.deepEqual(parseVoiceCommand('help with gitignore'), {
+    type: 'help',
+    topic: 'gitignore',
+  });
+  assert.equal(resolveHelpTopic('gitignore')?.id, 'git');
+  assert.match(formatHelp('gitignore'), /is this file ignored/);
+  assert.ok(formatHelp().length < 500, 'overview stays one utterance');
+  assert.ok(formatHelp('git').length < 500, 'git topic stays one utterance');
+});
