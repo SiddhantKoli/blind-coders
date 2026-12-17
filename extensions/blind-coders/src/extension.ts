@@ -169,6 +169,9 @@ const fileFormatHandlers = lazyNamespace<
 const compareHandlers = lazyNamespace<
   typeof import('./compareHandlers')
 >(() => require('./compareHandlers'));
+const regexHandlers = lazyNamespace<typeof import('./regexHandlers')>(() =>
+  require('./regexHandlers'),
+);
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2416,6 +2419,8 @@ export function activate(context: vscode.ExtensionContext): void {
   register('previousDifference', () =>
     void compareHandlers.stepDifference('previous', speak),
   );
+  register('explainRegex', () => void regexHandlers.explainRegex(speak));
+  register('testRegex', () => void regexHandlers.testRegex(speak));
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
   register('forgetCommand', async () => {

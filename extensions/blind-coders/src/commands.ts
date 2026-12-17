@@ -154,6 +154,9 @@ const fileFormatHandlers = lazyNamespace<
 const compareHandlers = lazyNamespace<
   typeof import('./compareHandlers')
 >(() => require('./compareHandlers'));
+const regexHandlers = lazyNamespace<typeof import('./regexHandlers')>(() =>
+  require('./regexHandlers'),
+);
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2694,6 +2697,21 @@ async function executeIntentInner(
         intent.direction,
         speak,
         intent.language ?? 'en',
+      );
+      return;
+    case 'explainRegex':
+      await regexHandlers.explainRegex(
+        speak,
+        intent.language ?? 'en',
+        intent.pattern,
+      );
+      return;
+    case 'testRegex':
+      await regexHandlers.testRegex(
+        speak,
+        intent.language ?? 'en',
+        intent.sample,
+        intent.pattern,
       );
       return;
     case 'documentStats':
