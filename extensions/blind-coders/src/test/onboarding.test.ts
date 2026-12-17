@@ -22,13 +22,23 @@ test('welcome teaches push-to-talk, help, and a first command', () => {
     { hasGradiumKey: false, offlineTtsAvailable: false },
   ]) {
     const spoken = formatWelcome(state);
+    assert.match(spoken, /hold Space to talk/);
+    assert.match(spoken, /Double-tap Space/);
     assert.match(spoken, /Control Alt Space/);
+    assert.match(spoken, /light mode/);
+    assert.match(spoken, /large text on/);
+    assert.match(spoken, /open file/);
+    assert.match(spoken, /list errors/);
+    assert.match(spoken, /what changed/);
+    assert.match(spoken, /stop speaking/);
+    assert.match(spoken, /Hindi mein bolo/);
+    assert.match(spoken, /start tutorial/);
     assert.match(spoken, /Say help/);
-    assert.match(spoken, /read this line/);
+    assert.match(spoken, /read file/);
     assert.match(spoken, /getting started/);
     // Optional keys are named as optional paths, with the exact
     // palette command for the free Gemini key.
-    assert.match(spoken, /free Gemini key/);
+    assert.match(spoken, /Free Gemini key/);
     assert.match(spoken, /Set Gemini API Key/);
     for (const chunk of splitSpokenText(spoken)) {
       assert.ok(chunk.length <= MAX_SPOKEN_CHARS);

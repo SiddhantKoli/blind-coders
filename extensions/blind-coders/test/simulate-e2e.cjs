@@ -2188,8 +2188,8 @@ let stopSpeakingCancelled = 0;
     await dispatch('getting started');
     assert.match(spoken.at(-1), /Welcome to Blind Coders/);
     assert.match(spoken.at(-1), /Control Alt Space/);
-    assert.match(spoken.at(-1), /Say help any time/);
-    assert.match(spoken.at(-1), /free Gemini key/);
+    assert.match(spoken.at(-1), /Say help/);
+    assert.match(spoken.at(-1), /Free Gemini key/);
   });
 
   await check('an unknown prototype word is spoken as unknown, not a crash', async () => {
@@ -6358,51 +6358,50 @@ let stopSpeakingCancelled = 0;
     await dispatch('next lesson');
     assert.match(spoken.at(-1), /No tutorial is in progress/);
     await dispatch('tutorial progress');
-    assert.match(spoken.at(-1), /5 short lessons: getting help, where am i, bookmarks, errors, git/);
+    assert.match(spoken.at(-1), /9 short lessons: talking to Blind Coders, light mode and large text/);
 
     await dispatch('start tutorial');
     assert.match(spoken.at(-1), /Starting the guided tutorial/);
-    assert.match(spoken.at(-1), /Lesson 1 of 5: getting help/);
+    assert.match(spoken.at(-1), /Lesson 1 of 9: talking to Blind Coders/);
     assert.match(spoken.at(-1), /Practice: say "help"/);
 
     // Saying the practice phrase counts, after its own readback.
     await dispatch('help');
     assert.match(spoken.at(-2), /I can help with:/);
-    assert.match(spoken.at(-1), /Practice done for lesson 1, getting help/);
+    assert.match(spoken.at(-1), /Practice done for lesson 1, talking to Blind Coders/);
 
     await dispatch('next lesson');
-    assert.match(spoken.at(-1), /Lesson 2 of 5: where am i/);
+    assert.match(spoken.at(-1), /Lesson 2 of 9: light mode and large text/);
     const saved = tutorialState.get('blindCoders.tutorial.v1');
     assert.equal(saved.currentIndex, 1);
-    assert.deepEqual(saved.completed, ['help']);
-    assert.deepEqual(saved.practiced, ['help']);
+    assert.deepEqual(saved.completed, ['talking']);
+    assert.deepEqual(saved.practiced, ['talking']);
 
     // Resuming speaks the current lesson, not lesson 1.
     await dispatch('start tutorial');
     assert.match(spoken.at(-1), /Resuming the guided tutorial/);
-    assert.match(spoken.at(-1), /Lesson 2 of 5/);
+    assert.match(spoken.at(-1), /Lesson 2 of 9/);
 
-    await dispatch('open file auth');
-    await dispatch('where am i');
-    assert.match(spoken.at(-1), /Practice done for lesson 2, where am i/);
+    await dispatch('light mode');
+    assert.match(spoken.at(-1), /Practice done for lesson 2, light mode and large text/);
 
     await dispatch('previous lesson');
-    assert.match(spoken.at(-1), /Lesson 1 of 5/);
+    assert.match(spoken.at(-1), /Lesson 1 of 9/);
     await dispatch('previous lesson');
     assert.match(spoken.at(-1), /first lesson already/);
     await dispatch('repeat lesson');
-    assert.match(spoken.at(-1), /Lesson 1 of 5: getting help/);
+    assert.match(spoken.at(-1), /Lesson 1 of 9: talking to Blind Coders/);
     await dispatch('tutorial practice');
     assert.match(spoken.at(-1), /^Practice: say "help"\./);
     await dispatch('tutorial progress');
-    assert.match(spoken.at(-1), /lesson 1 of 5, getting help/);
-    assert.match(spoken.at(-1), /1 of 5 lessons completed, 2 practice prompts done/);
+    assert.match(spoken.at(-1), /lesson 1 of 9, talking to Blind Coders/);
+    assert.match(spoken.at(-1), /1 of 9 lessons completed, 2 practice prompts done/);
 
     await dispatch('restart tutorial');
     assert.match(spoken.at(-1), /Restarting the guided tutorial/);
-    assert.match(spoken.at(-1), /Lesson 1 of 5/);
+    assert.match(spoken.at(-1), /Lesson 1 of 9/);
     await dispatch('tutorial progress');
-    assert.match(spoken.at(-1), /0 of 5 lessons completed, 0 practice prompts done/);
+    assert.match(spoken.at(-1), /0 of 9 lessons completed, 0 practice prompts done/);
   });
 
   await check('guided tutorial: bookmarks, errors, git lessons finish it', async () => {
@@ -6410,46 +6409,49 @@ let stopSpeakingCancelled = 0;
     resetBookmarks();
     await dispatch('open file auth');
     await dispatch('start tutorial');
-    await dispatch('next lesson');
-    await dispatch('next lesson');
-    assert.match(spoken.at(-1), /Lesson 3 of 5: bookmarks/);
+    for (let i = 0; i < 5; i++) await dispatch('next lesson');
+    assert.match(spoken.at(-1), /Lesson 6 of 9: bookmarks/);
     await dispatch('bookmark this line named practice');
-    assert.match(spoken.at(-1), /Practice done for lesson 3, bookmarks/);
+    assert.match(spoken.at(-1), /Practice done for lesson 6, bookmarks/);
     assert.equal(bookmarkState.get('blindCoders.bookmarks').length, 1);
     await dispatch('delete bookmark practice');
     assert.match(spoken.at(-1), /Deleted bookmark "practice"/);
 
     await dispatch('next lesson');
-    assert.match(spoken.at(-1), /Lesson 4 of 5: errors/);
+    assert.match(spoken.at(-1), /Lesson 7 of 9: errors/);
     await dispatch('list errors');
-    assert.match(spoken.at(-1), /Practice done for lesson 4, errors/);
+    assert.match(spoken.at(-1), /Practice done for lesson 7, errors/);
 
     await dispatch('next lesson');
-    assert.match(spoken.at(-1), /Lesson 5 of 5: git/);
-    assert.match(spoken.at(-1), /next lesson" to finish/);
+    assert.match(spoken.at(-1), /Lesson 8 of 9: git/);
     await dispatch('what changed');
-    assert.match(spoken.at(-1), /Practice done for lesson 5, git/);
+    assert.match(spoken.at(-1), /Practice done for lesson 8, git/);
 
+    await dispatch('next lesson');
+    assert.match(spoken.at(-1), /Lesson 9 of 9: Hindi and stopping/);
+    assert.match(spoken.at(-1), /next lesson" to finish/);
+    await dispatch('stop speaking');
+    assert.match(spoken.at(-1), /Practice done for lesson 9, Hindi and stopping/);
     await dispatch('next lesson');
     assert.match(spoken.at(-1), /Tutorial finished/);
-    assert.match(spoken.at(-1), /did 3 of 5 practice prompts/);
+    assert.match(spoken.at(-1), /did 4 of 9 practice prompts/);
     await dispatch('start tutorial');
-    assert.match(spoken.at(-1), /finished all 5 tutorial lessons/);
+    assert.match(spoken.at(-1), /finished all 9 tutorial lessons/);
     resetTutorial();
   });
 
   await check('guided tutorial works in hindi and hinglish', async () => {
     resetTutorial();
     await dispatch('ट्यूटोरियल शुरू करो');
-    assert.match(spoken.at(-1), /Lesson 1 of 5: getting help/);
+    assert.match(spoken.at(-1), /Lesson 1 of 9: talking to Blind Coders/);
     await dispatch('अगला पाठ');
-    assert.match(spoken.at(-1), /Lesson 2 of 5: where am i/);
+    assert.match(spoken.at(-1), /Lesson 2 of 9: light mode and large text/);
     await dispatch('pichla lesson');
-    assert.match(spoken.at(-1), /Lesson 1 of 5/);
+    assert.match(spoken.at(-1), /Lesson 1 of 9/);
     await dispatch('practice batao');
     assert.match(spoken.at(-1), /^Practice: say "help"\./);
     await dispatch('tutorial ki pragati');
-    assert.match(spoken.at(-1), /lesson 1 of 5/);
+    assert.match(spoken.at(-1), /lesson 1 of 9/);
     await dispatch('ट्यूटोरियल फिर से शुरू करो');
     assert.match(spoken.at(-1), /Restarting the guided tutorial/);
     resetTutorial();
