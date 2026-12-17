@@ -183,3 +183,38 @@ test('Where am I button and double-tap Space speak the breadcrumb', () => {
       'button and voice phrase stay',
   );
 });
+
+test('press 1 and 2 together in the sidebar replays the welcome', () => {
+  assert.match(
+    html,
+    /Press <strong>1<\/strong> and <strong>2<\/strong> together to hear the welcome again/,
+  );
+  // Both keys tracked, either order, top row or numpad, latch so
+  // key repeat cannot re-fire, re-arm only after both released.
+  assert.match(html, /digitKeysDown\.add\(digit\)/);
+  assert.match(html, /digitKeysDown\.has\('1'\) && digitKeysDown\.has\('2'\)/);
+  assert.match(html, /'Digit1'.*'Numpad1'/);
+  assert.match(html, /'Digit2'.*'Numpad2'/);
+  assert.match(html, /welcomeChordFired = true;[\s\S]*command: 'replayWelcome'/);
+  assert.match(html, /digitKeysDown\.size === 0\) \{ welcomeChordFired = false; \}/);
+  assert.match(html, /digitKeysDown\.clear\(\);[\s\S]*welcomeChordFired = false;/);
+  const sidebar = read('src/sidebar.ts');
+  assert.match(sidebar, /'replayWelcome'/);
+  const extension = read('src/extension.ts');
+  assert.match(extension, /case 'replayWelcome':[\s\S]*speakWelcomeReplay\(\)/);
+  // One press can arrive via webview and host keybinding: deduped.
+  assert.match(extension, /now - lastWelcomeReplayAt < 1500/);
+  // Keybinding fallback is scoped to the voice view only, so
+  // typing 1 and 2 in the editor is untouched; both orders bind.
+  const pkg = JSON.parse(read('package.json'));
+  const welcomeBindings = pkg.contributes.keybindings.filter(
+    (b: { command: string }) => b.command === 'blindCoders.welcome',
+  );
+  assert.deepEqual(
+    welcomeBindings.map((b: { key: string }) => b.key).sort(),
+    ['1 2', '2 1'],
+  );
+  for (const binding of welcomeBindings) {
+    assert.equal(binding.when, "focusedView == 'blindCoders.voiceView'");
+  }
+});
