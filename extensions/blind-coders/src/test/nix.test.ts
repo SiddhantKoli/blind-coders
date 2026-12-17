@@ -250,9 +250,22 @@ test('active non-flake file explains itself, companion flake noted', () => {
   const spoken = formatExplainNix(project, 'workspace');
   assert.match(spoken, /^configuration\.nix in workspace:/);
   assert.match(spoken, /Function arguments: config, pkgs, \.\.\./);
-  assert.match(spoken, /A flake\.nix sits beside it with 5 inputs/);
+  assert.match(spoken, /A flake\.nix nearby has 5 inputs/);
   // Inputs still answer from the companion flake.
   assert.match(formatListFlakeInputs(project, 'workspace'), /^5 flake inputs/);
+  // A nearer shell.nix stays primary over a companion flake.
+  const nearer = parseNixProject(
+    [
+      { name: 'flake.nix', text: FLAKE },
+      { name: 'shell.nix', text: SHELL },
+    ],
+    { primaryName: 'shell.nix' },
+  );
+  assert.equal(nearer.primaryFile, 'shell.nix');
+  assert.match(
+    formatNixShellPackages(nearer, 'workspace'),
+    /shell\.nix mkShell in shell\.nix/,
+  );
 });
 
 test('malformed and unbalanced nix gets a spoken warning', () => {
