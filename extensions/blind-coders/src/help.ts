@@ -480,6 +480,11 @@ export const HELP_TOPICS: HelpTopic[] = [
       'helm',
       'chart',
       'values',
+      // Nix flake/shell reader aliases (same: no example,
+      // aliases only; this topic stays at 479 spoken chars).
+      'nix',
+      'flake',
+      'nixos',
     ],
     examples: [
       'list dependencies',

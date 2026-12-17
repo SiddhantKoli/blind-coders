@@ -10120,6 +10120,119 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  });
+  await check('nix reader: walk-up discovery, explain, shell packages, inputs, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/flake.nix'] = [
+      '{',
+      '  description = "Demo flake";',
+      '  inputs = {',
+      '    nixpkgs.url = "github:NixOS/nixpkgs/nixos-24.05";',
+      '    home-manager = {',
+      '      url = "https://user:hunter2@github.com/nix-community/home-manager?ref=release-24.05&token=sekrit";',
+      '      inputs.nixpkgs.follows = "nixpkgs";',
+      '    };',
+      '  };',
+      '  outputs = { self, nixpkgs }: {',
+      '    packages.x86_64-linux.default = {};',
+      '    devShells.x86_64-linux.default = nixpkgs.legacyPackages.x86_64-linux.mkShell {',
+      '      packages = with nixpkgs.legacyPackages.x86_64-linux; [ git ripgrep ];',
+      "      shellHook = '' export API_TOKEN=hook-secret '';",
+      '    };',
+      '    nixosConfigurations.laptop = {};',
+      '  };',
+      '}',
+    ];
+    FAKE_FILES['/workspace/flake.lock'] = [
+      JSON.stringify({
+        nodes: {
+          root: { inputs: { nixpkgs: 'nixpkgs' } },
+          nixpkgs: { locked: { narHash: 'sha256-NARHASHSECRET' } },
+        },
+        root: 'root',
+        version: 7,
+      }),
+    ];
+    FAKE_FILES['/workspace/shell.nix'] = [
+      '{ pkgs ? import <nixpkgs> { } }:',
+      'pkgs.mkShell { buildInputs = with pkgs; [ nodejs_20 ]; }',
+    ];
+    try {
+      // Walk-up discovery: scratch.js is in src/, the flake is
+      // at the workspace root.
+      await dispatch('open file scratch.js');
+      await dispatch('explain this flake');
+      assert.match(spoken.at(-1), /^Nix flake in workspace \(flake\.nix\)\./);
+      assert.match(spoken.at(-1), /2 inputs: nixpkgs \(github, ref nixos-24\.05\), home-manager \(github\.com, ref release-24\.05\)/);
+      assert.match(spoken.at(-1), /Follows: home-manager\.nixpkgs follows nixpkgs\./);
+      assert.match(spoken.at(-1), /flake\.lock locks 1 input: nixpkgs\./);
+      assert.match(spoken.at(-1), /packages \(default; for x86_64-linux\)/);
+      assert.match(spoken.at(-1), /nixosConfigurations \(laptop\)/);
+      assert.match(spoken.at(-1), /Beside it: shell\.nix\./);
+      assert.match(spoken.at(-1), /nix was not run, nothing was evaluated or fetched/);
+      assert.doesNotMatch(spoken.at(-1), /hunter2|sekrit|hook-secret|NARHASHSECRET/);
+      await dispatch('what packages does this shell provide');
+      assert.match(spoken.at(-1), /^This shell \(devShells\.x86_64-linux\.default in flake\.nix\) provides 2 packages\./);
+      assert.match(spoken.at(-1), /packages: git, ripgrep\./);
+      assert.match(spoken.at(-1), /A shellHook is present/);
+      assert.doesNotMatch(spoken.at(-1), /hook-secret/);
+      await dispatch('list flake inputs');
+      assert.match(spoken.at(-1), /^2 flake inputs in flake\.nix:/);
+      assert.doesNotMatch(spoken.at(-1), /hunter2|NARHASHSECRET/);
+      // The active .nix file itself wins for explain and shell.
+      await dispatch('open file shell.nix');
+      assert.equal(currentEditor.document.fileName, '/workspace/shell.nix');
+      await dispatch('explain this flake');
+      assert.match(spoken.at(-1), /^shell\.nix in workspace: a mkShell development shell\./);
+      assert.match(spoken.at(-1), /A flake\.nix nearby has 2 inputs/);
+      await dispatch('what packages does this shell provide');
+      assert.match(spoken.at(-1), /^This shell \(shell\.nix mkShell in shell\.nix\) provides 1 package\./);
+      assert.match(spoken.at(-1), /buildInputs: nodejs_20\./);
+      // Hindi ask, Devanagari answer.
+      await dispatch('open file scratch.js');
+      await dispatch('flake samjhao');
+      assert.match(spoken.at(-1), /nix flake है/);
+      assert.match(spoken.at(-1), /nix चलाया नहीं गया/);
+      await dispatch('यह nix flake समझाओ');
+      assert.match(spoken.at(-1), /nix flake है/);
+      await dispatch('shell ke packages batao');
+      assert.match(spoken.at(-1), /packages देता है/);
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this flake');
+      assert.doesNotMatch(spoken.at(-1), /^Nix flake in workspace/);
+      await dispatch('flake mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /nix flake है/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /^Nix flake in workspace/);
+      await dispatch('list dependencies');
+      assert.doesNotMatch(spoken.at(-1), /flake inputs in flake\.nix/);
+      await dispatch('explain this terraform');
+      assert.doesNotMatch(spoken.at(-1), /^Nix flake in workspace/);
+      await dispatch('help with nix');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+      // A .nix module in a subfolder still finds the root flake
+      // for inputs, while explain stays on the module itself.
+      FAKE_FILES['/workspace/src/module.nix'] = [
+        '{ pkgs, ... }: { environment.systemPackages = [ pkgs.git ]; }',
+      ];
+      await dispatch('open file module.nix');
+      await dispatch('list flake inputs');
+      assert.match(spoken.at(-1), /^2 flake inputs in flake\.nix:/);
+      await dispatch('explain this flake');
+      assert.match(spoken.at(-1), /^module\.nix in src:/);
+      assert.match(spoken.at(-1), /A flake\.nix nearby has 2 inputs/);
+    } finally {
+      delete FAKE_FILES['/workspace/flake.nix'];
+      delete FAKE_FILES['/workspace/flake.lock'];
+      delete FAKE_FILES['/workspace/shell.nix'];
+      delete FAKE_FILES['/workspace/src/module.nix'];
+    }
+    // No nix file anywhere up to the root: honest no.
+    await dispatch('open file scratch.js');
+    await dispatch('explain this flake');
+    assert.match(spoken.at(-1), /^No flake\.nix, shell\.nix or default\.nix found in src/);
+  });
+
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {
