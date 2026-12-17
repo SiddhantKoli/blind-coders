@@ -427,14 +427,12 @@ export function formatHelp(rawTopic?: string): string {
   if (rawTopic?.trim()) {
     const topic = resolveHelpTopic(rawTopic);
     if (!topic) {
-      return `I don't have help on "${rawTopic.trim()}". Topics are: ${topicList}. Say, for example, help with git.`;
+      return `I don't have help on "${rawTopic.trim()}". Topics are: ${topicList}. Say help with git.`;
     }
     const examples = topic.examples.map((example) => `"${example}"`).join(', ');
     return `Help with ${topic.label}. Try saying: ${examples}. Say help for the other topics.`;
   }
-  return (
-    `I can help with: ${topicList}. ` +
-    'Say help with git. ' +
-    'Try "read this line" or "what changed".'
-  );
+  // Dictation + summary topics pushed this past the one-utterance
+  // cap (help.test.ts: under 500 chars), so the tail stays terse.
+  return `I can help with: ${topicList}. Say help with git, or try "read this line".`;
 }
