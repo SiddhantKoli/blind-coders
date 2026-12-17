@@ -2230,7 +2230,9 @@ test('file explorer: list, folders and recent files', () => {
     type: 'openRecentFile',
   });
   // Neighbours keep their meanings.
-  assert.deepEqual(parseVoiceCommand('list functions'), { type: 'fileOutline' });
+  assert.deepEqual(parseVoiceCommand('list functions'), {
+    type: 'listFunctions',
+  });
   assert.deepEqual(parseVoiceCommand("what's in this file"), {
     type: 'fileOutline',
   });
