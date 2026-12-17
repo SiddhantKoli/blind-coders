@@ -265,6 +265,9 @@ const testGapHandlers = lazyNamespace<
 const envUsageHandlers = lazyNamespace<
   typeof import('./envUsageHandlers')
 >(() => require('./envUsageHandlers'));
+const testNamesHandlers = lazyNamespace<
+  typeof import('./testNamesHandlers')
+>(() => require('./testNamesHandlers'));
 const lockHealthHandlers = lazyNamespace<
   typeof import('./lockHealthHandlers')
 >(() => require('./lockHealthHandlers'));
@@ -3734,6 +3737,20 @@ async function executeIntentInner(
       return;
     case 'coChangeFiles':
       await hotFilesHandlers.coChangeFilesAloud(
+    case 'testNamesOutline':
+      await testNamesHandlers.whatTestsAreInThisFile(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'testNamesCount':
+      await testNamesHandlers.howManyTestsInThisFile(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'testNamesFlags':
+      await testNamesHandlers.skippedOrFocusedTestsHere(
         speak,
         intent.language ?? 'en',
       );

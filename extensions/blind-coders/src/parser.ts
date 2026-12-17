@@ -57,6 +57,7 @@ import { parseComplexityPhrase } from './complexityPhrase';
 import { parseApiSurfacePhrase } from './apiSurfacePhrase';
 import { parseTestGapPhrase } from './testGapPhrase';
 import { parseEnvUsagePhrase } from './envUsagePhrase';
+import { parseTestNamesPhrase } from './testNamesPhrase';
 import { parseLockHealthPhrase } from './lockHealthPhrase';
 import { parseErrorMemoryPhrase } from './errorMemoryPhrase';
 import { parseDiffRiskPhrase } from './diffRiskPhrase';
@@ -497,6 +498,9 @@ export type Intent =
   | { type: 'hotFiles'; language?: 'hi' | 'en' }
   | { type: 'hotFolders'; language?: 'hi' | 'en' }
   | { type: 'coChangeFiles'; language?: 'hi' | 'en' }
+  | { type: 'testNamesOutline'; language?: 'hi' | 'en' }
+  | { type: 'testNamesCount'; language?: 'hi' | 'en' }
+  | { type: 'testNamesFlags'; language?: 'hi' | 'en' }
   | { type: 'lockHealthExplain'; language?: 'hi' | 'en' }
   | { type: 'lockHealthDuplicates'; language?: 'hi' | 'en' }
   | { type: 'lockHealthScripts'; language?: 'hi' | 'en' }
@@ -3312,6 +3316,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const envUsageIntent = parseEnvUsagePhrase(text, raw);
   if (envUsageIntent) {
     return envUsageIntent;
+  }
+  // Test-names outline reader (what tests are in this file
+  // / how many tests are in this file / any skipped or
+  // focused tests here) — exact phrases in
+  // testNamesPhrase.ts, heuristic reader in
+  // testNamesPure.ts. Before the ask-codebase catch-all,
+  // while "run tests", "which tests failed", "which files
+  // have no tests", "what is the test coverage", "file
+  // outline" and "list functions" keep their intents.
+  // Read-only: names in the open file, nothing is run.
+  const testNamesIntent = parseTestNamesPhrase(text, raw);
+  if (testNamesIntent) {
+    return testNamesIntent;
   }
   // Dependency lockfile health reader (explain this
   // lockfile / what duplicate packages are there / which
