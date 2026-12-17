@@ -265,6 +265,9 @@ const bazelHandlers = lazyNamespace<typeof import('./bazelHandlers')>(() =>
 const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
   require('./cmakeHandlers'),
 );
+const conanHandlers = lazyNamespace<typeof import('./conanHandlers')>(() =>
+  require('./conanHandlers'),
+);
 const gitlabCiHandlers = lazyNamespace<
   typeof import('./gitlabCiHandlers')
 >(() => require('./gitlabCiHandlers'));
@@ -2662,6 +2665,15 @@ export function activate(context: vscode.ExtensionContext): void {
       await speak('Type a target name, like app.');
     }
   });
+  register('explainConanfile', () =>
+    void conanHandlers.explainConanfile(speak),
+  );
+  register('listConanDependencies', () =>
+    void conanHandlers.listConanDependencies(speak),
+  );
+  register('explainVcpkgManifest', () =>
+    void conanHandlers.explainVcpkgManifest(speak),
+  );
   register('explainGitlabCi', () =>
     void gitlabCiHandlers.explainGitlabCi(speak),
   );
