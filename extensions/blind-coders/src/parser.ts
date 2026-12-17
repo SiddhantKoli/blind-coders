@@ -121,6 +121,15 @@ export type Intent =
   | { type: 'goThere' }
   | { type: 'dismissPending' }
   | { type: 'renameSymbol'; newName: string; expectedOldName?: string }
+  | { type: 'confirmRename' }
+  | { type: 'cancelRename' }
+  | { type: 'formatDocument' }
+  | { type: 'formatSelection' }
+  | { type: 'organizeImports' }
+  | { type: 'listQuickFixes' }
+  | { type: 'applyQuickFix'; choice?: string | number }
+  | { type: 'confirmQuickFix' }
+  | { type: 'cancelQuickFix' }
   | { type: 'extractFunction'; name?: string }
   | { type: 'findAll'; text: string; scope: 'file' | 'workspace' }
   | { type: 'nextMatch' }
@@ -1918,6 +1927,88 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'cancelKillTerminal' };
     }
   }
+  if (pending === 'renameSymbol') {
+    // A previewed rename ("login to signIn, 4 places in 2 files.
+    // Say confirm rename, or yes") claims bare yes/no while pending.
+    // Nothing is renamed until this yes arrives.
+    if (
+      isYes ||
+      text === 'yes rename' ||
+      text === 'yes rename it' ||
+      text === 'rename it' ||
+      text === 'confirm rename' ||
+      text === 'confirm the rename' ||
+      text === 'do the rename' ||
+      text === 'go ahead' ||
+      text === 'confirm'
+    ) {
+      return { type: 'confirmRename' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel rename' ||
+      text === 'cancel the rename' ||
+      text === "don't rename" ||
+      text === 'do not rename' ||
+      text === "don't rename it" ||
+      text === 'do not rename it'
+    ) {
+      return { type: 'cancelRename' };
+    }
+  }
+  if (pending === 'quickFixChoice') {
+    // A spoken quick-fix list is waiting for a choice: a bare number
+    // or ordinal ("two", "second", "2") picks that fix, which is
+    // then read back for a yes — choosing is not applying.
+    const bareNumber = parseNumber(text);
+    if (bareNumber !== undefined && bareNumber >= 1 && bareNumber <= 99) {
+      return { type: 'applyQuickFix', choice: bareNumber };
+    }
+    if (
+      /^(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last)$/.test(
+        text,
+      )
+    ) {
+      return { type: 'applyQuickFix', choice: text };
+    }
+    if (isNo || text === 'never mind' || text === 'nevermind' || text === 'cancel') {
+      return { type: 'cancelQuickFix' };
+    }
+  }
+  if (pending === 'quickFix') {
+    // A previewed quick fix claims bare yes/no while pending, in
+    // the same words its preview offered.
+    if (
+      isYes ||
+      text === 'yes apply it' ||
+      text === 'apply it' ||
+      text === 'apply the quick fix' ||
+      text === 'apply quick fix' ||
+      text === 'confirm quick fix' ||
+      text === 'confirm the quick fix' ||
+      text === 'go ahead' ||
+      text === 'confirm'
+    ) {
+      return { type: 'confirmQuickFix' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel quick fix' ||
+      text === 'cancel the quick fix' ||
+      text === "don't apply it" ||
+      text === 'do not apply it' ||
+      text === "don't apply the quick fix" ||
+      text === 'do not apply the quick fix'
+    ) {
+      return { type: 'cancelQuickFix' };
+    }
+  }
   if (
     text === 'confirm fix' ||
     text === 'confirm the fix' ||
@@ -3073,6 +3164,111 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     return name
       ? { type: 'extractFunction', name }
       : { type: 'extractFunction' };
+  }
+  // Rename preview answer in full. "confirm rename" / "cancel
+  // rename" already mean the file-operation answer when nothing is
+  // pending (above), so they only mean the symbol rename while its
+  // preview is pending — which the pending block handles first.
+  if (text === 'yes rename' || text === 'do the rename') {
+    return { type: 'confirmRename' };
+  }
+  if (text === "don't rename" || text === 'do not rename') {
+    return { type: 'cancelRename' };
+  }
+  // Format: selection wording first, so "format the selection" is
+  // never swallowed by the document phrases. Bare "format" is the
+  // document (Shift+Alt+F's meaning); a selection must be named.
+  if (
+    text === 'format selection' ||
+    text === 'format the selection' ||
+    text === 'format selected code' ||
+    text === 'format the selected code' ||
+    text === 'format this selection' ||
+    text === 'prettify the selection' ||
+    text === 'prettify selection'
+  ) {
+    return { type: 'formatSelection' };
+  }
+  if (
+    text === 'format' ||
+    text === 'format document' ||
+    text === 'format the document' ||
+    text === 'format this document' ||
+    text === 'format file' ||
+    text === 'format the file' ||
+    text === 'format this file' ||
+    text === 'format code' ||
+    text === 'format the code' ||
+    text === 'format this code' ||
+    text === 'prettify this file' ||
+    text === 'prettify the file' ||
+    text === 'fix the formatting' ||
+    text === 'fix formatting'
+  ) {
+    return { type: 'formatDocument' };
+  }
+  if (
+    text === 'organize imports' ||
+    text === 'organise imports' ||
+    text === 'organize the imports' ||
+    text === 'organise the imports' ||
+    text === 'sort imports' ||
+    text === 'sort the imports' ||
+    text === 'clean up imports' ||
+    text === 'clean up the imports' ||
+    text === 'remove unused imports' ||
+    text === 'fix imports' ||
+    text === 'fix the imports'
+  ) {
+    return { type: 'organizeImports' };
+  }
+  if (
+    text === 'list quick fixes' ||
+    text === 'show quick fixes' ||
+    text === 'quick fixes' ||
+    text === 'what quick fixes are there' ||
+    text === 'what quick fixes are available' ||
+    text === 'what fixes are available here' ||
+    text === 'list fixes for this error'
+  ) {
+    return { type: 'listQuickFixes' };
+  }
+  // "apply the first quick fix" / "apply quick fix 2" / "apply quick
+  // fix add missing import": the choice is a number when it parses
+  // as one whole, an ordinal or title words otherwise (the handler
+  // resolves it against the actual list and refuses ambiguity).
+  const applyQuickFixOrdinal = text.match(
+    /^(?:apply|use)\s+(?:the\s+)?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last)\s+quick\s+fix$/,
+  );
+  if (applyQuickFixOrdinal) {
+    return { type: 'applyQuickFix', choice: applyQuickFixOrdinal[1] };
+  }
+  const applyQuickFixMatch = text.match(
+    /^(?:apply|use)\s+(?:the\s+)?quick\s+fix(?:\s+(?:number\s+)?(.+))?$/,
+  );
+  if (applyQuickFixMatch) {
+    const rawChoice = applyQuickFixMatch[1]?.trim();
+    if (!rawChoice) {
+      return { type: 'applyQuickFix' };
+    }
+    const asNumber = parseNumber(rawChoice);
+    return asNumber !== undefined
+      ? { type: 'applyQuickFix', choice: asNumber }
+      : { type: 'applyQuickFix', choice: rawChoice };
+  }
+  if (
+    text === 'confirm quick fix' ||
+    text === 'confirm the quick fix'
+  ) {
+    return { type: 'confirmQuickFix' };
+  }
+  if (
+    text === 'cancel quick fix' ||
+    text === 'cancel the quick fix' ||
+    text === "don't apply the quick fix" ||
+    text === 'do not apply the quick fix'
+  ) {
+    return { type: 'cancelQuickFix' };
   }
   if (
     text === 'confirm replace' ||
