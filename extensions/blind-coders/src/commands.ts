@@ -50,6 +50,7 @@ import * as terminalVoiceHandlers from './terminalVoiceHandlers';
 import * as refactorHandlers from './refactorHandlers';
 import * as testRunnerHandlers from './testRunnerHandlers';
 import * as settingsVoiceHandlers from './settingsVoiceHandlers';
+import * as docsVoiceHandlers from './docsVoiceHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
 import {
@@ -2382,6 +2383,18 @@ async function executeIntentInner(
       return;
     case 'readSettings':
       await settingsVoiceHandlers.readSettings(speak);
+      return;
+    case 'addCommentAbove':
+      await docsVoiceHandlers.addCommentAbove(intent.text, speak);
+      return;
+    case 'addTodo':
+      await docsVoiceHandlers.addTodo(intent.text, speak);
+      return;
+    case 'listTodos':
+      await docsVoiceHandlers.listTodos(intent.scope, speak);
+      return;
+    case 'addDocstring':
+      await docsVoiceHandlers.addDocstring(speak);
       return;
     case 'readForBraille':
       await braille.readForBraille(speak);
