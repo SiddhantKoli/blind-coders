@@ -1858,6 +1858,18 @@
         "title": "Blind Coders: List Ansible Roles Aloud"
       },
       {
+        "command": "blindCoders.explainDbtProject",
+        "title": "Blind Coders: Explain This Dbt Project Aloud"
+      },
+      {
+        "command": "blindCoders.listDbtModels",
+        "title": "Blind Coders: List Dbt Models Aloud"
+      },
+      {
+        "command": "blindCoders.listDbtPackages",
+        "title": "Blind Coders: What Packages Does This Dbt Project Use Aloud"
+      },
+      {
         "command": "blindCoders.explainAzurePipeline",
         "title": "Blind Coders: Explain This Azure Pipeline Aloud"
       },
