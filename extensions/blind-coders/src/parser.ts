@@ -606,6 +606,22 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'ब्रेल दिखाओ': { type: 'showBraille' },
   'ब्रेल आगे': { type: 'braillePanForward' },
   'ब्रेल पीछे': { type: 'braillePanBack' },
+  // Packages by voice (parameterized install is a regex below)
+  'डिपेंडेंसी दिखाओ': { type: 'listDependencies', kind: 'all' },
+  'डिपेंडेंसीज़ दिखाओ': { type: 'listDependencies', kind: 'all' },
+  'निर्भरताएँ दिखाओ': { type: 'listDependencies', kind: 'all' },
+  'पैकेज दिखाओ': { type: 'listDependencies', kind: 'all' },
+  'देव डिपेंडेंसी दिखाओ': { type: 'listDependencies', kind: 'devDependencies' },
+  'स्क्रिप्ट दिखाओ': { type: 'listPackageScripts' },
+  'स्क्रिप्ट्स दिखाओ': { type: 'listPackageScripts' },
+  'पैकेज स्क्रिप्ट दिखाओ': { type: 'listPackageScripts' },
+  'पुराने पैकेज चेक करो': { type: 'checkOutdatedPackages' },
+  'कौन से पैकेज पुराने हैं': { type: 'checkOutdatedPackages' },
+  'पैकेज अपडेट चेक करो': { type: 'checkOutdatedPackages' },
+  'हाँ इंस्टॉल करो': { type: 'confirmInstallPackage' },
+  'इंस्टॉल पक्का करो': { type: 'confirmInstallPackage' },
+  'इंस्टॉल मत करो': { type: 'cancelInstallPackage' },
+  'इंस्टॉल रद्द करो': { type: 'cancelInstallPackage' },
   // Bookmarks + clipboard
   'बुकमार्क लगाओ': { type: 'addBookmark' },
   'यहाँ बुकमार्क लगाओ': { type: 'addBookmark' },
@@ -839,6 +855,19 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'braille dikhao': { type: 'showBraille' },
   'braille aage': { type: 'braillePanForward' },
   'braille peechhe': { type: 'braillePanBack' },
+  // Packages by voice (parameterized install is a regex below)
+  'dependencies dikhao': { type: 'listDependencies', kind: 'all' },
+  'package dikhao': { type: 'listDependencies', kind: 'all' },
+  'dev dependencies dikhao': { type: 'listDependencies', kind: 'devDependencies' },
+  'scripts dikhao': { type: 'listPackageScripts' },
+  'package scripts dikhao': { type: 'listPackageScripts' },
+  'purane packages check karo': { type: 'checkOutdatedPackages' },
+  'kaun se packages purane hain': { type: 'checkOutdatedPackages' },
+  'package updates check karo': { type: 'checkOutdatedPackages' },
+  'haan install karo': { type: 'confirmInstallPackage' },
+  'install pakka karo': { type: 'confirmInstallPackage' },
+  'install mat karo': { type: 'cancelInstallPackage' },
+  'install radd karo': { type: 'cancelInstallPackage' },
   // Bookmarks + clipboard
   'bookmark lagao': { type: 'addBookmark' },
   'yahan bookmark lagao': { type: 'addBookmark' },
@@ -1194,6 +1223,19 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'braille dikhao': { type: 'showBraille' },
   'braille aage': { type: 'braillePanForward' },
   'braille peechhe': { type: 'braillePanBack' },
+  // Packages by voice (parameterized install is a regex below)
+  'dependencies dikhao': { type: 'listDependencies', kind: 'all' },
+  'package dikhao': { type: 'listDependencies', kind: 'all' },
+  'dev dependencies dikhao': { type: 'listDependencies', kind: 'devDependencies' },
+  'scripts dikhao': { type: 'listPackageScripts' },
+  'package scripts dikhao': { type: 'listPackageScripts' },
+  'purane packages check karo': { type: 'checkOutdatedPackages' },
+  'kaun se packages purane hain': { type: 'checkOutdatedPackages' },
+  'package updates check karo': { type: 'checkOutdatedPackages' },
+  'haan install karo': { type: 'confirmInstallPackage' },
+  'install pakka karo': { type: 'confirmInstallPackage' },
+  'install mat karo': { type: 'cancelInstallPackage' },
+  'install radd karo': { type: 'cancelInstallPackage' },
   // Bookmarks + clipboard
   'bookmark lagao': { type: 'addBookmark' },
   'yahan bookmark lagao': { type: 'addBookmark' },
@@ -4368,15 +4410,25 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       /^(?:npm install|yarn add|pnpm add|install)\s+(?:package\s+|dependency\s+)?(.+)$/,
     ) ||
     text.match(/^add\s+(?:package|dependency)\s+(.+)$/) ||
-    text.match(/^add\s+((?:dev|development) dependency\s+.+)$/);
+    text.match(/^add\s+((?:dev|development) dependency\s+.+)$/) ||
+    // Hindi / Hinglish word order: the name comes first
+    // ("lodash इंस्टॉल करो", "lodash install karo", "देव डिपेंडेंसी
+    // typescript इंस्टॉल करो"). Exact confirm/cancel phrases
+    // ("हाँ इंस्टॉल करो", "install mat karo") are table hits far
+    // above and never reach here as a package name.
+    text.match(/^(.+?)\s+(?:इंस्टॉल करो|इंस्टॉल कर दो|पैकेज लगाओ)$/) ||
+    text.match(/^(.+?)\s+install karo$/);
   if (installMatch) {
     let name = installMatch[1].trim();
     let dev = false;
-    const devPrefix = name.match(/^(?:dev|development) dependency\s+(.+)$/);
+    const devPrefix = name.match(
+      /^(?:(?:dev|development) dependency|देव डिपेंडेंसी)\s+(.+)$/,
+    );
     if (devPrefix) {
       dev = true;
       name = devPrefix[1].trim();
     }
+    name = name.replace(/^(?:package|पैकेज)\s+/, '').trim();
     const devSuffix = name.match(
       /^(.+?)\s+as (?:a )?(?:dev|development)(?: dependency)?$/,
     );
@@ -4384,8 +4436,17 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       dev = true;
       name = devSuffix[1].trim();
     }
-    name = name.replace(/\s+package$/, '').trim();
-    if (name && name !== 'package' && name !== 'dependency') {
+    name = name.replace(/\s+(?:package|पैकेज)$/, '').trim();
+    if (
+      name &&
+      name !== 'package' &&
+      name !== 'dependency' &&
+      name !== 'पैकेज' &&
+      name !== 'haan' &&
+      name !== 'हाँ' &&
+      name !== 'mat' &&
+      name !== 'मत'
+    ) {
       return { type: 'installPackage', name, dev };
     }
     return { type: 'unknown', raw };
