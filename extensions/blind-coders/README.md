@@ -8,7 +8,7 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 211 commands in the Command
+Welcome / Getting Started**. There are 225 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
@@ -345,7 +345,7 @@ wire in your real server request where the code says so.
    "इंपोर्ट ठीक करो" / "import theek karo", "क्विक फिक्स बताओ" /
    "quick fix batao", "दूसरा क्विक फिक्स लगाओ" / "dusra quick fix
    lagao", "हाँ फिक्स लगाओ". The same nine commands are in the
-   Command Palette (211 commands in total), and "help with
+   Command Palette (225 commands in total), and "help with
    refactoring" lists the phrases.
 
 - **Sonified code map** — hear a file's structure before reading it.
@@ -409,11 +409,23 @@ at all, every feature falls back to its deterministic offline answer.
 | Say | Does |
 |---|---|
 | set a breakpoint on this line / add breakpoint here | Breakpoint at the cursor line |
+| set breakpoint on line 12 / remove breakpoint on line 12 | Breakpoint on that line of this file, without moving the cursor; a line past the end of the file is refused aloud |
 | remove breakpoint / clear breakpoint | Remove the breakpoint on the cursor line |
+| toggle breakpoint | Set one here, or remove the one here |
+| enable breakpoint / disable breakpoint | Switch the cursor-line breakpoint on or off, keeping its condition |
 | list breakpoints | Speak the count and lines |
+| remove all breakpoints | Removes every breakpoint — only after you say it twice within 30 seconds; the first time just speaks how many would go |
 | start debugging | Launch config, or a generated Node / Python one |
 | step over / step into / step out | Step the active debug session |
 | continue | Resume the paused session |
+| pause debugging | Pause the running session |
+| restart debugging | Restart the active session |
+| call stack / where am i paused | Speak the paused call stack, innermost frame first with file and line (first 10) |
+| list variables / local variables | Speak the top frame's local variables and values (first 15, long values clipped) |
+| watch \<expression\> | Add it to your watch list (up to 20, duplicates refused) |
+| read my watch list | Evaluate every watched expression in the paused frame and speak each value; one that cannot be read is named, never dropped |
+| remove watch 2 / stop watching \<expression\> | Remove that watch expression |
+| clear watch list | Empty the watch list |
 | what is the value of \<variable\> | Evaluate it in the active session and speak it |
 | stop debugging | Stop the active session |
 | what changed / git status | Changed-file count + names (first 5) + branch |
@@ -438,6 +450,18 @@ at all, every feature falls back to its deterministic offline answer.
 | resolve the conflict keep ours / theirs / both | Resolve a whole conflicted file at once |
 | merge the pull request | Merge the open PR (refuses a conflicted PR) |
 | set GitHub token / clear GitHub token | Save / remove the token (SecretStorage only) |
+
+Debugging works in Hindi and Hinglish too: "लाइन 12 पर ब्रेकपॉइंट
+लगाओ" / "line 12 par breakpoint lagao", "सारे ब्रेकपॉइंट हटाओ" /
+"saare breakpoint hatao", "कॉल स्टैक दिखाओ" / "call stack dikhao",
+"वैरिएबल्स की सूची" / "variables ki soochi", "count वॉच करो" /
+"count watch karo", "वॉच लिस्ट दिखाओ" / "watch list dikhao",
+"डीबगिंग पॉज़ करो" / "debugging pause karo", "फंक्शन के अंदर जाओ" /
+"function ke andar jao". The watch list is Blind Coders' own (VS Code
+exposes no watch API) and lives in memory for the session; call stack
+and variables are read from the real debug adapter and say so plainly
+when the program is not paused. The same fourteen commands are in the
+Command Palette (**Blind Coders: Read the Call Stack** and friends).
 
 Note: transcripts are lower-cased by the parser, so spoken commit
 messages lose their original capitalisation.
