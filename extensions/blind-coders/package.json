@@ -1524,6 +1524,18 @@
       {
         "command": "blindCoders.listShortcutsAloud",
         "title": "Blind Coders: List Shortcuts Aloud"
+      },
+      {
+        "command": "blindCoders.explainWorkflow",
+        "title": "Blind Coders: Explain This Workflow Aloud"
+      },
+      {
+        "command": "blindCoders.workflowJobs",
+        "title": "Blind Coders: What Jobs Are in This Workflow Aloud"
+      },
+      {
+        "command": "blindCoders.workflowTriggers",
+        "title": "Blind Coders: When Does This Workflow Run Aloud"
       }
     ],
     "configuration": {
