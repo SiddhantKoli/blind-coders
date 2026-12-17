@@ -57,6 +57,15 @@ import {
 import type { BreadcrumbSymbol } from './contextPure';
 import { formatHelp } from './help';
 import {
+  edgeError,
+  formatErrorList,
+  formatErrorStep,
+  sortErrors,
+  stepError,
+} from './errorNavPure';
+import { severityFromVscode } from './errorNavPure';
+import type { ErrorItem, ErrorStep } from './errorNavPure';
+import {
   commandLabel,
   formatSessionRecap,
   formatUndoHistory,
@@ -688,46 +697,100 @@ export function clearPreviewPage(): void {
   clearLastPage();
 }
 
+function toErrorItem(d: vscode.Diagnostic, file?: string): ErrorItem {
+  const code =
+    typeof d.code === 'object' && d.code !== null
+      ? String(d.code.value)
+      : d.code !== undefined
+        ? String(d.code)
+        : undefined;
+  return {
+    file,
+    line: d.range.start.line,
+    character: d.range.start.character,
+    endLine: d.range.end.line,
+    endCharacter: d.range.end.character,
+    severity: severityFromVscode(d.severity),
+    message: d.message,
+    source: d.source,
+    code,
+  };
+}
+
+function fileErrorItems(uri: vscode.Uri): ErrorItem[] {
+  return vscode.languages.getDiagnostics(uri).map((d) => toErrorItem(d));
+}
+
 /** Read the problems (errors/warnings) in the active file aloud. */
 export async function readProblems(speak: SpeakFn): Promise<void> {
+  await listErrors('file', speak);
+}
+
+/**
+ * List problems in the active file, or across the whole workspace
+ * (every file VS Code currently has diagnostics for — files never
+ * opened or checked by a language server report nothing, which the
+ * spoken header does not pretend otherwise about).
+ */
+export async function listErrors(
+  scope: 'file' | 'workspace',
+  speak: SpeakFn,
+): Promise<void> {
+  if (scope === 'workspace') {
+    const items: ErrorItem[] = [];
+    for (const [uri, diagnostics] of vscode.languages.getDiagnostics()) {
+      if (diagnostics.length === 0) {
+        continue;
+      }
+      const file = vscode.workspace.asRelativePath(uri, false);
+      for (const d of diagnostics) {
+        items.push(toErrorItem(d, file));
+      }
+    }
+    await speak(formatErrorList(items, { scope: 'workspace' }));
+    return;
+  }
   const editor = vscode.window.activeTextEditor;
   if (!editor) {
     await speak('No file is open.');
     return;
   }
-  const diagnostics = vscode.languages.getDiagnostics(editor.document.uri);
-  if (diagnostics.length === 0) {
-    await speak('No problems in this file.');
-    return;
-  }
-  const errors = diagnostics.filter(
-    (d) => d.severity === vscode.DiagnosticSeverity.Error,
-  ).length;
-  const warnings = diagnostics.length - errors;
-  const first = diagnostics
-    .slice(0, 3)
-    .map((d) => `line ${d.range.start.line + 1}: ${d.message}`)
-    .join('. ');
   await speak(
-    `${diagnostics.length} problems: ${errors} errors, ${warnings} warnings. ${first}`,
+    formatErrorList(fileErrorItems(editor.document.uri), {
+      scope: 'file',
+      fileName: displayPath(editor.document.fileName),
+    }),
   );
 }
 
-/** Error-navigation state: which diagnostic we are on, per file. */
+/**
+ * Last index landed on per file, only to disambiguate several
+ * diagnostics sharing one start position; stepping itself is
+ * cursor-relative (see stepError), so hand-moving the cursor and
+ * then saying "next error" goes from where you actually are.
+ */
 const errorNav = new Map<string, number>();
 
-function sortedDiagnostics(
-  uri: vscode.Uri,
-): vscode.Diagnostic[] {
-  return [...vscode.languages.getDiagnostics(uri)].sort(
-    (a, b) =>
-      a.range.start.line - b.range.start.line ||
-      a.range.start.character - b.range.start.character,
+async function landOnError(
+  editor: vscode.TextEditor,
+  step: ErrorStep,
+  direction: 1 | -1 | 0,
+  speak: SpeakFn,
+): Promise<void> {
+  const pos = new vscode.Position(step.item.line, step.item.character);
+  editor.selection = new vscode.Selection(pos, pos);
+  editor.revealRange(
+    new vscode.Range(
+      pos,
+      new vscode.Position(step.item.endLine, step.item.endCharacter),
+    ),
   );
+  errorNav.set(editor.document.uri.toString(), step.index);
+  await speak(formatErrorStep(step, direction));
 }
 
 async function moveToDiagnostic(
-  step: 1 | -1,
+  direction: 1 | -1 | 'first' | 'last',
   speak: SpeakFn,
 ): Promise<void> {
   const editor = vscode.window.activeTextEditor;
@@ -735,37 +798,56 @@ async function moveToDiagnostic(
     await speak('No file is open.');
     return;
   }
-  const diagnostics = sortedDiagnostics(editor.document.uri);
-  if (diagnostics.length === 0) {
+  const items = sortErrors(fileErrorItems(editor.document.uri));
+  if (items.length === 0) {
+    await speak(
+      `No problems in ${displayPath(editor.document.fileName)}. Nothing to jump to.`,
+    );
+    return;
+  }
+  const cursor = {
+    line: editor.selection.active.line,
+    character: editor.selection.active.character,
+  };
+  const step =
+    direction === 'first' || direction === 'last'
+      ? edgeError(items, direction)
+      : stepError(
+          items,
+          cursor,
+          direction,
+          errorNav.get(editor.document.uri.toString()),
+        );
+  if (!step) {
     await speak('No problems in this file.');
     return;
   }
-  const key = editor.document.uri.toString();
-  const current = errorNav.get(key) ?? (step === 1 ? -1 : 0);
-  const next =
-    step === 1
-      ? (current + 1) % diagnostics.length
-      : (current - 1 + diagnostics.length) % diagnostics.length;
-  errorNav.set(key, next);
-  const d = diagnostics[next];
-  const pos = d.range.start;
-  editor.selection = new vscode.Selection(pos, pos);
-  editor.revealRange(d.range);
-  const kind =
-    d.severity === vscode.DiagnosticSeverity.Error ? 'Error' : 'Warning';
-  await speak(
-    `Problem ${next + 1} of ${diagnostics.length}. ${kind}, line ${pos.line + 1}: ${d.message}`,
+  await landOnError(
+    editor,
+    step,
+    direction === 'first' || direction === 'last' ? 0 : direction,
+    speak,
   );
 }
 
-/** Jump to the next problem in the active file and read it aloud. */
+/** Jump to the next problem after the cursor and read it aloud. */
 export async function nextError(speak: SpeakFn): Promise<void> {
   await moveToDiagnostic(1, speak);
 }
 
-/** Jump to the previous problem in the active file and read it aloud. */
+/** Jump to the previous problem before the cursor and read it aloud. */
 export async function prevError(speak: SpeakFn): Promise<void> {
   await moveToDiagnostic(-1, speak);
+}
+
+/** Jump to the first problem in the active file and read it aloud. */
+export async function firstError(speak: SpeakFn): Promise<void> {
+  await moveToDiagnostic('first', speak);
+}
+
+/** Jump to the last problem in the active file and read it aloud. */
+export async function lastError(speak: SpeakFn): Promise<void> {
+  await moveToDiagnostic('last', speak);
 }
 
 interface FlatSymbol {
@@ -1806,11 +1888,20 @@ async function executeIntentInner(
     case 'readProblems':
       await readProblems(speak);
       return;
+    case 'listErrors':
+      await listErrors(intent.scope, speak);
+      return;
     case 'nextError':
       await nextError(speak);
       return;
     case 'prevError':
       await prevError(speak);
+      return;
+    case 'firstError':
+      await firstError(speak);
+      return;
+    case 'lastError':
+      await lastError(speak);
       return;
     case 'run':
       await runTask('run', speak);
