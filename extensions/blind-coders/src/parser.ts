@@ -85,6 +85,20 @@ export type Intent =
   | { type: 'debugContinue' }
   | { type: 'debugValue'; name: string }
   | { type: 'stopDebugging' }
+  | { type: 'setBreakpointAtLine'; line: number }
+  | { type: 'removeBreakpointAtLine'; line: number }
+  | { type: 'toggleBreakpoint' }
+  | { type: 'enableBreakpoint' }
+  | { type: 'disableBreakpoint' }
+  | { type: 'removeAllBreakpoints' }
+  | { type: 'debugPause' }
+  | { type: 'debugRestart' }
+  | { type: 'debugCallStack' }
+  | { type: 'debugVariables' }
+  | { type: 'addWatch'; expression: string }
+  | { type: 'listWatch' }
+  | { type: 'removeWatch'; target: string }
+  | { type: 'clearWatch' }
   | { type: 'gitStatus' }
   | { type: 'gitCommit'; message: string }
   | { type: 'gitPush' }
@@ -204,6 +218,19 @@ export type Intent =
   | { type: 'setFontSize'; size: number }
   | { type: 'setLanguage'; language: 'hi' | 'en' }
   | { type: 'readSettings' }
+  | {
+      type: 'listDependencies';
+      kind: 'dependencies' | 'devDependencies' | 'all';
+    }
+  | { type: 'listPackageScripts' }
+  | { type: 'installPackage'; name: string; dev: boolean }
+  | { type: 'confirmInstallPackage' }
+  | { type: 'cancelInstallPackage' }
+  | { type: 'checkOutdatedPackages' }
+  | { type: 'addCommentAbove'; text: string }
+  | { type: 'addTodo'; text?: string }
+  | { type: 'listTodos'; scope: 'file' | 'workspace' }
+  | { type: 'addDocstring' }
   | { type: 'readForBraille' }
   | { type: 'showBraille' }
   | { type: 'braillePanForward' }
@@ -525,6 +552,25 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'स्टेप आउट': { type: 'debugStep', step: 'out' },
   'जारी रखो': { type: 'debugContinue' },
   'डीबगिंग जारी रखो': { type: 'debugContinue' },
+  'ब्रेकपॉइंट टॉगल करो': { type: 'toggleBreakpoint' },
+  'ब्रेकपॉइंट चालू करो': { type: 'enableBreakpoint' },
+  'ब्रेकपॉइंट बंद करो': { type: 'disableBreakpoint' },
+  'सारे ब्रेकपॉइंट हटाओ': { type: 'removeAllBreakpoints' },
+  'सभी ब्रेकपॉइंट हटाओ': { type: 'removeAllBreakpoints' },
+  'डीबगिंग पॉज़ करो': { type: 'debugPause' },
+  'प्रोग्राम रोको': { type: 'debugPause' },
+  'डीबगिंग फिर से शुरू करो': { type: 'debugRestart' },
+  'कॉल स्टैक दिखाओ': { type: 'debugCallStack' },
+  'कॉल स्टैक सुनाओ': { type: 'debugCallStack' },
+  'मैं कहाँ रुका हूँ': { type: 'debugCallStack' },
+  'वैरिएबल दिखाओ': { type: 'debugVariables' },
+  'वैरिएबल्स की सूची': { type: 'debugVariables' },
+  'वैरिएबल सुनाओ': { type: 'debugVariables' },
+  'वॉच लिस्ट दिखाओ': { type: 'listWatch' },
+  'वॉच लिस्ट सुनाओ': { type: 'listWatch' },
+  'वॉच लिस्ट साफ़ करो': { type: 'clearWatch' },
+  'फंक्शन के अंदर जाओ': { type: 'debugStep', step: 'into' },
+  'फंक्शन से बाहर आओ': { type: 'debugStep', step: 'out' },
   // Understand: outline, explain, usages, errors
   'इस फ़ाइल में क्या है': { type: 'fileOutline' },
   'इस फाइल में क्या है': { type: 'fileOutline' },
@@ -597,6 +643,35 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'ब्रेल दिखाओ': { type: 'showBraille' },
   'ब्रेल आगे': { type: 'braillePanForward' },
   'ब्रेल पीछे': { type: 'braillePanBack' },
+  // Packages by voice (parameterized install is a regex below)
+  'डिपेंडेंसी दिखाओ': { type: 'listDependencies', kind: 'all' },
+  'डिपेंडेंसीज़ दिखाओ': { type: 'listDependencies', kind: 'all' },
+  'निर्भरताएँ दिखाओ': { type: 'listDependencies', kind: 'all' },
+  'पैकेज दिखाओ': { type: 'listDependencies', kind: 'all' },
+  'देव डिपेंडेंसी दिखाओ': { type: 'listDependencies', kind: 'devDependencies' },
+  'स्क्रिप्ट दिखाओ': { type: 'listPackageScripts' },
+  'स्क्रिप्ट्स दिखाओ': { type: 'listPackageScripts' },
+  'पैकेज स्क्रिप्ट दिखाओ': { type: 'listPackageScripts' },
+  'पुराने पैकेज चेक करो': { type: 'checkOutdatedPackages' },
+  'कौन से पैकेज पुराने हैं': { type: 'checkOutdatedPackages' },
+  'पैकेज अपडेट चेक करो': { type: 'checkOutdatedPackages' },
+  'हाँ इंस्टॉल करो': { type: 'confirmInstallPackage' },
+  'इंस्टॉल पक्का करो': { type: 'confirmInstallPackage' },
+  'इंस्टॉल मत करो': { type: 'cancelInstallPackage' },
+  'इंस्टॉल रद्द करो': { type: 'cancelInstallPackage' },
+  // Comments / TODOs / docstrings (parameterized forms are regexes)
+  'टूडू सूची': { type: 'listTodos', scope: 'file' },
+  'टूडू की सूची': { type: 'listTodos', scope: 'file' },
+  'मेरे टूडू पढ़ो': { type: 'listTodos', scope: 'file' },
+  'टूडू पढ़ो': { type: 'listTodos', scope: 'file' },
+  'इस फ़ाइल के टूडू पढ़ो': { type: 'listTodos', scope: 'file' },
+  'पूरे प्रोजेक्ट के टूडू पढ़ो': { type: 'listTodos', scope: 'workspace' },
+  'वर्कस्पेस के टूडू पढ़ो': { type: 'listTodos', scope: 'workspace' },
+  'टूडू जोड़ो': { type: 'addTodo' },
+  'डॉकस्ट्रिंग जोड़ो': { type: 'addDocstring' },
+  'इस फ़ंक्शन के लिए डॉकस्ट्रिंग जोड़ो': { type: 'addDocstring' },
+  'इस फंक्शन के लिए डॉकस्ट्रिंग जोड़ो': { type: 'addDocstring' },
+  'फ़ंक्शन का डॉकस्ट्रिंग बनाओ': { type: 'addDocstring' },
   // Bookmarks + clipboard
   'बुकमार्क लगाओ': { type: 'addBookmark' },
   'यहाँ बुकमार्क लगाओ': { type: 'addBookmark' },
@@ -830,6 +905,31 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'braille dikhao': { type: 'showBraille' },
   'braille aage': { type: 'braillePanForward' },
   'braille peechhe': { type: 'braillePanBack' },
+  // Packages by voice (parameterized install is a regex below)
+  'dependencies dikhao': { type: 'listDependencies', kind: 'all' },
+  'package dikhao': { type: 'listDependencies', kind: 'all' },
+  'dev dependencies dikhao': { type: 'listDependencies', kind: 'devDependencies' },
+  'scripts dikhao': { type: 'listPackageScripts' },
+  'package scripts dikhao': { type: 'listPackageScripts' },
+  'purane packages check karo': { type: 'checkOutdatedPackages' },
+  'kaun se packages purane hain': { type: 'checkOutdatedPackages' },
+  'package updates check karo': { type: 'checkOutdatedPackages' },
+  'haan install karo': { type: 'confirmInstallPackage' },
+  'install pakka karo': { type: 'confirmInstallPackage' },
+  'install mat karo': { type: 'cancelInstallPackage' },
+  'install radd karo': { type: 'cancelInstallPackage' },
+  // Comments / TODOs / docstrings (parameterized forms are regexes)
+  'todo soochi': { type: 'listTodos', scope: 'file' },
+  'todo ki soochi': { type: 'listTodos', scope: 'file' },
+  'mere todo padho': { type: 'listTodos', scope: 'file' },
+  'todo padho': { type: 'listTodos', scope: 'file' },
+  'is file ke todo padho': { type: 'listTodos', scope: 'file' },
+  'poore project ke todo padho': { type: 'listTodos', scope: 'workspace' },
+  'workspace ke todo padho': { type: 'listTodos', scope: 'workspace' },
+  'todo jodo': { type: 'addTodo' },
+  'docstring jodo': { type: 'addDocstring' },
+  'is function ke liye docstring jodo': { type: 'addDocstring' },
+  'function ka docstring banao': { type: 'addDocstring' },
   // Bookmarks + clipboard
   'bookmark lagao': { type: 'addBookmark' },
   'yahan bookmark lagao': { type: 'addBookmark' },
@@ -1123,6 +1223,25 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'step out': { type: 'debugStep', step: 'out' },
   'jaari rakho': { type: 'debugContinue' },
   'debugging jaari rakho': { type: 'debugContinue' },
+  'breakpoint toggle karo': { type: 'toggleBreakpoint' },
+  'breakpoint chalu karo': { type: 'enableBreakpoint' },
+  'breakpoint band karo': { type: 'disableBreakpoint' },
+  'saare breakpoint hatao': { type: 'removeAllBreakpoints' },
+  'sabhi breakpoint hatao': { type: 'removeAllBreakpoints' },
+  'debugging pause karo': { type: 'debugPause' },
+  'program roko': { type: 'debugPause' },
+  'debugging phir se shuru karo': { type: 'debugRestart' },
+  'call stack dikhao': { type: 'debugCallStack' },
+  'call stack sunao': { type: 'debugCallStack' },
+  'main kahan ruka hoon': { type: 'debugCallStack' },
+  'variable dikhao': { type: 'debugVariables' },
+  'variables ki soochi': { type: 'debugVariables' },
+  'variable sunao': { type: 'debugVariables' },
+  'watch list dikhao': { type: 'listWatch' },
+  'watch list sunao': { type: 'listWatch' },
+  'watch list saaf karo': { type: 'clearWatch' },
+  'function ke andar jao': { type: 'debugStep', step: 'into' },
+  'function se bahar aao': { type: 'debugStep', step: 'out' },
   // Understand: outline, explain, usages, errors
   'is file mein kya hai': { type: 'fileOutline' },
   'functions ki soochi': { type: 'listFunctions' },
@@ -1185,6 +1304,31 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'braille dikhao': { type: 'showBraille' },
   'braille aage': { type: 'braillePanForward' },
   'braille peechhe': { type: 'braillePanBack' },
+  // Packages by voice (parameterized install is a regex below)
+  'dependencies dikhao': { type: 'listDependencies', kind: 'all' },
+  'package dikhao': { type: 'listDependencies', kind: 'all' },
+  'dev dependencies dikhao': { type: 'listDependencies', kind: 'devDependencies' },
+  'scripts dikhao': { type: 'listPackageScripts' },
+  'package scripts dikhao': { type: 'listPackageScripts' },
+  'purane packages check karo': { type: 'checkOutdatedPackages' },
+  'kaun se packages purane hain': { type: 'checkOutdatedPackages' },
+  'package updates check karo': { type: 'checkOutdatedPackages' },
+  'haan install karo': { type: 'confirmInstallPackage' },
+  'install pakka karo': { type: 'confirmInstallPackage' },
+  'install mat karo': { type: 'cancelInstallPackage' },
+  'install radd karo': { type: 'cancelInstallPackage' },
+  // Comments / TODOs / docstrings (parameterized forms are regexes)
+  'todo soochi': { type: 'listTodos', scope: 'file' },
+  'todo ki soochi': { type: 'listTodos', scope: 'file' },
+  'mere todo padho': { type: 'listTodos', scope: 'file' },
+  'todo padho': { type: 'listTodos', scope: 'file' },
+  'is file ke todo padho': { type: 'listTodos', scope: 'file' },
+  'poore project ke todo padho': { type: 'listTodos', scope: 'workspace' },
+  'workspace ke todo padho': { type: 'listTodos', scope: 'workspace' },
+  'todo jodo': { type: 'addTodo' },
+  'docstring jodo': { type: 'addDocstring' },
+  'is function ke liye docstring jodo': { type: 'addDocstring' },
+  'function ka docstring banao': { type: 'addDocstring' },
   // Bookmarks + clipboard
   'bookmark lagao': { type: 'addBookmark' },
   'yahan bookmark lagao': { type: 'addBookmark' },
@@ -2231,6 +2375,41 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'cancelTestCommand' };
     }
   }
+  if (pending === 'packageInstall') {
+    // A package install was read back exactly ("The command is:
+    // npm install lodash. Say yes to install it") — bare yes/no,
+    // Hindi included, answers it. Nothing was typed yet.
+    if (
+      isYes ||
+      text === 'yes install it' ||
+      text === 'yes install' ||
+      text === 'install it' ||
+      text === 'go ahead' ||
+      text === 'confirm' ||
+      text === 'confirm install' ||
+      text === 'confirm the install' ||
+      text === 'हाँ इंस्टॉल करो' ||
+      text === 'haan install karo'
+    ) {
+      return { type: 'confirmInstallPackage' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel install' ||
+      text === 'cancel the install' ||
+      text === "don't install it" ||
+      text === 'do not install it' ||
+      text === 'इंस्टॉल मत करो' ||
+      text === 'install mat karo' ||
+      text === 'रद्द करो' ||
+      text === 'radd karo'
+    ) {
+      return { type: 'cancelInstallPackage' };
+    }
+  }
   if (
     text === 'confirm fix' ||
     text === 'confirm the fix' ||
@@ -2942,6 +3121,40 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'debugValue', name };
     }
   }
+  // Parameterized Hindi debugging: "लाइन 12 पर ब्रेकपॉइंट लगाओ" /
+  // "line 12 par breakpoint hatao", "<expr> वॉच करो" / "<expr> watch
+  // karo", "<expr> को वॉच से हटाओ" / "<expr> ko watch se hatao".
+  const hindiBreakpointLineMatch =
+    text.match(/^(?:लाइन|line)\s+(.+?)\s+(?:पर|par)\s+(?:ब्रेकपॉइंट|breakpoint)\s+(लगाओ|हटाओ|lagao|hatao)$/) ||
+    text.match(/^(?:ब्रेकपॉइंट|breakpoint)\s+(?:लाइन|line)\s+(.+?)\s+(?:पर\s+)?(लगाओ|हटाओ|lagao|hatao)$/);
+  if (hindiBreakpointLineMatch) {
+    const line = parseNumber(hindiBreakpointLineMatch[1]);
+    if (line !== undefined && line >= 1) {
+      return hindiBreakpointLineMatch[2] === 'लगाओ' ||
+        hindiBreakpointLineMatch[2] === 'lagao'
+        ? { type: 'setBreakpointAtLine', line }
+        : { type: 'removeBreakpointAtLine', line };
+    }
+    return { type: 'unknown', raw };
+  }
+  const hindiWatchRemoveMatch = text.match(
+    /^(.+?)\s+(?:को\s+वॉच\s+से\s+हटाओ|ko\s+watch\s+se\s+hatao)$/,
+  );
+  if (hindiWatchRemoveMatch) {
+    const target = hindiWatchRemoveMatch[1].trim();
+    if (target && !isPlaceholderArg(target)) {
+      return { type: 'removeWatch', target };
+    }
+    return { type: 'unknown', raw };
+  }
+  const hindiWatchMatch = text.match(/^(.+?)\s+(?:वॉच\s+करो|watch\s+karo)$/);
+  if (hindiWatchMatch) {
+    const expression = hindiWatchMatch[1].trim();
+    if (expression && !isPlaceholderArg(expression)) {
+      return { type: 'addWatch', expression };
+    }
+    return { type: 'unknown', raw };
+  }
   // Parameterized Hindi voice search. Scope words may lead or trail
   // the query ("इस फ़ाइल में login ढूंढो", "login is file mein
   // dhoondho", "poore project mein login dhoondho"); a negation
@@ -3118,6 +3331,129 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'run and debug'
   ) {
     return { type: 'startDebugging' };
+  }
+  // Expanded debugging — line-targeted breakpoints first, so "set
+  // breakpoint on line 12" is never read as the cursor-line form, and
+  // remove-all before the single remove.
+  const breakpointLineMatch = text.match(
+    /^(?:set|add|remove|clear|delete)(?: a)? breakpoint (?:on|at) line (.+)$/,
+  );
+  if (breakpointLineMatch) {
+    const line = parseNumber(breakpointLineMatch[1]);
+    if (line !== undefined && line >= 1) {
+      return /^(?:remove|clear|delete)/.test(text)
+        ? { type: 'removeBreakpointAtLine', line }
+        : { type: 'setBreakpointAtLine', line };
+    }
+    return { type: 'unknown', raw };
+  }
+  if (
+    text === 'remove all breakpoints' ||
+    text === 'clear all breakpoints' ||
+    text === 'delete all breakpoints' ||
+    text === 'remove every breakpoint'
+  ) {
+    return { type: 'removeAllBreakpoints' };
+  }
+  if (
+    text === 'toggle breakpoint' ||
+    text === 'toggle the breakpoint' ||
+    text === 'toggle breakpoint here' ||
+    text === 'toggle breakpoint on this line'
+  ) {
+    return { type: 'toggleBreakpoint' };
+  }
+  if (
+    text === 'enable breakpoint' ||
+    text === 'enable the breakpoint' ||
+    text === 'enable breakpoint on this line'
+  ) {
+    return { type: 'enableBreakpoint' };
+  }
+  if (
+    text === 'disable breakpoint' ||
+    text === 'disable the breakpoint' ||
+    text === 'disable breakpoint on this line'
+  ) {
+    return { type: 'disableBreakpoint' };
+  }
+  if (
+    text === 'pause debugging' ||
+    text === 'pause execution' ||
+    text === 'pause the program' ||
+    text === 'pause debug'
+  ) {
+    return { type: 'debugPause' };
+  }
+  if (
+    text === 'restart debugging' ||
+    text === 'restart debug' ||
+    text === 'restart the debugger'
+  ) {
+    return { type: 'debugRestart' };
+  }
+  if (
+    text === 'call stack' ||
+    text === 'show call stack' ||
+    text === 'show the call stack' ||
+    text === 'read the call stack' ||
+    text === 'list call stack' ||
+    text === 'where am i paused' ||
+    text === 'where is it paused'
+  ) {
+    return { type: 'debugCallStack' };
+  }
+  if (
+    text === 'list variables' ||
+    text === 'show variables' ||
+    text === 'read variables' ||
+    text === 'read the variables' ||
+    text === 'local variables' ||
+    text === 'show local variables' ||
+    text === 'what are the variables'
+  ) {
+    return { type: 'debugVariables' };
+  }
+  if (
+    text === 'watch list' ||
+    text === 'list watch' ||
+    text === 'list watches' ||
+    text === 'show watch list' ||
+    text === 'read my watch list' ||
+    text === 'read the watch list' ||
+    text === 'what am i watching'
+  ) {
+    return { type: 'listWatch' };
+  }
+  if (
+    text === 'clear watch list' ||
+    text === 'clear my watch list' ||
+    text === 'remove all watches'
+  ) {
+    return { type: 'clearWatch' };
+  }
+  const watchRemoveMatch = text.match(
+    /^(?:remove|delete) watch(?: expression)? (.+)$/,
+  ) ?? text.match(/^stop watching (.+)$/);
+  if (watchRemoveMatch) {
+    const target = watchRemoveMatch[1].replace(/^[\"']|[\"']$/g, '').trim();
+    if (target && !isPlaceholderArg(target)) {
+      return { type: 'removeWatch', target };
+    }
+    return { type: 'unknown', raw };
+  }
+  const watchAddMatch =
+    text.match(/^watch (.+)$/) ??
+    text.match(/^add watch(?: expression)? (.+)$/) ??
+    text.match(/^add (.+) to (?:my |the )?watch list$/);
+  if (watchAddMatch) {
+    const expression = watchAddMatch[1]
+      .replace(/^[\"']|[\"']$/g, '')
+      .trim();
+    if (expression && !isPlaceholderArg(expression)) {
+      return { type: 'addWatch', expression };
+    }
+    return { type: 'unknown', raw };
   }
   if (
     /^(?:set|add)(?: a)? breakpoint(?: (?:on|at) this line| here| on this line)?$/.test(
@@ -3840,6 +4176,89 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     return { type: 'importSettings' };
   }
 
+  // --- Comments / TODOs / docstrings -------------------------------------
+  // "Add a comment above this line saying …" is a comment on its own
+  // line above the cursor; the older "add a comment saying …" (no
+  // "above") still goes to code generation and lands at the cursor.
+  // This block runs before code generation, whose comment pattern
+  // would otherwise claim the "above" form too. A captured text that
+  // is only the command's scaffolding ("add a comment above saying")
+  // or carries a Hindi negation falls through to unknown.
+  const commentAboveMatch =
+    text.match(
+      /^(?:add|insert|write|put)\s+(?:a\s+)?comment\s+above\s+(?:this\s+line\s+|the\s+line\s+|here\s+)?(?:saying\s+|that\s+says\s+)?(.+)$/,
+    ) ||
+    text.match(
+      /^comment\s+above\s+(?:this\s+line\s+)?(?:saying\s+)?(.+)$/,
+    ) ||
+    text.match(
+      /^(?:इस\s+लाइन\s+के\s+ऊपर|ऊपर)\s+(?:टिप्पणी|कमेंट)\s+जोड़ो\s+(.+)$/,
+    ) ||
+    text.match(/^(?:टिप्पणी|कमेंट)\s+जोड़ो\s+ऊपर\s+(.+)$/) ||
+    text.match(
+      /^(?:is\s+line\s+ke\s+upar|upar)\s+comment\s+jodo\s+(.+)$/,
+    ) ||
+    text.match(/^comment\s+jodo\s+upar\s+(.+)$/);
+  if (commentAboveMatch) {
+    const body = commentAboveMatch[1]
+      .replace(/^[\"']|[\"']$/g, '')
+      .trim();
+    if (
+      body &&
+      !['saying', 'this line', 'here', 'upar', 'ऊपर'].includes(body) &&
+      !isPlaceholderArg(body)
+    ) {
+      return { type: 'addCommentAbove', text: body };
+    }
+    return { type: 'unknown', raw };
+  }
+  // TODO list first, so "todo list" is never read as adding a TODO
+  // whose text is "list". No scope spoken means this file; the
+  // workspace must be asked for, because it reads many files.
+  const todoListMatch = text.match(
+    /^(?:list|read|show|what are)(?:\s+my)?\s+todos?(?:\s+(?:in\s+(?:the\s+)?workspace|in\s+(?:the\s+)?project|everywhere|in\s+this\s+file|in\s+the\s+file|here))?$|^todo\s+list(?:\s+(?:in\s+(?:the\s+)?workspace|in\s+this\s+file))?$|^todos$/,
+  );
+  if (todoListMatch) {
+    const workspace = /workspace|project|everywhere/.test(text);
+    return { type: 'listTodos', scope: workspace ? 'workspace' : 'file' };
+  }
+  if (
+    text === 'add a todo' ||
+    text === 'add todo' ||
+    text === 'create a todo' ||
+    text === 'new todo'
+  ) {
+    return { type: 'addTodo' };
+  }
+  const addTodoMatch =
+    text.match(
+      /^(?:add|create|write|put|new)\s+(?:a\s+)?todo\b[:\s]+(?:saying\s+)?(.+)$/,
+    ) ||
+    text.match(/^टूडू\s+जोड़ो\s+(.+)$/) ||
+    text.match(/^todo\s+jodo\s+(.+)$/);
+  if (addTodoMatch) {
+    const body = addTodoMatch[1].replace(/^[\"']|[\"']$/g, '').trim();
+    if (body && body !== 'list' && !isPlaceholderArg(body)) {
+      return { type: 'addTodo', text: body };
+    }
+    return { type: 'unknown', raw };
+  }
+  if (
+    text === 'add a docstring' ||
+    text === 'add docstring' ||
+    text === 'add a docstring for this function' ||
+    text === 'add docstring for this function' ||
+    text === 'add a docstring to this function' ||
+    text === 'write a docstring for this function' ||
+    text === 'generate a docstring' ||
+    text === 'generate docstring' ||
+    text === 'document this function' ||
+    text === 'add documentation for this function' ||
+    text === 'docstring this function'
+  ) {
+    return { type: 'addDocstring' };
+  }
+
   // --- App builder ("build me a login page", "build a dashboard") -----
   // Must run BEFORE code generation: "make a login page" is a page, not
   // a code snippet. The verb is stripped and the rest must be an exact
@@ -4241,6 +4660,129 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'english language'
   ) {
     return { type: 'setLanguage', language: 'en' };
+  }
+  // --- Packages by voice ---------------------------------------------------
+  // List dependencies/scripts, install one package (proposal only —
+  // the handler reads the exact command back and waits for a yes),
+  // and check for outdated packages. Anchored phrases only, and this
+  // block sits after dictation, so "type install package lodash"
+  // still dictates. Bare "add <name>" is deliberately not an
+  // install: "add bookmark" and "add a function" own that verb.
+  // Hindi exact phrases are in the tables above; the parameterized
+  // Hindi install forms are with the regexes below.
+  if (
+    text === 'list dependencies' ||
+    text === 'show dependencies' ||
+    text === 'read dependencies' ||
+    text === 'what dependencies do i have' ||
+    text === 'what are my dependencies' ||
+    text === 'my dependencies' ||
+    text === 'dependencies'
+  ) {
+    return { type: 'listDependencies', kind: 'all' };
+  }
+  if (
+    text === 'list dev dependencies' ||
+    text === 'show dev dependencies' ||
+    text === 'read dev dependencies' ||
+    text === 'list development dependencies' ||
+    text === 'what are my dev dependencies' ||
+    text === 'my dev dependencies' ||
+    text === 'dev dependencies'
+  ) {
+    return { type: 'listDependencies', kind: 'devDependencies' };
+  }
+  if (
+    text === 'list production dependencies' ||
+    text === 'show production dependencies' ||
+    text === 'list runtime dependencies'
+  ) {
+    return { type: 'listDependencies', kind: 'dependencies' };
+  }
+  if (
+    text === 'list scripts' ||
+    text === 'show scripts' ||
+    text === 'read scripts' ||
+    text === 'list package scripts' ||
+    text === 'show package scripts' ||
+    text === 'what scripts do i have' ||
+    text === 'what are my scripts' ||
+    text === 'my scripts' ||
+    text === 'package scripts'
+  ) {
+    return { type: 'listPackageScripts' };
+  }
+  if (
+    text === 'check for outdated packages' ||
+    text === 'check outdated packages' ||
+    text === 'check for outdated dependencies' ||
+    text === 'are any packages outdated' ||
+    text === 'which packages are outdated' ||
+    text === 'outdated packages' ||
+    text === 'check package updates' ||
+    text === 'check for package updates'
+  ) {
+    return { type: 'checkOutdatedPackages' };
+  }
+  if (
+    text === 'confirm install' ||
+    text === 'confirm the install' ||
+    text === 'confirm package install'
+  ) {
+    return { type: 'confirmInstallPackage' };
+  }
+  if (
+    text === 'cancel install' ||
+    text === 'cancel the install' ||
+    text === 'cancel package install'
+  ) {
+    return { type: 'cancelInstallPackage' };
+  }
+  const installMatch =
+    text.match(
+      /^(?:npm install|yarn add|pnpm add|install)\s+(?:package\s+|dependency\s+)?(.+)$/,
+    ) ||
+    text.match(/^add\s+(?:package|dependency)\s+(.+)$/) ||
+    text.match(/^add\s+((?:dev|development) dependency\s+.+)$/) ||
+    // Hindi / Hinglish word order: the name comes first
+    // ("lodash इंस्टॉल करो", "lodash install karo", "देव डिपेंडेंसी
+    // typescript इंस्टॉल करो"). Exact confirm/cancel phrases
+    // ("हाँ इंस्टॉल करो", "install mat karo") are table hits far
+    // above and never reach here as a package name.
+    text.match(/^(.+?)\s+(?:इंस्टॉल करो|इंस्टॉल कर दो|पैकेज लगाओ)$/) ||
+    text.match(/^(.+?)\s+install karo$/);
+  if (installMatch) {
+    let name = installMatch[1].trim();
+    let dev = false;
+    const devPrefix = name.match(
+      /^(?:(?:dev|development) dependency|देव डिपेंडेंसी)\s+(.+)$/,
+    );
+    if (devPrefix) {
+      dev = true;
+      name = devPrefix[1].trim();
+    }
+    name = name.replace(/^(?:package|पैकेज)\s+/, '').trim();
+    const devSuffix = name.match(
+      /^(.+?)\s+as (?:a )?(?:dev|development)(?: dependency)?$/,
+    );
+    if (devSuffix) {
+      dev = true;
+      name = devSuffix[1].trim();
+    }
+    name = name.replace(/\s+(?:package|पैकेज)$/, '').trim();
+    if (
+      name &&
+      name !== 'package' &&
+      name !== 'dependency' &&
+      name !== 'पैकेज' &&
+      name !== 'haan' &&
+      name !== 'हाँ' &&
+      name !== 'mat' &&
+      name !== 'मत'
+    ) {
+      return { type: 'installPackage', name, dev };
+    }
+    return { type: 'unknown', raw };
   }
   if (
     text === 'read for braille' ||

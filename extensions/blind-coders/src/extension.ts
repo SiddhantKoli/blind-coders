@@ -56,6 +56,8 @@ import * as terminalVoiceHandlers from './terminalVoiceHandlers';
 import * as refactorHandlers from './refactorHandlers';
 import * as testRunnerHandlers from './testRunnerHandlers';
 import * as settingsVoiceHandlers from './settingsVoiceHandlers';
+import * as packageVoiceHandlers from './packageVoiceHandlers';
+import * as docsVoiceHandlers from './docsVoiceHandlers';
 import { parseVoiceCommand } from './parser';
 import { sessionTracker } from './sessionRecap';
 import { formatHelp } from './help';
@@ -1334,6 +1336,60 @@ export function activate(context: vscode.ExtensionContext): void {
       await debug.debugValue(name, speak);
     }
   });
+  register('setBreakpointAtLine', async () => {
+    const line = await vscode.window.showInputBox({
+      prompt: 'Line number for the breakpoint in this file',
+      placeHolder: '12',
+    });
+    if (line?.trim()) {
+      await debug.setBreakpointAtLine(Number(line.trim()), speak);
+    }
+  });
+  register('removeBreakpointAtLine', async () => {
+    const line = await vscode.window.showInputBox({
+      prompt: 'Line number of the breakpoint to remove in this file',
+      placeHolder: '12',
+    });
+    if (line?.trim()) {
+      await debug.removeBreakpointAtLine(Number(line.trim()), speak);
+    }
+  });
+  register('toggleBreakpoint', () =>
+    void debug.toggleBreakpointAtCursor(speak),
+  );
+  register('enableBreakpoint', () =>
+    void debug.setBreakpointEnabledAtCursor(true, speak),
+  );
+  register('disableBreakpoint', () =>
+    void debug.setBreakpointEnabledAtCursor(false, speak),
+  );
+  register('removeAllBreakpoints', () =>
+    void debug.removeAllBreakpoints(speak),
+  );
+  register('pauseDebugging', () => void debug.debugPause(speak));
+  register('restartDebugging', () => void debug.debugRestart(speak));
+  register('readCallStack', () => void debug.debugCallStack(speak));
+  register('readVariables', () => void debug.debugVariables(speak));
+  register('addWatch', async () => {
+    const expression = await vscode.window.showInputBox({
+      prompt: 'Expression to watch while debugging',
+      placeHolder: 'count',
+    });
+    if (expression?.trim()) {
+      await debug.addWatch(expression, speak);
+    }
+  });
+  register('readWatchList', () => void debug.listWatch(speak));
+  register('removeWatch', async () => {
+    const target = await vscode.window.showInputBox({
+      prompt: 'Watch expression or its number to remove',
+      placeHolder: 'count',
+    });
+    if (target?.trim()) {
+      await debug.removeWatch(target, speak);
+    }
+  });
+  register('clearWatchList', () => void debug.clearWatch(speak));
   register('gitStatus', () => void git.gitStatus(speak));
   register('gitBranch', () => void git.gitBranch(speak));
   register('gitStatusDetailed', () => void git.gitStatusDetailed(speak));
@@ -1657,6 +1713,80 @@ export function activate(context: vscode.ExtensionContext): void {
   register('languageHindi', () => void settingsVoiceHandlers.setLanguage('hi', speak));
   register('languageEnglish', () => void settingsVoiceHandlers.setLanguage('en', speak));
   register('readSettings', () => void settingsVoiceHandlers.readSettings(speak));
+  register('listDependencies', () =>
+    void packageVoiceHandlers.listDependencies('all', speak),
+  );
+  register('listDevDependencies', () =>
+    void packageVoiceHandlers.listDependencies('devDependencies', speak),
+  );
+  register('listPackageScripts', () =>
+    void packageVoiceHandlers.listPackageScripts(speak),
+  );
+  register('installPackage', async (...args: unknown[]) => {
+    const given = typeof args[0] === 'string' ? args[0] : undefined;
+    const input =
+      given?.trim() ||
+      (await vscode.window.showInputBox({
+        prompt:
+          'Package to install (the exact command is read back and you confirm before anything runs)',
+        placeHolder: 'lodash, or lodash as a dev dependency',
+      }));
+    if (!input?.trim()) {
+      return;
+    }
+    // Reuse the voice parser so typed and spoken installs share the
+    // dev-dependency phrasing and the same denylist downstream.
+    const intent = parseVoiceCommand(`install package ${input.trim()}`);
+    if (intent.type === 'installPackage') {
+      await packageVoiceHandlers.proposeInstallPackage(
+        intent.name,
+        intent.dev,
+        speak,
+      );
+    } else {
+      await speak(
+        'I could not understand that package name. Try a plain name like lodash, or "lodash as a dev dependency".',
+      );
+    }
+  });
+  register('confirmInstallPackage', () =>
+    void packageVoiceHandlers.confirmInstallPackage(speak),
+  );
+  register('cancelInstallPackage', () =>
+    void packageVoiceHandlers.cancelInstallPackage(speak),
+  );
+  register('checkOutdatedPackages', () =>
+    void packageVoiceHandlers.checkOutdatedPackages(speak),
+  );
+  register('addCommentAbove', async (...args: unknown[]) => {
+    const text =
+      typeof args[0] === 'string' && args[0].trim()
+        ? args[0]
+        : await vscode.window.showInputBox({
+            prompt: 'Comment to add above this line',
+            placeHolder: 'fix this later',
+          });
+    if (text?.trim()) {
+      await docsVoiceHandlers.addCommentAbove(text.trim(), speak);
+    }
+  });
+  register('addTodo', async (...args: unknown[]) => {
+    const text =
+      typeof args[0] === 'string'
+        ? args[0]
+        : await vscode.window.showInputBox({
+            prompt: 'TODO to add above this line (leave empty for a bare TODO)',
+            placeHolder: 'fix the token check',
+          });
+    if (text !== undefined) {
+      await docsVoiceHandlers.addTodo(text.trim() || undefined, speak);
+    }
+  });
+  register('listTodos', () => void docsVoiceHandlers.listTodos('file', speak));
+  register('listTodosInWorkspace', () =>
+    void docsVoiceHandlers.listTodos('workspace', speak),
+  );
+  register('addDocstring', () => void docsVoiceHandlers.addDocstring(speak));
   register('readForBraille', () => void braille.readForBraille(speak));
   register('showBraille', () => void braille.showBraille(speak));
   register('braillePanForward', () => void braille.panBraille('forward', speak));
@@ -1901,6 +2031,7 @@ export function deactivate(): void {
   terminalReader = undefined;
   terminalVoiceHandlers.clearPendingTerminalVoice();
   testRunnerHandlers.clearPendingTestCommand();
+  packageVoiceHandlers.clearPendingPackageInstall();
   micHandle?.stop();
   sttSession?.stop();
   s2sSession?.stop();

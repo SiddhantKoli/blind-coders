@@ -179,7 +179,18 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'debugging',
     label: 'debugging',
     aliases: ['debugging', 'debug', 'breakpoints'],
-    examples: ['start debugging', 'step over', 'list breakpoints'],
+    examples: [
+      'start debugging',
+      'set breakpoint on line 12',
+      'list breakpoints',
+      'step over',
+      'continue',
+      'pause debugging',
+      'call stack',
+      'list variables',
+      'watch count',
+      'read my watch list',
+    ],
   },
   {
     id: 'ai',
@@ -207,6 +218,27 @@ export const HELP_TOPICS: HelpTopic[] = [
     examples: ['make the text bigger', 'show braille', 'sonify this file', 'read this page'],
   },
   {
+    id: 'packages',
+    label: 'packages and scripts',
+    aliases: [
+      'packages',
+      'package',
+      'dependencies',
+      'scripts',
+      'install',
+      'outdated',
+      'npm',
+    ],
+    examples: [
+      'list dependencies',
+      'list dev dependencies',
+      'list scripts',
+      'install package lodash',
+      'install lodash as a dev dependency',
+      'check for outdated packages',
+    ],
+  },
+  {
     id: 'settings',
     label: 'settings by voice',
     aliases: ['settings', 'setting', 'verbosity', 'speech rate', 'theme', 'language', 'font size'],
@@ -223,6 +255,18 @@ export const HELP_TOPICS: HelpTopic[] = [
       'set font size to 18',
       'set language to hindi',
       'set language to english',
+    ],
+  },
+  {
+    id: 'comments',
+    label: 'comments and TODOs',
+    aliases: ['comments', 'comment', 'todos', 'todo', 'docstring', 'docstrings', 'documentation'],
+    examples: [
+      'add a comment above this line saying fix this later',
+      'add a todo fix the token check',
+      'list todos',
+      'list todos in the workspace',
+      'add a docstring for this function',
     ],
   },
   {
@@ -275,7 +319,7 @@ export function formatHelp(rawTopic?: string): string {
   }
   return (
     `I can help with: ${topicList}. ` +
-    'Say, for example, help with reading, or help with git. ' +
+    'Say help with reading, or help with git. ' +
     'To start, try "read this line", "open file" plus a name, or "what changed".'
   );
 }

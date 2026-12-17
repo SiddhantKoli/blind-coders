@@ -8,13 +8,13 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 211 commands in the Command
+Welcome / Getting Started**. There are 237 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
 2. Say **"help"** to hear the topics (reading, errors, editing, finding and replacing text, files and folders, bookmarks, running, git
    and GitHub, debugging, AI explanations, building apps, display and
-   braille, voice), then **"help with git"** (or any topic) for example
+   braille, packages and scripts, settings, comments and TODOs, voice), then **"help with git"** (or any topic) for example
    phrases. Every phrase help advertises is a phrase the parser really
    understands. An unrecognised command also points you at help, and
    **Blind Coders: Help — What Can I Say?** in the Command Palette
@@ -345,7 +345,7 @@ wire in your real server request where the code says so.
    "इंपोर्ट ठीक करो" / "import theek karo", "क्विक फिक्स बताओ" /
    "quick fix batao", "दूसरा क्विक फिक्स लगाओ" / "dusra quick fix
    lagao", "हाँ फिक्स लगाओ". The same nine commands are in the
-   Command Palette (211 commands in total), and "help with
+   Command Palette (237 commands in total), and "help with
    refactoring" lists the phrases.
 
 - **Sonified code map** — hear a file's structure before reading it.
@@ -409,11 +409,23 @@ at all, every feature falls back to its deterministic offline answer.
 | Say | Does |
 |---|---|
 | set a breakpoint on this line / add breakpoint here | Breakpoint at the cursor line |
+| set breakpoint on line 12 / remove breakpoint on line 12 | Breakpoint on that line of this file, without moving the cursor; a line past the end of the file is refused aloud |
 | remove breakpoint / clear breakpoint | Remove the breakpoint on the cursor line |
+| toggle breakpoint | Set one here, or remove the one here |
+| enable breakpoint / disable breakpoint | Switch the cursor-line breakpoint on or off, keeping its condition |
 | list breakpoints | Speak the count and lines |
+| remove all breakpoints | Removes every breakpoint — only after you say it twice within 30 seconds; the first time just speaks how many would go |
 | start debugging | Launch config, or a generated Node / Python one |
 | step over / step into / step out | Step the active debug session |
 | continue | Resume the paused session |
+| pause debugging | Pause the running session |
+| restart debugging | Restart the active session |
+| call stack / where am i paused | Speak the paused call stack, innermost frame first with file and line (first 10) |
+| list variables / local variables | Speak the top frame's local variables and values (first 15, long values clipped) |
+| watch \<expression\> | Add it to your watch list (up to 20, duplicates refused) |
+| read my watch list | Evaluate every watched expression in the paused frame and speak each value; one that cannot be read is named, never dropped |
+| remove watch 2 / stop watching \<expression\> | Remove that watch expression |
+| clear watch list | Empty the watch list |
 | what is the value of \<variable\> | Evaluate it in the active session and speak it |
 | stop debugging | Stop the active session |
 | what changed / git status | Changed-file count + names (first 5) + branch |
@@ -438,6 +450,18 @@ at all, every feature falls back to its deterministic offline answer.
 | resolve the conflict keep ours / theirs / both | Resolve a whole conflicted file at once |
 | merge the pull request | Merge the open PR (refuses a conflicted PR) |
 | set GitHub token / clear GitHub token | Save / remove the token (SecretStorage only) |
+
+Debugging works in Hindi and Hinglish too: "लाइन 12 पर ब्रेकपॉइंट
+लगाओ" / "line 12 par breakpoint lagao", "सारे ब्रेकपॉइंट हटाओ" /
+"saare breakpoint hatao", "कॉल स्टैक दिखाओ" / "call stack dikhao",
+"वैरिएबल्स की सूची" / "variables ki soochi", "count वॉच करो" /
+"count watch karo", "वॉच लिस्ट दिखाओ" / "watch list dikhao",
+"डीबगिंग पॉज़ करो" / "debugging pause karo", "फंक्शन के अंदर जाओ" /
+"function ke andar jao". The watch list is Blind Coders' own (VS Code
+exposes no watch API) and lives in memory for the session; call stack
+and variables are read from the real debug adapter and say so plainly
+when the program is not paused. The same fourteen commands are in the
+Command Palette (**Blind Coders: Read the Call Stack** and friends).
 
 Note: transcripts are lower-cased by the parser, so spoken commit
 messages lose their original capitalisation.
@@ -469,6 +493,73 @@ messages lose their original capitalisation.
    karo". The same eleven commands are in the Command Palette
    (**Blind Coders: Read My Settings Aloud** and friends). Speech
    rate also travels in "export my settings" files.
+- **Packages by voice** — no need to open package.json: "list
+   dependencies" / "list dev dependencies" hears counts, names and
+   declared versions (long lists are capped with "and N more"),
+   "list scripts" hears each script name and what it runs, and
+   "check for outdated packages" runs the project's own manager
+   report (`npm outdated --json`, `yarn outdated --json` or
+   `pnpm outdated --format json`, chosen from the `packageManager`
+   field or lockfile; npm, stated aloud, when neither exists) and
+   speaks current-to-latest per package, flagging major-version
+   jumps. The outdated check only reports — it never updates
+   anything, and a failed check is spoken as failed, never as "up
+   to date". "Install package lodash" (or "install lodash as a dev
+   dependency", "at types slash node" for `@types/node`, "react
+   dash native", "lodash at latest") is only a proposal: the exact
+   command for the detected manager (`npm install lodash`,
+   `yarn add vite --dev`, `pnpm add vitest -D`) is read back —
+   including when the package is already declared — and nothing is
+   typed into the terminal until a spoken "yes" (the proposal
+   expires after two minutes; "no" cancels). Safety denylist,
+   refused outright with no confirmation path: URLs and
+   git/file/link/workspace specs, local paths, flags smuggled in
+   the name, global installs (voice installs are project-local
+   only), version ranges (exact versions and tags like "latest"
+   only), several packages at once, shell characters, and the
+   package managers themselves (npm, yarn, pnpm, corepack). At
+   confirm time the name and command are re-checked against the
+   denylist and the terminal safety classifier. Honest limits: one
+   registry package at a time, bun projects are refused rather
+   than driven with npm, and this cannot spot a typosquatted name —
+   which is why the exact name and command are always read back
+   first. Hindi too: "डिपेंडेंसी दिखाओ" / "dependencies dikhao",
+   "स्क्रिप्ट दिखाओ" / "scripts dikhao", "पुराने पैकेज चेक करो" /
+   "purane packages check karo", "lodash इंस्टॉल करो" / "lodash
+   install karo", "हाँ इंस्टॉल करो" / "install mat karo". The same
+   seven commands are in the Command Palette (**Blind Coders: List
+   Dependencies Aloud**, **Install Package (Reads the Command Back
+   First)**, **Check for Outdated Packages Aloud** and friends;
+   237 commands in total), and "help with packages" speaks the
+   phrases.
+- **Comments, TODOs and docstrings by voice** — "add a comment above
+   this line saying fix this later" inserts the comment on its own
+   line above the cursor, in the file's own syntax (`//`, `#`, `--`,
+   `<!-- -->`, `/* */`), at that line's indent, and leaves the cursor
+   on the line it was on; the older "add a comment saying …" still
+   inserts at the cursor. "Add a TODO fix the token check" does the
+   same with a `TODO:` marker (a bare "add a TODO" leaves the marker
+   to fill in). "List TODOs" reads this file's TODO/FIXME/XXX markers
+   with line numbers; "list TODOs in the workspace" searches the
+   workspace (dependency and build folders, binary and very large
+   files skipped; the scan caps at 200 files and says so when it
+   stops there), naming file and line for each, ten read out and the
+   rest counted. It is a text scan, so a TODO inside a string is
+   listed too. "Add a docstring for this function" drops a skeleton
+   for the function under the cursor — JSDoc above a
+   JavaScript/TypeScript function, a triple-quoted docstring inside a
+   Python one — with the real parameter names and TODO placeholders
+   to dictate over, never invented prose; if a docstring is already
+   there it says so and adds nothing. Hindi too: "इस लाइन के ऊपर
+   टिप्पणी जोड़ो …" / "is line ke upar comment jodo …", "टूडू जोड़ो …"
+   / "todo jodo …", "मेरे टूडू पढ़ो" / "mere todo padho", "पूरे
+   प्रोजेक्ट के टूडू पढ़ो" / "poore project ke todo padho", "इस
+   फ़ंक्शन के लिए डॉकस्ट्रिंग जोड़ो" / "is function ke liye docstring
+   jodo". The same five commands are in the Command Palette (**Blind
+   Coders: Add a Comment Above This Line**, **Add a TODO Above This
+   Line**, **List TODOs in This File Aloud**, **List TODOs in the
+   Workspace Aloud**, **Add a Docstring Skeleton for This
+   Function**), and "help with comments" lists the phrases.
 - **Audio cues (earcons)** — short tones generated locally, no key or
    network: an ascending chime when a build task passes, a descending
    tone when a test task fails, a double beep when new errors appear in

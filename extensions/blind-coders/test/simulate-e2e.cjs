@@ -450,7 +450,37 @@ const fakeDebugSession = {
   name: 'test',
   customRequest: async (command, args) => {
     if (command === 'evaluate') {
+      if (args.expression === 'boom') {
+        throw new Error('not in scope');
+      }
       return { result: args.expression === 'count' ? '42' : 'undefined' };
+    }
+    if (command === 'threads') {
+      return { threads: [{ id: 1, name: 'main' }] };
+    }
+    if (command === 'stackTrace') {
+      return {
+        stackFrames: [
+          { id: 11, name: 'login', line: 42, source: { path: '/workspace/src/auth.js' } },
+          { id: 12, name: 'main', line: 7, source: { path: '/workspace/src/app.js' } },
+        ],
+      };
+    }
+    if (command === 'scopes') {
+      return {
+        scopes: [
+          { name: 'Global', variablesReference: 2, expensive: true },
+          { name: 'Locals', variablesReference: 1, expensive: false },
+        ],
+      };
+    }
+    if (command === 'variables') {
+      return {
+        variables: [
+          { name: 'count', value: '42', type: 'number' },
+          { name: 'user', value: 'siddhant', type: 'string' },
+        ],
+      };
     }
     return {};
   },
@@ -3222,6 +3252,72 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /Not debugging/);
   });
 
+  await check('voice debugging expanded: line breakpoints, toggle, enable/disable, remove all', async () => {
+    debugBreakpoints.length = 0;
+    await dispatch('set breakpoint on line 12');
+    assert.equal(debugBreakpoints.length, 1);
+    assert.equal(debugBreakpoints[0].location.range.start.line, 11);
+    assert.match(spoken.at(-1), /Breakpoint set on line 12/);
+    await dispatch('set breakpoint on line 9999');
+    assert.equal(debugBreakpoints.length, 1);
+    assert.match(spoken.at(-1), /does not exist/);
+    await dispatch('लाइन 3 पर ब्रेकपॉइंट लगाओ');
+    assert.equal(debugBreakpoints.length, 2);
+    currentEditor.selection = new Selection(new Position(11, 0), new Position(11, 0));
+    await dispatch('disable breakpoint');
+    assert.equal(debugBreakpoints.find((bp) => bp.location.range.start.line === 11).enabled, false);
+    assert.match(spoken.at(-1), /disabled/);
+    await dispatch('enable breakpoint');
+    assert.equal(debugBreakpoints.find((bp) => bp.location.range.start.line === 11).enabled, true);
+    await dispatch('toggle breakpoint');
+    assert.equal(debugBreakpoints.length, 1);
+    await dispatch('toggle breakpoint');
+    assert.equal(debugBreakpoints.length, 2);
+    await dispatch('remove breakpoint on line 3');
+    assert.equal(debugBreakpoints.length, 1);
+    // Remove-all needs the phrase twice; the first only warns.
+    await dispatch('remove all breakpoints');
+    assert.equal(debugBreakpoints.length, 1);
+    assert.match(spoken.at(-1), /again within 30 seconds/);
+    await dispatch('सारे ब्रेकपॉइंट हटाओ');
+    assert.equal(debugBreakpoints.length, 0);
+    assert.match(spoken.at(-1), /Removed all 1 breakpoint/);
+  });
+
+  await check('voice debugging expanded: pause, restart, call stack, variables, watch', async () => {
+    await dispatch('call stack');
+    assert.match(spoken.at(-1), /Not debugging/);
+    await dispatch('watch count');
+    assert.match(spoken.at(-1), /Watching count/);
+    await dispatch('watch count');
+    assert.match(spoken.at(-1), /already on your watch list/);
+    await dispatch('watch boom');
+    await dispatch('read my watch list');
+    assert.match(spoken.at(-1), /1\. count/);
+    assert.match(spoken.at(-1), /Not debugging, so there are no values/);
+    await dispatch('start debugging');
+    await dispatch('pause debugging');
+    assert.ok(calls.executeCommand.includes('workbench.action.debug.pause'));
+    assert.match(spoken.at(-1), /Paused/);
+    await dispatch('कॉल स्टैक दिखाओ');
+    assert.match(spoken.at(-1), /Call stack, 2 frames/);
+    assert.match(spoken.at(-1), /1\. login in auth\.js line 42/);
+    await dispatch('list variables');
+    assert.match(spoken.at(-1), /Locals, 2 variables/);
+    assert.match(spoken.at(-1), /count is 42/);
+    await dispatch('वॉच लिस्ट दिखाओ');
+    assert.match(spoken.at(-1), /1\. count is 42/);
+    assert.match(spoken.at(-1), /2\. boom: could not be read/);
+    await dispatch('remove watch 2');
+    assert.match(spoken.at(-1), /Stopped watching boom/);
+    await dispatch('restart debugging');
+    assert.ok(calls.executeCommand.includes('workbench.action.debug.restart'));
+    assert.match(spoken.at(-1), /restarted/);
+    await dispatch('clear watch list');
+    assert.match(spoken.at(-1), /Cleared 1 watch expression/);
+    await dispatch('stop debugging');
+  });
+
   await check('git by voice: status, branch, checkout, commit, push', async () => {
     fakeGitRepo.state.HEAD.name = 'main';
     await dispatch('what changed');
@@ -4031,6 +4127,125 @@ let stopSpeakingCancelled = 0;
     delete configStore['blindCoders.speechRate'];
     delete configStore['blindCoders.sourceLanguage'];
     delete configStore['editor.fontSize'];
+  });
+
+  // --- Packages by voice ---------------------------------------------------
+  // Lists read the fake package.json; installs are proposals that read
+  // the exact command back and type nothing until a spoken yes; the
+  // denylist refuses outright; outdated speaks a fake CLI report.
+  const setFakePackages = () => {
+    setFakePackageJson({
+      name: 'demo',
+      dependencies: { react: '^18.2.0', lodash: '^4.17.21' },
+      devDependencies: { typescript: '^5.4.0' },
+      scripts: { dev: 'vite', test: 'node --test' },
+    });
+    FAKE_FILES['/workspace/package-lock.json'] = ['{}'];
+  };
+  const restoreFakePackages = () => {
+    delete FAKE_FILES['/workspace/package-lock.json'];
+    restoreFakePackageJson();
+  };
+
+  await check('packages by voice: list dependencies and scripts', async () => {
+    setFakePackages();
+    await dispatch('list dependencies');
+    assert.match(spoken.at(-1), /2 dependencies and 1 dev dependencies in demo/);
+    assert.match(spoken.at(-1), /lodash \^4\.17\.21/);
+    await dispatch('list dev dependencies');
+    assert.match(spoken.at(-1), /1 dev dependency in demo: typescript/);
+    await dispatch('list scripts');
+    assert.match(spoken.at(-1), /2 scripts in demo/);
+    assert.match(spoken.at(-1), /dev: vite/);
+    await dispatch('डिपेंडेंसी दिखाओ');
+    assert.match(spoken.at(-1), /2 dependencies/);
+    await dispatch('scripts dikhao');
+    assert.match(spoken.at(-1), /2 scripts/);
+    restoreFakePackages();
+  });
+
+  await check('packages by voice: install reads exact command, yes runs it', async () => {
+    setFakePackages();
+    const sentBefore = calls.terminalSendText.length;
+    await dispatch('install package axios');
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    assert.match(spoken.at(-1), /The command is: npm install axios\./);
+    assert.match(spoken.at(-1), /Say yes to install it, or no to cancel/);
+    assert.match(spoken.at(-1), /Nothing has been installed yet/);
+    await dispatch('yes');
+    assert.equal(calls.terminalSendText.at(-1), 'npm install axios');
+    assert.match(spoken.at(-1), /Installing axios: npm install axios/);
+    // Dev install, confirmed in Hindi.
+    await dispatch('install vite as a dev dependency');
+    assert.match(
+      spoken.at(-1),
+      /The command is: npm install vite --save-dev\./,
+    );
+    await dispatch('हाँ');
+    assert.equal(
+      calls.terminalSendText.at(-1),
+      'npm install vite --save-dev',
+    );
+    // Already-declared packages say so in the proposal.
+    await dispatch('lodash install karo');
+    assert.match(spoken.at(-1), /already declared in dependencies/);
+    await dispatch('no');
+    assert.match(spoken.at(-1), /Cancelled\. lodash was not installed/);
+    restoreFakePackages();
+  });
+
+  await check('packages by voice: denylist refuses, no yes can run it', async () => {
+    setFakePackages();
+    const sentBefore = calls.terminalSendText.length;
+    await dispatch('install axios globally');
+    assert.match(spoken.at(-1), /will not install that by voice/);
+    assert.match(spoken.at(-1), /project-local only, never global/);
+    await dispatch('install https://example.com/evil.tgz');
+    assert.match(spoken.at(-1), /only registry package names/);
+    await dispatch('install npm');
+    assert.match(spoken.at(-1), /denylist/);
+    await dispatch('yes');
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    restoreFakePackages();
+  });
+
+  await check('packages by voice: outdated report is spoken, nothing updates', async () => {
+    setFakePackages();
+    const sentBefore = calls.terminalSendText.length;
+    let seenManager;
+    await dispatch('check for outdated packages', {
+      packageOutdatedRunner: async (manager) => {
+        seenManager = manager;
+        return {
+          stdout: JSON.stringify({
+            react: {
+              current: '17.0.2',
+              wanted: '17.0.2',
+              latest: '18.2.0',
+              type: 'dependencies',
+            },
+          }),
+          exitCode: 1,
+        };
+      },
+    });
+    assert.equal(seenManager, 'npm');
+    assert.match(spoken.at(-1), /1 package is outdated/);
+    assert.match(spoken.at(-1), /react 17\.0\.2 to 18\.2\.0/);
+    assert.match(spoken.at(-1), /major version jump/);
+    assert.match(spoken.at(-1), /Nothing was updated/);
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    await dispatch('पुराने पैकेज चेक करो', {
+      packageOutdatedRunner: async () => ({ stdout: '{}', exitCode: 0 }),
+    });
+    assert.match(spoken.at(-1), /up to date/);
+    // A failed check is never reported as up to date.
+    await dispatch('check for outdated packages', {
+      packageOutdatedRunner: async () => ({ stdout: '', exitCode: 1 }),
+    });
+    assert.match(spoken.at(-1), /could not read an outdated report/);
+    assert.doesNotMatch(spoken.at(-1), /All packages are up to date/);
+    restoreFakePackages();
   });
 
   await check('hindi commands drive the same handlers (devanagari + transliterated)', async () => {
@@ -5003,6 +5218,71 @@ let stopSpeakingCancelled = 0;
     // Hindi undo is the same editor undo, not diff-hunk undo.
     await dispatch('wapas lo');
     assert.match(spoken.at(-1), /Undid the last change in auth\.js/);
+  });
+
+  await check('comments, TODOs and docstrings by voice (english + hindi)', async () => {
+    await dispatch('open file auth');
+    currentEditor.selection = new Selection(new Position(1, 2), new Position(1, 2));
+    await dispatch('add a comment above this line saying fix this later');
+    assert.match(spoken.at(-1), /Comment added above, on line 2: fix this later/);
+    assert.ok(
+      currentEditor.document._lines.join('\n').includes('  // fix this later'),
+      'comment landed at the line indent, in JS syntax',
+    );
+    await dispatch('add a todo fix the token check');
+    assert.match(spoken.at(-1), /TODO added above, on line 3: fix the token check/);
+    assert.ok(
+      currentEditor.document._lines.join('\n').includes('// TODO: fix the token check'),
+    );
+    const flatAuth = currentEditor.document._lines.join('\n').split('\n');
+    currentEditor.document._lines.splice(0, currentEditor.document._lines.length, ...flatAuth);
+    currentEditor.document.lineCount = flatAuth.length;
+    await dispatch('list todos');
+    assert.match(spoken.at(-1), /TODOs? in auth\.js/);
+    assert.match(spoken.at(-1), /TODO: fix the token check/);
+    // Workspace scope reads the files on disk, with file and line.
+    FAKE_FILES['/workspace/src/math.js'].push('// TODO: handle negatives');
+    await dispatch('list todos in the workspace');
+    assert.match(spoken.at(-1), /TODOs in the workspace/);
+    assert.match(spoken.at(-1), /src\/math\.js, line 4: TODO: handle negatives/);
+    // JSDoc skeleton for the function under the cursor, real params.
+    await dispatch('open file math');
+    currentEditor.selection = new Selection(new Position(1, 2), new Position(1, 2));
+    await dispatch('add a docstring for this function');
+    assert.match(spoken.at(-1), /Docstring skeleton added for add on line 1/);
+    assert.match(spoken.at(-1), /2 parameters: a, b/);
+    const mathText = currentEditor.document._lines.join('\n');
+    assert.ok(mathText.includes('@param a TODO.'));
+    assert.ok(mathText.includes('@returns TODO.'));
+    // Python docstring goes inside the function; a second is refused.
+    await dispatch('open file script');
+    currentEditor.document._lines.splice(
+      0,
+      currentEditor.document._lines.length,
+      'def login(user):',
+      '    return user',
+    );
+    currentEditor.document.lineCount = 2;
+    currentEditor.selection = new Selection(new Position(1, 4), new Position(1, 4));
+    await dispatch('इस फ़ंक्शन के लिए डॉकस्ट्रिंग जोड़ो');
+    assert.match(spoken.at(-1), /Docstring skeleton added for login on line 2/);
+    const pyText = currentEditor.document._lines.join('\n');
+    assert.ok(pyText.includes('"""TODO: describe login.'));
+    assert.ok(pyText.includes('user: TODO.'));
+    await dispatch('docstring jodo');
+    assert.match(spoken.at(-1), /login already has a docstring/);
+    // Hindi TODO add + list drive the same handlers.
+    await dispatch('टूडू जोड़ो टोकन जाँच ठीक करो');
+    assert.match(spoken.at(-1), /TODO added above/);
+    assert.ok(
+      currentEditor.document._lines.join('\n').includes('# TODO: टोकन जाँच ठीक करो'),
+      'python TODO uses # syntax',
+    );
+    const flatPy = currentEditor.document._lines.join('\n').split('\n');
+    currentEditor.document._lines.splice(0, currentEditor.document._lines.length, ...flatPy);
+    currentEditor.document.lineCount = flatPy.length;
+    await dispatch('mere todo padho');
+    assert.match(spoken.at(-1), /TODOs? in script\.py/);
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);

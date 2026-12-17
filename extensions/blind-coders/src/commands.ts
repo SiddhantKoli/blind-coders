@@ -50,6 +50,8 @@ import * as terminalVoiceHandlers from './terminalVoiceHandlers';
 import * as refactorHandlers from './refactorHandlers';
 import * as testRunnerHandlers from './testRunnerHandlers';
 import * as settingsVoiceHandlers from './settingsVoiceHandlers';
+import * as packageVoiceHandlers from './packageVoiceHandlers';
+import * as docsVoiceHandlers from './docsVoiceHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
 import {
@@ -139,6 +141,8 @@ export interface IntentHooks {
   bookmarkStore?: BookmarkStore;
   /** Test-history persistence (context.workspaceState, owned by extension.ts). */
   testHistoryStore?: testRunnerHandlers.TestHistoryStore;
+  /** Outdated-report runner override; tests supply a fake CLI result. */
+  packageOutdatedRunner?: packageVoiceHandlers.OutdatedRunner;
   /** Macro store overrides; when absent the blindCoders.macros setting is used. */
   getMacros?: () => Macro[];
   saveMacros?: (macros: Macro[]) => Promise<void>;
@@ -1428,6 +1432,48 @@ export async function runMacroAction(
     case 'blindCoders.evaluateVariable':
       await debug.debugValue(arg('name'), speak);
       return;
+    case 'blindCoders.setBreakpointAtLine':
+      await debug.setBreakpointAtLine(Number(arg('line')), speak);
+      return;
+    case 'blindCoders.removeBreakpointAtLine':
+      await debug.removeBreakpointAtLine(Number(arg('line')), speak);
+      return;
+    case 'blindCoders.toggleBreakpoint':
+      await debug.toggleBreakpointAtCursor(speak);
+      return;
+    case 'blindCoders.enableBreakpoint':
+      await debug.setBreakpointEnabledAtCursor(true, speak);
+      return;
+    case 'blindCoders.disableBreakpoint':
+      await debug.setBreakpointEnabledAtCursor(false, speak);
+      return;
+    case 'blindCoders.removeAllBreakpoints':
+      await debug.removeAllBreakpoints(speak);
+      return;
+    case 'blindCoders.pauseDebugging':
+      await debug.debugPause(speak);
+      return;
+    case 'blindCoders.restartDebugging':
+      await debug.debugRestart(speak);
+      return;
+    case 'blindCoders.readCallStack':
+      await debug.debugCallStack(speak);
+      return;
+    case 'blindCoders.readVariables':
+      await debug.debugVariables(speak);
+      return;
+    case 'blindCoders.addWatch':
+      await debug.addWatch(arg('expression') || arg('name'), speak);
+      return;
+    case 'blindCoders.readWatchList':
+      await debug.listWatch(speak);
+      return;
+    case 'blindCoders.removeWatch':
+      await debug.removeWatch(arg('target') || arg('name'), speak);
+      return;
+    case 'blindCoders.clearWatchList':
+      await debug.clearWatch(speak);
+      return;
     case 'workbench.action.files.save':
       await vscode.commands.executeCommand('workbench.action.files.save');
       await speak('Saved.');
@@ -2096,6 +2142,48 @@ async function executeIntentInner(
     case 'stopDebugging':
       await debug.stopDebugging(speak);
       return;
+    case 'setBreakpointAtLine':
+      await debug.setBreakpointAtLine(intent.line, speak);
+      return;
+    case 'removeBreakpointAtLine':
+      await debug.removeBreakpointAtLine(intent.line, speak);
+      return;
+    case 'toggleBreakpoint':
+      await debug.toggleBreakpointAtCursor(speak);
+      return;
+    case 'enableBreakpoint':
+      await debug.setBreakpointEnabledAtCursor(true, speak);
+      return;
+    case 'disableBreakpoint':
+      await debug.setBreakpointEnabledAtCursor(false, speak);
+      return;
+    case 'removeAllBreakpoints':
+      await debug.removeAllBreakpoints(speak);
+      return;
+    case 'debugPause':
+      await debug.debugPause(speak);
+      return;
+    case 'debugRestart':
+      await debug.debugRestart(speak);
+      return;
+    case 'debugCallStack':
+      await debug.debugCallStack(speak);
+      return;
+    case 'debugVariables':
+      await debug.debugVariables(speak);
+      return;
+    case 'addWatch':
+      await debug.addWatch(intent.expression, speak);
+      return;
+    case 'listWatch':
+      await debug.listWatch(speak);
+      return;
+    case 'removeWatch':
+      await debug.removeWatch(intent.target, speak);
+      return;
+    case 'clearWatch':
+      await debug.clearWatch(speak);
+      return;
     case 'gitStatus':
       await git.gitStatus(speak);
       return;
@@ -2382,6 +2470,42 @@ async function executeIntentInner(
       return;
     case 'readSettings':
       await settingsVoiceHandlers.readSettings(speak);
+      return;
+    case 'listDependencies':
+      await packageVoiceHandlers.listDependencies(intent.kind, speak);
+      return;
+    case 'listPackageScripts':
+      await packageVoiceHandlers.listPackageScripts(speak);
+      return;
+    case 'installPackage':
+      await packageVoiceHandlers.proposeInstallPackage(
+        intent.name,
+        intent.dev,
+        speak,
+      );
+      return;
+    case 'confirmInstallPackage':
+      await packageVoiceHandlers.confirmInstallPackage(speak);
+      return;
+    case 'cancelInstallPackage':
+      await packageVoiceHandlers.cancelInstallPackage(speak);
+      return;
+    case 'checkOutdatedPackages':
+      await packageVoiceHandlers.checkOutdatedPackages(speak, {
+        runOutdated: hooks.packageOutdatedRunner,
+      });
+      return;
+    case 'addCommentAbove':
+      await docsVoiceHandlers.addCommentAbove(intent.text, speak);
+      return;
+    case 'addTodo':
+      await docsVoiceHandlers.addTodo(intent.text, speak);
+      return;
+    case 'listTodos':
+      await docsVoiceHandlers.listTodos(intent.scope, speak);
+      return;
+    case 'addDocstring':
+      await docsVoiceHandlers.addDocstring(speak);
       return;
     case 'readForBraille':
       await braille.readForBraille(speak);
