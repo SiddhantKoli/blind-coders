@@ -7,6 +7,7 @@ import {
   requestMuseAppBuild,
   requestMuseExplanation,
   requestMuseFollowUp,
+  parseFixSuggestion,
   requestMuseTests,
 } from '../museExplain';
 
@@ -320,4 +321,32 @@ test('Muse app build returns undefined on HTTP errors, bad URLs and network fail
 test('Muse app build returns undefined when Muse answers with nothing usable', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ output_text: '  ' })));
   assert.equal(await requestMuseAppBuild(settings, appBuildTemplate), undefined);
+});
+
+test('Muse base URL query/fragment are dropped and /responses is not doubled', async (t) => {
+  const urls: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: URL) => {
+    urls.push(url.href);
+    return new Response(JSON.stringify({ output_text: 'ok' }));
+  });
+  await requestMuseExplanation(
+    { ...settings, baseUrl: 'https://meta.example/v1?api_key=should-not-ride#frag' },
+    input,
+  );
+  await requestMuseExplanation(
+    { ...settings, baseUrl: 'https://meta.example/v1/responses/' },
+    input,
+  );
+  assert.deepEqual(urls, [
+    'https://meta.example/v1/responses',
+    'https://meta.example/v1/responses',
+  ]);
+});
+
+test('a fix that deletes lines (empty newText) parses', () => {
+  const fix = parseFixSuggestion(
+    JSON.stringify({ summary: 'Remove the dead line.', oldText: 'dead();\n', newText: '' }),
+  );
+  assert.equal(fix?.newText, '');
+  assert.equal(fix?.summary, 'Remove the dead line.');
 });
