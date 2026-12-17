@@ -94,6 +94,19 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: 'dictation',
+    label: 'dictation',
+    aliases: ['dictation', 'dictate', 'code speak', 'spelling', 'camel case'],
+    examples: [
+      'dictate hello comma world period',
+      'camel case user name',
+      'snake case user name',
+      'dictate spell a u t h',
+      'spell mode on',
+      'spell mode off',
+    ],
+  },
+  {
     id: 'search',
     label: 'finding and replacing text',
     aliases: ['search', 'find', 'finding', 'replace', 'replacing', 'matches'],
@@ -364,6 +377,18 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: 'summary',
+    label: 'summary',
+    aliases: ['summary', 'project', 'workspace', 'overview', 'stats', 'statistics'],
+    examples: [
+      'project summary',
+      'summarize this workspace',
+      'tell me about this project',
+      'how many lines of code',
+      'walk me through this repo',
+    ],
+  },
+  {
     id: 'tutorial',
     label: 'guided tutorial',
     aliases: ['tutorial', 'lessons', 'lesson', 'learning', 'learn'],
@@ -402,14 +427,12 @@ export function formatHelp(rawTopic?: string): string {
   if (rawTopic?.trim()) {
     const topic = resolveHelpTopic(rawTopic);
     if (!topic) {
-      return `I don't have help on "${rawTopic.trim()}". Topics are: ${topicList}. Say, for example, help with git.`;
+      return `I don't have help on "${rawTopic.trim()}". Topics are: ${topicList}. Say help with git.`;
     }
     const examples = topic.examples.map((example) => `"${example}"`).join(', ');
     return `Help with ${topic.label}. Try saying: ${examples}. Say help for the other topics.`;
   }
-  return (
-    `I can help with: ${topicList}. ` +
-    'Say help with git. ' +
-    'Try "read this line" or "what changed".'
-  );
+  // Dictation + summary topics pushed this past the one-utterance
+  // cap (help.test.ts: under 500 chars), so the tail stays terse.
+  return `I can help with: ${topicList}. Say help with git, or try "read this line".`;
 }
