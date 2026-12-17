@@ -377,11 +377,23 @@ path, by design.
 
 ## Setup
 
-1. Get a Gradium API key from [gradium.ai](https://gradium.ai).
-2. Set it one of two ways (never commit it):
+1. **Windows microphone (SoX)** — live mic capture spawns SoX
+   (`sox.exe`); Windows does not ship it. Install it once and restart
+   Blind Coders so the new PATH is picked up:
+
+   ```powershell
+   winget install ChrisBagwell.SoX
+   ```
+
+   Without SoX the extension still loads and typed voice commands
+   work; pressing push-to-talk speaks this same install guidance
+   instead of failing silently. (macOS: `brew install sox`;
+   Linux: `sudo apt install sox` or your distro's equivalent.)
+2. Get a Gradium API key from [gradium.ai](https://gradium.ai).
+3. Set it one of two ways (never commit it):
    - Environment variable: `GRADIUM_API_KEY`
    - VS Code setting: `blindCoders.apiKey`
-3. Reload the window. With no key set, voice falls back to the
+4. Reload the window. With no key set, voice falls back to the
    on-device path below instead of failing — the extension never
    crashes and never logs your key.
 
@@ -448,6 +460,8 @@ is ever committed to the repo.
 | Setting | Default | Notes |
 |---|---|---|
 | `blindCoders.apiKey` | `""` | Gradium API key (or `GRADIUM_API_KEY` env var) |
+| `blindCoders.aiProvider` | `"auto"` | `auto` uses Gemini when a Gemini key is set, else Muse; `gemini`/`muse` pins one; `off` disables AI answers |
+| `blindCoders.geminiModel` | `"gemini-flash-latest"` | Gemini model for spoken AI explanations (key via `Blind Coders: Set Gemini API Key`, SecretStorage only) |
 | `blindCoders.museModel` | `"muse-spark-1.3"` | Meta Muse model for spoken AI explanations, reviews, and fix suggestions |
 | `blindCoders.museBaseUrl` | `"https://api.meta.ai/v1"` | HTTPS base URL for the Meta Model API (key + code excerpt go here) |
 | `blindCoders.sourceLanguage` | `"auto"` | Language you speak (STT input); `"auto"` detects it |
@@ -471,3 +485,10 @@ npm run compile
 ```
 
 Press `F5` in VS Code / VSCodium to launch an Extension Development Host.
+
+To build an installable VSIX (compiles first via `vscode:prepublish`):
+
+```bash
+npm run package
+code --install-extension blind-coders-0.1.0.vsix
+```
