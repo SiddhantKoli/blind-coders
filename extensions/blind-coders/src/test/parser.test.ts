@@ -2736,9 +2736,11 @@ test('git spoken detail intents (English, Hindi, Hinglish)', () => {
   });
   assert.deepEqual(parseVoiceCommand('स्टैश दिखाओ'), {
     type: 'gitStashList',
+    language: 'hi',
   });
   assert.deepEqual(parseVoiceCommand('stash ki soochi'), {
     type: 'gitStashList',
+    language: 'hi',
   });
   assert.deepEqual(parseVoiceCommand('पिछले कमिट दिखाओ'), {
     type: 'gitLastCommits',
@@ -2751,9 +2753,16 @@ test('git spoken detail intents (English, Hindi, Hinglish)', () => {
     type: 'gitLastCommits',
     count: 3,
   });
-  // Safety: stash mutation and branch deletion are never parsed.
-  assert.notEqual(parseVoiceCommand('pop the stash').type, 'gitStashList');
-  assert.notEqual(parseVoiceCommand('drop the stash').type, 'gitStashList');
+  // Safety: stash mutation is claimed only to be refused aloud,
+  // and branch deletion is never parsed as a branch list.
+  assert.deepEqual(parseVoiceCommand('pop the stash'), {
+    type: 'gitStashRefused',
+    action: 'pop',
+  });
+  assert.deepEqual(parseVoiceCommand('drop the stash'), {
+    type: 'gitStashRefused',
+    action: 'drop',
+  });
   assert.notEqual(parseVoiceCommand('delete branch main').type, 'gitListBranches');
   // A dirty-tree switch offer claims bare yes/no, Hindi included.
   clearAllPendingConfirms();
