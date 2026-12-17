@@ -1260,6 +1260,83 @@ test('extract function intents', () => {
   });
 });
 
+test('refactor intents: format, organize imports, quick fixes', () => {
+  assert.deepEqual(parseVoiceCommand('format document'), { type: 'formatDocument' });
+  assert.deepEqual(parseVoiceCommand('format this file'), { type: 'formatDocument' });
+  assert.deepEqual(parseVoiceCommand('format'), { type: 'formatDocument' });
+  assert.deepEqual(parseVoiceCommand('fix the formatting'), { type: 'formatDocument' });
+  assert.deepEqual(parseVoiceCommand('format selection'), { type: 'formatSelection' });
+  assert.deepEqual(parseVoiceCommand('format the selected code'), {
+    type: 'formatSelection',
+  });
+  assert.deepEqual(parseVoiceCommand('organize imports'), { type: 'organizeImports' });
+  assert.deepEqual(parseVoiceCommand('organise imports'), { type: 'organizeImports' });
+  assert.deepEqual(parseVoiceCommand('sort imports'), { type: 'organizeImports' });
+  assert.deepEqual(parseVoiceCommand('remove unused imports'), {
+    type: 'organizeImports',
+  });
+  assert.deepEqual(parseVoiceCommand('list quick fixes'), { type: 'listQuickFixes' });
+  assert.deepEqual(parseVoiceCommand('what quick fixes are there'), {
+    type: 'listQuickFixes',
+  });
+  assert.deepEqual(parseVoiceCommand('apply quick fix 2'), {
+    type: 'applyQuickFix',
+    choice: 2,
+  });
+  assert.deepEqual(parseVoiceCommand('apply quick fix number two'), {
+    type: 'applyQuickFix',
+    choice: 2,
+  });
+  assert.deepEqual(parseVoiceCommand('apply the first quick fix'), {
+    type: 'applyQuickFix',
+    choice: 'first',
+  });
+  assert.deepEqual(parseVoiceCommand('apply quick fix add missing import'), {
+    type: 'applyQuickFix',
+    choice: 'add missing import',
+  });
+  assert.deepEqual(parseVoiceCommand('apply quick fix'), { type: 'applyQuickFix' });
+  assert.deepEqual(parseVoiceCommand('confirm quick fix'), { type: 'confirmQuickFix' });
+  assert.deepEqual(parseVoiceCommand('cancel quick fix'), { type: 'cancelQuickFix' });
+  assert.deepEqual(parseVoiceCommand('yes rename'), { type: 'confirmRename' });
+  assert.deepEqual(parseVoiceCommand("don't rename"), { type: 'cancelRename' });
+  // With nothing pending, "confirm rename" keeps its long-standing
+  // file-operation meaning; a pending symbol preview claims it first
+  // (see the pending test below).
+  assert.deepEqual(parseVoiceCommand('confirm rename'), {
+    type: 'confirmFileOperation',
+  });
+  // Renaming a file is still a file operation, never a symbol rename.
+  assert.deepEqual(parseVoiceCommand('rename this file to login'), {
+    type: 'renameFile',
+    newName: 'login',
+  });
+});
+
+test('bare yes/no answer a pending rename and quick-fix preview', () => {
+  try {
+    setPendingConfirm('renameSymbol');
+    assert.deepEqual(parseVoiceCommand('yes'), { type: 'confirmRename' });
+    assert.deepEqual(parseVoiceCommand('rename it'), { type: 'confirmRename' });
+    assert.deepEqual(parseVoiceCommand('no'), { type: 'cancelRename' });
+    assert.deepEqual(parseVoiceCommand("don't rename it"), { type: 'cancelRename' });
+    setPendingConfirm('quickFixChoice');
+    // Choosing from the list is a number or ordinal, not a yes.
+    assert.deepEqual(parseVoiceCommand('two'), { type: 'applyQuickFix', choice: 2 });
+    assert.deepEqual(parseVoiceCommand('second'), {
+      type: 'applyQuickFix',
+      choice: 'second',
+    });
+    assert.deepEqual(parseVoiceCommand('no'), { type: 'cancelQuickFix' });
+    setPendingConfirm('quickFix');
+    assert.deepEqual(parseVoiceCommand('yes'), { type: 'confirmQuickFix' });
+    assert.deepEqual(parseVoiceCommand('apply it'), { type: 'confirmQuickFix' });
+    assert.deepEqual(parseVoiceCommand('no'), { type: 'cancelQuickFix' });
+  } finally {
+    clearAllPendingConfirms();
+  }
+});
+
 test('find and replace intents', () => {
   assert.deepEqual(parseVoiceCommand('find all login'), {
     type: 'findAll',
