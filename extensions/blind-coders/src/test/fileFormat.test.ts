@@ -261,3 +261,128 @@ test('spoken answers: indentation, line endings, file info, preview', () => {
     /प्रीव्यू:.*हाँ कहें/,
   );
 });
+
+test('phrases: english info and conversions parse exactly', () => {
+  assert.deepEqual(parseVoiceCommand('what indentation does this file use'), {
+    type: 'fileIndentationInfo',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('tabs or spaces'), {
+    type: 'fileIndentationInfo',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('what line endings'), {
+    type: 'fileLineEndingsInfo',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('file info'), {
+    type: 'fileInfo',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('convert indentation to spaces'), {
+    type: 'convertFileFormat',
+    conversion: 'indentToSpaces',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('convert spaces to tabs'), {
+    type: 'convertFileFormat',
+    conversion: 'indentToTabs',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('convert line endings to lf'), {
+    type: 'convertFileFormat',
+    conversion: 'lineEndingsToLf',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('convert line endings to windows'), {
+    type: 'convertFileFormat',
+    conversion: 'lineEndingsToCrlf',
+    language: 'en',
+  });
+  assert.deepEqual(parseVoiceCommand('trim trailing whitespace'), {
+    type: 'convertFileFormat',
+    conversion: 'trimTrailingWhitespace',
+    language: 'en',
+  });
+  assert.equal(
+    parseVoiceCommand('confirm conversion').type,
+    'confirmFileFormatConversion',
+  );
+  assert.equal(
+    parseVoiceCommand('cancel conversion').type,
+    'cancelFileFormatConversion',
+  );
+});
+
+test('phrases: hindi and hinglish ask, hindi answers', () => {
+  assert.deepEqual(parseVoiceCommand('इंडेंटेशन बताओ'), {
+    type: 'fileIndentationInfo',
+    language: 'hi',
+  });
+  assert.deepEqual(parseVoiceCommand('indentation batao'), {
+    type: 'fileIndentationInfo',
+    language: 'hi',
+  });
+  assert.deepEqual(parseVoiceCommand('लाइन एंडिंग बताओ'), {
+    type: 'fileLineEndingsInfo',
+    language: 'hi',
+  });
+  assert.deepEqual(parseVoiceCommand('file ki jankari batao'), {
+    type: 'fileInfo',
+    language: 'hi',
+  });
+  assert.deepEqual(parseVoiceCommand('टैब को स्पेस में बदलो'), {
+    type: 'convertFileFormat',
+    conversion: 'indentToSpaces',
+    language: 'hi',
+  });
+  assert.deepEqual(parseVoiceCommand('spaces ko tabs mein badlo'), {
+    type: 'convertFileFormat',
+    conversion: 'indentToTabs',
+    language: 'hi',
+  });
+  assert.deepEqual(parseVoiceCommand('लाइन एंडिंग lf करो'), {
+    type: 'convertFileFormat',
+    conversion: 'lineEndingsToLf',
+    language: 'hi',
+  });
+  assert.deepEqual(parseVoiceCommand('trailing whitespace hatao'), {
+    type: 'convertFileFormat',
+    conversion: 'trimTrailingWhitespace',
+    language: 'hi',
+  });
+});
+
+test('phrases: negations refused, neighbours not hijacked', () => {
+  for (const negated of [
+    'do not convert indentation to spaces',
+    "don't trim trailing whitespace",
+    'never convert line endings to lf',
+    'indentation mat batao',
+    'इंडेंटेशन मत बताओ',
+    'trailing whitespace mat hatao',
+  ]) {
+    assert.equal(
+      parseVoiceCommand(negated).type,
+      'unknown',
+      `"${negated}" must be refused`,
+    );
+  }
+  // Existing refactor/settings/tab phrases keep their intents.
+  assert.equal(parseVoiceCommand('format document').type, 'formatDocument');
+  assert.equal(parseVoiceCommand('format file').type, 'formatDocument');
+  assert.equal(parseVoiceCommand('format').type, 'formatDocument');
+  assert.equal(parseVoiceCommand('फाइल फॉर्मेट करो').type, 'formatDocument');
+  assert.equal(parseVoiceCommand('file format karo').type, 'formatDocument');
+  assert.equal(parseVoiceCommand('indent this line').type, 'indentLines');
+  assert.equal(parseVoiceCommand('outdent this line').type, 'indentLines');
+  assert.equal(parseVoiceCommand('set font size to 18').type, 'setFontSize');
+  assert.equal(parseVoiceCommand('increase font size').type, 'fontSizeBigger');
+  assert.notEqual(parseVoiceCommand('next tab').type, 'convertFileFormat');
+  assert.notEqual(parseVoiceCommand('switch to tab 2').type, 'convertFileFormat');
+  assert.notEqual(parseVoiceCommand('close tab').type, 'convertFileFormat');
+  assert.notEqual(
+    parseVoiceCommand('what does this file do').type,
+    'fileInfo',
+  );
+});
