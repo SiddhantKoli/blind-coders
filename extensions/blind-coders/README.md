@@ -8,13 +8,13 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 225 commands in the Command
+Welcome / Getting Started**. There are 232 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
 2. Say **"help"** to hear the topics (reading, errors, editing, finding and replacing text, files and folders, bookmarks, running, git
    and GitHub, debugging, AI explanations, building apps, display and
-   braille, voice), then **"help with git"** (or any topic) for example
+   braille, packages and scripts, settings, voice), then **"help with git"** (or any topic) for example
    phrases. Every phrase help advertises is a phrase the parser really
    understands. An unrecognised command also points you at help, and
    **Blind Coders: Help — What Can I Say?** in the Command Palette
@@ -345,7 +345,7 @@ wire in your real server request where the code says so.
    "इंपोर्ट ठीक करो" / "import theek karo", "क्विक फिक्स बताओ" /
    "quick fix batao", "दूसरा क्विक फिक्स लगाओ" / "dusra quick fix
    lagao", "हाँ फिक्स लगाओ". The same nine commands are in the
-   Command Palette (225 commands in total), and "help with
+   Command Palette (232 commands in total), and "help with
    refactoring" lists the phrases.
 
 - **Sonified code map** — hear a file's structure before reading it.
@@ -493,6 +493,45 @@ messages lose their original capitalisation.
    karo". The same eleven commands are in the Command Palette
    (**Blind Coders: Read My Settings Aloud** and friends). Speech
    rate also travels in "export my settings" files.
+- **Packages by voice** — no need to open package.json: "list
+   dependencies" / "list dev dependencies" hears counts, names and
+   declared versions (long lists are capped with "and N more"),
+   "list scripts" hears each script name and what it runs, and
+   "check for outdated packages" runs the project's own manager
+   report (`npm outdated --json`, `yarn outdated --json` or
+   `pnpm outdated --format json`, chosen from the `packageManager`
+   field or lockfile; npm, stated aloud, when neither exists) and
+   speaks current-to-latest per package, flagging major-version
+   jumps. The outdated check only reports — it never updates
+   anything, and a failed check is spoken as failed, never as "up
+   to date". "Install package lodash" (or "install lodash as a dev
+   dependency", "at types slash node" for `@types/node`, "react
+   dash native", "lodash at latest") is only a proposal: the exact
+   command for the detected manager (`npm install lodash`,
+   `yarn add vite --dev`, `pnpm add vitest -D`) is read back —
+   including when the package is already declared — and nothing is
+   typed into the terminal until a spoken "yes" (the proposal
+   expires after two minutes; "no" cancels). Safety denylist,
+   refused outright with no confirmation path: URLs and
+   git/file/link/workspace specs, local paths, flags smuggled in
+   the name, global installs (voice installs are project-local
+   only), version ranges (exact versions and tags like "latest"
+   only), several packages at once, shell characters, and the
+   package managers themselves (npm, yarn, pnpm, corepack). At
+   confirm time the name and command are re-checked against the
+   denylist and the terminal safety classifier. Honest limits: one
+   registry package at a time, bun projects are refused rather
+   than driven with npm, and this cannot spot a typosquatted name —
+   which is why the exact name and command are always read back
+   first. Hindi too: "डिपेंडेंसी दिखाओ" / "dependencies dikhao",
+   "स्क्रिप्ट दिखाओ" / "scripts dikhao", "पुराने पैकेज चेक करो" /
+   "purane packages check karo", "lodash इंस्टॉल करो" / "lodash
+   install karo", "हाँ इंस्टॉल करो" / "install mat karo". The same
+   seven commands are in the Command Palette (**Blind Coders: List
+   Dependencies Aloud**, **Install Package (Reads the Command Back
+   First)**, **Check for Outdated Packages Aloud** and friends;
+   232 commands in total), and "help with packages" speaks the
+   phrases.
 - **Audio cues (earcons)** — short tones generated locally, no key or
    network: an ascending chime when a build task passes, a descending
    tone when a test task fails, a double beep when new errors appear in
