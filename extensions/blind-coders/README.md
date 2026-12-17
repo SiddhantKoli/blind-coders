@@ -8,7 +8,7 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 124 commands in the Command
+Welcome / Getting Started**. There are 125 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
@@ -38,6 +38,14 @@ cut off by a text-to-speech time limit.
    If you press it and say nothing for ~2.5 s, listening stops by itself
    (VAD silence auto-stop — the hold-to-talk equivalent; true hold-to-talk
    is impossible with VS Code keybindings, see `docs/PLAN.md`).
+- **Speech never overlaps** — confirmations, readback and announcements
+   queue one at a time instead of talking over each other. A failed
+   terminal command (or a dead mic) is an error: it cuts in ahead of
+   readback instead of waiting behind it. Say **"stop speaking"**
+   ("be quiet", "चुप करो") or run **Blind Coders: Stop Speaking** to
+   silence current + queued speech while staying in listening mode;
+   pressing push-to-talk while Blind Coders is speaking also cuts the
+   speech off first (barge-in), so you never talk over a readback.
 - **Voice commands** — open a file by name, go to a line, read the current
    line / selection / problems aloud.
 - **Terminal read-aloud** — "read the terminal" speaks new output since

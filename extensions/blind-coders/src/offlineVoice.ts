@@ -594,6 +594,35 @@ async function downloadFileInner(
 // OfflineVoice — the fallback provider used by extension.ts.
 // ---------------------------------------------------------------------------
 
+/**
+ * Wait `ms` for scheduled PCM to finish sounding. Resolves true when
+ * the wait completed, false when `signal` aborted it (stop speaking /
+ * barge-in) — the caller then reports 'cancelled' immediately
+ * instead of holding the speech queue for the full utterance.
+ */
+function waitForPlayback(
+  ms: number,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  if (signal?.aborted) {
+    return Promise.resolve(false);
+  }
+  if (!(ms > 0)) {
+    return Promise.resolve(true);
+  }
+  return new Promise<boolean>((resolve) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve(true);
+    }, ms);
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 export interface OfflineVoiceOptions {
   /** Extension global storage dir; whisper files live under <dir>/whisper. */
   storageDir: string;
@@ -697,10 +726,20 @@ export class OfflineVoice {
 
   /**
     * Speak `text` with the OS TTS. Returns 'ok' when audio was played (or,
-    * on macOS, spoken directly) and 'unavailable' on any failure — never
-    * throws, so callers can fall through to the visible message.
+    * on macOS, spoken directly), 'unavailable' on any failure, and
+    * 'cancelled' when `signal` aborted (stop speaking / barge-in, see
+    * speechQueue.ts) — the TTS process is killed and no audio is
+    * played. Never throws, so callers can fall through to the visible
+    * message on 'unavailable' while staying silent on 'cancelled'.
     */
-  async speak(text: string, voice: string): Promise<'ok' | 'unavailable'> {
+  async speak(
+    text: string,
+    voice: string,
+    signal?: AbortSignal,
+  ): Promise<'ok' | 'unavailable' | 'cancelled'> {
+    if (signal?.aborted) {
+      return 'cancelled';
+    }
     const clean = text.replace(/\s+/g, ' ').trim();
     if (!clean) {
       return 'unavailable';
@@ -717,10 +756,16 @@ export class OfflineVoice {
     }
     const command = this.opts.ttsBinaryOverride ?? spec.command;
     try {
-      await this.runAndWait(command, spec.args, 30000);
+      await this.runAndWait(command, spec.args, 30000, signal);
     } catch (err) {
+      if (signal?.aborted) {
+        return 'cancelled';
+      }
       this.log(`offline TTS failed: ${err instanceof Error ? err.message : String(err)}`);
       return 'unavailable';
+    }
+    if (signal?.aborted) {
+      return 'cancelled';
     }
     if (!spec.writesWav) {
       return 'ok'; // macOS `say` already spoke it.
@@ -730,7 +775,22 @@ export class OfflineVoice {
       const { samples, sampleRate } = decodeWav(wav);
       const resampled = resampleTo48k(samples, sampleRate);
       for (const chunk of pcmToChunks(resampled)) {
+        if (signal?.aborted) {
+          return 'cancelled';
+        }
         this.opts.play(chunk);
+      }
+      // Synthesis is far faster than speech: the PCM above is only
+      // scheduled in the audio webview, not yet heard. Wait out its
+      // playback duration so the speech queue's idea of "speaking"
+      // matches the speakers — otherwise the next utterance (or an
+      // error trying to preempt this one) is scheduled behind audio
+      // the queue believes already finished. Aborting ends the wait
+      // at once; recalling the scheduled PCM is the caller's
+      // AudioPlayer.stop() (see speechQueue.ts onCancelCurrent).
+      const playbackMs = (resampled.length / 48000) * 1000;
+      if (!(await waitForPlayback(playbackMs, signal))) {
+        return 'cancelled';
       }
       return 'ok';
     } catch (err) {
@@ -984,17 +1044,40 @@ export class OfflineVoice {
     }
   }
 
-  /** Spawn and wait for exit code 0 (rejects otherwise). */
-  private runAndWait(command: string, args: string[], timeoutMs: number): Promise<void> {
+  /**
+    * Spawn and wait for exit code 0 (rejects otherwise). When `signal`
+    * aborts the child is killed — this is how "stop speaking" silences
+    * macOS `say` mid-sentence instead of letting it finish.
+    */
+  private runAndWait(
+    command: string,
+    args: string[],
+    timeoutMs: number,
+    signal?: AbortSignal,
+  ): Promise<void> {
     return new Promise<void>((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(signal.reason);
+        return;
+      }
       const child = spawn(command, args, { timeout: timeoutMs, windowsHide: true });
       let stderr = '';
+      const onAbort = (): void => {
+        child.kill();
+      };
+      signal?.addEventListener('abort', onAbort, { once: true });
       child.stderr?.on('data', (d: Buffer) => {
         stderr += d.toString();
       });
-      child.on('error', reject);
+      child.on('error', (err) => {
+        signal?.removeEventListener('abort', onAbort);
+        reject(signal?.aborted ? signal.reason : err);
+      });
       child.on('close', (code) => {
-        if (code === 0) {
+        signal?.removeEventListener('abort', onAbort);
+        if (signal?.aborted) {
+          reject(signal.reason);
+        } else if (code === 0) {
           resolve();
         } else {
           reject(new Error(`${command} exited with ${code}: ${stderr.slice(0, 300)}`));

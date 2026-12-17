@@ -101,6 +101,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       'clone my voice',
       'what works offline',
       'export my settings',
+      'stop speaking',
       'stop listening',
     ],
   },

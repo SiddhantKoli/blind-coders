@@ -222,10 +222,25 @@ export class GradiumVoice {
 
   /**
     * Speak text aloud (Gradium TTS realtime). `onAudio` receives 48 kHz PCM
-    * chunks as they arrive; the caller owns playback.
+    * chunks as they arrive; the caller owns playback. When `signal`
+    * aborts (stop speaking / barge-in / error preemption, see
+    * speechQueue.ts) the stream is closed immediately and no further
+    * audio is delivered; the promise rejects with the abort reason so
+    * the caller can tell cancellation from a TTS failure (a failure
+    * falls back to offline speech, a cancellation must not).
     */
-  async speak(text: string, onAudio: (chunk: Uint8Array) => void): Promise<void> {
+  async speak(
+    text: string,
+    onAudio: (chunk: Uint8Array) => void,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    if (signal?.aborted) {
+      throw signal.reason;
+    }
     await this.initialize();
+    if (signal?.aborted) {
+      throw signal.reason;
+    }
     const { voiceId } = readVoiceSettings();
     const tts = this.getClient().ttsRealtime({
       voice_id: voiceId || undefined,
@@ -237,11 +252,16 @@ export class GradiumVoice {
       timedOut = true;
       tts.close();
     }, 30000);
+    const onAbort = (): void => tts.close();
+    signal?.addEventListener('abort', onAbort, { once: true });
     try {
       await tts.connect();
       await tts.sendText(text);
       await tts.sendEos();
       for await (const msg of tts) {
+        if (signal?.aborted) {
+          break;
+        }
         if (msg.type === 'audio') {
           onAudio(msg.audio);
         } else if (msg.type === 'end_of_stream') {
@@ -252,16 +272,23 @@ export class GradiumVoice {
           );
         }
       }
+      if (signal?.aborted) {
+        throw signal.reason;
+      }
       if (timedOut) {
         throw new Error('Gradium TTS timed out after 30 seconds');
       }
     } catch (err) {
+      if (signal?.aborted) {
+        throw signal.reason;
+      }
       if (timedOut) {
         throw new Error('Gradium TTS timed out after 30 seconds');
       }
       throw err instanceof NoApiKeyError ? err : this.safeError(err);
     } finally {
       clearTimeout(cap);
+      signal?.removeEventListener('abort', onAbort);
       tts.close();
     }
   }
