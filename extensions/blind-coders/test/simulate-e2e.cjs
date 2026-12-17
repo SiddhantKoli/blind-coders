@@ -9659,6 +9659,120 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/k8s/notes.md'];
     }
   });
+  await check('helm reader: walk-up discovery, values, templates, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/charts/web/Chart.yaml'] = [
+      'apiVersion: v2',
+      'name: web',
+      'description: A web chart for things',
+      'type: application',
+      'version: 0.2.0',
+      'appVersion: "1.16.0"',
+      'kubeVersion: ">=1.19"',
+      'maintainers:',
+      '  - name: Jane Doe',
+      'dependencies:',
+      '  - name: redis',
+      '    version: 17.x.x',
+      '    repository: https://user:s3cr3t-pass@charts.example.com/bitnami',
+      '    condition: redis.enabled',
+    ];
+    FAKE_FILES['/workspace/charts/web/values.yaml'] = [
+      'replicaCount: 3',
+      'image:',
+      '  repository: nginx',
+      '  tag: "1.25"',
+      'service:',
+      '  type: LoadBalancer',
+      'password: hunter2-secret',
+    ];
+    FAKE_FILES['/workspace/charts/web/Chart.lock'] = [
+      'dependencies:',
+      '- name: redis',
+      '  repository: https://charts.example.com',
+      '  version: 17.3.7',
+      'digest: sha256:abc',
+    ];
+    FAKE_FILES['/workspace/charts/web/templates/deployment.yaml'] = [
+      'apiVersion: apps/v1',
+      'kind: Deployment',
+      'metadata:',
+      '  name: web',
+    ];
+    FAKE_FILES['/workspace/charts/web/templates/_helpers.tpl'] = [
+      '{{- define "web.name" -}}web{{- end }}',
+    ];
+    FAKE_FILES['/workspace/charts/web/templates/NOTES.txt'] = ['thanks'];
+    FAKE_FILES['/workspace/charts/web/templates/tests/test-connection.yaml'] = [
+      'apiVersion: v1',
+      'kind: Pod',
+    ];
+    try {
+      // Open a template: discovery walks up to the chart folder.
+      await dispatch('open file deployment.yaml');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/charts/web/templates/deployment.yaml',
+      );
+      await dispatch('explain this helm chart');
+      assert.match(spoken.at(-1), /^Helm chart web in charts\/web: version 0\.2\.0, app version 1\.16\.0, type application\./);
+      assert.match(spoken.at(-1), /redis version 17\.x\.x from charts\.example\.com \(condition redis\.enabled\)/);
+      assert.match(spoken.at(-1), /Chart\.lock pins 1 dependency: redis 17\.3\.7\./);
+      assert.match(spoken.at(-1), /helm was not run, templates were not rendered/);
+      assert.doesNotMatch(spoken.at(-1), /s3cr3t-pass/);
+      await dispatch('what values does this chart take');
+      assert.match(spoken.at(-1), /^Chart web takes 4 top-level values keys:/);
+      assert.match(spoken.at(-1), /password \(string, value hidden\)/);
+      assert.match(spoken.at(-1), /Image repository nginx, tag 1\.25; replica count 3; service type LoadBalancer\./);
+      assert.doesNotMatch(spoken.at(-1), /hunter2-secret/);
+      await dispatch('what templates does this chart have');
+      assert.match(spoken.at(-1), /^Chart web has 4 templates: deployment\.yaml \(Deployment\), tests\/test-connection\.yaml \(test template, Pod\), _helpers\.tpl \(helpers\), NOTES\.txt \(notes\)\./);
+      assert.match(spoken.at(-1), /Go template expressions were not evaluated\./);
+      // The open file is values.yaml itself: same chart.
+      await dispatch('open file values.yaml');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/charts/web/values.yaml',
+      );
+      await dispatch('explain this helm chart');
+      assert.match(spoken.at(-1), /^Helm chart web in charts\/web:/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('helm chart samjhao');
+      assert.match(spoken.at(-1), /में Helm chart web:/);
+      assert.match(spoken.at(-1), /helm नहीं चलाया गया/);
+      await dispatch('यह chart समझाओ');
+      assert.match(spoken.at(-1), /में Helm chart web:/);
+      await dispatch('chart ki values batao');
+      assert.match(spoken.at(-1), /top-level values keys लेता है/);
+      assert.doesNotMatch(spoken.at(-1), /hunter2-secret/);
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this helm chart');
+      assert.doesNotMatch(spoken.at(-1), /Helm chart web in/);
+      await dispatch('chart mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /में Helm chart web:/);
+      await dispatch('open file deployment.yaml');
+      await dispatch('explain this manifest');
+      assert.match(spoken.at(-1), /Kubernetes manifest/);
+      assert.doesNotMatch(spoken.at(-1), /Helm chart web in/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /Helm chart web in/);
+      await dispatch('what keys are here');
+      assert.doesNotMatch(spoken.at(-1), /Helm chart web in/);
+      await dispatch('help with helm');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+      // Outside any chart: honest no.
+      await dispatch('open file scratch.js');
+      await dispatch('explain this helm chart');
+      assert.match(spoken.at(-1), /^No Chart\.yaml found beside the open file/);
+    } finally {
+      delete FAKE_FILES['/workspace/charts/web/Chart.yaml'];
+      delete FAKE_FILES['/workspace/charts/web/values.yaml'];
+      delete FAKE_FILES['/workspace/charts/web/Chart.lock'];
+      delete FAKE_FILES['/workspace/charts/web/templates/deployment.yaml'];
+      delete FAKE_FILES['/workspace/charts/web/templates/_helpers.tpl'];
+      delete FAKE_FILES['/workspace/charts/web/templates/NOTES.txt'];
+      delete FAKE_FILES['/workspace/charts/web/templates/tests/test-connection.yaml'];
+    }
+  });
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
