@@ -1632,3 +1632,30 @@ test('web preview reader intents', () => {
     type: 'readPageMissingAlt',
   });
 });
+
+test('pending Muse fix claims bare yes/no instead of pair/TDD defaults', () => {
+  clearAllPendingConfirms();
+  setPendingConfirm('museFix');
+  assert.deepEqual(parseVoiceCommand('yes'), { type: 'confirmFix' });
+  assert.deepEqual(parseVoiceCommand('yes apply it'), { type: 'confirmFix' });
+  assert.deepEqual(parseVoiceCommand('go ahead'), { type: 'confirmFix' });
+  assert.deepEqual(parseVoiceCommand('no'), { type: 'cancelFix' });
+  assert.deepEqual(parseVoiceCommand('never mind'), { type: 'cancelFix' });
+  assert.deepEqual(parseVoiceCommand('cancel'), { type: 'cancelFix' });
+  clearAllPendingConfirms();
+});
+
+test('Hindi yes/no answer pending offers like English yes/no', () => {
+  clearAllPendingConfirms();
+  assert.deepEqual(parseVoiceCommand('हाँ'), { type: 'goThere' });
+  assert.deepEqual(parseVoiceCommand('haan'), { type: 'goThere' });
+  assert.deepEqual(parseVoiceCommand('नहीं'), { type: 'dismissPending' });
+  assert.deepEqual(parseVoiceCommand('nahi'), { type: 'dismissPending' });
+  setPendingConfirm('tddFix');
+  assert.deepEqual(parseVoiceCommand('हाँ'), { type: 'tddConfirmFix' });
+  assert.deepEqual(parseVoiceCommand('नहीं'), { type: 'tddCancelFix' });
+  setPendingConfirm('museFix');
+  assert.deepEqual(parseVoiceCommand('haan'), { type: 'confirmFix' });
+  assert.deepEqual(parseVoiceCommand('nahin'), { type: 'cancelFix' });
+  clearAllPendingConfirms();
+});
