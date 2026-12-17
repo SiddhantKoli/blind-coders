@@ -1029,6 +1029,26 @@
         "title": "Blind Coders: Check for Outdated Packages Aloud"
       },
       {
+        "command": "blindCoders.listTasks",
+        "title": "Blind Coders: List Tasks and Scripts Aloud"
+      },
+      {
+        "command": "blindCoders.runNamedTask",
+        "title": "Blind Coders: Run Task or Script by Name"
+      },
+      {
+        "command": "blindCoders.confirmRunTask",
+        "title": "Blind Coders: Confirm Proposed Task Run"
+      },
+      {
+        "command": "blindCoders.cancelRunTask",
+        "title": "Blind Coders: Cancel Proposed Task Run"
+      },
+      {
+        "command": "blindCoders.stopTask",
+        "title": "Blind Coders: Stop Running Task"
+      },
+      {
         "command": "blindCoders.listOpenTabs",
         "title": "Blind Coders: List Open Tabs Aloud"
       },
