@@ -7491,6 +7491,64 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/crontab.txt'];
     }
   });
+  await check('semver range reader: explain, check, latest (english + hindi)', async () => {
+    FAKE_FILES['/workspace/deps.json'] = [
+      '{',
+      '  "dependencies": {',
+      '    "react": "^18.2.0",',
+      '    "lodash": "latest",',
+      '    "left-pad": "1.2.3 - 2.3.4"',
+      '  }',
+      '}',
+    ];
+    try {
+      await dispatch('open file deps.json');
+      // Cursor on the dependency name finds its range value.
+      currentEditor.selection = new Selection(new Position(2, 6), new Position(2, 6));
+      await dispatch('explain this version range');
+      assert.match(spoken.at(-1), /18\.2\.0 or higher, and below 19\.0\.0/);
+      assert.match(spoken.at(-1), /For example, 18\.2\.0 and 18\.9\.0 are allowed/);
+      // Dictated version against the cursor range, both ways.
+      await dispatch('does version 18.3.1 satisfy this range');
+      assert.match(spoken.at(-1), /^Yes, version 18\.3\.1 is allowed/);
+      await dispatch('does version 19.0.0 satisfy this range');
+      assert.match(spoken.at(-1), /^No,.*not below 19\.0\.0/);
+      // Latest allowed is an honest bound, never a registry claim.
+      await dispatch('what is the latest allowed version');
+      assert.match(spoken.at(-1), /anything below 19\.0\.0 can qualify/);
+      assert.match(spoken.at(-1), /no single latest version/);
+      assert.match(spoken.at(-1), /registry lookup, which I am not doing/);
+      // Dictated version against a dictated range needs no cursor.
+      await dispatch('is 2.0.0 allowed by ^1.2.3');
+      assert.match(spoken.at(-1), /^No, version 2\.0\.0 is not allowed/);
+      await dispatch('explain version range caret 1.2.3');
+      assert.match(spoken.at(-1), /below 2\.0\.0/);
+      // A tag is refused by name, not explained as versions.
+      currentEditor.selection = new Selection(new Position(3, 6), new Position(3, 6));
+      await dispatch('explain this version range');
+      assert.match(spoken.at(-1), /not a valid version range/);
+      assert.match(spoken.at(-1), /tag, a local path or a URL/);
+      // Hyphen range top is inclusive.
+      currentEditor.selection = new Selection(new Position(4, 6), new Position(4, 6));
+      await dispatch('what is the latest allowed version');
+      assert.match(spoken.at(-1), /highest allowed version is 2\.3\.4/);
+      // Hindi ask, Hindi answer; negation explains nothing.
+      currentEditor.selection = new Selection(new Position(2, 6), new Position(2, 6));
+      await dispatch('version range samjhao');
+      assert.match(spoken.at(-1), /मतलब है/);
+      await dispatch('kya version 18.3.1 is range mein chalega');
+      assert.match(spoken.at(-1), /^हाँ,/);
+      await dispatch('do not explain this version range');
+      assert.doesNotMatch(spoken.at(-1), /or higher, and below/);
+      // Neighbours and help keep their intents.
+      await dispatch('list dependencies');
+      assert.doesNotMatch(spoken.at(-1), /version range "\^/);
+      await dispatch('help with semver');
+      assert.match(spoken.at(-1), /explain this version range/);
+    } finally {
+      delete FAKE_FILES['/workspace/deps.json'];
+    }
+  });
   await check('safe env reader: names only, values never spoken (english + hindi)', async () => {
     const secret = 'e2e-fake-secret-abc123';
     FAKE_FILES['/workspace/.env'] = [
