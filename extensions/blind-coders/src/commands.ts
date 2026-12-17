@@ -238,6 +238,15 @@ const tiltHandlers = lazyNamespace<typeof import('./tiltHandlers')>(() =>
 const daggerHandlers = lazyNamespace<
   typeof import('./daggerHandlers')
 >(() => require('./daggerHandlers'));
+const intentRepairHandlers = lazyNamespace<
+  typeof import('./intentRepairHandlers')
+>(() => require('./intentRepairHandlers'));
+const listenBudgetHandlers = lazyNamespace<
+  typeof import('./listenBudgetHandlers')
+>(() => require('./listenBudgetHandlers'));
+const workflowPlanHandlers = lazyNamespace<
+  typeof import('./workflowPlanHandlers')
+>(() => require('./workflowPlanHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3537,6 +3546,62 @@ async function executeIntentInner(
     case 'daggerDependencies':
       await daggerHandlers.daggerModuleDependencies(
         speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'intentRepair':
+      // Speech only: repair never executes the repaired
+      // command, destructive or not.
+      await intentRepairHandlers.repairMisheardCommand(
+        speak,
+        intent.garbled,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'intentRepairMishearings':
+      await intentRepairHandlers.listKnownMishearings(speak, intent.language ?? 'en');
+      return;
+    case 'listenBudgetSummary':
+      await listenBudgetHandlers.summariseFileWithinBudget(
+        speak,
+        intent.budgetSeconds,
+        intent.language ?? 'en',
+        intent.defaulted ?? false,
+      );
+      return;
+    case 'listenBudgetContinue':
+      await listenBudgetHandlers.continueListenSummary(speak, intent.language ?? 'en');
+      return;
+    case 'workflowPlan':
+      await workflowPlanHandlers.planWorkflow(
+        speak,
+        intent.goal,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'workflowList':
+      await workflowPlanHandlers.listWorkflows(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'intentRepairExplain':
+      await intentRepairHandlers.explainCommandRepair(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'listenBudgetTime':
+      await listenBudgetHandlers.listeningTimeAloud(
+        speak,
+        intent.scope,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'workflowCapabilities':
+      await workflowPlanHandlers.workflowCapabilities(
+        speak,
+        intent.goal,
         intent.language ?? 'en',
       );
       return;

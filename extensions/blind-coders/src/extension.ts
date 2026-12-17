@@ -253,6 +253,15 @@ const tiltHandlers = lazyNamespace<typeof import('./tiltHandlers')>(() =>
 const daggerHandlers = lazyNamespace<
   typeof import('./daggerHandlers')
 >(() => require('./daggerHandlers'));
+const intentRepairHandlers = lazyNamespace<
+  typeof import('./intentRepairHandlers')
+>(() => require('./intentRepairHandlers'));
+const listenBudgetHandlers = lazyNamespace<
+  typeof import('./listenBudgetHandlers')
+>(() => require('./listenBudgetHandlers'));
+const workflowPlanHandlers = lazyNamespace<
+  typeof import('./workflowPlanHandlers')
+>(() => require('./workflowPlanHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3125,6 +3134,33 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('daggerModuleDependenciesAloud', () =>
     void daggerHandlers.daggerModuleDependencies(speak),
+  );
+  register('repairMisheardCommandAloud', () =>
+    void intentRepairHandlers.repairMisheardCommand(speak),
+  );
+  register('listKnownMishearingsAloud', () =>
+    void intentRepairHandlers.listKnownMishearings(speak),
+  );
+  register('explainCommandRepairAloud', () =>
+    void intentRepairHandlers.explainCommandRepair(speak),
+  );
+  register('summariseFileIn30SecondsAloud', () =>
+    void listenBudgetHandlers.summariseFileWithinBudget(speak, 30, 'en'),
+  );
+  register('continueSummaryAloud', () =>
+    void listenBudgetHandlers.continueListenSummary(speak, 'en'),
+  );
+  register('listeningTimeAloud', () =>
+    void listenBudgetHandlers.listeningTimeAloud(speak, 'auto', 'en'),
+  );
+  register('planWorkflowAloud', () =>
+    void workflowPlanHandlers.planWorkflow(speak, undefined),
+  );
+  register('listWorkflowsAloud', () =>
+    void workflowPlanHandlers.listWorkflows(speak),
+  );
+  register('workflowCapabilitiesAloud', () =>
+    void workflowPlanHandlers.workflowCapabilities(speak, undefined),
   );
   register('explainNixFlakeAloud', () =>
     void nixHandlers.explainNixFlake(speak),

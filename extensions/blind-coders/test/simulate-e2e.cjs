@@ -11148,6 +11148,124 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('listening-budget summariser: budget, continuation, time, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/src/listen-auth.ts'] = [
+      '// Handles sign in, sessions and password resets for users.',
+      "import { db } from './db';",
+      "import { mailer } from './mailer';",
+      "import { hash } from './hash';",
+      "import { tokens } from './tokens';",
+      "import { audit } from './audit';",
+      'export class AuthService {}',
+      'export function login() {}',
+      'export function logout() {}',
+      'export function refreshSession() {}',
+      'export function resetPassword() {}',
+      'export function verifyEmail() {}',
+      'export function lockAccount() {}',
+      'export function unlockAccount() {}',
+      'export function currentUser() {}',
+      'export function requireRole() {}',
+      'function helperOne() {}',
+      'function helperTwo() {}',
+      'const password = "e2e-listen-secret";',
+      '// TODO add rate limiting',
+      '// FIXME session expiry is wrong',
+      'function risky() { try { eval(input); } catch { throw new Error(); } }',
+      "describe('auth', () => { it('logs in', () => {}); });",
+    ];
+    try {
+      // No summary yet: continuing says so honestly.
+      await dispatch('continue the summary');
+      assert.match(spoken.at(-1), /^No summary is in progress\./);
+      await dispatch('open file listen-auth.ts');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/src/listen-auth.ts',
+      );
+      await dispatch('summarise this file in 30 seconds');
+      assert.match(
+        spoken.at(-1),
+        /^30-second summary of listen-auth\.ts, assuming 150 words per minute\./,
+      );
+      assert.ok(
+        spoken.at(-1).trim().split(/\s+/).length <= 75,
+        'first chunk fits the 30-second word budget',
+      );
+      assert.match(spoken.at(-1), /Say continue the summary for more\.$/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-listen-secret/);
+      await dispatch('continue the summary');
+      assert.match(spoken.at(-1), /^Continuing the summary of listen-auth\.ts\./);
+      assert.match(spoken.at(-1), /Open markers: 1 TODO/);
+      assert.ok(
+        spoken.at(-1).trim().split(/\s+/).length <= 75,
+        'continuation chunk fits the same budget',
+      );
+      assert.doesNotMatch(spoken.at(-1), /e2e-listen-secret/);
+      await dispatch('continue the summary');
+      assert.match(spoken.at(-1), /^That was everything/);
+      await dispatch('how long will this file take to hear');
+      assert.match(spoken.at(-1), /would take about .* to hear:/);
+      assert.match(spoken.at(-1), /assuming 150 words per minute/);
+      // Hindi ask, Devanagari answer, slower stated rate.
+      await dispatch('30 second mein summary do');
+      assert.match(spoken.at(-1), /120 शब्द प्रति मिनट मानकर/);
+      assert.ok(
+        spoken.at(-1).trim().split(/\s+/).length <= 60,
+        'Hindi chunk fits the 30-second word budget',
+      );
+      assert.doesNotMatch(spoken.at(-1), /e2e-listen-secret/);
+      // Negations summarise nothing; neighbours keep theirs.
+      await dispatch('do not summarise this file in 30 seconds');
+      assert.doesNotMatch(spoken.at(-1), /30-second summary of listen-auth/);
+      await dispatch('summarize this file');
+      assert.doesNotMatch(spoken.at(-1), /30-second summary of listen-auth/);
+      await dispatch('project summary');
+      assert.doesNotMatch(spoken.at(-1), /30-second summary of listen-auth/);
+      await dispatch('help with listening budget');
+      assert.match(spoken.at(-1), /Help with summary/);
+    } finally {
+      delete FAKE_FILES['/workspace/src/listen-auth.ts'];
+    }
+  });
+  await check('workflow planner: capability-aware plan, list, missing check, hindi, negation, neighbours', async () => {
+    // The fake workspace has a README but no .git and a
+    // package.json with no test or build script, so the
+    // plan must fall back and skip honestly.
+    await dispatch('plan how to fix this error');
+    assert.match(spoken.at(-1), /^Plan to debug an error: 7 steps, adjusted to this workspace\./);
+    assert.match(spoken.at(-1), /Say: "list errors"/);
+    assert.match(spoken.at(-1), /could not check from here whether AI key is available/);
+    assert.match(spoken.at(-1), /I am only planning: no step was run, and nothing was committed, pushed or executed\./);
+    await dispatch('make a plan to add a feature');
+    assert.match(spoken.at(-1), /^Plan to add a feature safely:/);
+    assert.match(spoken.at(-1), /skipped \(check for uncommitted work before you start\): there is no git repository here/);
+    assert.match(spoken.at(-1), /Say: "run build" \(adjusted because there is no test script here\)/);
+    assert.doesNotMatch(spoken.at(-1), /Say: "run tests"/);
+    await dispatch('list workflows');
+    assert.match(spoken.at(-1), /^I can plan 6 workflows: fix a failing test, understand a new codebase, add a feature safely, review before committing, debug an error, ship a release\./);
+    await dispatch('what am i missing for this workflow');
+    assert.match(spoken.at(-1), /^Capability check for this workspace\./);
+    assert.match(spoken.at(-1), /Present: README\./);
+    assert.match(spoken.at(-1), /Missing: git repository/);
+    assert.match(spoken.at(-1), /Missing: test script/);
+    assert.match(spoken.at(-1), /Unknown: I could not check from here whether AI key is available, and I never read or speak any key value\./);
+    await dispatch('plan to cook dinner');
+    assert.match(spoken.at(-1), /^I do not know how to plan "cook dinner", and I will not guess\./);
+    // Hindi ask, Devanagari answer, step phrases verbatim.
+    await dispatch('feature add karne ka plan banao');
+    assert.match(spoken.at(-1), /का plan/);
+    assert.match(spoken.at(-1), /कहिए: "workspace summary"/);
+    assert.match(spoken.at(-1), /सिर्फ plan बना रहा हूँ/);
+    // Negations plan nothing; neighbours keep their intents.
+    await dispatch('do not plan how to fix this error');
+    assert.doesNotMatch(spoken.at(-1), /^Plan to debug an error/);
+    await dispatch('build me a login page');
+    assert.doesNotMatch(spoken.at(-1), /^Plan to/);
+    await dispatch('help with workflow planner');
+    assert.match(spoken.at(-1), /Help with summary/);
+  });
+
   await check('jenkinsfile reader: explain, stages, stage (english + hindi)', async () => {
     FAKE_FILES['/workspace/Jenkinsfile'] = [
       "@Library('my-lib@v1.2') _",
@@ -11630,6 +11748,60 @@ let stopSpeakingCancelled = 0;
     await dispatch('open file scratch.js');
     await dispatch('explain this dbt project');
     assert.match(spoken.at(-1), /No dbt project found: no dbt_project\.yml beside scratch\.js or up to the workspace root\./);
+  });
+
+
+  await check('intent repair: misheard commands repaired by speech, never executed', async () => {
+    // Clear winner read back, nothing run.
+    await dispatch('repair this command reed this fail');
+    assert.match(spoken.at(-1), /You probably meant: "read file"/);
+    assert.match(spoken.at(-1), /I have not run anything/);
+    assert.match(spoken.at(-1), /say it yourself: "read file"/);
+    // Hinglish ask, Devanagari answer.
+    await dispatch('ye command theek karo file khol do');
+    assert.match(spoken.at(-1), /शायद आपका मतलब था: "open file"/);
+    assert.match(spoken.at(-1), /मैंने कुछ नहीं चलाया/);
+    await dispatch('यह command ठीक करो फ़ाइल खोल दो');
+    assert.match(spoken.at(-1), /शायद आपका मतलब था: "open file"/);
+    // Ambiguous garbling becomes a clarification question.
+    await dispatch('repair this command reed this');
+    assert.match(spoken.at(-1), /Did you mean 1: "/);
+    assert.match(spoken.at(-1), /or 2: "/);
+    assert.match(spoken.at(-1), /Say the command again clearly/);
+    // Nothing close: honest no-match.
+    await dispatch('repair this command banana spaceship quantum');
+    assert.match(spoken.at(-1), /I could not repair that/);
+    assert.match(spoken.at(-1), /I have not run anything/);
+    // Destructive winner: warned, never executed — the line
+    // in the editor is untouched and no deletion is claimed.
+    await dispatch('open file scratch.js');
+    const beforeRepair = currentEditor.document.getText();
+    await dispatch('repair this command delete this lion');
+    assert.match(spoken.at(-1), /Warning: that is a destructive command/);
+    assert.match(spoken.at(-1), /say the full command yourself: "delete this line"/);
+    assert.doesNotMatch(spoken.at(-1), /deleted/i);
+    assert.equal(currentEditor.document.getText(), beforeRepair);
+    // Mishearings list and explanation, English and Hindi.
+    await dispatch('list common mishearings');
+    assert.match(spoken.at(-1), /"reed" for read/);
+    assert.match(spoken.at(-1), /kholo/);
+    await dispatch('how does command repair work');
+    assert.match(spoken.at(-1), /repair never runs the command for you/);
+    await dispatch('command repair samjhao');
+    assert.match(spoken.at(-1), /repair कभी command चलाता नहीं है/);
+    // Negations repair nothing; neighbours keep their intents.
+    await dispatch('do not repair this command reed this fail');
+    assert.doesNotMatch(spoken.at(-1), /You probably meant/);
+    await dispatch('command repair mat karo');
+    assert.doesNotMatch(spoken.at(-1), /शायद आपका मतलब था/);
+    await dispatch('explain this file');
+    assert.doesNotMatch(spoken.at(-1), /You probably meant|I could not repair/);
+    await dispatch('what can you do');
+    assert.doesNotMatch(spoken.at(-1), /You probably meant|I could not repair/);
+    await dispatch('repair this code');
+    assert.doesNotMatch(spoken.at(-1), /You probably meant|I could not repair/);
+    await dispatch('help with command repair');
+    assert.match(spoken.at(-1), /Help with voice and your own commands/);
   });
 
 

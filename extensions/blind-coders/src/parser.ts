@@ -48,6 +48,9 @@ import { parseKustomizePhrase } from './kustomizePhrase';
 import { parseSkaffoldPhrase } from './skaffoldPhrase';
 import { parseTiltPhrase } from './tiltPhrase';
 import { parseDaggerPhrase } from './daggerPhrase';
+import { parseIntentRepairPhrase } from './intentRepairPhrase';
+import { parseListenBudgetPhrase } from './listenBudgetPhrase';
+import { parseWorkflowPlanPhrase } from './workflowPlanPhrase';
 import { parseNixPhrase } from './nixPhrase';
 import { parseVagrantPhrase } from './vagrantPhrase';
 import { parseDenoPhrase } from './denoPhrase';
@@ -444,6 +447,28 @@ export type Intent =
   | { type: 'daggerExplain'; language?: 'hi' | 'en' }
   | { type: 'daggerFunctions'; language?: 'hi' | 'en' }
   | { type: 'daggerDependencies'; language?: 'hi' | 'en' }
+  | { type: 'intentRepair'; garbled: string; language?: 'hi' | 'en' }
+  | { type: 'intentRepairMishearings'; language?: 'hi' | 'en' }
+  | { type: 'intentRepairExplain'; language?: 'hi' | 'en' }
+  | {
+      type: 'listenBudgetSummary';
+      budgetSeconds: number;
+      defaulted?: boolean;
+      language?: 'hi' | 'en';
+    }
+  | { type: 'listenBudgetContinue'; language?: 'hi' | 'en' }
+  | {
+      type: 'listenBudgetTime';
+      scope: 'file' | 'selection' | 'auto';
+      language?: 'hi' | 'en';
+    }
+  | { type: 'workflowPlan'; goal: string; language?: 'hi' | 'en' }
+  | { type: 'workflowList'; language?: 'hi' | 'en' }
+  | {
+      type: 'workflowCapabilities';
+      goal?: string;
+      language?: 'hi' | 'en';
+    }
   | { type: 'nixExplain'; language?: 'hi' | 'en' }
   | { type: 'nixShellPackages'; language?: 'hi' | 'en' }
   | { type: 'nixFlakeInputs'; language?: 'hi' | 'en' }
@@ -3056,6 +3081,34 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   if (daggerIntent) {
     return daggerIntent;
   }
+  // ASR intent repair (repair this command reed this fail /
+  // list common mishearings / how does command repair work)
+  // — prefix-plus-argument and exact phrases in
+  // intentRepairPhrase.ts, engine in intentRepairPure.ts.
+  // Before the ask-codebase catch-all and the AI explain/fix
+  // phrases, so a garbled transcript is repaired by speech,
+  // while "repair this code", "suggest a fix", "explain this
+  // file" and "what can you do" keep their intents. Repair
+  // never executes the repaired command; it only speaks
+  // what the user probably meant, with a warning when that
+  // command is destructive.
+  const intentRepairIntent = parseIntentRepairPhrase(text, raw);
+  if (intentRepairIntent) {
+    return intentRepairIntent;
+  }
+  // Listening-budget summariser (summarise this file in 30
+  // seconds / continue the summary / how long will this take
+  // to hear) — exact phrases in listenBudgetPhrase.ts,
+  // extractive ranking in listenBudgetPure.ts. Before the
+  // ask-codebase catch-all and the AI explain phrases, so a
+  // timed summary is never a codebase question, while
+  // "summarize this file", "explain this file", "project
+  // summary" and "read file" keep their intents. Read-only
+  // and offline: no AI is called.
+  const listenBudgetIntent = parseListenBudgetPhrase(text, raw);
+  if (listenBudgetIntent) {
+    return listenBudgetIntent;
+  }
   // Nix flake / shell reader (explain this flake / what packages
   // does this shell provide / list flake inputs) — exact phrases
   // in nixPhrase.ts, scanner in nixPure.ts. Before the
@@ -3108,6 +3161,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const tiltIntent = parseTiltPhrase(text, raw);
   if (tiltIntent) {
     return tiltIntent;
+  }
+  // Capability-aware workflow planner (plan how to fix this
+  // error / list workflows / what am i missing for this
+  // workflow) — plan-shaped phrases in workflowPlanPhrase.ts,
+  // catalogue in workflowPlanPure.ts. Before the ask-codebase
+  // catch-all, so a plan request is never a codebase
+  // question, while the app builder ("build me a login
+  // page") and the pair programmer ("ask the codebase where
+  // is login") keep their intents. The planner only plans:
+  // it never executes a step.
+  const workflowPlanIntent = parseWorkflowPlanPhrase(text, raw);
+  if (workflowPlanIntent) {
+    return workflowPlanIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------

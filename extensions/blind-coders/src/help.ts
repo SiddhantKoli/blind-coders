@@ -627,7 +627,9 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'voice',
     label: 'voice and your own commands',
-    aliases: ['voice', 'custom commands', 'macros', 'translation', 'offline'],
+    // Intent-repair aliases only (no example, so this topic's
+    // spoken length is unchanged; aliases stay unique).
+    aliases: ['voice', 'custom commands', 'macros', 'translation', 'offline', 'command repair', 'misheard', 'mishearings'],
     examples: [
       'teach me a command',
       'what are my commands',
@@ -664,7 +666,31 @@ export const HELP_TOPICS: HelpTopic[] = [
     // still reaches the semver phrases under packages.
     id: 'summary',
     label: 'summary',
-    aliases: ['summary', 'project', 'workspace', 'overview', 'stats', 'statistics', 'changelog', 'changes', 'release notes', 'versions'],
+    aliases: [
+      'summary',
+      'project',
+      'workspace',
+      'overview',
+      'stats',
+      'statistics',
+      'changelog',
+      'changes',
+      'release notes',
+      'versions',
+      // Listening-budget summariser aliases (aliases only, no
+      // new topic label and no example, so the overview and
+      // this topic stay under the 500-char cap).
+      'listening budget',
+      'timed summary',
+      'brief summary',
+      'listening time',
+      // Workflow planner aliases (aliases only, no example:
+      // the overview is 492/500 chars, so no new topic label,
+      // and this topic's spoken help stays unchanged;
+      // 'workflow'/'workflows' already belong to git).
+      'workflow planner',
+      'planner',
+    ],
     examples: [
       'project summary',
       'summarize this workspace',
