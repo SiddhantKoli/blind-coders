@@ -37,6 +37,7 @@ import {
   formatCoChange,
   formatHotFiles,
   formatHotFolders,
+  numstatPath,
 } from '../hotFilesPure';
 
 const SRC = path.join(__dirname, '..', '..', 'src');
@@ -211,5 +212,29 @@ test('audit40: absurd numstat counts clamp instead of speaking Infinity', () => 
   ]) {
     assert.ok(!spoken.includes('Infinity'), spoken.slice(0, 200));
     assert.ok(!spoken.includes('NaN'), spoken.slice(0, 200));
+  }
+});
+
+test('audit40: brace renames parse in linear time, forms preserved', () => {
+  assert.equal(numstatPath('src/{old => new}/file.ts'), 'src/new/file.ts');
+  assert.equal(numstatPath('src/{ => sub}/file.ts'), 'src/sub/file.ts');
+  assert.equal(numstatPath('src/{old => }/file.ts'), 'src/file.ts');
+  assert.equal(
+    numstatPath('src/{old => new}/file{ts'),
+    'src/new/file{ts',
+  );
+  assert.equal(numstatPath('old.ts => new.ts'), 'new.ts');
+  assert.equal(numstatPath('src/plain.ts'), 'src/plain.ts');
+  for (const hostile of [
+    '{'.repeat(200_000),
+    `${'{'.repeat(100_000)} => `,
+    `${'a{'.repeat(50_000)} => ${'b'.repeat(50_000)}`,
+  ]) {
+    const start = Date.now();
+    numstatPath(hostile);
+    assert.ok(
+      Date.now() - start < 1_000,
+      `numstatPath bounded on ${hostile.length} chars`,
+    );
   }
 });

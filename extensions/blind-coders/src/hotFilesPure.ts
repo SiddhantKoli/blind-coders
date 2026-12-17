@@ -152,9 +152,32 @@ export function isGeneratedOrLockfile(path: string): boolean {
  */
 export function numstatPath(raw: string): string {
   const path = raw.trim();
-  const brace = /^(.*)\{(.*?) => (.*?)\}(.*)$/.exec(path);
-  if (brace) {
-    return `${brace[1]}${brace[3]}${brace[4]}`.replace(/\/{2,}/g, '/');
+  // Brace rename, scanned linearly: the equivalent regex
+  // backtracks quadratically on a path full of "{" (audit40
+  // fuzz hung past 10s on 200k braces). Same choice the
+  // greedy regex made: the rightmost "{" that still has an
+  // " => " and a closing "}" after it, first arrow and
+  // first close after that brace.
+  const lastClose = path.lastIndexOf('}');
+  if (lastClose >= 0) {
+    const lastArrow = path.lastIndexOf(' => ', lastClose - 4);
+    if (lastArrow >= 0) {
+      let brace = path.lastIndexOf('{');
+      if (brace > lastArrow) {
+        brace = path.lastIndexOf('{', lastArrow - 1);
+      }
+      if (brace >= 0) {
+        const arrow = path.indexOf(' => ', brace);
+        const close = path.indexOf('}', arrow + 4);
+        if (arrow >= 0 && close >= 0) {
+          return (
+            path.slice(0, brace) +
+            path.slice(arrow + 4, close) +
+            path.slice(close + 1)
+          ).replace(/\/{2,}/g, '/');
+        }
+      }
+    }
   }
   const arrow = path.indexOf(' => ');
   if (arrow >= 0) {
