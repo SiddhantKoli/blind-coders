@@ -188,8 +188,8 @@ export type Intent =
       conversion: FileFormatConversionKind;
       language?: 'hi' | 'en';
     }
-  | { type: 'confirmFileFormatConversion' }
-  | { type: 'cancelFileFormatConversion' }
+  | { type: 'confirmFileFormatConversion'; language?: 'hi' | 'en' }
+  | { type: 'cancelFileFormatConversion'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';

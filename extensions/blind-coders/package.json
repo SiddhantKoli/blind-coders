@@ -1340,6 +1340,38 @@
       {
         "command": "blindCoders.checkUnusedImports",
         "title": "Blind Coders: Check Unused Imports Aloud (Diagnostics First, Then Name Scan)"
+      },
+      {
+        "command": "blindCoders.fileIndentationInfo",
+        "title": "Blind Coders: What Indentation Does This File Use Aloud (Tabs or Spaces)"
+      },
+      {
+        "command": "blindCoders.fileLineEndingsInfo",
+        "title": "Blind Coders: What Line Endings Does This File Use Aloud (LF or CRLF)"
+      },
+      {
+        "command": "blindCoders.fileInfo",
+        "title": "Blind Coders: File Info Aloud (Language, Lines, Size, Encoding, Format)"
+      },
+      {
+        "command": "blindCoders.convertIndentationToSpaces",
+        "title": "Blind Coders: Convert Indentation to Spaces (Preview, Then Confirm by Voice)"
+      },
+      {
+        "command": "blindCoders.convertIndentationToTabs",
+        "title": "Blind Coders: Convert Indentation to Tabs (Preview, Then Confirm by Voice)"
+      },
+      {
+        "command": "blindCoders.convertLineEndingsToLf",
+        "title": "Blind Coders: Convert Line Endings to LF (Preview, Then Confirm by Voice)"
+      },
+      {
+        "command": "blindCoders.convertLineEndingsToCrlf",
+        "title": "Blind Coders: Convert Line Endings to CRLF (Preview, Then Confirm by Voice)"
+      },
+      {
+        "command": "blindCoders.trimTrailingWhitespace",
+        "title": "Blind Coders: Trim Trailing Whitespace (Preview, Then Confirm by Voice)"
       }
     ],
     "configuration": {

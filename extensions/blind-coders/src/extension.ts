@@ -160,6 +160,9 @@ const jsonNavHandlers = lazyNamespace<
 const importVoiceHandlers = lazyNamespace<
   typeof import('./importVoiceHandlers')
 >(() => require('./importVoiceHandlers'));
+const fileFormatHandlers = lazyNamespace<
+  typeof import('./fileFormatHandlers')
+>(() => require('./fileFormatHandlers'));
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2317,6 +2320,28 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('checkUnusedImports', () =>
     void importVoiceHandlers.checkUnusedImports(speak),
+  );
+  register('fileIndentationInfo', () =>
+    void fileFormatHandlers.indentationInfo(speak),
+  );
+  register('fileLineEndingsInfo', () =>
+    void fileFormatHandlers.lineEndingsInfo(speak),
+  );
+  register('fileInfo', () => void fileFormatHandlers.fileInfo(speak));
+  register('convertIndentationToSpaces', () =>
+    void fileFormatHandlers.proposeConversion('indentToSpaces', speak),
+  );
+  register('convertIndentationToTabs', () =>
+    void fileFormatHandlers.proposeConversion('indentToTabs', speak),
+  );
+  register('convertLineEndingsToLf', () =>
+    void fileFormatHandlers.proposeConversion('lineEndingsToLf', speak),
+  );
+  register('convertLineEndingsToCrlf', () =>
+    void fileFormatHandlers.proposeConversion('lineEndingsToCrlf', speak),
+  );
+  register('trimTrailingWhitespace', () =>
+    void fileFormatHandlers.proposeConversion('trimTrailingWhitespace', speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
