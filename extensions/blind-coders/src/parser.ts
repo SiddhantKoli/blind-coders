@@ -30,6 +30,7 @@ import { parseKeysPhrase } from './keysPhrase';
 import { parseDockerPhrase } from './dockerPhrase';
 import { parseActionsPhrase } from './actionsPhrase';
 import { parseCoveragePhrase } from './coveragePhrase';
+import { parseLicensePhrase } from './licensePhrase';
 import type { NumberBase } from './convertPure';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
@@ -277,6 +278,8 @@ export type Intent =
   | { type: 'coverageSummary'; language?: 'hi' | 'en' }
   | { type: 'coverageThisFile'; language?: 'hi' | 'en' }
   | { type: 'coverageNoFiles'; language?: 'hi' | 'en' }
+  | { type: 'licenseSummary'; language?: 'hi' | 'en' }
+  | { type: 'dependencyLicenses'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -2677,6 +2680,17 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const coverageIntent = parseCoveragePhrase(text, raw);
   if (coverageIntent) {
     return coverageIntent;
+  }
+
+  // License reader (what license is this project / explain this
+  // license / what licenses do my dependencies use) — every phrase
+  // carries "license", so "project summary" and "list
+  // dependencies" keep their intents; phrases in
+  // licensePhrase.ts, fingerprints in licensePure.ts. It only
+  // reads local files and never checks the network.
+  const licenseIntent = parseLicensePhrase(text, raw);
+  if (licenseIntent) {
+    return licenseIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------
