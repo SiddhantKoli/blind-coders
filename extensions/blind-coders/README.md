@@ -1007,8 +1007,7 @@ reads each use's line too, so you can judge a use without jumping
 to it. A language with no language server says so plainly instead
 of failing silently. The same four commands are in the Command
 Palette (**Blind Coders: Read Hover Aloud**, **Go to Definition
-Aloud**, **Peek Definition Aloud**, **Find References Aloud**; 323
-Aloud**, **Peek Definition Aloud**, **Find References Aloud**; 324
+Aloud**, **Peek Definition Aloud**, **Find References Aloud**; 333
 commands in total), "help with definition" (or "help with hover" /
 "help with references") speaks the phrases, and they work in Hindi
 too — asked in Hindi, the answer is spoken back in Hindi:
