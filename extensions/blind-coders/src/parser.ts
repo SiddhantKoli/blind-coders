@@ -47,6 +47,7 @@ import { parseRuntimePhrase } from './runtimePhrase';
 import { parseMakefilePhrase } from './makefilePhrase';
 import { parseCMakePhrase } from './cmakePhrase';
 import { parseGitlabCiPhrase } from './gitlabCiPhrase';
+import { parseGradlePhrase } from './gradlePhrase';
 import { parseEditorconfigPhrase } from './editorconfigPhrase';
 import { parsePyprojectPhrase } from './pyprojectPhrase';
 import { parseTsconfigPhrase } from './tsconfigPhrase';
@@ -291,6 +292,9 @@ export type Intent =
   | { type: 'explainGitlabCi'; language?: 'hi' | 'en' }
   | { type: 'listGitlabJobs'; language?: 'hi' | 'en' }
   | { type: 'explainGitlabJob'; job?: string; language?: 'hi' | 'en' }
+  | { type: 'explainGradle'; language?: 'hi' | 'en' }
+  | { type: 'listGradleDependencies'; language?: 'hi' | 'en' }
+  | { type: 'listGradleTasks'; language?: 'hi' | 'en' }
   | { type: 'explainPyproject'; language?: 'hi' | 'en' }
   | { type: 'pythonVersionNeeded'; language?: 'hi' | 'en' }
   | { type: 'listPythonDependencies'; language?: 'hi' | 'en' }
@@ -3206,6 +3210,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const gitlabCiIntent = parseGitlabCiPhrase(text, raw);
   if (gitlabCiIntent) {
     return gitlabCiIntent;
+  }
+  // Gradle reader (explain this gradle build / list gradle
+  // dependencies / what gradle tasks are defined) — static
+  // parsing, gradle is never run, phrases in gradlePhrase.ts.
+  // Before the ask-codebase catch-all below, the package and
+  // task phrases and the AI explain phrases; every phrase
+  // names gradle, so neighbours ("list dependencies", "list
+  // tasks", "what targets does this makefile have", "explain
+  // this file") keep their intents.
+  const gradleIntent = parseGradlePhrase(text, raw);
+  if (gradleIntent) {
+    return gradleIntent;
   }
   const cmakeIntent = parseCMakePhrase(text, raw);
   if (cmakeIntent) {

@@ -7922,6 +7922,108 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/ci/templates.yml'];
     }
   });
+  await check('gradle reader: explain, dependencies, tasks (english + hindi)', async () => {
+    FAKE_FILES['/workspace/build.gradle.kts'] = [
+      'plugins {',
+      '    alias(libs.plugins.android.application) apply false',
+      '    kotlin("android") version "1.9.24"',
+      '}',
+      'android {',
+      '    namespace = "com.example.app"',
+      '    compileSdk = 34',
+      '    defaultConfig {',
+      '        applicationId = "com.example.app"',
+      '        minSdk = 24',
+      '        targetSdk = 34',
+      '        versionName = "1.2"',
+      '    }',
+      '    compileOptions { sourceCompatibility = JavaVersion.VERSION_17 }',
+      '    kotlinOptions { jvmTarget = "17" }',
+      '}',
+      'repositories { google(); mavenCentral() }',
+      'dependencies {',
+      '    implementation(libs.androidx.core.ktx)',
+      '    implementation("com.squareup.okhttp3:okhttp:4.12.0")',
+      '    implementation(project(":core"))',
+      '}',
+      'tasks.register<Copy>("copyDocs") { from("docs") }',
+    ];
+    FAKE_FILES['/workspace/settings.gradle.kts'] = [
+      'rootProject.name = "Demo"',
+      'include(":app", ":core")',
+    ];
+    FAKE_FILES['/workspace/gradle/libs.versions.toml'] = [
+      '[versions]',
+      'agp = "8.5.2"',
+      '[libraries]',
+      'androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "agp" }',
+      '[plugins]',
+      'android-application = { id = "com.android.application", version.ref = "agp" }',
+    ];
+    FAKE_FILES['/workspace/gradle/wrapper/gradle-wrapper.properties'] = [
+      'distributionUrl=https\\://services.gradle.org/distributions/gradle-8.7-bin.zip',
+    ];
+    FAKE_FILES['/workspace/gradle.properties'] = [
+      'org.gradle.parallel=true',
+      'android.useAndroidX=true',
+      'signing.storePassword=e2e-secret-value',
+    ];
+    try {
+      // Found from a file in the workspace root; gradle not run,
+      // secret property values never spoken, settings modules,
+      // catalog and wrapper version included.
+      await dispatch('open file script.py');
+      await dispatch('explain this gradle build');
+      assert.match(spoken.at(-1), /did not run gradle or download anything; this is read-only/);
+      assert.match(spoken.at(-1), /kotlin android \(version 1\.9\.24\)/);
+      assert.match(spoken.at(-1), /compileSdk 34, minSdk 24, targetSdk 34/);
+      assert.match(spoken.at(-1), /applicationId com\.example\.app, versionName 1\.2/);
+      assert.match(spoken.at(-1), /2 modules are included in the settings file: :app, :core/);
+      assert.match(spoken.at(-1), /version catalog gradle\/libs\.versions\.toml/);
+      assert.match(spoken.at(-1), /gradle wrapper is version 8\.7 \(bin\)/);
+      assert.match(spoken.at(-1), /signing\.storePassword \(value hidden\)/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      await dispatch('list gradle dependencies');
+      assert.match(spoken.at(-1), /declares 3 dependencies:/);
+      assert.match(spoken.at(-1), /libs\.androidx\.core\.ktx \(version catalog reference\)/);
+      assert.match(spoken.at(-1), /:core \(project dependency\)/);
+      await dispatch('what gradle tasks are defined');
+      assert.match(spoken.at(-1), /defines 1 task: copyDocs \(Copy type\)/);
+      assert.match(spoken.at(-1), /Standard lifecycle tasks are not listed/);
+      // The open build file itself is read too.
+      await dispatch('open file build.gradle.kts');
+      await dispatch('explain this gradle');
+      assert.match(spoken.at(-1), /This is build\.gradle\.kts/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('gradle build samjhao');
+      assert.match(spoken.at(-1), /यह build\.gradle\.kts है। मैंने gradle नहीं चलाया/);
+      await dispatch('gradle dependencies batao');
+      assert.match(spoken.at(-1), /dependencies हैं/);
+      await dispatch('do not explain this gradle build');
+      assert.doesNotMatch(spoken.at(-1), /compileSdk 34/);
+      await dispatch('gradle build mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /compileSdk 34/);
+      // Neighbours keep their intents.
+      await dispatch('list dependencies');
+      assert.doesNotMatch(spoken.at(-1), /declares 3 dependencies/);
+      await dispatch('list tasks');
+      assert.doesNotMatch(spoken.at(-1), /copyDocs/);
+      await dispatch('what targets does this makefile have');
+      assert.doesNotMatch(spoken.at(-1), /copyDocs/);
+      await dispatch('what targets does this cmake have');
+      assert.doesNotMatch(spoken.at(-1), /copyDocs/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /compileSdk 34/);
+      await dispatch('help with gradle');
+      assert.match(spoken.at(-1), /explain this makefile/);
+    } finally {
+      delete FAKE_FILES['/workspace/build.gradle.kts'];
+      delete FAKE_FILES['/workspace/settings.gradle.kts'];
+      delete FAKE_FILES['/workspace/gradle/libs.versions.toml'];
+      delete FAKE_FILES['/workspace/gradle/wrapper/gradle-wrapper.properties'];
+      delete FAKE_FILES['/workspace/gradle.properties'];
+    }
+  });
   await check('tsconfig reader: explain, strict, target (english + hindi)', async () => {
     FAKE_FILES['/workspace/tsconfig.base.json'] = [
       '{',
