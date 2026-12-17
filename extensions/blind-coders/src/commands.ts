@@ -3424,7 +3424,8 @@ async function executeIntentInner(
       );
       return;
     case 'pulumiExplain':
-      await pulumiHandlers.explainPulumiProject(
+      await pulumiHandlers.explainPulumiProject(speak, intent.language ?? 'en');
+      return;
     case 'packerExplain':
       await packerHandlers.explainPackerTemplate(
         speak,
@@ -3432,7 +3433,8 @@ async function executeIntentInner(
       );
       return;
     case 'pulumiListStacks':
-      await pulumiHandlers.listPulumiStacks(
+      await pulumiHandlers.listPulumiStacks(speak, intent.language ?? 'en');
+      return;
     case 'packerListProvisioners':
       await packerHandlers.listPackerProvisioners(
         speak,
@@ -3440,7 +3442,8 @@ async function executeIntentInner(
       );
       return;
     case 'pulumiConfig':
-      await pulumiHandlers.readPulumiConfig(
+      await pulumiHandlers.readPulumiConfig(speak, intent.language ?? 'en');
+      return;
     case 'packerVariables':
       await packerHandlers.readPackerVariables(
         speak,
