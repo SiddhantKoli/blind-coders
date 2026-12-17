@@ -136,10 +136,14 @@ const blameHandlers = lazyNamespace<typeof import('./blameHandlers')>(() =>
 const workspaceSearchHandlers = lazyNamespace<
   typeof import('./workspaceSearchHandlers')
 >(() => require('./workspaceSearchHandlers'));
+const jsonNavHandlers = lazyNamespace<
+  typeof import('./jsonNavHandlers')
+>(() => require('./jsonNavHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
+import { detectDataKind } from './jsonNavPure';
 import { expandDictation } from './dictatePure';
 import {
   displayPath,
@@ -2297,6 +2301,54 @@ async function executeIntentInner(
       return;
     case 'prevSearchResult':
       await workspaceSearchHandlers.prevSearchResult(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'listDataKeys':
+      await jsonNavHandlers.listDataKeys(speak, intent.language ?? 'en');
+      return;
+    case 'goToDataKey':
+      await jsonNavHandlers.goToDataKey(
+        intent.name,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'dataKeyValue': {
+      // "What is the value of count" is the debugger's phrase in a
+      // code file and a key ask in JSON/YAML; the open file decides,
+      // so neither family hijacks the other. Only "value of this
+      // key" (no name) is always a key ask.
+      const editor = vscode.window.activeTextEditor;
+      const inDataFile =
+        editor !== undefined &&
+        detectDataKind(editor.document.fileName, editor.document.languageId) !==
+          undefined;
+      if (intent.name && !inDataFile) {
+        await debug.debugValue(intent.name, speak);
+      } else {
+        await jsonNavHandlers.dataKeyValue(
+          intent.name,
+          speak,
+          intent.language ?? 'en',
+        );
+      }
+      return;
+    }
+    case 'dataWhereAmI':
+      await jsonNavHandlers.dataWhereAmI(speak, intent.language ?? 'en');
+      return;
+    case 'nextDataKey':
+      await jsonNavHandlers.stepToDataKey(
+        'next',
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'prevDataKey':
+      await jsonNavHandlers.stepToDataKey(
+        'previous',
         speak,
         intent.language ?? 'en',
       );

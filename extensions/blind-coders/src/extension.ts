@@ -151,6 +151,9 @@ const blameHandlers = lazyNamespace<typeof import('./blameHandlers')>(() =>
 const workspaceSearchHandlers = lazyNamespace<
   typeof import('./workspaceSearchHandlers')
 >(() => require('./workspaceSearchHandlers'));
+const jsonNavHandlers = lazyNamespace<
+  typeof import('./jsonNavHandlers')
+>(() => require('./jsonNavHandlers'));
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2256,6 +2259,32 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('blameThisFunction', () =>
     void blameHandlers.blameThisFunction(speak),
+  );
+  register('listDataKeys', () => void jsonNavHandlers.listDataKeys(speak));
+  register('goToDataKey', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Key to jump to in this JSON/YAML file',
+      placeHolder: 'scripts',
+    });
+    if (text?.trim()) {
+      await jsonNavHandlers.goToDataKey(text.trim(), speak);
+    }
+  });
+  register('dataKeyValue', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Key whose value to read aloud (leave empty for the key at the cursor)',
+      placeHolder: 'version',
+    });
+    if (text !== undefined) {
+      await jsonNavHandlers.dataKeyValue(text.trim() || undefined, speak);
+    }
+  });
+  register('dataWhereAmI', () => void jsonNavHandlers.dataWhereAmI(speak));
+  register('nextDataKey', () =>
+    void jsonNavHandlers.stepToDataKey('next', speak),
+  );
+  register('previousDataKey', () =>
+    void jsonNavHandlers.stepToDataKey('previous', speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
