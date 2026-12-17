@@ -40,6 +40,8 @@
  * workspace are not read, and the spoken text says so.
  */
 
+import { redactSecrets } from './redact';
+
 export type KeyConflictsLanguage = 'en' | 'hi';
 
 export const KEY_CONFLICT_LIST_CAP = 5;
@@ -534,20 +536,24 @@ function entryFromRaw(
     return 'invalid';
   }
   const isRemoval = commandRaw.startsWith('-');
+  // Command ids and when-clauses are spoken back: redact a
+  // credential-shaped one before capping (audit39 fuzz).
   const command = cap(
-    isRemoval ? commandRaw.slice(1) : commandRaw,
+    redactSecrets(isRemoval ? commandRaw.slice(1) : commandRaw, []),
     COMMAND_CAP,
   );
   if (!command) {
     return 'invalid';
   }
   const when =
-    typeof record.when === 'string' ? cap(record.when, WHEN_CAP) : '';
+    typeof record.when === 'string'
+      ? cap(redactSecrets(record.when, []), WHEN_CAP)
+      : '';
   return {
     key,
     command,
     when,
-    source: cap(source, SOURCE_CAP),
+    source: cap(redactSecrets(source, []), SOURCE_CAP),
     isRemoval,
     isChord: key.includes(' '),
   };
