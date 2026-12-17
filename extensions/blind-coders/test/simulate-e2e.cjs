@@ -7839,6 +7839,91 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/lib/CMakeLists.txt'];
     }
   });
+  await check('conan and vcpkg reader: explain, deps (english + hindi)', async () => {
+    FAKE_FILES['/workspace/conanfile.txt'] = [
+      '[requires]',
+      'fmt/10.2.1',
+      'spdlog/1.12.0',
+      '[tool_requires]',
+      'cmake/3.27.0',
+      '[generators]',
+      'CMakeDeps',
+      '[options]',
+      'fmt:shared=True',
+      'fmt:api_key=e2e-secret-value',
+    ];
+    FAKE_FILES['/workspace/vcpkg.json'] = [
+      JSON.stringify({
+        name: 'demo',
+        version: '1.0.0',
+        'builtin-baseline': 'e2e-full-baseline-hash',
+        dependencies: [
+          'fmt',
+          { name: 'boost-asio', features: ['ssl'], platform: 'windows' },
+        ],
+        overrides: [{ name: 'fmt', version: '10.2.1' }],
+      }),
+    ];
+    FAKE_FILES['/workspace/vcpkg-configuration.json'] = [
+      JSON.stringify({
+        'default-registry': {
+          kind: 'git',
+          repository: 'https://github.com/microsoft/vcpkg',
+        },
+      }),
+    ];
+    try {
+      // Discovered beside a file in the workspace root; conan
+      // and vcpkg are not run, secret option values hidden.
+      await dispatch('open file script.py');
+      await dispatch('explain this conanfile');
+      assert.match(spoken.at(-1), /did not run conan or vcpkg or download anything; this is read-only/);
+      assert.match(spoken.at(-1), /requires 2 packages: fmt version 10\.2\.1, spdlog version 1\.12\.0/);
+      assert.match(spoken.at(-1), /tool requirements \(1\) are separate: cmake version 3\.27\.0/);
+      assert.match(spoken.at(-1), /fmt:api_key \(value hidden\)/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      await dispatch('list conan dependencies');
+      assert.match(spoken.at(-1), /Conan dependencies from conanfile\.txt/);
+      // vcpkg manifest plus neighbouring registry config, host
+      // only, baseline never read out in full.
+      await dispatch('explain this vcpkg manifest');
+      assert.match(spoken.at(-1), /vcpkg manifest for package demo, version 1\.0\.0/);
+      assert.match(spoken.at(-1), /boost-asio \(with features ssl; on platform windows\)/);
+      assert.match(spoken.at(-1), /Overrides: fmt pinned to version 10\.2\.1/);
+      assert.match(spoken.at(-1), /builtin-baseline is pinned/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-full-baseline-hash/);
+      assert.match(spoken.at(-1), /Registries \(host only\): default git registry at host github\.com/);
+      assert.doesNotMatch(spoken.at(-1), /microsoft\/vcpkg/);
+      // The open conanfile itself is read too.
+      await dispatch('open file conanfile.txt');
+      await dispatch('explain this conanfile');
+      assert.match(spoken.at(-1), /requires 2 packages/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('conanfile samjhao');
+      assert.match(spoken.at(-1), /यह conanfile\.txt है/);
+      await dispatch('conan dependencies batao');
+      assert.match(spoken.at(-1), /packages चाहिए/);
+      await dispatch('यह vcpkg समझाओ');
+      assert.match(spoken.at(-1), /यह vcpkg\.json है/);
+      await dispatch('do not explain this conanfile');
+      assert.doesNotMatch(spoken.at(-1), /requires 2 packages/);
+      await dispatch('conanfile mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /packages चाहिए/);
+      // Neighbours keep their intents.
+      await dispatch('list dependencies');
+      assert.doesNotMatch(spoken.at(-1), /Conan dependencies/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /requires 2 packages/);
+      await dispatch('help with conan');
+      assert.match(spoken.at(-1), /list dependencies/);
+      await dispatch('help with vcpkg');
+      assert.match(spoken.at(-1), /list dependencies/);
+    } finally {
+      delete FAKE_FILES['/workspace/conanfile.txt'];
+      delete FAKE_FILES['/workspace/vcpkg.json'];
+      delete FAKE_FILES['/workspace/vcpkg-configuration.json'];
+    }
+  });
   await check('bazel reader: explain, targets, deps (english + hindi)', async () => {
     FAKE_FILES['/workspace/src/BUILD.bazel'] = [
       'load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")',
