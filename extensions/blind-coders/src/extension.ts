@@ -193,6 +193,9 @@ const a11yHandlers = lazyNamespace<typeof import('./a11yHandlers')>(
 const keysHandlers = lazyNamespace<typeof import('./keysHandlers')>(() =>
   require('./keysHandlers'),
 );
+const coverageHandlers = lazyNamespace<
+  typeof import('./coverageHandlers')
+>(() => require('./coverageHandlers'));
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2545,6 +2548,15 @@ export function activate(context: vscode.ExtensionContext): void {
       await keysHandlers.listShortcuts(text.trim() || undefined, speak);
     }
   });
+  register('readCoverageAloud', () =>
+    void coverageHandlers.readCoverageSummary(speak),
+  );
+  register('coverageOfThisFileAloud', () =>
+    void coverageHandlers.readCoverageThisFile(speak),
+  );
+  register('filesWithNoCoverageAloud', () =>
+    void coverageHandlers.readCoverageNoFiles(speak),
+  );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
   register('forgetCommand', async () => {
