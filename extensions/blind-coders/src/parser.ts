@@ -50,6 +50,7 @@ import { parseMakefilePhrase } from './makefilePhrase';
 import { parseBazelPhrase } from './bazelPhrase';
 import { parseCMakePhrase } from './cmakePhrase';
 import { parseGitlabCiPhrase } from './gitlabCiPhrase';
+import { parsePrecommitPhrase } from './precommitPhrase';
 import { parseAnsiblePhrase } from './ansiblePhrase';
 import { parseAzurePhrase } from './azurePhrase';
 import { parseJenkinsPhrase } from './jenkinsPhrase';
@@ -301,6 +302,9 @@ export type Intent =
   | { type: 'explainGitlabCi'; language?: 'hi' | 'en' }
   | { type: 'listGitlabJobs'; language?: 'hi' | 'en' }
   | { type: 'explainGitlabJob'; job?: string; language?: 'hi' | 'en' }
+  | { type: 'explainPrecommitConfig'; language?: 'hi' | 'en' }
+  | { type: 'listPrecommitHooks'; language?: 'hi' | 'en' }
+  | { type: 'precommitHooksOnCommit'; language?: 'hi' | 'en' }
   | { type: 'explainAnsiblePlaybook'; language?: 'hi' | 'en' }
   | { type: 'listAnsibleTasks'; language?: 'hi' | 'en' }
   | { type: 'listAnsibleRoles'; language?: 'hi' | 'en' }
@@ -3278,6 +3282,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   // ("explain this pipeline", "what does the build job do",
   // "list azure stages", "explain this workflow", "explain
   // this file") keep their intents.
+  // pre-commit config reader (explain this pre-commit config /
+  // list pre-commit hooks / what hooks run on commit) — static
+  // parsing, hooks are never installed or run, phrases in
+  // precommitPhrase.ts. Before the ask-codebase "what does …
+  // do" catch-all below and well before the git phrases, so
+  // the commit question is never a commit message; neighbours
+  // ("what changed", "commit with message fix hooks", "explain
+  // this file", "what keys are here") match nothing there.
+  const precommitIntent = parsePrecommitPhrase(text, raw);
+  if (precommitIntent) {
+    return precommitIntent;
+  }
   const jenkinsIntent = parseJenkinsPhrase(text, raw);
   if (jenkinsIntent) {
     return jenkinsIntent;
