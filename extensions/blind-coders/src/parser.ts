@@ -62,6 +62,7 @@ import { parseErrorMemoryPhrase } from './errorMemoryPhrase';
 import { parseDiffRiskPhrase } from './diffRiskPhrase';
 import { parseWhereWasIPhrase } from './whereWasIPhrase';
 import { parseReleaseNotesPhrase } from './releaseNotesPhrase';
+import { parseHotFilesPhrase } from './hotFilesPhrase';
 import { parseNixPhrase } from './nixPhrase';
 import { parseVagrantPhrase } from './vagrantPhrase';
 import { parseDenoPhrase } from './denoPhrase';
@@ -493,6 +494,9 @@ export type Intent =
   | { type: 'envUsageUsed'; language?: 'hi' | 'en' }
   | { type: 'envUsageMissing'; language?: 'hi' | 'en' }
   | { type: 'envUsageUnused'; language?: 'hi' | 'en' }
+  | { type: 'hotFiles'; language?: 'hi' | 'en' }
+  | { type: 'hotFolders'; language?: 'hi' | 'en' }
+  | { type: 'coChangeFiles'; language?: 'hi' | 'en' }
   | { type: 'lockHealthExplain'; language?: 'hi' | 'en' }
   | { type: 'lockHealthDuplicates'; language?: 'hi' | 'en' }
   | { type: 'lockHealthScripts'; language?: 'hi' | 'en' }
@@ -3371,6 +3375,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const releaseNotesIntent = parseReleaseNotesPhrase(text, raw);
   if (releaseNotesIntent) {
     return releaseNotesIntent;
+  }
+  // Hot-files / churn reader (which files change the most /
+  // which folders change the most / what files change
+  // together) — exact phrases in hotFilesPhrase.ts, churn
+  // analyser in hotFilesPure.ts. Before the ask-codebase
+  // catch-all, while git history ("last commits", "commit
+  // history"), diff risk ("which files changed the most",
+  // the uncommitted diff), release notes and "workspace
+  // summary" keep their intents. Read-only git log.
+  const hotFilesIntent = parseHotFilesPhrase(text, raw);
+  if (hotFilesIntent) {
+    return hotFilesIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------
