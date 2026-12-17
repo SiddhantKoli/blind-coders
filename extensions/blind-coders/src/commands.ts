@@ -43,6 +43,7 @@ import * as pairProgrammer from './pairProgrammer';
 import * as display from './display';
 import * as braille from './braille';
 import * as sonify from './sonifyHandlers';
+import * as symbolHandlers from './symbolHandlers';
 import * as bookmarkHandlers from './bookmarkHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
@@ -768,72 +769,13 @@ export async function prevError(speak: SpeakFn): Promise<void> {
   await moveToDiagnostic(-1, speak);
 }
 
-interface FlatSymbol {
-  name: string;
-  line: number;
-  detail: string;
-}
-
-function flattenSymbols(
-  symbols: (vscode.DocumentSymbol | vscode.SymbolInformation)[],
-  out: FlatSymbol[],
-): void {
-  for (const s of symbols) {
-    if ('children' in s) {
-      out.push({
-        name: s.name,
-        line: s.range.start.line,
-        detail: s.detail || s.kind.toString(),
-      });
-      flattenSymbols(s.children, out);
-    } else {
-      out.push({
-        name: s.name,
-        line: s.location.range.start.line,
-        detail: s.containerName || '',
-      });
-    }
-  }
-}
-
-/** Jump to a function / symbol by name and read where you landed. */
+/** Jump to a function / class / symbol by spoken name. */
 export async function goToSymbol(
   name: string,
   speak: SpeakFn,
+  kind?: 'function' | 'class',
 ): Promise<void> {
-  const editor = vscode.window.activeTextEditor;
-  if (!editor) {
-    await speak('No file is open.');
-    return;
-  }
-  const symbols = await vscode.commands.executeCommand<
-    (vscode.DocumentSymbol | vscode.SymbolInformation)[]
-  >('vscode.executeDocumentSymbolProvider', editor.document.uri);
-  if (!symbols || symbols.length === 0) {
-    await speak('No symbols found in this file.');
-    return;
-  }
-  const flat: FlatSymbol[] = [];
-  flattenSymbols(symbols, flat);
-  const q = name.toLowerCase();
-  const scored = flat
-    .map((s) => {
-      const n = s.name.toLowerCase();
-      const score =
-        n === q ? 100 : n.startsWith(q) ? 80 : n.includes(q) ? 60 : -1;
-      return { s, score };
-    })
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score);
-  if (scored.length === 0) {
-    await speak(`No symbol named ${name} found.`);
-    return;
-  }
-  const target = scored[0].s;
-  const pos = new vscode.Position(target.line, 0);
-  editor.selection = new vscode.Selection(pos, pos);
-  editor.revealRange(new vscode.Range(pos, pos));
-  await speak(`Jumped to ${target.name}, line ${target.line + 1}.`);
+  await symbolHandlers.goToNamedSymbol(name, kind, speak);
 }
 
 /** Save the active file. */
@@ -1753,7 +1695,7 @@ async function executeIntentInner(
       await goToLine(intent.line, speak);
       return;
     case 'goToSymbol':
-      await goToSymbol(intent.name, speak);
+      await goToSymbol(intent.name, speak, intent.kind);
       return;
     case 'readLine':
       await readCurrentLine(speak);
@@ -1949,7 +1891,25 @@ async function executeIntentInner(
       await git.gitBranch(speak);
       return;
     case 'fileOutline':
-      await understand.fileOutline(speak);
+      await symbolHandlers.spokenFileOutline(speak);
+      return;
+    case 'listFunctions':
+      await symbolHandlers.listSymbols('function', speak);
+      return;
+    case 'listClasses':
+      await symbolHandlers.listSymbols('class', speak);
+      return;
+    case 'nextFunction':
+      await symbolHandlers.stepSymbol('function', 1, speak);
+      return;
+    case 'prevFunction':
+      await symbolHandlers.stepSymbol('function', -1, speak);
+      return;
+    case 'nextClass':
+      await symbolHandlers.stepSymbol('class', 1, speak);
+      return;
+    case 'prevClass':
+      await symbolHandlers.stepSymbol('class', -1, speak);
       return;
     case 'explainFunction':
       await understand.explainFunction(speak);
