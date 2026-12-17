@@ -257,20 +257,22 @@ export function parseFileFormatPhrase(
   if (
     text === 'confirm conversion' ||
     text === 'confirm the conversion' ||
-    text === 'apply the conversion' ||
-    text === 'रूपांतरण पक्का करो' ||
-    text === 'conversion pakka karo'
+    text === 'apply the conversion'
   ) {
-    return { type: 'confirmFileFormatConversion' };
+    return { type: 'confirmFileFormatConversion', language: 'en' };
+  }
+  if (text === 'रूपांतरण पक्का करो' || text === 'conversion pakka karo') {
+    return { type: 'confirmFileFormatConversion', language: 'hi' };
   }
   if (
     text === 'cancel conversion' ||
     text === 'cancel the conversion' ||
-    text === 'discard the conversion' ||
-    text === 'रूपांतरण रद्द करो' ||
-    text === 'conversion radd karo'
+    text === 'discard the conversion'
   ) {
-    return { type: 'cancelFileFormatConversion' };
+    return { type: 'cancelFileFormatConversion', language: 'en' };
+  }
+  if (text === 'रूपांतरण रद्द करो' || text === 'conversion radd karo') {
+    return { type: 'cancelFileFormatConversion', language: 'hi' };
   }
   return undefined;
 }
