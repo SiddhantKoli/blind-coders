@@ -202,9 +202,18 @@ const mdLinksHandlers = lazyNamespace<
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
+const tsconfigHandlers = lazyNamespace<
+  typeof import('./tsconfigHandlers')
+>(() => require('./tsconfigHandlers'));
 const tokenHandlers = lazyNamespace<typeof import('./tokenHandlers')>(() =>
   require('./tokenHandlers'),
 );
+const manifestHandlers = lazyNamespace<
+  typeof import('./manifestHandlers')
+>(() => require('./manifestHandlers'));
+const pyprojectHandlers = lazyNamespace<
+  typeof import('./pyprojectHandlers')
+>(() => require('./pyprojectHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2824,6 +2833,51 @@ async function executeIntentInner(
         speak,
         intent.language ?? 'en',
         intent.range,
+      );
+      return;
+    case 'explainGoModule':
+      await manifestHandlers.explainGoModule(speak, intent.language ?? 'en');
+      return;
+    case 'goVersionNeeded':
+      await manifestHandlers.goVersionNeeded(speak, intent.language ?? 'en');
+      return;
+    case 'listGoDependencies':
+      await manifestHandlers.listGoDependencies(speak, intent.language ?? 'en');
+      return;
+    case 'explainPyproject':
+      await pyprojectHandlers.explainPyproject(speak, intent.language ?? 'en');
+      return;
+    case 'explainTsconfig':
+      await tsconfigHandlers.explainTsconfig(speak, intent.language ?? 'en');
+      return;
+    case 'tsconfigStrict':
+      await tsconfigHandlers.tsconfigStrictStatus(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'explainCargoFile':
+      await manifestHandlers.explainCargoFile(speak, intent.language ?? 'en');
+      return;
+    case 'cargoVersionNeeded':
+      await manifestHandlers.cargoVersionNeeded(speak, intent.language ?? 'en');
+      return;
+    case 'pythonVersionNeeded':
+      await pyprojectHandlers.pythonVersionNeeded(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'listRustDependencies':
+      await manifestHandlers.listRustDependencies(speak, intent.language ?? 'en');
+      return;
+    case 'listPythonDependencies':
+      await pyprojectHandlers.listPythonDependencies(speak, intent.language ?? 'en');
+      return;
+    case 'tsconfigTarget':
+      await tsconfigHandlers.tsconfigTargetStatus(
+        speak,
+        intent.language ?? 'en',
       );
       return;
     case 'explainCron':

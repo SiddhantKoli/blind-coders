@@ -36,6 +36,9 @@ import { parseLicensePhrase } from './licensePhrase';
 import { parseGitignorePhrase } from './gitignorePhrase';
 import { parseMdLinksPhrase } from './mdLinksPhrase';
 import { parseSemverPhrase } from './semverPhrase';
+import { parseManifestPhrase } from './manifestPhrase';
+import { parsePyprojectPhrase } from './pyprojectPhrase';
+import { parseTsconfigPhrase } from './tsconfigPhrase';
 import { parseTokenPhrase } from './tokenPhrase';
 import type { NumberBase } from './convertPure';
 import type { FileFormatConversionKind } from './fileFormatPure';
@@ -259,6 +262,18 @@ export type Intent =
       language?: 'hi' | 'en';
     }
   | { type: 'latestAllowedVersion'; range?: string; language?: 'hi' | 'en' }
+  | { type: 'explainGoModule'; language?: 'hi' | 'en' }
+  | { type: 'goVersionNeeded'; language?: 'hi' | 'en' }
+  | { type: 'listGoDependencies'; language?: 'hi' | 'en' }
+  | { type: 'explainCargoFile'; language?: 'hi' | 'en' }
+  | { type: 'cargoVersionNeeded'; language?: 'hi' | 'en' }
+  | { type: 'listRustDependencies'; language?: 'hi' | 'en' }
+  | { type: 'explainPyproject'; language?: 'hi' | 'en' }
+  | { type: 'pythonVersionNeeded'; language?: 'hi' | 'en' }
+  | { type: 'listPythonDependencies'; language?: 'hi' | 'en' }
+  | { type: 'explainTsconfig'; language?: 'hi' | 'en' }
+  | { type: 'tsconfigStrict'; language?: 'hi' | 'en' }
+  | { type: 'tsconfigTarget'; language?: 'hi' | 'en' }
   | { type: 'explainCron'; expression?: string; language?: 'hi' | 'en' }
   | { type: 'cronNextRuns'; expression?: string; language?: 'hi' | 'en' }
   | { type: 'explainSql'; language?: 'hi' | 'en' }
@@ -3206,6 +3221,38 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const semverIntent = parseSemverPhrase(text, raw);
   if (semverIntent) {
     return semverIntent;
+  }
+  // Go / Rust manifest reader (explain this go module / cargo
+  // file, what go version does this need, list rust
+  // dependencies) — static parsing, no build or network,
+  // phrases in manifestPhrase.ts. Before the Hindi tables,
+  // package phrases and the AI explain phrases; every phrase
+  // names its manifest, so neighbours ("list dependencies",
+  // "project summary", "go to definition") keep their intents.
+  const manifestIntent = parseManifestPhrase(text, raw);
+  if (manifestIntent) {
+    return manifestIntent;
+  }
+  // Pyproject reader (explain this pyproject / what python
+  // version does this need / list python dependencies) —
+  // deterministic, no network, never installs, phrases in
+  // pyprojectPhrase.ts. Before the Hindi tables, package phrases
+  // and the AI explain phrases; neighbours ("list dependencies",
+  // "list scripts", "project summary", "explain this pyproject
+  // with ai") match nothing there and keep their intents.
+  const pyprojectIntent = parsePyprojectPhrase(text, raw);
+  if (pyprojectIntent) {
+    return pyprojectIntent;
+  }
+  // tsconfig reader (explain this tsconfig / is strict mode on /
+  // what target does this compile to) — deterministic, phrases in
+  // tsconfigPhrase.ts. Before the Hindi tables and the AI explain
+  // phrases; neighbours ("what keys are here", "file info",
+  // "read my settings", "explain this file", "explain this
+  // tsconfig with ai") match nothing there.
+  const tsconfigIntent = parseTsconfigPhrase(text, raw);
+  if (tsconfigIntent) {
+    return tsconfigIntent;
   }
   // SQL query reader (explain this query / what tables does this
   // query use / is this query destructive) — deterministic, no AI,

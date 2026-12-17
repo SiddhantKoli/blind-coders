@@ -7549,6 +7549,240 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/deps.json'];
     }
   });
+  await check('go/rust manifest reader: explain, version, dependencies (english + hindi)', async () => {
+    FAKE_FILES['/workspace/go.mod'] = [
+      'module github.com/example/myapp',
+      '',
+      'go 1.22',
+      '',
+      'toolchain go1.22.5',
+      '',
+      'require github.com/gin-gonic/gin v1.10.0',
+      '',
+      'require (',
+      '\tgithub.com/spf13/cobra v1.8.1',
+      '\tgolang.org/x/text v0.16.0 // indirect',
+      ')',
+      '',
+      'replace github.com/old/lib => ../local/lib',
+    ];
+    FAKE_FILES['/workspace/Cargo.toml'] = [
+      '[package]',
+      'name = "myapp"',
+      'version = "0.3.1"',
+      'edition = "2021"',
+      'rust-version = "1.74"',
+      '',
+      '[dependencies]',
+      'serde = { version = "1.0", features = ["derive"] }',
+      'tokio = "1.38"',
+      '',
+      '[dev-dependencies]',
+      'criterion = "0.5"',
+      '',
+      '[features]',
+      'default = ["serde"]',
+      'full = ["serde", "tokio"]',
+    ];
+    try {
+      await dispatch('open file go.mod');
+      await dispatch('explain this go module');
+      assert.match(spoken.at(-1), /Go module github\.com\/example\/myapp, for Go 1\.22, toolchain go1\.22\.5/);
+      assert.match(spoken.at(-1), /2 direct dependencies: github\.com\/gin-gonic\/gin v1\.10\.0/);
+      assert.match(spoken.at(-1), /Plus 1 indirect dependency/);
+      assert.match(spoken.at(-1), /1 replace directive: github\.com\/old\/lib replaced by \.\.\/local\/lib/);
+      await dispatch('what go version does this need');
+      assert.match(spoken.at(-1), /needs Go 1\.22 or newer/);
+      await dispatch('list go dependencies');
+      assert.match(spoken.at(-1), /2 direct Go dependencies/);
+      assert.match(spoken.at(-1), /1 indirect: golang\.org\/x\/text v0\.16\.0/);
+      // Hindi ask, Hindi answer; negation explains nothing.
+      await dispatch('go module samjhao');
+      assert.match(spoken.at(-1), /यह Go module/);
+      await dispatch('do not explain this go module');
+      assert.doesNotMatch(spoken.at(-1), /direct dependencies:/);
+      // Cargo from the workspace root while go.mod is open.
+      await dispatch('explain this cargo file');
+      assert.match(spoken.at(-1), /Rust package myapp 0\.3\.1, Rust edition 2021, needs Rust 1\.74 or newer/);
+      assert.match(spoken.at(-1), /2 direct dependencies: serde 1\.0, tokio 1\.38/);
+      assert.match(spoken.at(-1), /Plus 1 dev dependency/);
+      assert.match(spoken.at(-1), /2 features: default, full; default turns on serde/);
+      await dispatch('open file Cargo.toml');
+      await dispatch('what rust version does this need');
+      assert.match(spoken.at(-1), /needs Rust 1\.74 or newer; the edition is 2021/);
+      await dispatch('list rust dependencies');
+      assert.match(spoken.at(-1), /2 direct Rust dependencies: serde 1\.0, tokio 1\.38/);
+      assert.match(spoken.at(-1), /1 dev dependencies: criterion 0\.5/);
+      await dispatch('cargo file samjhao');
+      assert.match(spoken.at(-1), /यह Rust package myapp/);
+      await dispatch('never explain this cargo file');
+      assert.doesNotMatch(spoken.at(-1), /direct dependencies:/);
+      // Neighbours and help keep their intents.
+      await dispatch('list dependencies');
+      assert.doesNotMatch(spoken.at(-1), /Rust package myapp/);
+      await dispatch('help with cargo');
+      assert.match(spoken.at(-1), /explain this cargo file/);
+      assert.match(spoken.at(-1), /explain this go module/);
+    } finally {
+      delete FAKE_FILES['/workspace/go.mod'];
+      delete FAKE_FILES['/workspace/Cargo.toml'];
+    }
+  });
+  await check('pyproject reader: explain, python version, dependencies (english + hindi)', async () => {
+    FAKE_FILES['/workspace/pyproject.toml'] = [
+      '[build-system]',
+      'requires = ["hatchling"]',
+      'build-backend = "hatchling.build"',
+      '',
+      '[project]',
+      'name = "demo-app"',
+      'version = "1.2.3"',
+      'description = "A demo app"',
+      'requires-python = ">=3.11"',
+      'dependencies = [',
+      '  "requests>=2.31", # http',
+      '  "click~=8.1",',
+      ']',
+      '',
+      '[project.optional-dependencies]',
+      'dev = ["pytest>=8"]',
+      '',
+      '[project.scripts]',
+      'demo = "demo.cli:main"',
+      '',
+      '[tool.pytest.ini_options]',
+      'testpaths = ["tests"]',
+      '',
+      '[tool.ruff]',
+      'line-length = 88',
+    ];
+    try {
+      // Found from a Python file in a subfolder, walking up.
+      await dispatch('open file script.py');
+      await dispatch('explain this pyproject');
+      assert.match(spoken.at(-1), /project demo-app, version 1\.2\.3/);
+      assert.match(spoken.at(-1), /Requires Python >=3\.11/);
+      assert.match(spoken.at(-1), /2 dependencies: requests>=2\.31, click~=8\.1/);
+      assert.match(spoken.at(-1), /optional group.*dev \(1: pytest>=8\)/);
+      assert.match(spoken.at(-1), /Scripts: demo/);
+      assert.match(spoken.at(-1), /Build backend hatchling\.build/);
+      assert.match(spoken.at(-1), /Tool sections: pytest, ruff/);
+      assert.match(spoken.at(-1), /Nothing was installed/);
+      await dispatch('what python version does this need');
+      assert.match(spoken.at(-1), /requires Python >=3\.11/);
+      await dispatch('list python dependencies');
+      assert.match(spoken.at(-1), /2 Python dependencies for demo-app/);
+      // The open pyproject itself is read too.
+      await dispatch('open file pyproject.toml');
+      await dispatch('explain this pyproject');
+      assert.match(spoken.at(-1), /project demo-app/);
+      // Hindi ask, Hindi answer; negation explains nothing.
+      await dispatch('pyproject samjhao');
+      assert.match(spoken.at(-1), /में project demo-app है/);
+      await dispatch('python ka kaunsa version chahiye');
+      assert.match(spoken.at(-1), /Python >=3\.11 चाहिए/);
+      await dispatch('do not explain this pyproject');
+      assert.doesNotMatch(spoken.at(-1), /project demo-app, version/);
+      // Neighbours keep their intents: bare list dependencies is
+      // still package.json, project summary is still the workspace.
+      await dispatch('list dependencies');
+      assert.doesNotMatch(spoken.at(-1), /Python dependencies for demo-app/);
+      await dispatch('help with pyproject');
+      assert.match(spoken.at(-1), /explain this pyproject/);
+      assert.match(spoken.at(-1), /list python dependencies/);
+      // requirements.txt fallback when there is no pyproject.
+      delete FAKE_FILES['/workspace/pyproject.toml'];
+      FAKE_FILES['/workspace/requirements.txt'] = [
+        'requests>=2.31',
+        '-r base.txt',
+        'click',
+      ];
+      await dispatch('open file script.py');
+      await dispatch('list python dependencies');
+      assert.match(spoken.at(-1), /2 Python dependencies.*requirements\.txt/);
+      assert.match(spoken.at(-1), /1 option line was not followed/);
+      await dispatch('what python version does this need');
+      assert.match(spoken.at(-1), /does not declare a Python version/);
+    } finally {
+      delete FAKE_FILES['/workspace/pyproject.toml'];
+      delete FAKE_FILES['/workspace/requirements.txt'];
+    }
+  });
+  await check('tsconfig reader: explain, strict, target (english + hindi)', async () => {
+    FAKE_FILES['/workspace/tsconfig.base.json'] = [
+      '{',
+      '  // shared base',
+      '  "compilerOptions": {',
+      '    "target": "ES2022",',
+      '    "module": "NodeNext",',
+      '    "moduleResolution": "NodeNext",',
+      '    "strict": true,',
+      '    "outDir": "dist",',
+      '    "sourceMap": true,',
+      '  },',
+      '}',
+    ];
+    FAKE_FILES['/workspace/tsconfig.json'] = [
+      '{',
+      '  "extends": "./tsconfig.base.json",',
+      '  "compilerOptions": {',
+      '    "strictNullChecks": false,',
+      '    "allowJs": true,',
+      '    "paths": { "@/*": ["src/*"] }',
+      '  },',
+      '  "include": ["src", "test"]',
+      '}',
+    ];
+    try {
+      await dispatch('open file tsconfig.json');
+      await dispatch('explain this tsconfig');
+      assert.match(spoken.at(-1), /tsconfig\.json is a TypeScript config/);
+      assert.match(spoken.at(-1), /extends \.\/tsconfig\.base\.json, resolved as tsconfig\.base\.json/);
+      assert.match(spoken.at(-1), /target ES2022 \(inherited from tsconfig\.base\.json\)/);
+      assert.match(spoken.at(-1), /strictNullChecks off \(set explicitly\)/);
+      assert.match(spoken.at(-1), /noImplicitAny on/);
+      assert.match(spoken.at(-1), /outDir dist/);
+      assert.match(spoken.at(-1), /1 path alias: @\/\* to src\/\*/);
+      assert.match(spoken.at(-1), /include has 2 entries: src, test/);
+      assert.match(spoken.at(-1), /allowJs on/);
+      // Focused asks.
+      await dispatch('is strict mode on');
+      assert.match(spoken.at(-1), /^Yes, strict mode is on/);
+      assert.match(spoken.at(-1), /strictNullChecks .*turned off explicitly/);
+      await dispatch('what target does this compile to');
+      assert.match(spoken.at(-1), /compiles to ES2022/);
+      // Hindi ask, Hindi answer; negation explains nothing.
+      await dispatch('tsconfig samjhao');
+      assert.match(spoken.at(-1), /TypeScript config है/);
+      await dispatch('kya strict mode on hai');
+      assert.match(spoken.at(-1), /^हाँ,/);
+      await dispatch('do not explain this tsconfig');
+      assert.doesNotMatch(spoken.at(-1), /is a TypeScript config/);
+      // Neighbours keep their intents.
+      await dispatch('what keys are here');
+      assert.match(spoken.at(-1), /keys/);
+      assert.doesNotMatch(spoken.at(-1), /TypeScript config/);
+      await dispatch('file info');
+      assert.doesNotMatch(spoken.at(-1), /TypeScript config/);
+      await dispatch('read my settings');
+      assert.doesNotMatch(spoken.at(-1), /TypeScript config/);
+      await dispatch('help with tsconfig');
+      assert.match(spoken.at(-1), /explain this tsconfig/);
+      // Unresolved base: named, inherited settings unknown.
+      FAKE_FILES['/workspace/tsconfig.json'] = [
+        '{ "extends": "@tsconfig/node20", "compilerOptions": {} }',
+      ];
+      await dispatch('open file tsconfig.json');
+      await dispatch('is strict mode on');
+      assert.match(spoken.at(-1), /cannot tell whether strict mode is on/);
+      await dispatch('explain this tsconfig');
+      assert.match(spoken.at(-1), /@tsconfig\/node20, which could not be found/);
+      assert.match(spoken.at(-1), /reported as unknown, not guessed/);
+    } finally {
+      delete FAKE_FILES['/workspace/tsconfig.json'];
+      delete FAKE_FILES['/workspace/tsconfig.base.json'];
+    }
+  });
   await check('safe env reader: names only, values never spoken (english + hindi)', async () => {
     const secret = 'e2e-fake-secret-abc123';
     FAKE_FILES['/workspace/.env'] = [
