@@ -25,6 +25,20 @@ import {
 } from './diffReview';
 import type { DiffHunk } from './diffReview';
 import { redactUrlCredentials } from './githubApi';
+import {
+  parsePorcelainV2,
+  formatStatusDetail,
+  parseNumstat,
+  formatDiffSummaryPerFile,
+  parseCommitLog,
+  clampCommitCount,
+  formatLastCommits,
+  parseBranchList,
+  formatBranchList,
+  parseStashList,
+  formatStashList,
+} from './gitDetailPure';
+import type { GitStatusDetail } from './gitDetailPure';
 import { sessionTracker } from './sessionRecap';
 
 const execFileAsync = promisify(execFile);
@@ -227,6 +241,207 @@ export async function gitStatus(speak: SpeakFn): Promise<void> {
         `On branch ${branch}. ${changed.length} changed file${changed.length === 1 ? '' : 's'}: ${names}${more}.`,
       );
     }
+  } catch (err) {
+    await speak(gitFailureMessage(err));
+  }
+}
+
+
+// --- Spoken git detail (read-only) ---------------------------------------
+// Detailed status, per-file diff summary, last commits, branch list and
+// stash list. Every command here only reads: the stash is listed, never
+// applied/popped/dropped, and branches are listed, never created or
+// deleted. The CLI is preferred (it carries upstream distance, numstat
+// and stash data the git API does not); status and branch list fall
+// back to the git API when the CLI cannot run in the folder.
+
+/** Detailed status built from the git API state (CLI fallback). */
+function apiStatusDetail(repo: GitRepository): GitStatusDetail {
+  const root = repo.rootUri.fsPath.replace(/\\/g, '/');
+  const rel = (change: GitChange): string => {
+    const p = change.uri.fsPath.replace(/\\/g, '/');
+    return p.startsWith(root + '/') ? p.slice(root.length + 1) : p;
+  };
+  const entry = (
+    change: GitChange,
+    index: string,
+    worktree: string,
+    conflicted = false,
+  ) => ({
+    path: rel(change),
+    index,
+    worktree,
+    untracked: false,
+    conflicted,
+  });
+  return {
+    branch: repo.state.HEAD?.name,
+    detached: !repo.state.HEAD?.name,
+    ahead: 0,
+    behind: 0,
+    entries: [
+      ...repo.state.indexChanges.map((c) => entry(c, 'M', '.')),
+      ...repo.state.workingTreeChanges.map((c) => entry(c, '.', 'M')),
+      ...repo.state.mergeChanges.map((c) => entry(c, 'U', 'U', true)),
+    ],
+  };
+}
+
+/** "detailed git status" — staged/unstaged/untracked/conflicted groups. */
+export async function gitStatusDetailed(speak: SpeakFn): Promise<void> {
+  const folder = workspaceFolder();
+  if (!folder) {
+    await speak('No folder is open.');
+    return;
+  }
+  try {
+    const { stdout } = await runGit(
+      ['status', '--porcelain=v2', '--branch', '-z'],
+      folder.uri.fsPath,
+    );
+    await speak(formatStatusDetail(parsePorcelainV2(stdout)));
+    return;
+  } catch (err) {
+    const repo = await getRepository();
+    if (repo) {
+      try {
+        await repo.status();
+        await speak(formatStatusDetail(apiStatusDetail(repo)));
+        return;
+      } catch {
+        // Speak the CLI failure below.
+      }
+    }
+    await speak(gitFailureMessage(err));
+  }
+}
+
+/** "diff summary" — per-file +added/-deleted against HEAD. */
+export async function gitDiffSummary(speak: SpeakFn): Promise<void> {
+  const folder = workspaceFolder();
+  if (!folder) {
+    await speak('No folder is open.');
+    return;
+  }
+  try {
+    await runGit(['rev-parse', '--verify', '--quiet', 'HEAD'], folder.uri.fsPath);
+  } catch {
+    await speak(
+      'No commits yet, so there is no HEAD to diff against. Say detailed git status to hear the changed files.',
+    );
+    return;
+  }
+  try {
+    const { stdout } = await runGit(
+      ['diff', 'HEAD', '--numstat', '-z'],
+      folder.uri.fsPath,
+    );
+    // Untracked files are not in `git diff HEAD`; count them so the
+    // summary never silently omits work the user just created.
+    let untracked = 0;
+    try {
+      const status = await runGit(
+        ['status', '--porcelain=v2', '--branch', '-z'],
+        folder.uri.fsPath,
+      );
+      untracked = parsePorcelainV2(status.stdout).entries.filter(
+        (e) => e.untracked,
+      ).length;
+    } catch {
+      untracked = 0;
+    }
+    await speak(formatDiffSummaryPerFile(parseNumstat(stdout), untracked));
+  } catch (err) {
+    await speak(gitFailureMessage(err));
+  }
+}
+
+/** "last commits" / "last 3 commits" — subject, author, age, hash. */
+export async function gitLastCommits(
+  count: number | undefined,
+  speak: SpeakFn,
+): Promise<void> {
+  const folder = workspaceFolder();
+  if (!folder) {
+    await speak('No folder is open.');
+    return;
+  }
+  try {
+    const { stdout } = await runGit(
+      [
+        'log',
+        '-n',
+        String(clampCommitCount(count)),
+        '--format=%h%x1f%s%x1f%an%x1f%ar%x1e',
+      ],
+      folder.uri.fsPath,
+    );
+    await speak(formatLastCommits(parseCommitLog(stdout)));
+  } catch (err) {
+    const message = gitFailureMessage(err);
+    await speak(
+      /does not have any commits|unknown revision|bad default revision/i.test(
+        message,
+      )
+        ? 'No commits yet.'
+        : message,
+    );
+  }
+}
+
+/** "list branches" — local branches only, current one marked. */
+export async function gitListBranches(speak: SpeakFn): Promise<void> {
+  const folder = workspaceFolder();
+  if (!folder) {
+    await speak('No folder is open.');
+    return;
+  }
+  try {
+    const { stdout } = await runGit(
+      [
+        'for-each-ref',
+        '--format=%(refname:short)%09%(HEAD)%09%(upstream:short)%09%(upstream:track)',
+        'refs/heads/',
+      ],
+      folder.uri.fsPath,
+    );
+    await speak(formatBranchList(parseBranchList(stdout)));
+    return;
+  } catch (err) {
+    const repo = await getRepository();
+    if (repo) {
+      try {
+        const branches = await repo.getBranches();
+        const current = repo.state.HEAD?.name;
+        await speak(
+          formatBranchList(
+            branches
+              .filter((b) => b.name)
+              .map((b) => ({ name: b.name as string, current: b.name === current })),
+          ),
+        );
+        return;
+      } catch {
+        // Speak the CLI failure below.
+      }
+    }
+    await speak(gitFailureMessage(err));
+  }
+}
+
+/** "list stashes" — read-only; never applies, pops or drops a stash. */
+export async function gitStashList(speak: SpeakFn): Promise<void> {
+  const folder = workspaceFolder();
+  if (!folder) {
+    await speak('No folder is open.');
+    return;
+  }
+  try {
+    const { stdout } = await runGit(
+      ['stash', 'list', '--format=%gd%x1f%gs%x1f%ar'],
+      folder.uri.fsPath,
+    );
+    await speak(formatStashList(parseStashList(stdout)));
   } catch (err) {
     await speak(gitFailureMessage(err));
   }
