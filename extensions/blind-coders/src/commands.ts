@@ -133,6 +133,9 @@ const structuralHandlers = lazyNamespace<
 const blameHandlers = lazyNamespace<typeof import('./blameHandlers')>(() =>
   require('./blameHandlers'),
 );
+const workspaceSearchHandlers = lazyNamespace<
+  typeof import('./workspaceSearchHandlers')
+>(() => require('./workspaceSearchHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2269,6 +2272,34 @@ async function executeIntentInner(
       return;
     case 'countMatches':
       await edit.countMatches(intent.text, intent.scope, speak);
+      return;
+    case 'searchWorkspace':
+      await workspaceSearchHandlers.searchWorkspace(
+        intent.text,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'goToSearchResult':
+      await workspaceSearchHandlers.goToSearchResult(
+        intent.edge
+          ? { kind: intent.edge }
+          : { kind: 'number', number: intent.number ?? 1 },
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'nextSearchResult':
+      await workspaceSearchHandlers.nextSearchResult(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'prevSearchResult':
+      await workspaceSearchHandlers.prevSearchResult(
+        speak,
+        intent.language ?? 'en',
+      );
       return;
     case 'replace':
       if (intent.scope === 'workspace') {
