@@ -153,6 +153,29 @@ export function sanitizeTiltString(value: string): string {
   return value.length > 80 ? `${value.slice(0, 80)}…` : value;
 }
 
+/**
+ * Sanitizing applied when a string literal is stored: URL
+ * host, hash and length only. Secret-assignment hiding is
+ * applied again at every spoken exit point (stringArg,
+ * stringList, port forwards, YAML files), so a serve_cmd
+ * like "DB_PASSWORD=… pg_ctl start" can still be
+ * summarized as pg_ctl without the secret being kept in
+ * any spoken field.
+ */
+function sanitizeStoredString(value: string): string {
+  const trimmed = value.trim();
+  if (/^[0-9a-fA-F]{64}$/.test(trimmed)) {
+    return 'hidden hash';
+  }
+  const url = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/(?:[^/@\s]*@)?([^/:\s?#]+)/.exec(
+    trimmed,
+  );
+  if (url && !trimmed.startsWith('ext://')) {
+    return url[1];
+  }
+  return value.length > 200 ? `${value.slice(0, 200)}…` : value;
+}
+
 interface Token {
   kind: 'ident' | 'string' | 'number' | 'punct';
   value: string;
@@ -441,7 +464,7 @@ class TiltParser {
       return { kind: 'none' };
     }
     if (token.kind === 'string') {
-      return { kind: 'string', value: sanitizeTiltString(token.value) };
+      return { kind: 'string', value: sanitizeStoredString(token.value) };
     }
     if (token.kind === 'number') {
       return { kind: 'number', value: token.value };
@@ -472,7 +495,7 @@ class TiltParser {
             } else if (inner?.kind === 'punct' && inner.value === ']') {
               depth -= 1;
             } else if (inner?.kind === 'string') {
-              strings.push(sanitizeTiltString(inner.value));
+              strings.push(sanitizeStoredString(inner.value));
             }
           }
           return { kind: 'expr', strings, calls: [], idents: [] };
@@ -728,7 +751,9 @@ function stringArg(
 ): string | undefined {
   const value =
     (kwarg ? call.kwargs.get(kwarg) : undefined) ?? call.args[index];
-  return value?.kind === 'string' ? value.value : undefined;
+  return value?.kind === 'string'
+    ? sanitizeTiltString(value.value)
+    : undefined;
 }
 
 function stringList(value: TiltValue | undefined): string[] {
@@ -736,11 +761,11 @@ function stringList(value: TiltValue | undefined): string[] {
     return [];
   }
   if (value.kind === 'string') {
-    return [value.value];
+    return [sanitizeTiltString(value.value)];
   }
   if (value.kind === 'list') {
     return value.items.flatMap((item) =>
-      item.kind === 'string' ? [item.value] : [],
+      item.kind === 'string' ? [sanitizeTiltString(item.value)] : [],
     );
   }
   return [];
@@ -797,7 +822,7 @@ function portForwards(value: TiltValue | undefined): string[] {
   const forwards: string[] = [];
   for (const item of items) {
     if (item.kind === 'number' || item.kind === 'string') {
-      forwards.push(item.value);
+      forwards.push(sanitizeTiltString(item.value));
     } else if (item.kind === 'call' && item.name === 'port_forward') {
       const local = item.args[0];
       const container = item.args[1] ?? item.kwargs.get('container_port');
@@ -859,7 +884,10 @@ export function parseTilt(text: string): TiltInfo {
         const refValue = call.args[0] ?? call.kwargs.get('ref');
         info.images.push({
           kind: call.name,
-          ref: refValue?.kind === 'string' ? refValue.value : undefined,
+          ref:
+            refValue?.kind === 'string'
+              ? sanitizeTiltString(refValue.value)
+              : undefined,
           refFromVariable:
             refValue !== undefined && refValue.kind !== 'string',
           context:
@@ -891,7 +919,7 @@ export function parseTilt(text: string): TiltInfo {
             return;
           }
           if (value.kind === 'string') {
-            entry.files.push(value.value);
+            entry.files.push(sanitizeTiltString(value.value));
           } else if (value.kind === 'list') {
             value.items.forEach(visit);
           } else if (value.kind === 'call' && value.name === 'helm') {
@@ -909,7 +937,7 @@ export function parseTilt(text: string): TiltInfo {
             entry.fromBlob = true;
           } else if (value.kind === 'expr') {
             entry.fromVariable = true;
-            entry.files.push(...value.strings);
+            entry.files.push(...value.strings.map(sanitizeTiltString));
           }
         };
         call.args.forEach(visit);
@@ -952,7 +980,9 @@ export function parseTilt(text: string): TiltInfo {
             label,
             symbols: call.args
               .slice(1)
-              .flatMap((arg) => (arg.kind === 'string' ? [arg.value] : [])),
+              .flatMap((arg) =>
+                arg.kind === 'string' ? [sanitizeTiltString(arg.value)] : [],
+              ),
           });
         }
         break;
