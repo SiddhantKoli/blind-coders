@@ -151,6 +151,9 @@ const csvTableHandlers = lazyNamespace<
 const fileFormatHandlers = lazyNamespace<
   typeof import('./fileFormatHandlers')
 >(() => require('./fileFormatHandlers'));
+const colourHandlers = lazyNamespace<typeof import('./colourHandlers')>(
+  () => require('./colourHandlers'),
+);
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2675,6 +2678,30 @@ async function executeIntentInner(
       return;
     case 'cancelFileFormatConversion':
       await fileFormatHandlers.cancelConversion(speak, intent.language ?? 'en');
+      return;
+    case 'colourAtCursor':
+      await colourHandlers.describeColourAtCursor(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'colourContrast':
+      await colourHandlers.contrastWithWhiteOrBlack(
+        intent.against,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'colourContrastBetween':
+      await colourHandlers.contrastBetween(
+        intent.first,
+        intent.second,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'listColoursInFile':
+      await colourHandlers.listColoursInFile(speak, intent.language ?? 'en');
       return;
     case 'documentStats':
       await docReadHandlers.documentStats(speak, intent.language ?? 'en');
