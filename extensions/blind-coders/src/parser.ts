@@ -20,6 +20,7 @@ import { parseImportPhrase } from './importPhrase';
 import { parseFileFormatPhrase } from './fileFormatPhrase';
 import { parseComparePhrase } from './comparePhrase';
 import { parseRegexPhrase } from './regexPhrase';
+import { parseColourPhrase } from './colourPhrase';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
 import { parsePackagePhrase } from './packagePhrase';
@@ -218,6 +219,19 @@ export type Intent =
       sample: string;
       language?: 'hi' | 'en';
     }
+  | { type: 'colourAtCursor'; language?: 'hi' | 'en' }
+  | {
+      type: 'colourContrast';
+      against: 'white' | 'black';
+      language?: 'hi' | 'en';
+    }
+  | {
+      type: 'colourContrastBetween';
+      first: string;
+      second: string;
+      language?: 'hi' | 'en';
+    }
+  | { type: 'listColoursInFile'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -3014,6 +3028,17 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const regexIntent = parseRegexPhrase(text, raw);
   if (regexIntent) {
     return regexIntent;
+  }
+  // Colour reader (what colour is this / contrast with white or
+  // black / contrast between two spoken colours / list colours in
+  // this file) — exact phrases and anchored captures in
+  // colourPhrase.ts. Before the Hindi tables, "go to symbol" and
+  // voice search; neighbours ("turn on high contrast", "dark
+  // theme", "what is this", "read this line") match nothing there
+  // and keep their intents.
+  const colourIntent = parseColourPhrase(text, raw);
+  if (colourIntent) {
+    return colourIntent;
   }
   // Workspace-wide search and result navigation — phrases in
   // workspaceSearchPhrase.ts. Before the Hindi tables, the repo
