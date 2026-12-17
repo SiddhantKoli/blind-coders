@@ -1244,6 +1244,39 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'cancelFix' };
     }
   }
+  if (pending === 'pasteClipboard') {
+    // A proposed paste ("clipboard has … say yes to paste") claims
+    // bare yes/no while it is pending — otherwise "yes" would jump
+    // to a pair target and "paste it" would re-propose forever.
+    if (
+      isYes ||
+      text === 'yes paste' ||
+      text === 'yes paste it' ||
+      text === 'yes paste that' ||
+      text === 'paste it' ||
+      text === 'confirm paste' ||
+      text === 'confirm the paste' ||
+      text === 'go ahead' ||
+      text === 'हाँ पेस्ट करो' ||
+      text === 'haan paste karo'
+    ) {
+      return { type: 'confirmPaste' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel paste' ||
+      text === 'cancel the paste' ||
+      text === "don't paste" ||
+      text === 'do not paste' ||
+      text === 'पेस्ट मत करो' ||
+      text === 'paste mat karo'
+    ) {
+      return { type: 'cancelPaste' };
+    }
+  }
   if (
     text === 'confirm fix' ||
     text === 'confirm the fix' ||
