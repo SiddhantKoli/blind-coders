@@ -40,6 +40,21 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: 'errors',
+    label: 'errors and problems',
+    aliases: ['errors', 'error', 'problems', 'diagnostics'],
+    examples: [
+      'list errors',
+      'list errors in the workspace',
+      'next error',
+      'previous error',
+      'first error',
+      'last error',
+      'explain this error',
+      'explain this error with ai',
+    ],
+  },
+  {
     id: 'editing',
     label: 'editing and moving around',
     aliases: ['editing', 'edit', 'moving', 'navigation', 'writing code'],
