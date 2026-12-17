@@ -389,6 +389,18 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: 'multi-cursor',
+    label: 'multiple cursors',
+    aliases: ['multi cursor', 'multiple cursors', 'cursors', 'cursor'],
+    examples: [
+      'add cursor above',
+      'add cursor below',
+      'select all occurrences',
+      'how many cursors',
+      'collapse cursors',
+    ],
+  },
+  {
     id: 'tutorial',
     label: 'guided tutorial',
     aliases: ['tutorial', 'lessons', 'lesson', 'learning', 'learn'],
@@ -432,7 +444,8 @@ export function formatHelp(rawTopic?: string): string {
     const examples = topic.examples.map((example) => `"${example}"`).join(', ');
     return `Help with ${topic.label}. Try saying: ${examples}. Say help for the other topics.`;
   }
-  // Dictation + summary topics pushed this past the one-utterance
-  // cap (help.test.ts: under 500 chars), so the tail stays terse.
-  return `I can help with: ${topicList}. Say help with git, or try "read this line".`;
+  // Dictation + summary + multi-cursor topics pushed this past
+  // the one-utterance cap (help.test.ts: under 500 chars), so the
+  // tail stays terse.
+  return `I can help with: ${topicList}. Say help with git.`;
 }

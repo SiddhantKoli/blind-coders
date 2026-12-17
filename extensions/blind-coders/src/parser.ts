@@ -6,6 +6,7 @@ import { parseEditingPhrase } from './editingPhrase';
 import { normalizeSpokenFileName } from './fileExplorer';
 import { parseFileExplorerPhrase } from './fileExplorerPhrase';
 import { parseGitPhrase } from './gitPhrase';
+import { parseMultiCursorPhrase } from './multiCursorPhrase';
 import { isUsableNoteText } from './notes';
 import { parsePackagePhrase } from './packagePhrase';
 import {
@@ -193,7 +194,7 @@ export type Intent =
   | { type: 'confirmReplace' }
   | { type: 'cancelReplace' }
   | { type: 'selectLines'; direction: 'next' | 'previous'; count: number }
-  | { type: 'selectOccurrences'; text: string }
+  | { type: 'selectOccurrences'; text?: string }
   | {
       type: 'insertSnippet';
       kind:
@@ -286,6 +287,9 @@ export type Intent =
   | { type: 'moveLine'; direction: 'up' | 'down' }
   | { type: 'toggleComment' }
   | { type: 'indentLines'; direction: 'indent' | 'outdent' }
+  | { type: 'addCursor'; direction: 'above' | 'below' }
+  | { type: 'cursorCount' }
+  | { type: 'collapseCursors' }
   | { type: 'listOpenTabs' }
   | { type: 'switchTab'; name?: string; index?: number }
   | { type: 'nextTab' }
@@ -802,6 +806,23 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'आउटडेंट करो': { type: 'indentLines', direction: 'outdent' },
   'लाइन आउटडेंट करो': { type: 'indentLines', direction: 'outdent' },
   'इंडेंट घटाओ': { type: 'indentLines', direction: 'outdent' },
+  // Multi-cursor (add above/below, bare occurrences, count, collapse)
+  'ऊपर कर्सर जोड़ो': { type: 'addCursor', direction: 'above' },
+  'एक कर्सर ऊपर जोड़ो': { type: 'addCursor', direction: 'above' },
+  'ऊपर एक और कर्सर जोड़ो': { type: 'addCursor', direction: 'above' },
+  'नीचे कर्सर जोड़ो': { type: 'addCursor', direction: 'below' },
+  'एक कर्सर नीचे जोड़ो': { type: 'addCursor', direction: 'below' },
+  'नीचे एक और कर्सर जोड़ो': { type: 'addCursor', direction: 'below' },
+  'सभी ऑकरेंस चुनो': { type: 'selectOccurrences' },
+  'सारे ऑकरेंस चुनो': { type: 'selectOccurrences' },
+  'इस शब्द के सभी ऑकरेंस चुनो': { type: 'selectOccurrences' },
+  'कितने कर्सर हैं': { type: 'cursorCount' },
+  'कर्सर कितने हैं': { type: 'cursorCount' },
+  'कर्सर गिनो': { type: 'cursorCount' },
+  'कर्सर एक करो': { type: 'collapseCursors' },
+  'एक ही कर्सर रखो': { type: 'collapseCursors' },
+  'बाकी कर्सर हटाओ': { type: 'collapseCursors' },
+  'अतिरिक्त कर्सर हटाओ': { type: 'collapseCursors' },
   // Tabs / editor windows (parameterized switch/close are regexes)
   'खुली फ़ाइलें दिखाओ': { type: 'listOpenTabs' },
   'खुली फाइलें दिखाओ': { type: 'listOpenTabs' },
@@ -1223,6 +1244,23 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'outdent karo': { type: 'indentLines', direction: 'outdent' },
   'line outdent karo': { type: 'indentLines', direction: 'outdent' },
   'indent ghatao': { type: 'indentLines', direction: 'outdent' },
+  // Multi-cursor (add above/below, bare occurrences, count, collapse)
+  'upar cursor jodo': { type: 'addCursor', direction: 'above' },
+  'ek cursor upar jodo': { type: 'addCursor', direction: 'above' },
+  'upar ek aur cursor jodo': { type: 'addCursor', direction: 'above' },
+  'neeche cursor jodo': { type: 'addCursor', direction: 'below' },
+  'ek cursor neeche jodo': { type: 'addCursor', direction: 'below' },
+  'neeche ek aur cursor jodo': { type: 'addCursor', direction: 'below' },
+  'saare occurrences chuno': { type: 'selectOccurrences' },
+  'sab occurrences chuno': { type: 'selectOccurrences' },
+  'is shabd ke saare occurrences chuno': { type: 'selectOccurrences' },
+  'kitne cursor hain': { type: 'cursorCount' },
+  'cursor kitne hain': { type: 'cursorCount' },
+  'cursor gino': { type: 'cursorCount' },
+  'cursor ek karo': { type: 'collapseCursors' },
+  'ek hi cursor rakho': { type: 'collapseCursors' },
+  'baaki cursor hatao': { type: 'collapseCursors' },
+  'extra cursor hatao': { type: 'collapseCursors' },
   // Tabs / editor windows (parameterized switch/close are regexes)
   'khuli files dikhao': { type: 'listOpenTabs' },
   'kaun si files khuli hain': { type: 'listOpenTabs' },
@@ -1778,6 +1816,23 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'outdent karo': { type: 'indentLines', direction: 'outdent' },
   'line outdent karo': { type: 'indentLines', direction: 'outdent' },
   'indent ghatao': { type: 'indentLines', direction: 'outdent' },
+  // Multi-cursor (add above/below, bare occurrences, count, collapse)
+  'upar cursor jodo': { type: 'addCursor', direction: 'above' },
+  'ek cursor upar jodo': { type: 'addCursor', direction: 'above' },
+  'upar ek aur cursor jodo': { type: 'addCursor', direction: 'above' },
+  'neeche cursor jodo': { type: 'addCursor', direction: 'below' },
+  'ek cursor neeche jodo': { type: 'addCursor', direction: 'below' },
+  'neeche ek aur cursor jodo': { type: 'addCursor', direction: 'below' },
+  'saare occurrences chuno': { type: 'selectOccurrences' },
+  'sab occurrences chuno': { type: 'selectOccurrences' },
+  'is shabd ke saare occurrences chuno': { type: 'selectOccurrences' },
+  'kitne cursor hain': { type: 'cursorCount' },
+  'cursor kitne hain': { type: 'cursorCount' },
+  'cursor gino': { type: 'cursorCount' },
+  'cursor ek karo': { type: 'collapseCursors' },
+  'ek hi cursor rakho': { type: 'collapseCursors' },
+  'baaki cursor hatao': { type: 'collapseCursors' },
+  'extra cursor hatao': { type: 'collapseCursors' },
   // Tabs / editor windows (parameterized switch/close are regexes)
   'khuli files dikhao': { type: 'listOpenTabs' },
   'kaun si files khuli hain': { type: 'listOpenTabs' },
@@ -3521,6 +3576,16 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'cancel building'
   ) {
     return { type: 'cancelAppBuild' };
+  }
+  // --- Multi-cursor ---------------------------------------------------
+  // Phrases live in multiCursorPhrase.ts (parseVoiceCommand is at
+  // TypeScript's control-flow size limit — see taskPhrase.ts).
+  // Called before voice search so "select all occurrences of this
+  // word" means the word at the cursor, not a search for the
+  // literal words "this word"; the named form falls through.
+  const multiCursorIntent = parseMultiCursorPhrase(text);
+  if (multiCursorIntent) {
+    return multiCursorIntent;
   }
   // --- Voice search: walk matches, count them, find, replace ---------
   // Phrases live in searchPhrase.ts (parseVoiceCommand is at
