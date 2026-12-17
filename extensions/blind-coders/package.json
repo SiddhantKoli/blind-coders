@@ -1526,6 +1526,18 @@
         "title": "Blind Coders: List Shortcuts Aloud"
       },
       {
+        "command": "blindCoders.checkKeybindingConflictsAloud",
+        "title": "Blind Coders: Check My Keybindings for Conflicts Aloud"
+      },
+      {
+        "command": "blindCoders.whichShortcutsConflictAloud",
+        "title": "Blind Coders: Which Shortcuts Conflict Aloud"
+      },
+      {
+        "command": "blindCoders.whatIsBoundToKeyAloud",
+        "title": "Blind Coders: What Is Bound to a Key Aloud"
+      },
+      {
         "command": "blindCoders.explainDockerfile",
         "title": "Blind Coders: Explain This Dockerfile Aloud"
       },

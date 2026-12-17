@@ -193,6 +193,9 @@ const a11yHandlers = lazyNamespace<typeof import('./a11yHandlers')>(
 const keysHandlers = lazyNamespace<typeof import('./keysHandlers')>(() =>
   require('./keysHandlers'),
 );
+const keyConflictsHandlers = lazyNamespace<
+  typeof import('./keyConflictsHandlers')
+>(() => require('./keyConflictsHandlers'));
 const dockerHandlers = lazyNamespace<typeof import('./dockerHandlers')>(() =>
   require('./dockerHandlers'),
 );
@@ -2971,6 +2974,24 @@ export function activate(context: vscode.ExtensionContext): void {
     });
     if (text !== undefined) {
       await keysHandlers.listShortcuts(text.trim() || undefined, speak);
+    }
+  });
+  register('checkKeybindingConflictsAloud', () =>
+    void keyConflictsHandlers.checkKeybindingConflicts(speak),
+  );
+  register('whichShortcutsConflictAloud', () =>
+    void keyConflictsHandlers.whichShortcutsConflict(speak),
+  );
+  register('whatIsBoundToKeyAloud', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Key to look up (blank lists chord shortcuts)',
+      placeHolder: 'ctrl alt space',
+    });
+    if (text !== undefined) {
+      await keyConflictsHandlers.whatIsBoundToKey(
+        speak,
+        text.trim() || undefined,
+      );
     }
   });
   register('explainDockerfile', () =>
