@@ -41,6 +41,7 @@ import { parseChangelogPhrase } from './changelogPhrase';
 import { parseTerraformPhrase } from './terraformPhrase';
 import { parseSemverPhrase } from './semverPhrase';
 import { parseManifestPhrase } from './manifestPhrase';
+import { parseRuntimePhrase } from './runtimePhrase';
 import { parseMakefilePhrase } from './makefilePhrase';
 import { parseEditorconfigPhrase } from './editorconfigPhrase';
 import { parsePyprojectPhrase } from './pyprojectPhrase';
@@ -274,6 +275,9 @@ export type Intent =
   | { type: 'explainCargoFile'; language?: 'hi' | 'en' }
   | { type: 'cargoVersionNeeded'; language?: 'hi' | 'en' }
   | { type: 'listRustDependencies'; language?: 'hi' | 'en' }
+  | { type: 'nodeVersionNeeded'; language?: 'hi' | 'en' }
+  | { type: 'runtimeVersionsNeeded'; language?: 'hi' | 'en' }
+  | { type: 'pinnedPythonVersion'; language?: 'hi' | 'en' }
   | { type: 'explainMakefile'; language?: 'hi' | 'en' }
   | { type: 'listMakefileTargets'; language?: 'hi' | 'en' }
   | { type: 'explainMakefileTarget'; target?: string; language?: 'hi' | 'en' }
@@ -3331,6 +3335,20 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const manifestIntent = parseManifestPhrase(text, raw);
   if (manifestIntent) {
     return manifestIntent;
+  }
+  // Runtime version reader (what node version does this project
+  // need / what runtime versions does this project need / what
+  // python version is pinned) — static reading of .nvmrc,
+  // .tool-versions, package.json engines/volta/packageManager
+  // and friends, phrases in runtimePhrase.ts. Before the
+  // pyproject phrases (which own "what python version does this
+  // need"), the Hindi tables, package phrases and the AI explain
+  // phrases; neighbours ("list runtime dependencies", "what
+  // version is this package", semver range phrases) match
+  // nothing there.
+  const runtimeIntent = parseRuntimePhrase(text, raw);
+  if (runtimeIntent) {
+    return runtimeIntent;
   }
   // Pyproject reader (explain this pyproject / what python
   // version does this need / list python dependencies) —

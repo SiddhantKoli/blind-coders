@@ -1736,6 +1736,18 @@
       {
         "command": "blindCoders.listChangelogVersionsAloud",
         "title": "Blind Coders: List Changelog Versions Aloud"
+      },
+      {
+        "command": "blindCoders.nodeVersionNeeded",
+        "title": "Blind Coders: What Node Version Does This Project Need Aloud"
+      },
+      {
+        "command": "blindCoders.runtimeVersionsNeeded",
+        "title": "Blind Coders: What Runtime Versions Does This Project Need Aloud"
+      },
+      {
+        "command": "blindCoders.pinnedPythonVersion",
+        "title": "Blind Coders: What Python Version Is Pinned Aloud"
       }
     ],
     "configuration": {
