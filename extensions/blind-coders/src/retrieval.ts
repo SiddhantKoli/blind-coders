@@ -97,6 +97,7 @@ export function tokenize(text: string): string[] {
  * is the thing). Returns 0 when nothing matches.
  */
 export function scoreDoc(queryTokens: string[], doc: RetrievalDoc): number {
+  queryTokens = [...new Set(queryTokens)];
   if (queryTokens.length === 0) {
     return 0;
   }
@@ -125,7 +126,7 @@ export function retrieve(
   limit = 3,
 ): RetrievalHit[] {
   const queryTokens = tokenize(query);
-  if (queryTokens.length === 0 || docs.length === 0) {
+  if (queryTokens.length === 0 || docs.length === 0 || limit <= 0) {
     return [];
   }
   const hits: RetrievalHit[] = [];
@@ -177,7 +178,8 @@ export function extractLeadingComment(
     i -= 1;
   }
   let inBlock = false;
-  while (i >= 0) {
+  // Cap the walk: a stray `*/` in a string must not swallow the file.
+  while (i >= 0 && commentLines.length < 30) {
     const raw = lines[i];
     const text = raw.trim();
     if (inBlock) {
@@ -188,8 +190,15 @@ export function extractLeadingComment(
       i -= 1;
       continue;
     }
-    if (text.endsWith('*/')) {
-      inBlock = true;
+    if (
+      text.endsWith('*/') &&
+      (text.startsWith('/*') || text.startsWith('*'))
+    ) {
+      // Only a comment-only line opens the block walk; a code line
+      // ending in `*/` (e.g. `const x = 1; /* note */`) is code.
+      if (!text.startsWith('/*')) {
+        inBlock = true;
+      }
       commentLines.unshift(stripCommentLine(text));
       i -= 1;
       continue;
@@ -245,13 +254,18 @@ export function extractErrorSymbol(message: string): string | undefined {
     return property[1];
   }
   const quoted = message.match(
-    /(?:Cannot find name|is not defined|does not exist on type|reading|is not a function|Cannot find module)\s+'([^']+)'/i,
+    /(?:Cannot find name|is not defined|does not exist on type|reading|is not a function)\s+'([^']+)'/i,
   );
   if (quoted) {
     return quoted[1];
   }
+  // "Cannot find module './utils'" names a path, not a symbol.
+  const moduleName = message.match(/Cannot find module\s+'([^']+)'/i);
+  if (moduleName && /^[A-Za-z_$][\w$]*$/.test(moduleName[1])) {
+    return moduleName[1];
+  }
   // "'user' is not defined" names the symbol before the verb.
-  const quotedFirst = message.match(/^'([^']+)' is not defined/i);
+  const quotedFirst = message.match(/^'([^']+)' is not (?:defined|a function)/i);
   if (quotedFirst) {
     return quotedFirst[1];
   }
@@ -289,7 +303,14 @@ export function findSymbolOccurrences(
   limit = 5,
 ): SymbolOccurrence[] {
   const out: SymbolOccurrence[] = [];
-  const pattern = new RegExp(`\\b${escapeRegExp(symbol)}\\b`);
+  if (!symbol.trim() || limit <= 0) {
+    return out;
+  }
+  // \b fails around `$` (a non-word character), so use explicit
+  // identifier-character lookarounds instead.
+  const pattern = new RegExp(
+    `(?<![\\w$])${escapeRegExp(symbol)}(?![\\w$])`,
+  );
   for (let i = 0; i < lines.length && out.length < limit; i++) {
     if (i === skipLine) {
       continue;
