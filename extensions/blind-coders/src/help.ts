@@ -218,6 +218,12 @@ export const HELP_TOPICS: HelpTopic[] = [
     examples: [
       'explain this function',
       'explain with muse',
+      'explain the selection',
+      'simplify the selection',
+      'add error handling',
+      'preview tests for this function',
+      'confirm preview',
+      'cancel preview',
       'ask the codebase where is login',
       'walk me through this repo',
       'what does this file do',

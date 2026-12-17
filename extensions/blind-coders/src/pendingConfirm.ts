@@ -13,9 +13,11 @@
  * a yes on the read-back preview, test-runner voice proposes
  * a test command whose runner it could not identify, package
  * voice proposes an install command read back exactly, line
- * editing reads a line back before deleting it, and tab voice
- * asks before discarding a tab's unsaved changes. The parser
- * is stateless, so without this
+ * editing reads a line back before deleting it, tab voice asks
+ * before discarding a tab's unsaved changes, and an AI selection
+ * preview (simplified code, added error handling, or generated
+ * tests) waits for a yes before anything is applied or written.
+ * The parser is stateless, so without this
  * registry a bare "yes" could only ever mean one of them — whichever
  * phrase block comes first in the parser wins, and the other flows'
  * documented confirm phrases silently stop working.
@@ -46,7 +48,8 @@ export type PendingConfirmKind =
   | 'testCommand'
   | 'packageInstall'
   | 'deleteLine'
-  | 'closeTab';
+  | 'closeTab'
+  | 'aiPreview';
 
 let current: PendingConfirmKind | undefined;
 
