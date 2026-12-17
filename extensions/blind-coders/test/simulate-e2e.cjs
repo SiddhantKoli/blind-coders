@@ -11399,6 +11399,57 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('lockfile health reader: explain, duplicates, scripts, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/package-lock.json'] = [JSON.stringify({
+      name: 'demo',
+      lockfileVersion: 3,
+      packages: {
+        '': { name: 'demo', dependencies: { lodash: '^4.0.0', tool: '^1.0.0' } },
+        'node_modules/lodash': {
+          version: '4.17.21',
+          resolved: 'https://registry.npmjs.org/lodash/-/lodash-4.17.21.tgz',
+          integrity: 'sha512-abc',
+        },
+        'node_modules/tool': {
+          version: '1.2.0',
+          resolved: 'https://user:e2e-lock-secret@npm.example.com/tool.tgz',
+          hasInstallScript: true,
+        },
+        'node_modules/tool/node_modules/lodash': {
+          version: '3.10.1',
+          resolved: 'https://registry.npmjs.org/lodash/-/lodash-3.10.1.tgz',
+        },
+      },
+    })];
+    try {
+      await dispatch('explain this lockfile');
+      assert.match(spoken.at(-1), /^package-lock\.json \(npm lockfile, lockfileVersion 3\): 3 packages in total\. 2 direct and 1 transitive\./);
+      assert.match(spoken.at(-1), /npm\.example\.com \(1\)/);
+      assert.match(spoken.at(-1), /not a usual registry host/);
+      assert.match(spoken.at(-1), /no vulnerability database was checked/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-lock-secret/);
+      assert.doesNotMatch(spoken.at(-1), /https?:\/\//);
+      await dispatch('what duplicate packages are there');
+      assert.match(spoken.at(-1), /lodash \(3\.10\.1, 4\.17\.21\)/);
+      await dispatch('which packages run install scripts');
+      assert.match(spoken.at(-1), /1 package runs install scripts: tool\./);
+      assert.doesNotMatch(spoken.at(-1), /e2e-lock-secret/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('lockfile ki health batao');
+      assert.match(spoken.at(-1), /कुल 3 packages/);
+      assert.match(spoken.at(-1), /security audit नहीं है/);
+      // Negations read nothing; neighbours keep theirs.
+      await dispatch('do not explain this lockfile');
+      assert.doesNotMatch(spoken.at(-1), /^package-lock\.json/);
+      await dispatch('list dependencies');
+      assert.doesNotMatch(spoken.at(-1), /^package-lock\.json/);
+      await dispatch('help with lockfile');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+    } finally {
+      delete FAKE_FILES['/workspace/package-lock.json'];
+    }
+  });
+
   await check('jenkinsfile reader: explain, stages, stage (english + hindi)', async () => {
     FAKE_FILES['/workspace/Jenkinsfile'] = [
       "@Library('my-lib@v1.2') _",
