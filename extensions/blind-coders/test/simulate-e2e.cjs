@@ -294,6 +294,7 @@ function fakeExecFile(file, args, options, callback) {
 }
 
 const DiagnosticSeverity = { Error: 0, Warning: 1, Information: 2, Hint: 3 };
+const EndOfLine = { LF: 1, CRLF: 2 };
 const SymbolKind = { File: 0, Module: 1, Namespace: 2, Package: 3, Class: 4, Method: 5, Property: 6, Field: 7, Constructor: 8, Enum: 9, Interface: 10, Function: 11, Variable: 12, Constant: 13, String: 14, Number: 15, Boolean: 16, Array: 17, Object: 18, Key: 19, Null: 20, EnumMember: 21, Struct: 22, Event: 23, Operator: 24, TypeParameter: 25 };
 const TaskGroup = { Clean: 1, Build: 2, Rebuild: 3, Test: 4 };
 const TaskScope = { Global: 1, Workspace: 2 };
@@ -325,14 +326,16 @@ function makeDoc(fsPath, lines) {
     fileName: fsPath,
     languageId: /\.py$/i.test(fsPath) ? 'python' : 'javascript',
     version: 1,
+    eol: EndOfLine.LF,
     lineCount: lines.length,
     _lines: lines,
     lineAt(i) {
       return { text: lines[i] ?? '', range: new Range(new Position(i, 0), new Position(i, (lines[i] ?? '').length)) };
     },
     getText(selection) {
+      const eol = this.eol === EndOfLine.CRLF ? '\r\n' : '\n';
       if (!selection) {
-        return lines.join('\n');
+        return lines.join(eol);
       }
       if (selection.isEmpty) {
         return '';
@@ -345,7 +348,7 @@ function makeDoc(fsPath, lines) {
         parts.push(lines[i]);
       }
       parts.push(lines[selection.end.line].slice(0, selection.end.character));
-      return parts.join('\n');
+      return parts.join(eol);
     },
     getWordRangeAtPosition(pos) {
       const line = lines[pos.line] ?? '';
@@ -438,15 +441,24 @@ function makeEditor(doc) {
         insert: (pos, text) => ops.push({ kind: 'insert', pos, text }),
         replace: (range, text) => ops.push({ kind: 'replace', range, text }),
         delete: (range) => ops.push({ kind: 'delete', range }),
+        setEndOfLine: (eol) => ops.push({ kind: 'setEndOfLine', eol }),
       });
       // Apply last-to-first so earlier offsets stay valid.
+      const opPos = (op) =>
+        op.kind === 'insert'
+          ? op.pos
+          : op.kind === 'setEndOfLine'
+            ? { line: -1, character: 0 }
+            : op.range.start;
       ops.sort((a, b) => {
-        const pa = a.kind === 'insert' ? a.pos : a.range.start;
-        const pb = b.kind === 'insert' ? b.pos : b.range.start;
+        const pa = opPos(a);
+        const pb = opPos(b);
         return pb.line - pa.line || pb.character - pa.character;
       });
       for (const op of ops) {
-        if (op.kind === 'insert') {
+        if (op.kind === 'setEndOfLine') {
+          doc.eol = op.eol;
+        } else if (op.kind === 'insert') {
           const line = doc._lines[op.pos.line];
           doc._lines[op.pos.line] = line.slice(0, op.pos.character) + op.text + line.slice(op.pos.character);
         } else {
@@ -698,6 +710,7 @@ const vscodeStub = {
   WorkspaceEdit,
   CodeActionKind,
   DiagnosticSeverity,
+  EndOfLine,
   SymbolKind,
   TaskGroup,
   TaskScope,
@@ -6992,6 +7005,98 @@ let stopSpeakingCancelled = 0;
     } finally {
       delete FAKE_FILES['/workspace/people.csv'];
       delete FAKE_FILES['/workspace/scores.tsv'];
+    }
+  });
+
+  await check('file format: info spoken, conversions preview-confirm yes/no (english + hindi)', async () => {
+    FAKE_FILES['/workspace/src/format.js'] = [
+      'function a() {',
+      '\treturn 1;  ',
+      '\t\treturn 2;',
+      '}',
+    ];
+    FAKE_FILES['/workspace/notes.md'] = ['hard break  ', 'soft ', 'plain'];
+    try {
+      await dispatch('open file format.js');
+      // Info questions read the document itself.
+      await dispatch('what indentation does this file use');
+      assert.match(spoken.at(-1), /^format\.js uses tab indentation, 2 lines\.$/);
+      await dispatch('what line endings');
+      assert.match(spoken.at(-1), /^format\.js uses LF line endings, 3 lines\.$/);
+      await dispatch('file info');
+      assert.match(spoken.at(-1), /language javascript, 4 lines/);
+      assert.match(spoken.at(-1), /encoding unknown/);
+      assert.match(spoken.at(-1), /final newline no/);
+      assert.match(spoken.at(-1), /1 line with trailing whitespace/);
+      // Conversion previews first; no cancels and changes nothing.
+      await dispatch('convert indentation to spaces');
+      assert.match(spoken.at(-1), /^Preview: convert indentation to spaces, width 2 in format\.js\. 2 lines would change\./);
+      assert.match(spoken.at(-1), /Nothing has changed yet\. Say yes to apply, or no to cancel/);
+      assert.equal(currentEditor.document._lines[1], '\treturn 1;  ');
+      await dispatch('no');
+      assert.match(spoken.at(-1), /Conversion cancelled\. Nothing was changed\./);
+      assert.equal(currentEditor.document._lines[1], '\treturn 1;  ');
+      // Yes applies one edit; trailing whitespace is not indentation.
+      await dispatch('convert indentation to spaces');
+      await dispatch('yes');
+      assert.match(spoken.at(-1), /^Done: converted indentation to spaces, width 2 in format\.js, 2 lines changed\./);
+      assert.equal(currentEditor.document._lines[1], '  return 1;  ');
+      assert.equal(currentEditor.document._lines[2], '    return 2;');
+      await dispatch('convert indentation to spaces');
+      assert.match(spoken.at(-1), /Nothing to change in format\.js/);
+      // Trim trailing whitespace via the named confirm.
+      await dispatch('trim trailing whitespace');
+      assert.match(spoken.at(-1), /Preview: convert trim trailing whitespace in format\.js\. 1 line would change\./);
+      await dispatch('confirm conversion');
+      assert.match(spoken.at(-1), /Done: converted trim trailing whitespace/);
+      assert.equal(currentEditor.document._lines[1], '  return 1;');
+      // A preview whose file changed underneath applies nothing.
+      await dispatch('convert indentation to tabs');
+      assert.match(spoken.at(-1), /Preview: convert indentation to tabs, width 2/);
+      currentEditor.document._lines[0] = 'function b() {';
+      await dispatch('yes');
+      assert.match(spoken.at(-1), /changed since the preview, so I applied nothing/);
+      assert.equal(currentEditor.document._lines[1], '  return 1;');
+      currentEditor.document._lines[0] = 'function a() {';
+      // Line endings convert through setEndOfLine, and back.
+      await dispatch('convert line endings to crlf');
+      assert.match(spoken.at(-1), /Preview: convert line endings to CRLF in format\.js\. 3 lines would change\./);
+      await dispatch('yes');
+      assert.match(spoken.at(-1), /Done: converted line endings to CRLF/);
+      assert.equal(currentEditor.document.eol, EndOfLine.CRLF);
+      await dispatch('what line endings');
+      assert.match(spoken.at(-1), /CRLF line endings, 3 lines/);
+      await dispatch('convert line endings to lf');
+      await dispatch('yes');
+      assert.equal(currentEditor.document.eol, EndOfLine.LF);
+      // Hindi asks get Hindi answers and Hindi yes/no.
+      await dispatch('indentation batao');
+      assert.match(spoken.at(-1), /2 स्पेस का इंडेंटेशन/);
+      await dispatch('spaces ko tabs mein badlo');
+      assert.match(spoken.at(-1), /^प्रीव्यू:/);
+      await dispatch('nahi');
+      assert.match(spoken.at(-1), /रूपांतरण रद्द कर दिया/);
+      assert.equal(currentEditor.document._lines[1], '  return 1;');
+      await dispatch('spaces ko tabs mein badlo');
+      await dispatch('haan');
+      assert.match(spoken.at(-1), /^हो गया:/);
+      assert.equal(currentEditor.document._lines[1], '\treturn 1;');
+      // Negation never previews; help teaches the phrases.
+      await dispatch('do not convert indentation to spaces');
+      assert.doesNotMatch(spoken.at(-1), /Preview:/);
+      await dispatch('help with indentation');
+      assert.match(spoken.at(-1), /what indentation does this file use/);
+      assert.match(spoken.at(-1), /trim trailing whitespace/);
+      // Markdown hard breaks are warned about and kept.
+      await dispatch('open file notes.md');
+      await dispatch('trim trailing whitespace');
+      assert.match(spoken.at(-1), /1 line would change\. 1 markdown hard-break line will be kept\./);
+      await dispatch('yes');
+      assert.equal(currentEditor.document._lines[0], 'hard break  ');
+      assert.equal(currentEditor.document._lines[1], 'soft');
+    } finally {
+      delete FAKE_FILES['/workspace/src/format.js'];
+      delete FAKE_FILES['/workspace/notes.md'];
     }
   });
 

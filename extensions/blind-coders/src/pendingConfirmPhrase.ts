@@ -606,6 +606,46 @@ export function parsePendingConfirmPhrase(text: string): Intent | undefined {
       return { type: 'cancelAiPreview' };
     }
   }
+  if (pending === 'fileFormatConversion') {
+    // A previewed file-format conversion (indentation, line
+    // endings, trailing whitespace) was read back with its line
+    // count — bare yes/no, Hindi included, answers it. Nothing
+    // was changed yet; the yes applies one undoable edit.
+    if (
+      isYes ||
+      text === 'yes convert' ||
+      text === 'yes convert it' ||
+      text === 'convert it' ||
+      text === 'confirm conversion' ||
+      text === 'confirm the conversion' ||
+      text === 'apply the conversion' ||
+      text === 'go ahead' ||
+      text === 'confirm' ||
+      text === 'हाँ बदलो' ||
+      text === 'रूपांतरण पक्का करो' ||
+      text === 'haan badlo' ||
+      text === 'conversion pakka karo'
+    ) {
+      return { type: 'confirmFileFormatConversion' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel conversion' ||
+      text === 'cancel the conversion' ||
+      text === 'discard the conversion' ||
+      text === "don't convert" ||
+      text === 'do not convert' ||
+      text === 'मत बदलो' ||
+      text === 'रूपांतरण रद्द करो' ||
+      text === 'mat badlo' ||
+      text === 'conversion radd karo'
+    ) {
+      return { type: 'cancelFileFormatConversion' };
+    }
+  }
   if (
     text === 'confirm fix' ||
     text === 'confirm the fix' ||
