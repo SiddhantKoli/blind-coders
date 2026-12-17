@@ -226,6 +226,9 @@ const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
 const vagrantHandlers = lazyNamespace<
   typeof import('./vagrantHandlers')
 >(() => require('./vagrantHandlers'));
+const denoHandlers = lazyNamespace<typeof import('./denoHandlers')>(() =>
+  require('./denoHandlers'),
+);
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -3384,6 +3387,15 @@ async function executeIntentInner(
         speak,
         intent.language ?? 'en',
       );
+      return;
+    case 'explainDenoConfig':
+      await denoHandlers.explainDenoConfig(speak, intent.language ?? 'en');
+      return;
+    case 'listDenoTasks':
+      await denoHandlers.listDenoTasks(speak, intent.language ?? 'en');
+      return;
+    case 'denoImports':
+      await denoHandlers.denoImports(speak, intent.language ?? 'en');
       return;
     case 'mdCheckLinks':
       await mdLinksHandlers.checkLinksInThisFile(speak, intent.language ?? 'en');

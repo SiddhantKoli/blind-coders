@@ -44,6 +44,7 @@ import { parseK8sPhrase } from './k8sPhrase';
 import { parseHelmPhrase } from './helmPhrase';
 import { parseNixPhrase } from './nixPhrase';
 import { parseVagrantPhrase } from './vagrantPhrase';
+import { parseDenoPhrase } from './denoPhrase';
 import { parseSemverPhrase } from './semverPhrase';
 import { parseManifestPhrase } from './manifestPhrase';
 import { parseRuntimePhrase } from './runtimePhrase';
@@ -400,6 +401,9 @@ export type Intent =
   | { type: 'explainVagrantfile'; language?: 'hi' | 'en' }
   | { type: 'vagrantPorts'; language?: 'hi' | 'en' }
   | { type: 'vagrantProvisioners'; language?: 'hi' | 'en' }
+  | { type: 'explainDenoConfig'; language?: 'hi' | 'en' }
+  | { type: 'listDenoTasks'; language?: 'hi' | 'en' }
+  | { type: 'denoImports'; language?: 'hi' | 'en' }
   | { type: 'identifyToken'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
@@ -2958,6 +2962,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const vagrantIntent = parseVagrantPhrase(text, raw);
   if (vagrantIntent) {
     return vagrantIntent;
+  }
+  // Deno config reader (explain this deno config / list deno
+  // tasks / what imports does this deno project map) — exact
+  // phrases in denoPhrase.ts, scanner in denoPure.ts. Before
+  // the ask-codebase catch-all and the AI explain phrases, so
+  // "what does this deno config do" is the static reader while
+  // "list tasks" (tasks voice), "list scripts" (package.json),
+  // "list imports", "explain this file" and "what keys are
+  // here" (JSON/YAML navigation) keep their intents. Read-only:
+  // deno is never run and nothing is fetched.
+  const denoIntent = parseDenoPhrase(text, raw);
+  if (denoIntent) {
+    return denoIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------
