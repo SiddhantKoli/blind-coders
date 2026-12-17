@@ -204,6 +204,15 @@ export type Intent =
   | { type: 'setFontSize'; size: number }
   | { type: 'setLanguage'; language: 'hi' | 'en' }
   | { type: 'readSettings' }
+  | {
+      type: 'listDependencies';
+      kind: 'dependencies' | 'devDependencies' | 'all';
+    }
+  | { type: 'listPackageScripts' }
+  | { type: 'installPackage'; name: string; dev: boolean }
+  | { type: 'confirmInstallPackage' }
+  | { type: 'cancelInstallPackage' }
+  | { type: 'checkOutdatedPackages' }
   | { type: 'readForBraille' }
   | { type: 'showBraille' }
   | { type: 'braillePanForward' }
@@ -2231,6 +2240,41 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'cancelTestCommand' };
     }
   }
+  if (pending === 'packageInstall') {
+    // A package install was read back exactly ("The command is:
+    // npm install lodash. Say yes to install it") — bare yes/no,
+    // Hindi included, answers it. Nothing was typed yet.
+    if (
+      isYes ||
+      text === 'yes install it' ||
+      text === 'yes install' ||
+      text === 'install it' ||
+      text === 'go ahead' ||
+      text === 'confirm' ||
+      text === 'confirm install' ||
+      text === 'confirm the install' ||
+      text === 'हाँ इंस्टॉल करो' ||
+      text === 'haan install karo'
+    ) {
+      return { type: 'confirmInstallPackage' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel install' ||
+      text === 'cancel the install' ||
+      text === "don't install it" ||
+      text === 'do not install it' ||
+      text === 'इंस्टॉल मत करो' ||
+      text === 'install mat karo' ||
+      text === 'रद्द करो' ||
+      text === 'radd karo'
+    ) {
+      return { type: 'cancelInstallPackage' };
+    }
+  }
   if (
     text === 'confirm fix' ||
     text === 'confirm the fix' ||
@@ -4241,6 +4285,110 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'english language'
   ) {
     return { type: 'setLanguage', language: 'en' };
+  }
+  // --- Packages by voice ---------------------------------------------------
+  // List dependencies/scripts, install one package (proposal only —
+  // the handler reads the exact command back and waits for a yes),
+  // and check for outdated packages. Anchored phrases only, and this
+  // block sits after dictation, so "type install package lodash"
+  // still dictates. Bare "add <name>" is deliberately not an
+  // install: "add bookmark" and "add a function" own that verb.
+  // Hindi exact phrases are in the tables above; the parameterized
+  // Hindi install forms are with the regexes below.
+  if (
+    text === 'list dependencies' ||
+    text === 'show dependencies' ||
+    text === 'read dependencies' ||
+    text === 'what dependencies do i have' ||
+    text === 'what are my dependencies' ||
+    text === 'my dependencies' ||
+    text === 'dependencies'
+  ) {
+    return { type: 'listDependencies', kind: 'all' };
+  }
+  if (
+    text === 'list dev dependencies' ||
+    text === 'show dev dependencies' ||
+    text === 'read dev dependencies' ||
+    text === 'list development dependencies' ||
+    text === 'what are my dev dependencies' ||
+    text === 'my dev dependencies' ||
+    text === 'dev dependencies'
+  ) {
+    return { type: 'listDependencies', kind: 'devDependencies' };
+  }
+  if (
+    text === 'list production dependencies' ||
+    text === 'show production dependencies' ||
+    text === 'list runtime dependencies'
+  ) {
+    return { type: 'listDependencies', kind: 'dependencies' };
+  }
+  if (
+    text === 'list scripts' ||
+    text === 'show scripts' ||
+    text === 'read scripts' ||
+    text === 'list package scripts' ||
+    text === 'show package scripts' ||
+    text === 'what scripts do i have' ||
+    text === 'what are my scripts' ||
+    text === 'my scripts' ||
+    text === 'package scripts'
+  ) {
+    return { type: 'listPackageScripts' };
+  }
+  if (
+    text === 'check for outdated packages' ||
+    text === 'check outdated packages' ||
+    text === 'check for outdated dependencies' ||
+    text === 'are any packages outdated' ||
+    text === 'which packages are outdated' ||
+    text === 'outdated packages' ||
+    text === 'check package updates' ||
+    text === 'check for package updates'
+  ) {
+    return { type: 'checkOutdatedPackages' };
+  }
+  if (
+    text === 'confirm install' ||
+    text === 'confirm the install' ||
+    text === 'confirm package install'
+  ) {
+    return { type: 'confirmInstallPackage' };
+  }
+  if (
+    text === 'cancel install' ||
+    text === 'cancel the install' ||
+    text === 'cancel package install'
+  ) {
+    return { type: 'cancelInstallPackage' };
+  }
+  const installMatch =
+    text.match(
+      /^(?:npm install|yarn add|pnpm add|install)\s+(?:package\s+|dependency\s+)?(.+)$/,
+    ) ||
+    text.match(/^add\s+(?:package|dependency)\s+(.+)$/) ||
+    text.match(/^add\s+((?:dev|development) dependency\s+.+)$/);
+  if (installMatch) {
+    let name = installMatch[1].trim();
+    let dev = false;
+    const devPrefix = name.match(/^(?:dev|development) dependency\s+(.+)$/);
+    if (devPrefix) {
+      dev = true;
+      name = devPrefix[1].trim();
+    }
+    const devSuffix = name.match(
+      /^(.+?)\s+as (?:a )?(?:dev|development)(?: dependency)?$/,
+    );
+    if (devSuffix) {
+      dev = true;
+      name = devSuffix[1].trim();
+    }
+    name = name.replace(/\s+package$/, '').trim();
+    if (name && name !== 'package' && name !== 'dependency') {
+      return { type: 'installPackage', name, dev };
+    }
+    return { type: 'unknown', raw };
   }
   if (
     text === 'read for braille' ||
