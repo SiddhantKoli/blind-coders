@@ -81,8 +81,9 @@ test('a throwing loader is retried on next access, not cached', () => {
 
 test('extension activation stays lazy: only the voice core loads eagerly', () => {
   // Activation must not pay for GitHub/TDD/app-builder/scanner code
-  // for commands never spoken (bench: extension graph is ~54 of 144
-  // modules). A new static value import in extension.ts silently
+  // for commands never spoken, nor for the parser's ~98 phrase
+  // modules before the first command is spoken. A new static value
+  // import in extension.ts silently
   // grows startup for every user, so the eager set is pinned here;
   // adding to it is a deliberate, reviewed change to this list.
   const source = fs.readFileSync(
@@ -104,7 +105,6 @@ test('extension activation stays lazy: only the voice core loads eagerly', () =>
     './localModel',
     './sidebar',
     './gradiumKey',
-    './parser',
     './sessionRecap',
     './onboarding',
     './spoken',
@@ -118,6 +118,7 @@ test('extension activation stays lazy: only the voice core loads eagerly', () =>
   }
   // The heavy handler families are lazy namespaces, newest included.
   for (const mod of [
+    './parser',
     './commands',
     './github',
     './jsonNavHandlers',

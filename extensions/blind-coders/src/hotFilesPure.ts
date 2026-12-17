@@ -22,6 +22,7 @@
  */
 
 import { isGeneratedPath, isSecretPath } from './codebase';
+import { redactSecrets } from './redact';
 
 export type HotFilesLanguage = 'en' | 'hi';
 
@@ -43,6 +44,10 @@ export const CO_CHANGE_MAX_FILES_PER_COMMIT = 30;
 export const SET_ASIDE_CAP = 3;
 /** Churn points per commit touching a file (see header). */
 export const CHURN_PER_COMMIT = 20;
+/** Per-row line-count ceiling; absurd counts clamp, never Infinity. */
+export const HOT_FILES_MAX_LINES_PER_ROW = 1_000_000_000;
+/** Characters of one path/folder that may be spoken. */
+export const HOT_FILES_SPOKEN_PATH_CAP = 120;
 
 /** Commit marker prefix the handler's log format emits. */
 export const HOT_FILES_COMMIT_MARKER = '\x01';
@@ -147,15 +152,93 @@ export function isGeneratedOrLockfile(path: string): boolean {
  */
 export function numstatPath(raw: string): string {
   const path = raw.trim();
-  const brace = /^(.*)\{(.*?) => (.*?)\}(.*)$/.exec(path);
-  if (brace) {
-    return `${brace[1]}${brace[3]}${brace[4]}`.replace(/\/{2,}/g, '/');
+  // Brace rename, scanned linearly: the equivalent regex
+  // backtracks quadratically on a path full of "{" (audit40
+  // fuzz hung past 10s on 200k braces). Same choice the
+  // greedy regex made: the rightmost "{" that still has an
+  // " => " and a closing "}" after it, first arrow and
+  // first close after that brace.
+  const lastClose = path.lastIndexOf('}');
+  if (lastClose >= 0) {
+    const lastArrow = path.lastIndexOf(' => ', lastClose - 4);
+    if (lastArrow >= 0) {
+      let brace = path.lastIndexOf('{');
+      if (brace > lastArrow) {
+        brace = path.lastIndexOf('{', lastArrow - 1);
+      }
+      if (brace >= 0) {
+        const arrow = path.indexOf(' => ', brace);
+        const close = path.indexOf('}', arrow + 4);
+        if (arrow >= 0 && close >= 0) {
+          return (
+            path.slice(0, brace) +
+            path.slice(arrow + 4, close) +
+            path.slice(close + 1)
+          ).replace(/\/{2,}/g, '/');
+        }
+      }
+    }
   }
   const arrow = path.indexOf(' => ');
   if (arrow >= 0) {
     return path.slice(arrow + 4).trim();
   }
   return path;
+}
+
+/**
+ * A path safe to store in a report and speak: known
+ * credential shapes, secret assignments and long opaque
+ * mixed-case token segments redacted, control characters
+ * (NUL included) removed. Secret-path files are excluded
+ * before this runs; this covers a credential pasted into
+ * an ordinary file or folder name, which isSecretPath
+ * cannot see. Ordinary long names survive: a segment is
+ * only treated as an opaque token when its stem is at
+ * least 24 characters with upper, lower and digit mixed.
+ */
+function sanitisePath(path: string): string {
+  // Fast path: short ordinary paths (the overwhelming
+  // majority in a large log) need no redaction pass.
+  if (
+    path.length < 24 &&
+    !/sk-|gh[pousr]_|github_pat_|AIza|Bearer|AKIA|ASIA|xox|api[_-]?key|secret|token|password|passwd|credential|[\0-\x1f\x7f]/i.test(
+      path,
+    )
+  ) {
+    return path;
+  }
+  let clean = redactSecrets(path, []);
+  clean = clean
+    .replace(/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, '[redacted]')
+    .replace(/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, '[redacted]')
+    .replace(
+      /\b(api[_-]?key|secret|token|password|passwd|credential)s?\b\s*[:=]\s*\S+/gi,
+      '$1 [redacted]',
+    );
+  clean = clean
+    .split('/')
+    .map((segment) => {
+      const dot = segment.indexOf('.');
+      const stem = dot >= 0 ? segment.slice(0, dot) : segment;
+      const rest = dot >= 0 ? segment.slice(dot) : '';
+      return stem.length >= 24 &&
+        /^[A-Za-z0-9+/=_-]+$/.test(stem) &&
+        /[0-9]/.test(stem) &&
+        /[a-z]/.test(stem) &&
+        /[A-Z]/.test(stem)
+        ? `[redacted]${rest}`
+        : segment;
+    })
+    .join('/');
+  return clean.replace(/[\0-\x1f\x7f]/g, '');
+}
+
+/** One path/folder as spoken: length-capped, never a lecture. */
+function spokenPath(path: string): string {
+  return path.length > HOT_FILES_SPOKEN_PATH_CAP
+    ? `${path.slice(0, HOT_FILES_SPOKEN_PATH_CAP - 1)}…`
+    : path;
 }
 
 interface MutableEntry {
@@ -200,51 +283,64 @@ function rankEntries(entries: HotFileEntry[]): HotFileEntry[] {
 export function analyseHotFiles(log: string): HotFilesReport {
   const eligible = new Map<string, MutableEntry>();
   const setAside = new Map<string, MutableEntry>();
-  const pairs = new Map<string, { a: string; b: string; together: number }>();
   let commitsExamined = 0;
   let secretTouches = 0;
   let binaryTouches = 0;
   let hugeCommitsSkipped = 0;
   let commitId = -1;
+  // Per-commit eligible files, capped at the pairing limit:
+  // past it the commit is huge and its list is dropped, so
+  // a 200k-file commit costs no sort and no pair work.
+  // Pairing itself is a second pass (below) over only the
+  // files touched in at least CO_CHANGE_MIN_SUPPORT
+  // commits — a pair of one-touch files can never reach
+  // the minimum, and pairing them anyway made a 1.1MB log
+  // of distinct files take seconds and millions of pair
+  // entries (audit40 fuzz).
+  const commitLists: string[][] = [];
   let commitFiles: string[] = [];
+  let commitFileSet = new Set<string>();
+  let commitHuge = false;
 
-  const flushPairs = (): void => {
+  const flushCommit = (): void => {
     if (commitId < 0) {
       return;
     }
-    const files = [...new Set(commitFiles)].sort();
-    if (files.length > CO_CHANGE_MAX_FILES_PER_COMMIT) {
+    if (commitHuge) {
       hugeCommitsSkipped += 1;
-      return;
-    }
-    for (let i = 0; i < files.length; i += 1) {
-      for (let j = i + 1; j < files.length; j += 1) {
-        const key = `${files[i]}\x1f${files[j]}`;
-        const pair = pairs.get(key) ?? { a: files[i], b: files[j], together: 0 };
-        pair.together += 1;
-        pairs.set(key, pair);
-      }
+    } else if (commitFiles.length >= 2) {
+      commitLists.push(commitFiles);
     }
   };
 
-  for (const line of log.split('\n')) {
+  for (const rawLine of log.split('\n')) {
+    // CRLF output (Windows git): a trailing \r defeats the
+    // numstat row regex, whose dot cannot match it, and the
+    // whole history silently read as empty (audit40).
+    const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
     if (line.startsWith(HOT_FILES_COMMIT_MARKER)) {
-      flushPairs();
+      flushCommit();
       commitsExamined += 1;
       commitId += 1;
       commitFiles = [];
+      commitFileSet = new Set<string>();
+      commitHuge = false;
       continue;
     }
     const match = /^(\d+|-)\t(\d+|-)\t(.+)$/.exec(line);
     if (!match || commitId < 0) {
       continue;
     }
-    const path = numstatPath(match[3]);
-    if (!path) {
+    const rawPath = numstatPath(match[3]);
+    if (!rawPath) {
       continue;
     }
-    if (isSecretPath(path)) {
+    if (isSecretPath(rawPath)) {
       secretTouches += 1;
+      continue;
+    }
+    const path = sanitisePath(rawPath);
+    if (!path) {
       continue;
     }
     const binary = match[1] === '-' || match[2] === '-';
@@ -265,15 +361,50 @@ export function analyseHotFiles(log: string): HotFilesReport {
         binaryTouches += 1;
       }
     } else {
-      entry.insertions += Number(match[1]);
-      entry.deletions += Number(match[2]);
+      entry.insertions += Math.min(
+        Number(match[1]),
+        HOT_FILES_MAX_LINES_PER_ROW,
+      );
+      entry.deletions += Math.min(
+        Number(match[2]),
+        HOT_FILES_MAX_LINES_PER_ROW,
+      );
     }
     target.set(path, entry);
-    if (target === eligible) {
-      commitFiles.push(path);
+    if (target === eligible && !commitHuge && !commitFileSet.has(path)) {
+      if (commitFileSet.size >= CO_CHANGE_MAX_FILES_PER_COMMIT) {
+        commitHuge = true;
+        commitFiles = [];
+        commitFileSet.clear();
+      } else {
+        commitFileSet.add(path);
+        commitFiles.push(path);
+      }
     }
   }
-  flushPairs();
+  flushCommit();
+
+  // Second pass: pair only files that can reach the
+  // minimum support. Pair order is alphabetical, as before.
+  const pairs = new Map<string, { a: string; b: string; together: number }>();
+  for (const files of commitLists) {
+    const repeat = files
+      .filter(
+        (file) =>
+          (eligible.get(file)?.commitIds.size ?? 0) >=
+          CO_CHANGE_MIN_SUPPORT,
+      )
+      .sort();
+    for (let i = 0; i < repeat.length; i += 1) {
+      for (let j = i + 1; j < repeat.length; j += 1) {
+        const key = `${repeat[i]}\x1f${repeat[j]}`;
+        const pair =
+          pairs.get(key) ?? { a: repeat[i], b: repeat[j], together: 0 };
+        pair.together += 1;
+        pairs.set(key, pair);
+      }
+    }
+  }
 
   const hotFiles = rankEntries([...eligible.values()].map(toEntry));
 
@@ -360,7 +491,10 @@ function scopeNote(
   meta: HotFilesMeta,
   language: HotFilesLanguage,
 ): string {
-  const cap = meta.cap ?? report.commitsExamined;
+  const cap =
+    meta.cap !== undefined && Number.isFinite(meta.cap)
+      ? meta.cap
+      : report.commitsExamined;
   if (language === 'hi') {
     return meta.truncated
       ? `सबसे हाल के ${cap} commits देखे गए, उससे पुरानी history नहीं देखी गई`
@@ -384,7 +518,7 @@ function setAsideNote(report: HotFilesReport, language: HotFilesLanguage): strin
   if (report.setAsideCount === 0) {
     return '';
   }
-  const named = report.setAside.map((entry) => entry.path).join(', ');
+  const named = report.setAside.map((entry) => spokenPath(entry.path)).join(', ');
   const more = report.setAsideCount - report.setAside.length;
   if (language === 'hi') {
     return (
@@ -460,8 +594,8 @@ export function formatHotFiles(
           : `, ${entry.binaryTouches} binary touches`
         : '';
     return language === 'hi'
-      ? `${index + 1}. ${entry.path}: ${entry.commits} commits, +${entry.insertions} −${entry.deletions} lines${binary}, churn ${entry.churn}`
-      : `${index + 1}. ${entry.path}: ${entry.commits} commits, +${entry.insertions} −${entry.deletions} lines${binary}, churn ${entry.churn}`;
+      ? `${index + 1}. ${spokenPath(entry.path)}: ${entry.commits} commits, +${entry.insertions} −${entry.deletions} lines${binary}, churn ${entry.churn}`
+      : `${index + 1}. ${spokenPath(entry.path)}: ${entry.commits} commits, +${entry.insertions} −${entry.deletions} lines${binary}, churn ${entry.churn}`;
   });
   const more =
     report.filesTouched > report.hotFiles.length
@@ -499,8 +633,8 @@ export function formatHotFolders(
   }
   const lines = report.hotFolders.map((entry, index) =>
     language === 'hi'
-      ? `${index + 1}. ${entry.folder}: ${entry.files} files, ${entry.commits} commits, +${entry.insertions} −${entry.deletions} lines, churn ${entry.churn}`
-      : `${index + 1}. ${entry.folder}: ${entry.files} files, ${entry.commits} commits, +${entry.insertions} −${entry.deletions} lines, churn ${entry.churn}`,
+      ? `${index + 1}. ${spokenPath(entry.folder)}: ${entry.files} files, ${entry.commits} commits, +${entry.insertions} −${entry.deletions} lines, churn ${entry.churn}`
+      : `${index + 1}. ${spokenPath(entry.folder)}: ${entry.files} files, ${entry.commits} commits, +${entry.insertions} −${entry.deletions} lines, churn ${entry.churn}`,
   );
   if (language === 'hi') {
     return (
@@ -545,8 +679,8 @@ export function formatCoChange(
   }
   const lines = report.coChange.map((pair, index) =>
     language === 'hi'
-      ? `${index + 1}. ${pair.a} और ${pair.b}: ${pair.together} commits साथ (कम बदलने वाली file के ${pair.sharePercent}%)`
-      : `${index + 1}. ${pair.a} and ${pair.b}: together in ${pair.together} commits (${pair.sharePercent}% of the less-touched file)`,
+      ? `${index + 1}. ${spokenPath(pair.a)} और ${spokenPath(pair.b)}: ${pair.together} commits साथ (कम बदलने वाली file के ${pair.sharePercent}%)`
+      : `${index + 1}. ${spokenPath(pair.a)} and ${spokenPath(pair.b)}: together in ${pair.together} commits (${pair.sharePercent}% of the less-touched file)`,
   );
   if (language === 'hi') {
     return (

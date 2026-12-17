@@ -283,6 +283,9 @@ const envUsageHandlers = lazyNamespace<
 const testNamesHandlers = lazyNamespace<
   typeof import('./testNamesHandlers')
 >(() => require('./testNamesHandlers'));
+const whatsNewHandlers = lazyNamespace<
+  typeof import('./whatsNewHandlers')
+>(() => require('./whatsNewHandlers'));
 const lockHealthHandlers = lazyNamespace<
   typeof import('./lockHealthHandlers')
 >(() => require('./lockHealthHandlers'));
@@ -376,7 +379,15 @@ const editorconfigHandlers = lazyNamespace<
 const pyprojectHandlers = lazyNamespace<
   typeof import('./pyprojectHandlers')
 >(() => require('./pyprojectHandlers'));
-import { parseVoiceCommand } from './parser';
+// The parser is the heaviest thing activation used to load: it
+// statically imports ~98 phrase modules (111 out/ modules, ~1.1 MB
+// of the 131 modules / ~1.4 MB extension graph), yet it only runs
+// on the first spoken or typed command — and that first command
+// already loads commands.ts. Load it lazily like every handler
+// family so startup pays only for the voice core.
+const parser = lazyNamespace<typeof import('./parser')>(() =>
+  require('./parser'),
+);
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
 const helpModule = lazyNamespace<typeof import('./help')>(() => require('./help'));
@@ -684,7 +695,7 @@ async function dispatchVoiceCommand(transcript: string): Promise<void> {
   }
   // Macros are read fresh every time, so edits in settings.json apply
   // immediately without a reload.
-  const intent = parseVoiceCommand(transcript, cmd.loadMacros());
+  const intent = parser.parseVoiceCommand(transcript, cmd.loadMacros());
   log(`heard: "${transcript}" -> ${intent.type}`);
   // A short blip confirms the command was understood (not for unknowns:
   // those get the spoken "I don't know that command" instead).
@@ -2144,7 +2155,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }
     // Reuse the voice parser so typed and spoken installs share the
     // dev-dependency phrasing and the same denylist downstream.
-    const intent = parseVoiceCommand(`install package ${input.trim()}`);
+    const intent = parser.parseVoiceCommand(`install package ${input.trim()}`);
     if (intent.type === 'installPackage') {
       await packageVoiceHandlers.proposeInstallPackage(
         intent.name,
@@ -2182,7 +2193,7 @@ export function activate(context: vscode.ExtensionContext): void {
     // Reuse the voice parser so typed and spoken names share the
     // task/script phrasing; a bare name means a task.
     const text = input.trim();
-    const intent = parseVoiceCommand(
+    const intent = parser.parseVoiceCommand(
       /^(?:task|script)\s+/i.test(text) ? `run ${text}` : `run task ${text}`,
     );
     if (intent.type === 'runNamedTask') {
@@ -2281,7 +2292,7 @@ export function activate(context: vscode.ExtensionContext): void {
       return;
     }
     // Reuse the voice parser so typed and spoken targets agree.
-    const intent = parseVoiceCommand(`switch to tab ${input.trim()}`);
+    const intent = parser.parseVoiceCommand(`switch to tab ${input.trim()}`);
     if (intent.type === 'switchTab') {
       await tabVoiceHandlers.switchTab(intent.name, intent.index, speak);
     }
@@ -2306,7 +2317,7 @@ export function activate(context: vscode.ExtensionContext): void {
       await tabVoiceHandlers.closeTab(undefined, undefined, speak);
       return;
     }
-    const intent = parseVoiceCommand(`close tab ${input.trim()}`);
+    const intent = parser.parseVoiceCommand(`close tab ${input.trim()}`);
     if (intent.type === 'closeTab') {
       await tabVoiceHandlers.closeTab(intent.name, intent.index, speak);
     }
@@ -3279,6 +3290,13 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('skippedOrFocusedTestsAloud', () =>
     void testNamesHandlers.skippedOrFocusedTestsHere(speak),
+  );
+  register('whatsNewAloud', () => void whatsNewHandlers.whatsNewAloud(speak));
+  register('whatsNewForAreaAloud', () =>
+    void whatsNewHandlers.whatsNewForAreaAloud(speak, undefined),
+  );
+  register('surpriseCommandAloud', () =>
+    void whatsNewHandlers.surpriseCommandAloud(speak),
   );
   register('explainLockfileHealthAloud', () =>
     void lockHealthHandlers.explainLockfileHealth(speak),
