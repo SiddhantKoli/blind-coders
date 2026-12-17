@@ -244,6 +244,15 @@ const helmHandlers = lazyNamespace<typeof import('./helmHandlers')>(() =>
 const kustomizeHandlers = lazyNamespace<
   typeof import('./kustomizeHandlers')
 >(() => require('./kustomizeHandlers'));
+const skaffoldHandlers = lazyNamespace<
+  typeof import('./skaffoldHandlers')
+>(() => require('./skaffoldHandlers'));
+const tiltHandlers = lazyNamespace<typeof import('./tiltHandlers')>(() =>
+  require('./tiltHandlers'),
+);
+const daggerHandlers = lazyNamespace<
+  typeof import('./daggerHandlers')
+>(() => require('./daggerHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3091,6 +3100,31 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('kustomizationPatchesAloud', () =>
     void kustomizeHandlers.kustomizationPatches(speak),
+  );
+  register('explainSkaffoldConfigAloud', () =>
+    void skaffoldHandlers.explainSkaffoldConfig(speak),
+  );
+  register('skaffoldArtifactsAloud', () =>
+    void skaffoldHandlers.skaffoldArtifacts(speak),
+  );
+  register('skaffoldProfilesAloud', () =>
+    void skaffoldHandlers.skaffoldProfiles(speak),
+  );
+  register('explainTiltfileAloud', () =>
+    void tiltHandlers.explainTiltfile(speak),
+  );
+  register('tiltImagesAloud', () => void tiltHandlers.tiltImages(speak));
+  register('tiltLocalResourcesAloud', () =>
+    void tiltHandlers.tiltLocalResources(speak),
+  );
+  register('explainDaggerModuleAloud', () =>
+    void daggerHandlers.explainDaggerModule(speak),
+  );
+  register('listDaggerFunctionsAloud', () =>
+    void daggerHandlers.listDaggerFunctions(speak),
+  );
+  register('daggerModuleDependenciesAloud', () =>
+    void daggerHandlers.daggerModuleDependencies(speak),
   );
   register('explainNixFlakeAloud', () =>
     void nixHandlers.explainNixFlake(speak),

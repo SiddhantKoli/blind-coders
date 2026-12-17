@@ -10858,6 +10858,296 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('skaffold reader: walk-up discovery, artifacts, profiles, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/skaffold-app/skaffold.yaml'] = [
+      'apiVersion: skaffold/v4beta11',
+      'kind: Config',
+      'metadata:',
+      '  name: leeroy',
+      'build:',
+      '  artifacts:',
+      '    - image: leeroy-web',
+      '      context: leeroy-web',
+      '      docker:',
+      '        dockerfile: Dockerfile.web',
+      '        buildArgs:',
+      '          TOKEN: e2e-build-arg-secret',
+      '    - image: leeroy-custom',
+      '      custom:',
+      '        buildCommand: ./build.sh --token e2e-cmd-secret',
+      '  tagPolicy:',
+      '    gitCommit: {}',
+      'deploy:',
+      '  kubectl:',
+      '    manifests:',
+      '      - k8s/*.yaml',
+      'portForward:',
+      '  - resourceType: service',
+      '    resourceName: leeroy-app',
+      '    port: 8080',
+      '    localPort: 9000',
+      'profiles:',
+      '  - name: gcb',
+      '    activation:',
+      '      - env: CI=true',
+      '      - env: DEPLOY_TOKEN=e2e-env-secret',
+      '---',
+      'apiVersion: skaffold/v4beta11',
+      'kind: Config',
+      'metadata:',
+      '  name: second',
+      'deploy:',
+      '  helm:',
+      '    releases:',
+      '      - name: web',
+      '        chartPath: charts/web',
+    ];
+    FAKE_FILES['/workspace/skaffold-app/nested/app-notes.txt'] = [
+      'notes',
+    ];
+    try {
+      // Open a nested file: discovery walks up to skaffold.yaml.
+      await dispatch('open file app-notes.txt');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/skaffold-app/nested/app-notes.txt',
+      );
+      await dispatch('explain this skaffold config');
+      assert.match(spoken.at(-1), /^skaffold-app\/skaffold\.yaml holds 2 skaffold configs\./);
+      assert.match(spoken.at(-1), /apiVersion skaffold\/v4beta11, named leeroy\./);
+      assert.match(spoken.at(-1), /leeroy-web \(docker build; context leeroy-web; dockerfile Dockerfile\.web; 1 build arg, values not read\)/);
+      assert.match(spoken.at(-1), /leeroy-custom \(custom build starting with \.\/build\.sh \(full command not read\)\)/);
+      assert.match(spoken.at(-1), /Tag policy: gitCommit\./);
+      assert.match(spoken.at(-1), /kubectl applies 1 manifest: k8s\/\*\.yaml\./);
+      assert.match(spoken.at(-1), /1 port-forward entry: service leeroy-app, port 8080 to local port 9000\./);
+      assert.match(spoken.at(-1), /helm installs 1 release: web \(chart charts\/web\)\./);
+      assert.match(spoken.at(-1), /skaffold was not run, nothing was built or deployed, and no cluster was contacted/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-build-arg-secret|e2e-cmd-secret|e2e-env-secret/);
+      await dispatch('what artifacts does skaffold build');
+      assert.match(spoken.at(-1), /builds 2 artifacts: leeroy-web \(docker build/);
+      assert.match(spoken.at(-1), /custom build command is summarized as its first program only/);
+      await dispatch('what profiles does this skaffold config have');
+      assert.match(spoken.at(-1), /has 1 profile: gcb, when env CI=true, env DEPLOY_TOKEN is set \(value hidden\)\./);
+      assert.doesNotMatch(spoken.at(-1), /e2e-env-secret/);
+      // The open skaffold file itself is read too.
+      await dispatch('open file skaffold.yaml');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/skaffold-app/skaffold.yaml',
+      );
+      await dispatch('explain this skaffold config');
+      assert.match(spoken.at(-1), /^skaffold-app\/skaffold\.yaml holds 2 skaffold configs\./);
+      // Hindi ask, Devanagari answer.
+      await dispatch('skaffold config samjhao');
+      assert.match(spoken.at(-1), /में 2 skaffold configs हैं।/);
+      assert.match(spoken.at(-1), /skaffold नहीं चलाया गया/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-env-secret/);
+      await dispatch('यह skaffold समझाओ');
+      assert.match(spoken.at(-1), /में 2 skaffold configs हैं।/);
+      await dispatch('skaffold artifacts batao');
+      assert.match(spoken.at(-1), /2 artifacts build करता है:/);
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this skaffold config');
+      assert.doesNotMatch(spoken.at(-1), /holds 2 skaffold configs/);
+      await dispatch('skaffold config mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /में 2 skaffold configs/);
+      await dispatch('explain this manifest');
+      assert.doesNotMatch(spoken.at(-1), /holds 2 skaffold configs/);
+      await dispatch('explain this helm chart');
+      assert.doesNotMatch(spoken.at(-1), /holds 2 skaffold configs/);
+      await dispatch('explain this kustomization');
+      assert.doesNotMatch(spoken.at(-1), /holds 2 skaffold configs/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /holds 2 skaffold configs/);
+      await dispatch('what keys are here');
+      assert.doesNotMatch(spoken.at(-1), /holds 2 skaffold configs/);
+      await dispatch('help with skaffold');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+      // Outside any skaffold project: honest no.
+      await dispatch('open file scratch.js');
+      await dispatch('explain this skaffold config');
+      assert.match(spoken.at(-1), /^No skaffold\.yaml or skaffold\.yml file found beside the open file/);
+    } finally {
+      delete FAKE_FILES['/workspace/skaffold-app/skaffold.yaml'];
+      delete FAKE_FILES['/workspace/skaffold-app/nested/app-notes.txt'];
+    }
+  });
+  await check('tiltfile reader: walk-up discovery, images, local resources, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/tiltapp/Tiltfile'] = [
+      "load('ext://restart_process', 'docker_build_with_restart')",
+      "allow_k8s_contexts('kind-kind')",
+      "docker_build('example/web', './web', live_update=[sync('./web/src', '/app/src'), run('npm install --token e2e-run-secret')])",
+      "k8s_yaml(['k8s/web.yaml'])",
+      "k8s_yaml(helm('./charts/worker', name='worker', namespace='dev'))",
+      "k8s_resource('web', port_forwards=[8080, port_forward(7000, 70, name='metrics')])",
+      "local_resource('db', serve_cmd='DB_PASSWORD=e2e-db-secret pg_ctl start', deps=['db/schema.sql'], env={'SESSION_TOKEN': 'e2e-env-secret'})",
+      "local_resource('lint', cmd='npm run lint', resource_deps=['db'])",
+    ];
+    FAKE_FILES['/workspace/tiltapp/web/tilt-notes.txt'] = ['notes'];
+    try {
+      // Open a nested file: discovery walks up to the Tiltfile.
+      await dispatch('open file tilt-notes.txt');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/tiltapp/web/tilt-notes.txt',
+      );
+      await dispatch('explain this tiltfile');
+      assert.match(spoken.at(-1), /^This is Tiltfile\. I did not run tilt; this is read-only and offline, and no cluster was contacted\./);
+      assert.match(spoken.at(-1), /1 image is built: example\/web \(context \.\/web, 2 live_update steps\)\./);
+      assert.match(spoken.at(-1), /Kubernetes YAML comes from: k8s\/web\.yaml\./);
+      assert.match(spoken.at(-1), /1 helm chart \(not rendered here\): \.\/charts\/worker \(name worker, namespace dev\)\./);
+      assert.match(spoken.at(-1), /1 k8s resource: web \(port forwards: 8080, 7000 to 70 \(metrics\)\)\./);
+      assert.match(spoken.at(-1), /2 local resources: db \(serve_cmd starts with pg_ctl\), lint \(cmd starts with npm\)\./);
+      assert.match(spoken.at(-1), /allow_k8s_contexts allows these contexts: kind-kind\./);
+      assert.match(spoken.at(-1), /Extensions loaded: ext:\/\/restart_process/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-run-secret|e2e-db-secret|e2e-env-secret/);
+      await dispatch('what images does tilt build');
+      assert.match(spoken.at(-1), /^Tilt builds 1 image: example\/web/);
+      assert.match(spoken.at(-1), /\[live_update: sync, run\]/);
+      await dispatch('what local resources does this tiltfile define');
+      assert.match(spoken.at(-1), /^This tiltfile defines 2 local resources:/);
+      assert.match(spoken.at(-1), /db \(serve_cmd starts with pg_ctl; deps: db\/schema\.sql\)/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-db-secret|e2e-env-secret/);
+      // The open Tiltfile itself is read too.
+      await dispatch('open file Tiltfile');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/tiltapp/Tiltfile',
+      );
+      await dispatch('explain this tiltfile');
+      assert.match(spoken.at(-1), /^This is Tiltfile\./);
+      // Hindi ask, Devanagari answer.
+      await dispatch('tiltfile samjhao');
+      assert.match(spoken.at(-1), /मैंने tilt नहीं चलाया/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-db-secret/);
+      await dispatch('यह tiltfile समझाओ');
+      assert.match(spoken.at(-1), /मैंने tilt नहीं चलाया/);
+      await dispatch('tilt images batao');
+      assert.match(spoken.at(-1), /tilt 1 images बनाता है:/);
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this tiltfile');
+      assert.doesNotMatch(spoken.at(-1), /^This is Tiltfile\./);
+      await dispatch('tiltfile mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /मैंने tilt नहीं चलाया/);
+      await dispatch('explain this bazel build');
+      assert.doesNotMatch(spoken.at(-1), /^This is Tiltfile\./);
+      await dispatch('explain this manifest');
+      assert.doesNotMatch(spoken.at(-1), /^This is Tiltfile\./);
+      await dispatch('explain this helm chart');
+      assert.doesNotMatch(spoken.at(-1), /^This is Tiltfile\./);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /^This is Tiltfile\./);
+      await dispatch('help with tiltfile');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+      // Outside any Tiltfile: honest no.
+      await dispatch('open file scratch.js');
+      await dispatch('explain this tiltfile');
+      assert.match(spoken.at(-1), /not a Tiltfile, and I found no Tiltfile beside it/);
+    } finally {
+      delete FAKE_FILES['/workspace/tiltapp/Tiltfile'];
+      delete FAKE_FILES['/workspace/tiltapp/web/tilt-notes.txt'];
+    }
+  });
+  await check('dagger module reader: walk-up discovery, functions, dependencies, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/ci/dagger.json'] = [
+      '{',
+      '  "name": "ci-tools",',
+      '  "sdk": { "source": "python" },',
+      '  "engineVersion": "v0.18.0",',
+      '  "source": "src",',
+      '  "dependencies": [',
+      '    { "name": "wolfi", "source": "github.com/dagger/dagger/modules/wolfi@v0.18.0" },',
+      '    { "name": "private-lib", "source": "https://user:e2e-dep-pass@git.example.com/org/lib.git" },',
+      '    { "name": "local-lib", "source": "../local-lib" }',
+      '  ]',
+      '}',
+    ];
+    FAKE_FILES['/workspace/ci/src/ci_tools/main.py'] = [
+      'import dagger',
+      'from dagger import function, object_type',
+      '',
+      '@object_type',
+      'class CiTools:',
+      '    @function',
+      '    async def build(self) -> str:',
+      '        return "built with e2e-py-secret"',
+      '',
+      '    @function',
+      '    def test(self) -> str:',
+      '        return "ok"',
+      '',
+      '    def helper(self) -> str:',
+      '        return "not a dagger function"',
+    ];
+    FAKE_FILES['/workspace/ci/src/ci_tools/release.py'] = [
+      'from dagger import function',
+      '',
+      '@function',
+      'def publish() -> str:',
+      '    return "published"',
+    ];
+    FAKE_FILES['/workspace/ci/nested/ci-notes.txt'] = ['notes'];
+    try {
+      // Open a nested file: discovery walks up to the module,
+      // and the source folder is scanned statically.
+      await dispatch('open file ci-notes.txt');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/ci/nested/ci-notes.txt',
+      );
+      await dispatch('explain this dagger module');
+      assert.match(spoken.at(-1), /^Dagger module ci-tools at ci\/dagger\.json: python SDK, engine version v0\.18\.0, source folder src\./);
+      assert.match(spoken.at(-1), /3 dependencies: wolfi \(remote from github\.com, never fetched\), private-lib \(remote from git\.example\.com, never fetched\), local-lib \(local \.\.\/local-lib\)\./);
+      assert.match(spoken.at(-1), /3 functions found by scanning the source folder statically — the code was not run: build in ci_tools\/main\.py, test in ci_tools\/main\.py, publish in ci_tools\/release\.py\./);
+      assert.match(spoken.at(-1), /Read-only: dagger was not run, no engine was started, and no dependency was fetched\./);
+      assert.doesNotMatch(spoken.at(-1), /e2e-dep-pass|e2e-py-secret|helper/);
+      await dispatch('list dagger functions');
+      assert.match(spoken.at(-1), /^3 dagger functions in ci-tools, grouped by file — found by scanning statically, the code was not run: ci_tools\/main\.py: build, test; ci_tools\/release\.py: publish\./);
+      await dispatch('what dependencies does this dagger module use');
+      assert.match(spoken.at(-1), /^ci-tools uses 3 dependencies: wolfi \(remote from github\.com, path dagger\/dagger\/modules\/wolfi, never fetched\)/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-dep-pass/);
+      // The open dagger.json itself is read too.
+      await dispatch('open file dagger.json');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/ci/dagger.json',
+      );
+      await dispatch('explain this dagger module');
+      assert.match(spoken.at(-1), /^Dagger module ci-tools at ci\/dagger\.json:/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('dagger module samjhao');
+      assert.match(spoken.at(-1), /में dagger module ci-tools/);
+      assert.match(spoken.at(-1), /dagger नहीं चलाया गया, कोई engine शुरू नहीं किया गया/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-dep-pass|e2e-py-secret/);
+      await dispatch('यह dagger समझाओ');
+      assert.match(spoken.at(-1), /में dagger module ci-tools/);
+      await dispatch('dagger functions batao');
+      assert.match(spoken.at(-1), /ci-tools में 3 dagger functions, file के हिसाब से/);
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this dagger module');
+      assert.doesNotMatch(spoken.at(-1), /Dagger module ci-tools/);
+      await dispatch('dagger module mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /में dagger module ci-tools/);
+      await dispatch('explain this dockerfile');
+      assert.doesNotMatch(spoken.at(-1), /Dagger module ci-tools/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /Dagger module ci-tools/);
+      await dispatch('what keys are here');
+      assert.doesNotMatch(spoken.at(-1), /Dagger module ci-tools/);
+      await dispatch('help with dagger');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+      // Outside any module: honest no.
+      await dispatch('open file scratch.js');
+      await dispatch('explain this dagger module');
+      assert.match(spoken.at(-1), /^No dagger\.json found beside the open file/);
+    } finally {
+      delete FAKE_FILES['/workspace/ci/dagger.json'];
+      delete FAKE_FILES['/workspace/ci/src/ci_tools/main.py'];
+      delete FAKE_FILES['/workspace/ci/src/ci_tools/release.py'];
+      delete FAKE_FILES['/workspace/ci/nested/ci-notes.txt'];
+    }
+  });
+
   await check('jenkinsfile reader: explain, stages, stage (english + hindi)', async () => {
     FAKE_FILES['/workspace/Jenkinsfile'] = [
       "@Library('my-lib@v1.2') _",

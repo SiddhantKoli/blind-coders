@@ -45,6 +45,9 @@ import { parsePackerPhrase } from './packerPhrase';
 import { parseK8sPhrase } from './k8sPhrase';
 import { parseHelmPhrase } from './helmPhrase';
 import { parseKustomizePhrase } from './kustomizePhrase';
+import { parseSkaffoldPhrase } from './skaffoldPhrase';
+import { parseTiltPhrase } from './tiltPhrase';
+import { parseDaggerPhrase } from './daggerPhrase';
 import { parseNixPhrase } from './nixPhrase';
 import { parseVagrantPhrase } from './vagrantPhrase';
 import { parseDenoPhrase } from './denoPhrase';
@@ -432,6 +435,15 @@ export type Intent =
   | { type: 'kustomizeExplain'; language?: 'hi' | 'en' }
   | { type: 'kustomizeImages'; language?: 'hi' | 'en' }
   | { type: 'kustomizePatches'; language?: 'hi' | 'en' }
+  | { type: 'skaffoldExplain'; language?: 'hi' | 'en' }
+  | { type: 'skaffoldArtifacts'; language?: 'hi' | 'en' }
+  | { type: 'skaffoldProfiles'; language?: 'hi' | 'en' }
+  | { type: 'tiltExplain'; language?: 'hi' | 'en' }
+  | { type: 'tiltImages'; language?: 'hi' | 'en' }
+  | { type: 'tiltLocalResources'; language?: 'hi' | 'en' }
+  | { type: 'daggerExplain'; language?: 'hi' | 'en' }
+  | { type: 'daggerFunctions'; language?: 'hi' | 'en' }
+  | { type: 'daggerDependencies'; language?: 'hi' | 'en' }
   | { type: 'nixExplain'; language?: 'hi' | 'en' }
   | { type: 'nixShellPackages'; language?: 'hi' | 'en' }
   | { type: 'nixFlakeInputs'; language?: 'hi' | 'en' }
@@ -3014,6 +3026,36 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   if (kustomizeIntent) {
     return kustomizeIntent;
   }
+  // Skaffold config reader (explain this skaffold config /
+  // what artifacts does skaffold build / what profiles does
+  // this skaffold config have) — exact phrases in
+  // skaffoldPhrase.ts, scanner in skaffoldPure.ts. After the
+  // Kubernetes, Helm and Kustomize phrases, so "explain this
+  // manifest" stays Kubernetes, "explain this helm chart"
+  // stays Helm and "explain this kustomization" stays
+  // Kustomize, and before the ask-codebase catch-all and the
+  // AI explain phrases, so "explain this file" and "what
+  // keys are here" (JSON/YAML navigation) keep their
+  // intents. Read-only: skaffold is never run and no cluster
+  // is contacted.
+  const skaffoldIntent = parseSkaffoldPhrase(text, raw);
+  if (skaffoldIntent) {
+    return skaffoldIntent;
+  }
+  // Dagger module reader (explain this dagger module / list
+  // dagger functions / what dependencies does this dagger
+  // module use) — exact phrases in daggerPhrase.ts, scanner
+  // in daggerPure.ts. Before the ask-codebase catch-all and
+  // the AI explain phrases, so "explain this dagger module"
+  // is the static reader while "explain this dockerfile",
+  // "explain this file", "list dependencies" (package voice)
+  // and "what keys are here" (JSON/YAML navigation) keep
+  // their intents. Read-only: dagger is never run and no
+  // engine is started.
+  const daggerIntent = parseDaggerPhrase(text, raw);
+  if (daggerIntent) {
+    return daggerIntent;
+  }
   // Nix flake / shell reader (explain this flake / what packages
   // does this shell provide / list flake inputs) — exact phrases
   // in nixPhrase.ts, scanner in nixPure.ts. Before the
@@ -3053,6 +3095,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const denoIntent = parseDenoPhrase(text, raw);
   if (denoIntent) {
     return denoIntent;
+  }
+  // Tiltfile reader (explain this tiltfile / what images
+  // does tilt build / what local resources does this
+  // tiltfile define) — exact phrases in tiltPhrase.ts,
+  // scanner in tiltPure.ts. After the Bazel, Kubernetes,
+  // Helm and Kustomize phrases, so their neighbours keep
+  // their intents, and before the ask-codebase catch-all
+  // and the AI explain phrases, so "explain this file"
+  // keeps its intent. Read-only: tilt is never run and no
+  // cluster is contacted.
+  const tiltIntent = parseTiltPhrase(text, raw);
+  if (tiltIntent) {
+    return tiltIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------

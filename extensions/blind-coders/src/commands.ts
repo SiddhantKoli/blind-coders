@@ -229,6 +229,15 @@ const helmHandlers = lazyNamespace<typeof import('./helmHandlers')>(() =>
 const kustomizeHandlers = lazyNamespace<
   typeof import('./kustomizeHandlers')
 >(() => require('./kustomizeHandlers'));
+const skaffoldHandlers = lazyNamespace<
+  typeof import('./skaffoldHandlers')
+>(() => require('./skaffoldHandlers'));
+const tiltHandlers = lazyNamespace<typeof import('./tiltHandlers')>(() =>
+  require('./tiltHandlers'),
+);
+const daggerHandlers = lazyNamespace<
+  typeof import('./daggerHandlers')
+>(() => require('./daggerHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3491,6 +3500,42 @@ async function executeIntentInner(
       return;
     case 'kustomizePatches':
       await kustomizeHandlers.kustomizationPatches(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'skaffoldExplain':
+      await skaffoldHandlers.explainSkaffoldConfig(speak, intent.language ?? 'en');
+      return;
+    case 'daggerExplain':
+      await daggerHandlers.explainDaggerModule(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'skaffoldArtifacts':
+      await skaffoldHandlers.skaffoldArtifacts(speak, intent.language ?? 'en');
+      return;
+    case 'daggerFunctions':
+      await daggerHandlers.listDaggerFunctions(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'skaffoldProfiles':
+      await skaffoldHandlers.skaffoldProfiles(speak, intent.language ?? 'en');
+      return;
+    case 'tiltExplain':
+      await tiltHandlers.explainTiltfile(speak, intent.language ?? 'en');
+      return;
+    case 'tiltImages':
+      await tiltHandlers.tiltImages(speak, intent.language ?? 'en');
+      return;
+    case 'tiltLocalResources':
+      await tiltHandlers.tiltLocalResources(speak, intent.language ?? 'en');
+      return;
+    case 'daggerDependencies':
+      await daggerHandlers.daggerModuleDependencies(
         speak,
         intent.language ?? 'en',
       );

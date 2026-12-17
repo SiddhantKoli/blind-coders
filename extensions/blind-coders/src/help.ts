@@ -522,6 +522,18 @@ export const HELP_TOPICS: HelpTopic[] = [
       'kustomize',
       'kustomization',
       'overlay',
+      // Skaffold reader aliases (same: no example, aliases
+      // only; this topic stays at 479 spoken chars).
+      'skaffold',
+      'skaffold config',
+      // Tiltfile reader aliases (same: no example, aliases
+      // only; this topic stays at 479 spoken chars).
+      'tilt',
+      'tiltfile',
+      // Dagger module reader aliases (same: no example,
+      // aliases only; this topic stays at 479 spoken chars).
+      'dagger',
+      'dagger module',
     ],
     examples: [
       'list dependencies',
