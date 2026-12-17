@@ -25,6 +25,7 @@ import {
 } from './diffReview';
 import type { DiffHunk } from './diffReview';
 import { redactUrlCredentials } from './githubApi';
+import { sessionTracker } from './sessionRecap';
 
 const execFileAsync = promisify(execFile);
 
@@ -303,6 +304,7 @@ export async function gitCommit(message: string, speak: SpeakFn): Promise<void> 
       return;
     }
     if (committed) {
+      sessionTracker.recordCommit(trimmed);
       await speak(`Committed: ${trimmed}.`);
       return;
     }
@@ -310,6 +312,7 @@ export async function gitCommit(message: string, speak: SpeakFn): Promise<void> 
   try {
     await runGit(['add', '-A'], folder.uri.fsPath);
     await runGit(['commit', '-m', trimmed], folder.uri.fsPath);
+    sessionTracker.recordCommit(trimmed);
     await speak(`Committed: ${trimmed}.`);
   } catch (err) {
     await speak(gitFailureMessage(err));

@@ -49,6 +49,8 @@ export const HELP_TOPICS: HelpTopic[] = [
       'save',
       'make a function called login',
       'dictate hello',
+      'undo',
+      'redo',
     ],
   },
   {
@@ -117,6 +119,9 @@ export const HELP_TOPICS: HelpTopic[] = [
       'translate to hindi',
       'clone my voice',
       'what works offline',
+      'what did i do',
+      'undo history',
+      'repeat that',
       'export my settings',
       'stop speaking',
       'stop listening',

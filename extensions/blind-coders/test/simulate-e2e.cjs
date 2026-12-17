@@ -892,6 +892,7 @@ const os = require('node:os');
 const fs = require('node:fs');
 const http = require('node:http');
 const previewReader = require(path.join(OUT, 'previewReader.js'));
+const { sessionTracker } = require(path.join(OUT, 'sessionRecap.js'));
 
 // ---------------------------------------------------------------------------
 // Tiny test runner.
@@ -4013,6 +4014,64 @@ let stopSpeakingCancelled = 0;
     assert.equal(currentEditor.document._lines[0], '  const token = authenticate(user);');
     await dispatch('बुकमार्क login हटाओ');
     assert.match(spoken.at(-1), /Deleted bookmark "login"/);
+  });
+
+  await check('session recap: what did i do speaks commands, edits, tests, commits', async () => {
+    sessionTracker.reset();
+    await dispatch('what did i do');
+    assert.match(spoken.at(-1), /nothing yet this session/);
+    await dispatch('open file auth');
+    await dispatch('dictate hello world');
+    await dispatch('save');
+    await dispatch('run tests');
+    await dispatch('commit this with message recap test');
+    assert.match(spoken.at(-1), /Committed: recap test/);
+    await dispatch('what did i do');
+    const recap = spoken.at(-1);
+    assert.match(recap, /Session recap/);
+    assert.match(recap, /ran 5 commands/);
+    assert.match(recap, /edited 1 file: auth\.js/);
+    assert.match(recap, /Saved auth\.js/);
+    assert.match(recap, /started tests 1 time/);
+    assert.match(recap, /made 1 commit: "recap test"/);
+    // Hindi asks the same question.
+    await dispatch('maine kya kiya');
+    assert.match(spoken.at(-1), /Session recap/);
+  });
+
+  await check('repeat that re-speaks the last announcement', async () => {
+    sessionTracker.reset();
+    await dispatch('repeat that');
+    assert.match(spoken.at(-1), /Nothing to repeat yet/);
+    await dispatch('open file auth');
+    await dispatch('save');
+    assert.match(spoken.at(-1), /Saved auth\.js/);
+    await dispatch('repeat that');
+    assert.equal(spoken.at(-1), 'Saved auth.js.');
+    await dispatch('phir se bolo');
+    assert.equal(spoken.at(-1), 'Saved auth.js.');
+  });
+
+  await check('undo and redo by voice speak where they landed; history lists them', async () => {
+    sessionTracker.reset();
+    await dispatch('open file auth');
+    // A document version that undo does not change = nothing to undo.
+    currentEditor.document.version = 5;
+    await dispatch('undo');
+    assert.ok(calls.executeCommand.includes('undo'));
+    assert.match(spoken.at(-1), /Nothing to undo in auth\.js/);
+    delete currentEditor.document.version;
+    await dispatch('undo');
+    assert.match(spoken.at(-1), /Undid the last change in auth\.js, line 1/);
+    await dispatch('redo');
+    assert.ok(calls.executeCommand.includes('redo'));
+    assert.match(spoken.at(-1), /Redid the last change in auth\.js, line 1/);
+    await dispatch('undo history');
+    assert.match(spoken.at(-1), /Undo history this session, most recent first: redid/);
+    assert.match(spoken.at(-1), /undid a change in auth\.js/);
+    // Hindi undo is the same editor undo, not diff-hunk undo.
+    await dispatch('wapas lo');
+    assert.match(spoken.at(-1), /Undid the last change in auth\.js/);
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);
