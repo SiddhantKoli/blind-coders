@@ -10858,6 +10858,121 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('skaffold reader: walk-up discovery, artifacts, profiles, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/skaffold-app/skaffold.yaml'] = [
+      'apiVersion: skaffold/v4beta11',
+      'kind: Config',
+      'metadata:',
+      '  name: leeroy',
+      'build:',
+      '  artifacts:',
+      '    - image: leeroy-web',
+      '      context: leeroy-web',
+      '      docker:',
+      '        dockerfile: Dockerfile.web',
+      '        buildArgs:',
+      '          TOKEN: e2e-build-arg-secret',
+      '    - image: leeroy-custom',
+      '      custom:',
+      '        buildCommand: ./build.sh --token e2e-cmd-secret',
+      '  tagPolicy:',
+      '    gitCommit: {}',
+      'deploy:',
+      '  kubectl:',
+      '    manifests:',
+      '      - k8s/*.yaml',
+      'portForward:',
+      '  - resourceType: service',
+      '    resourceName: leeroy-app',
+      '    port: 8080',
+      '    localPort: 9000',
+      'profiles:',
+      '  - name: gcb',
+      '    activation:',
+      '      - env: CI=true',
+      '      - env: DEPLOY_TOKEN=e2e-env-secret',
+      '---',
+      'apiVersion: skaffold/v4beta11',
+      'kind: Config',
+      'metadata:',
+      '  name: second',
+      'deploy:',
+      '  helm:',
+      '    releases:',
+      '      - name: web',
+      '        chartPath: charts/web',
+    ];
+    FAKE_FILES['/workspace/skaffold-app/nested/app-notes.txt'] = [
+      'notes',
+    ];
+    try {
+      // Open a nested file: discovery walks up to skaffold.yaml.
+      await dispatch('open file app-notes.txt');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/skaffold-app/nested/app-notes.txt',
+      );
+      await dispatch('explain this skaffold config');
+      assert.match(spoken.at(-1), /^skaffold-app\/skaffold\.yaml holds 2 skaffold configs\./);
+      assert.match(spoken.at(-1), /apiVersion skaffold\/v4beta11, named leeroy\./);
+      assert.match(spoken.at(-1), /leeroy-web \(docker build; context leeroy-web; dockerfile Dockerfile\.web; 1 build arg, values not read\)/);
+      assert.match(spoken.at(-1), /leeroy-custom \(custom build starting with \.\/build\.sh \(full command not read\)\)/);
+      assert.match(spoken.at(-1), /Tag policy: gitCommit\./);
+      assert.match(spoken.at(-1), /kubectl applies 1 manifest: k8s\/\*\.yaml\./);
+      assert.match(spoken.at(-1), /1 port-forward entry: service leeroy-app, port 8080 to local port 9000\./);
+      assert.match(spoken.at(-1), /helm installs 1 release: web \(chart charts\/web\)\./);
+      assert.match(spoken.at(-1), /skaffold was not run, nothing was built or deployed, and no cluster was contacted/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-build-arg-secret|e2e-cmd-secret|e2e-env-secret/);
+      await dispatch('what artifacts does skaffold build');
+      assert.match(spoken.at(-1), /builds 2 artifacts: leeroy-web \(docker build/);
+      assert.match(spoken.at(-1), /custom build command is summarized as its first program only/);
+      await dispatch('what profiles does this skaffold config have');
+      assert.match(spoken.at(-1), /has 1 profile: gcb, when env CI=true, env DEPLOY_TOKEN is set \(value hidden\)\./);
+      assert.doesNotMatch(spoken.at(-1), /e2e-env-secret/);
+      // The open skaffold file itself is read too.
+      await dispatch('open file skaffold.yaml');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/skaffold-app/skaffold.yaml',
+      );
+      await dispatch('explain this skaffold config');
+      assert.match(spoken.at(-1), /^skaffold-app\/skaffold\.yaml holds 2 skaffold configs\./);
+      // Hindi ask, Devanagari answer.
+      await dispatch('skaffold config samjhao');
+      assert.match(spoken.at(-1), /में 2 skaffold configs हैं।/);
+      assert.match(spoken.at(-1), /skaffold नहीं चलाया गया/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-env-secret/);
+      await dispatch('यह skaffold समझाओ');
+      assert.match(spoken.at(-1), /में 2 skaffold configs हैं।/);
+      await dispatch('skaffold artifacts batao');
+      assert.match(spoken.at(-1), /2 artifacts build करता है:/);
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this skaffold config');
+      assert.doesNotMatch(spoken.at(-1), /holds 2 skaffold configs/);
+      await dispatch('skaffold config mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /में 2 skaffold configs/);
+      await dispatch('explain this manifest');
+      assert.doesNotMatch(spoken.at(-1), /holds 2 skaffold configs/);
+      await dispatch('explain this helm chart');
+      assert.doesNotMatch(spoken.at(-1), /holds 2 skaffold configs/);
+      await dispatch('explain this kustomization');
+      assert.doesNotMatch(spoken.at(-1), /holds 2 skaffold configs/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /holds 2 skaffold configs/);
+      await dispatch('what keys are here');
+      assert.doesNotMatch(spoken.at(-1), /holds 2 skaffold configs/);
+      await dispatch('help with skaffold');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+      // Outside any skaffold project: honest no.
+      await dispatch('open file scratch.js');
+      await dispatch('explain this skaffold config');
+      assert.match(spoken.at(-1), /^No skaffold\.yaml or skaffold\.yml file found beside the open file/);
+    } finally {
+      delete FAKE_FILES['/workspace/skaffold-app/skaffold.yaml'];
+      delete FAKE_FILES['/workspace/skaffold-app/nested/app-notes.txt'];
+    }
+  });
+
   await check('jenkinsfile reader: explain, stages, stage (english + hindi)', async () => {
     FAKE_FILES['/workspace/Jenkinsfile'] = [
       "@Library('my-lib@v1.2') _",
