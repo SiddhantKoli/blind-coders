@@ -7394,6 +7394,78 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/crontab.txt'];
     }
   });
+  await check('safe env reader: names only, values never spoken (english + hindi)', async () => {
+    const secret = 'e2e-fake-secret-abc123';
+    FAKE_FILES['/workspace/.env'] = [
+      '# app settings',
+      `DATABASE_URL=postgres://user:${secret}@host/db`,
+      `API_KEY=${secret}`,
+      'EMPTY_ONE=',
+      `DATABASE_URL=postgres://user:${secret}@other/db`,
+      'not an assignment line',
+    ];
+    FAKE_FILES['/workspace/.env.example'] = [
+      'DATABASE_URL=',
+      'API_KEY=',
+      'ONLY_IN_EXAMPLE=',
+      'EMPTY_ONE=',
+    ];
+    FAKE_FILES['/workspace/apps/api/.env.local'] = [`LOCAL_ONLY=${secret}`];
+    const spokenFrom = spoken.length;
+    try {
+      await dispatch('open file .env');
+      // Key names only: grouped duplicate, empty named, malformed by line.
+      await dispatch('what variables are in this env file');
+      assert.match(spoken.at(-1), /^\.env has 4 variables, 3 distinct\./);
+      assert.match(spoken.at(-1), /DATABASE_URL \(2 times, lines 2, 5\)/);
+      assert.match(spoken.at(-1), /Empty value: EMPTY_ONE\./);
+      assert.match(spoken.at(-1), /1 malformed line, on line 6;/);
+      // Is-set checks: yes/empty/no, never the value or its length.
+      await dispatch('is DATABASE_URL set in this env');
+      assert.match(spoken.at(-1), /^Yes\. DATABASE_URL is set 2 times/);
+      await dispatch('is empty one set in this env');
+      assert.match(spoken.at(-1), /but its value is empty\.$/);
+      await dispatch('is missing key set in this env');
+      assert.match(spoken.at(-1), /^No\. MISSING_KEY is not set/);
+      // Compare with the sibling .env.example (not open).
+      await dispatch('compare env with env example');
+      assert.match(spoken.at(-1), /Missing from \.env: ONLY_IN_EXAMPLE\./);
+      assert.match(spoken.at(-1), /empty in \.env: EMPTY_ONE\./);
+      // Project listing: filenames only.
+      await dispatch('what env files are in this project');
+      assert.match(spoken.at(-1), /^3 env files in this project: \.env, \.env\.example, apps\/api\/\.env\.local\./);
+      // Hindi ask, Hindi answer; value ask refused out loud.
+      await dispatch('env keys batao');
+      assert.match(spoken.at(-1), /variables हैं/);
+      await dispatch('database_url set hai kya');
+      assert.match(spoken.at(-1), /^हाँ। DATABASE_URL/);
+      await dispatch('what is the value of database_url');
+      assert.match(spoken.at(-1), /never read env values aloud/);
+      await dispatch('do not list env keys');
+      assert.doesNotMatch(spoken.at(-1), /DATABASE_URL/);
+      // Help teaches the phrases.
+      await dispatch('help with env');
+      assert.match(spoken.at(-1), /list env keys/);
+      assert.match(spoken.at(-1), /compare env with env example/);
+      // Non-env file refused by name; neighbours keep their intents.
+      FAKE_FILES['/workspace/theme.css'] = ['.btn { color: red; }'];
+      await dispatch('open file theme.css');
+      await dispatch('list env keys');
+      assert.match(spoken.at(-1), /^theme\.css is not an env file/);
+      await dispatch('file info');
+      assert.doesNotMatch(spoken.at(-1), /not an env file/);
+      // The hard rule, across everything spoken in this scenario.
+      const everything = spoken.slice(spokenFrom).join('\n');
+      assert.ok(!everything.includes(secret), 'secret never spoken');
+      assert.ok(!everything.includes('postgres://'), 'value never spoken');
+      assert.ok(!everything.includes('not an assignment'), 'malformed line never quoted');
+    } finally {
+      delete FAKE_FILES['/workspace/.env'];
+      delete FAKE_FILES['/workspace/.env.example'];
+      delete FAKE_FILES['/workspace/apps/api/.env.local'];
+      delete FAKE_FILES['/workspace/theme.css'];
+    }
+  });
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
