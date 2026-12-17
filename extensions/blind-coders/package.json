@@ -117,6 +117,14 @@
         "title": "Blind Coders: Go There (Jump to the Last Answer)"
       },
       {
+        "command": "blindCoders.setGradiumApiKey",
+        "title": "Blind Coders: Set Gradium API Key"
+      },
+      {
+        "command": "blindCoders.clearGradiumApiKey",
+        "title": "Blind Coders: Clear Gradium API Key"
+      },
+      {
         "command": "blindCoders.setMuseApiKey",
         "title": "Blind Coders: Set Muse API Key"
       },
@@ -496,7 +504,8 @@
       "properties": {
         "blindCoders.apiKey": {
           "default": "",
-          "description": "Gradium API key. Leave empty to use the GRADIUM_API_KEY environment variable instead. Never commit a key to the repo. User settings only: a workspace cannot set this.",
+          "deprecationMessage": "Deprecated: run \"Blind Coders: Set Gradium API Key\" instead. The key now lives in VS Code SecretStorage; a value left here is migrated there once on startup and then removed from settings.",
+          "description": "Deprecated plain-text Gradium API key setting. Use the \"Blind Coders: Set Gradium API Key\" command (SecretStorage) or the GRADIUM_API_KEY environment variable. A value here is migrated to SecretStorage once on startup and then cleared. User settings only: a workspace cannot set this.",
           "scope": "application",
           "type": "string"
         },

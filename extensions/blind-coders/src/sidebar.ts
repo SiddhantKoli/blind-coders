@@ -117,7 +117,7 @@ function sidebarHtml(): string {
         'listening': 'Listening\\u2026',
         'hearing': 'Hearing you\\u2026',
         'translating': 'Translating speech\\u2026',
-        'no-key': 'No Gradium API key \\u2014 set blindCoders.apiKey to use voice',
+        'no-key': 'No Gradium API key \\u2014 run Blind Coders: Set Gradium API Key to use voice',
         'offline': 'Offline voice \\u2014 no API key, using on-device speech'
       }[state.status] || state.status;
       pairEl.textContent = state.pair ? ('Translating: ' + state.pair.source + ' \\u2192 ' + state.pair.target) : '';

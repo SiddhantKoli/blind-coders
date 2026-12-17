@@ -84,6 +84,10 @@ export interface IntentHooks {
   githubSecrets?: vscode.SecretStorage;
   /** Prompt for a GitHub token (password input box, owned by extension.ts). */
   onSetGitHubToken?: () => Promise<void>;
+  /** Prompt for a Gradium API key (password box, owned by extension.ts). */
+  onSetGradiumApiKey?: () => Promise<void>;
+  /** Clear the Gradium API key from SecretStorage (owned by extension.ts). */
+  onClearGradiumApiKey?: () => Promise<void>;
   /** Fetch override for GitHub calls (tests pass a mock). */
   githubFetch?: typeof fetch;
   /** Start the guided "teach me a command" flow (owned by extension.ts). */
@@ -950,9 +954,9 @@ async function setMacros(macros: Macro[], hooks: IntentHooks): Promise<void> {
   * "import my settings" reads one back. No account, no network — the
   * cloud path is documented in docs/PLAN.md, not built here.
   *
-  * API keys are never in the file: `blindCoders.apiKey` and the
-  * Gemini/Muse keys stay on this machine, and import ignores any key-like field a
-  * hand-edited file claims to carry.
+  * API keys are never in the file: the Gradium, Gemini, Muse and
+  * GitHub secrets (all SecretStorage) stay on this machine, and import
+  * ignores any key-like field a hand-edited file claims to carry.
   */
 
 /** Default name for an exported settings file. */

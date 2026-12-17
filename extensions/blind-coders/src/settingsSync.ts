@@ -8,9 +8,9 @@
   * file sync: no account, no network, no cloud backend (the cloud path is
   * documented in docs/PLAN.md, not built here).
   *
-  * Deliberately NEVER exported: any API key. `blindCoders.apiKey` and the
-  * Gemini/Muse API keys (SecretStorage) stay on this machine — a settings file
-  * is meant to be shareable, keys are not. Import likewise never writes
+  * Deliberately NEVER exported: any API key. The Gradium, Gemini,
+  * Muse and GitHub secrets (all SecretStorage) stay on this machine —
+  * a settings file is meant to be shareable, keys are not. Import likewise never writes
   * a key, even if a hand-edited file claims to carry one: unknown fields
   * are ignored.
   *
