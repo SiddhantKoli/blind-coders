@@ -52,6 +52,7 @@ import * as sonify from './sonifyHandlers';
 import * as symbolHandlers from './symbolHandlers';
 import * as bookmarkHandlers from './bookmarkHandlers';
 import * as fileExplorerHandlers from './fileExplorerHandlers';
+import * as terminalVoiceHandlers from './terminalVoiceHandlers';
 import { parseVoiceCommand } from './parser';
 import { sessionTracker } from './sessionRecap';
 import { formatHelp } from './help';
@@ -1183,6 +1184,52 @@ export function activate(context: vscode.ExtensionContext): void {
   });
   register('readTerminal', () => void cmd.readTerminal(speak, terminalReader));
   register('readTerminalAll', () => void cmd.readTerminalAll(speak, terminalReader));
+  register('runTerminalCommand', async () => {
+    const command = await vscode.window.showInputBox({
+      prompt:
+        'Command to run in the terminal (destructive commands ask for a spoken yes; denylisted ones are refused)',
+      placeHolder: 'npm test',
+    });
+    if (command !== undefined) {
+      await terminalVoiceHandlers.runTerminalCommand(command, speak);
+    }
+  });
+  register('confirmTerminalCommand', () =>
+    void terminalVoiceHandlers.confirmTerminalCommand(speak),
+  );
+  register('cancelTerminalCommand', () =>
+    void terminalVoiceHandlers.cancelTerminalCommand(speak),
+  );
+  register('listTerminals', () =>
+    void terminalVoiceHandlers.listTerminals(speak),
+  );
+  register('readLastTerminalOutput', () =>
+    void terminalVoiceHandlers.readLastTerminalOutput(speak, terminalReader),
+  );
+  register('killTerminal', async () => {
+    const target = await vscode.window.showInputBox({
+      prompt:
+        'Terminal to kill: a number from "list terminals", a name, or empty for the active one (you will be asked to confirm)',
+      placeHolder: '2',
+    });
+    if (target === undefined) {
+      return;
+    }
+    const trimmed = target.trim();
+    const index = /^\d+$/.test(trimmed) ? Number(trimmed) : undefined;
+    await terminalVoiceHandlers.killTerminal(
+      index !== undefined
+        ? { index }
+        : { name: trimmed || undefined },
+      speak,
+    );
+  });
+  register('confirmKillTerminal', () =>
+    void terminalVoiceHandlers.confirmKillTerminal(speak),
+  );
+  register('cancelKillTerminal', () =>
+    void terminalVoiceHandlers.cancelKillTerminal(speak),
+  );
   register('readTestResults', () => void cmd.readTestResults(speak, terminalReader));
   register('readPage', async () => {
     const url = await vscode.window.showInputBox({
@@ -1738,6 +1785,7 @@ export function deactivate(): void {
   }
   terminalReader?.dispose();
   terminalReader = undefined;
+  terminalVoiceHandlers.clearPendingTerminalVoice();
   micHandle?.stop();
   sttSession?.stop();
   s2sSession?.stop();

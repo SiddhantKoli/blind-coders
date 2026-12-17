@@ -124,6 +124,19 @@ export const HELP_TOPICS: HelpTopic[] = [
     examples: ['run tests', 'build', 'test this function', 'generate tests for this function'],
   },
   {
+    id: 'terminal',
+    label: 'the terminal',
+    aliases: ['terminal', 'terminals', 'command line', 'shell'],
+    examples: [
+      'open terminal',
+      'run command npm test',
+      'list terminals',
+      'read last terminal output',
+      'read the terminal',
+      'kill terminal',
+    ],
+  },
+  {
     id: 'git',
     label: 'git and GitHub',
     aliases: ['git', 'github', 'pull requests', 'commits'],

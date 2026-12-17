@@ -8,7 +8,7 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 177 commands in the Command
+Welcome / Getting Started**. There are 185 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
@@ -94,6 +94,32 @@ cut off by a text-to-speech time limit.
    the last read (long output is summarized with a count and last line;
    "read it all" hears everything), and a finished terminal command is
    auto-announced with a one-line summary and exit code.
+- **Terminal by voice** — "run command npm test" (or "run npm run dev
+   in terminal", "टर्मिनल में npm test चलाओ" / "terminal mein npm test
+   chalao") types the command into the active terminal and speaks it
+   back; "list terminals" numbers the open terminals and marks the
+   active one ("टर्मिनलों की सूची" / "terminalon ki soochi"); "read
+   last terminal output" speaks the last ten captured lines even if
+   already read ("आखिरी आउटपुट क्या था" / "aakhiri output kya tha");
+   "kill terminal", "kill terminal 2" or "kill the powershell
+   terminal" ("टर्मिनल बंद करो" / "terminal band karo") closes one —
+   always after a spoken yes naming the exact terminal, and an
+   ambiguous name is refused, never guessed. Safety: every spoken
+   command is classified first. A denylist is refused outright — no
+   yes can run `rm -rf /` or `~`, `del /s /q C:\`, `format`, `mkfs`,
+   `dd` to a device, `shutdown`/`reboot`, a fork bomb, a download
+   piped into a shell, or encoded PowerShell, including hiding behind
+   `&&`, `sudo` or `bash -c`. Destructive commands (`rm` a file or
+   folder, `git reset --hard`, force push, `kill`, moves, truncating
+   `>` redirects, uninstalls, anything under `sudo`) are read back
+   with the reason and run only after you say yes ("हाँ चलाओ" /
+   "haan chalao"); the proposal expires after two minutes. Safe
+   commands run at once. This is a guardrail against mishearing, not
+   a sandbox — aliases and scripts can still do anything, and spoken
+   commands are lowercased by transcript normalization, so use the
+   Command Palette form (**Blind Coders: Run a Command in the
+   Terminal**) when case matters. The same eight commands are in the
+   Command Palette, and "help with terminal" lists the phrases.
 - **Structured test readback** — "which tests failed and why?" parses the
    captured terminal output instead of dumping it: pass/fail/skip counts,
    failing test names, and the first failure reason with file and line

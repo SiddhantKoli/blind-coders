@@ -46,6 +46,7 @@ import * as sonify from './sonifyHandlers';
 import * as symbolHandlers from './symbolHandlers';
 import * as bookmarkHandlers from './bookmarkHandlers';
 import * as fileExplorerHandlers from './fileExplorerHandlers';
+import * as terminalVoiceHandlers from './terminalVoiceHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
 import {
@@ -1812,6 +1813,36 @@ async function executeIntentInner(
       return;
     case 'readTerminalAll':
       await readTerminalAll(speak, hooks.terminalReader);
+      return;
+    case 'runTerminalCommand':
+      await terminalVoiceHandlers.runTerminalCommand(intent.command, speak);
+      return;
+    case 'confirmTerminalCommand':
+      await terminalVoiceHandlers.confirmTerminalCommand(speak);
+      return;
+    case 'cancelTerminalCommand':
+      await terminalVoiceHandlers.cancelTerminalCommand(speak);
+      return;
+    case 'listTerminals':
+      await terminalVoiceHandlers.listTerminals(speak);
+      return;
+    case 'readLastTerminalOutput':
+      await terminalVoiceHandlers.readLastTerminalOutput(
+        speak,
+        hooks.terminalReader,
+      );
+      return;
+    case 'killTerminal':
+      await terminalVoiceHandlers.killTerminal(
+        { name: intent.name, index: intent.index },
+        speak,
+      );
+      return;
+    case 'confirmKillTerminal':
+      await terminalVoiceHandlers.confirmKillTerminal(speak);
+      return;
+    case 'cancelKillTerminal':
+      await terminalVoiceHandlers.cancelKillTerminal(speak);
       return;
     case 'readTestResults':
       await readTestResults(speak, hooks.terminalReader);
