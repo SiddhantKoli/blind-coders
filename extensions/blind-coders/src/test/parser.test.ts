@@ -1659,3 +1659,28 @@ test('Hindi yes/no answer pending offers like English yes/no', () => {
   assert.deepEqual(parseVoiceCommand('nahin'), { type: 'cancelFix' });
   clearAllPendingConfirms();
 });
+
+test('parseNumber rejects duplicated/malformed number words', () => {
+  // A duplicated STT word must not silently become a different number.
+  for (const bad of [
+    'twenty twenty', 'five five', 'one one', 'hundred hundred',
+    'one hundred hundred', 'thousand thousand', 'one thousand thousand',
+    'forty forty', 'ek ek', 'sau sau', 'do do', 'tis tis',
+    'and five', 'five and', 'one hundred and and five',
+    'twenty eleven', 'zero hundred', 'shunya sau',
+  ]) {
+    assert.equal(parseNumber(bad), undefined, bad);
+  }
+  // Valid forms keep working, English and Hindi alike.
+  assert.equal(parseNumber('one hundred and twenty three'), 123);
+  assert.equal(parseNumber('two thousand and five'), 2005);
+  assert.equal(parseNumber('twenty one'), 21);
+  assert.equal(parseNumber('hundred'), 100);
+  assert.equal(parseNumber('thousand'), 1000);
+  assert.equal(parseNumber('ek sau taees'), 123);
+  assert.equal(parseNumber('do hazaar paanch'), 2005);
+  assert.equal(parseNumber('char so'), 400);
+  assert.equal(parseNumber('शून्य'), 0);
+  assert.equal(parseNumber('shunya'), 0);
+  assert.equal(parseNumber('zero'), 0);
+});

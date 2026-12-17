@@ -646,7 +646,7 @@ const DEVANAGARI_DIGITS: Record<string, string> = {
   * then तेईस adds 23.
   */
 const HINDI_NUMBERS: Record<string, number> = {
-  एक: 1, दो: 2, तीन: 3, चार: 4, पाँच: 5, पांच: 5, छह: 6, छः: 6,
+  शून्य: 0, एक: 1, दो: 2, तीन: 3, चार: 4, पाँच: 5, पांच: 5, छह: 6, छः: 6,
   सात: 7, आठ: 8, नौ: 9, दस: 10, ग्यारह: 11, बारह: 12, तेरह: 13,
   चौदह: 14, पंद्रह: 15, सोलह: 16, सत्रह: 17, अठारह: 18, उन्नीस: 19,
   बीस: 20, इक्कीस: 21, बाईस: 22, तेईस: 23, चौबीस: 24, पच्चीस: 25,
@@ -682,7 +682,7 @@ const HINDI_NUMBERS: Record<string, number> = {
   * deliberately NOT collapsed: "do" = 2 must stay "do", never "du".)
   */
 const HINGLISH_NUMBERS: Record<string, number> = {
-  ek: 1, do: 2, tin: 3, char: 4, panch: 5, chhah: 6, chhi: 6, chheh: 6, // chheh: single-e spelling of 6
+  shunya: 0, ek: 1, do: 2, tin: 3, char: 4, panch: 5, chhah: 6, chhi: 6, chheh: 6, // chheh: single-e spelling of 6
   sat: 7, ath: 8, nau: 9, das: 10, gyarah: 11, barah: 12, terah: 13,
   chaudah: 14, pandrah: 15, solah: 16, satrah: 17, atharah: 18, unnis: 19,
   bis: 20, ikkis: 21, bais: 22, tais: 23, ties: 23, chaubis: 24, pachchis: 25,
@@ -725,47 +725,99 @@ export function parseNumber(text: string): number | undefined {
   if (words.length === 0) {
     return undefined;
   }
+  // Grammar-checked accumulation. The old loop added every recognised
+  // word, so a duplicated STT word silently became a different number
+  // ("twenty twenty" -> 40, "five five" -> 10, "hundred hundred" ->
+  // 10000) and the editor jumped to the wrong line without a word.
+  // Now each word must fit the number grammar: one small/tens part per
+  // hundreds group, one "hundred" per group, one "thousand" overall,
+  // "and" only after hundred/thousand, and zero only on its own.
   let result = 0;
-  let current = 0;
+  let current = 0; // value of the current (<1000) group
+  let groupHasHundred = false;
+  let tensSeen = false;
+  let smallSeen = false; // a 1-99 part already added to this group
+  let thousandSeen = false;
   let seen = false;
+  let prevWasAnd = false;
+  let prevWasScale = false; // previous word was hundred/thousand
   for (const word of words) {
     if (word === 'and') {
+      if (!prevWasScale || prevWasAnd) {
+        return undefined;
+      }
+      prevWasAnd = true;
       continue;
-    } else if (word in ONES) {
-      current += ONES[word];
-      seen = true;
-    } else if (word in TENS) {
-      current += TENS[word];
-      seen = true;
-    } else if (
-      word === 'hundred' ||
-      word === 'सौ' ||
-      word === 'sau' ||
-      word === 'so'
-    ) {
-      current = (current || 1) * 100;
-      seen = true;
-    } else if (
+    }
+    const isHundred =
+      word === 'hundred' || word === 'सौ' || word === 'sau' || word === 'so';
+    const isThousand =
       word === 'thousand' ||
       word === 'हजार' ||
       word === 'हज़ार' ||
       word === 'hazaar' ||
-      word === 'hazar'
-    ) {
+      word === 'hazar';
+    if (isHundred) {
+      // Bare "hundred"/"sau" is 100; "twenty hundred" stays 2000.
+      if (groupHasHundred || current > 99) {
+        return undefined;
+      }
+      current = (current || 1) * 100;
+      groupHasHundred = true;
+      tensSeen = false;
+      smallSeen = false;
+    } else if (isThousand) {
+      if (thousandSeen) {
+        return undefined;
+      }
       result += (current || 1) * 1000;
       current = 0;
-      seen = true;
-    } else if (word in HINDI_NUMBERS) {
-      current += HINDI_NUMBERS[word];
-      seen = true;
-    } else if (normalizeRomanHindiWord(word) in HINGLISH_NUMBERS) {
-      current += HINGLISH_NUMBERS[normalizeRomanHindiWord(word)];
-      seen = true;
+      groupHasHundred = false;
+      tensSeen = false;
+      smallSeen = false;
+      thousandSeen = true;
+    } else if (word in TENS) {
+      if (tensSeen || smallSeen) {
+        return undefined;
+      }
+      current += TENS[word];
+      tensSeen = true;
     } else {
-      return undefined;
+      const value =
+        word in ONES
+          ? ONES[word]
+          : word in HINDI_NUMBERS
+            ? HINDI_NUMBERS[word]
+            : normalizeRomanHindiWord(word) in HINGLISH_NUMBERS
+              ? HINGLISH_NUMBERS[normalizeRomanHindiWord(word)]
+              : undefined;
+      if (value === undefined) {
+        return undefined;
+      }
+      if (value === 0) {
+        // Zero is only a number on its own ("zero hundred" is not 100).
+        if (seen || words.length > 1) {
+          return undefined;
+        }
+        return 0;
+      }
+      // After a tens word only a 1-9 ones word may follow ("twenty
+      // one", not "twenty eleven"); a Hindi compound (21-99, one word)
+      // or an English teen needs an empty small part.
+      if (smallSeen || (tensSeen && value > 9)) {
+        return undefined;
+      }
+      current += value;
+      smallSeen = true;
     }
+    seen = true;
+    prevWasAnd = false;
+    prevWasScale = isHundred || isThousand;
   }
-  return seen ? result + current : undefined;
+  if (!seen || prevWasAnd) {
+    return undefined;
+  }
+  return result + current;
 }
 
 /**
