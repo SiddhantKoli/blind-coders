@@ -144,7 +144,17 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'running',
     label: 'running and testing',
     aliases: ['running', 'run', 'testing', 'tests', 'building'],
-    examples: ['run tests', 'build', 'test this function', 'generate tests for this function'],
+    examples: [
+      'run tests',
+      'run tests in this file',
+      'run the test named login rejects a bad password',
+      'rerun the failed tests',
+      'test summary history',
+      'which tests failed',
+      'build',
+      'test this function',
+      'generate tests for this function',
+    ],
   },
   {
     id: 'terminal',
