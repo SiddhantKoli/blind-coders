@@ -965,6 +965,22 @@
         "title": "Blind Coders: Cancel Paste"
       },
       {
+        "command": "blindCoders.addNote",
+        "title": "Blind Coders: Add Note for This Line"
+      },
+      {
+        "command": "blindCoders.listNotes",
+        "title": "Blind Coders: List Notes"
+      },
+      {
+        "command": "blindCoders.readNote",
+        "title": "Blind Coders: Read Note Aloud"
+      },
+      {
+        "command": "blindCoders.deleteNote",
+        "title": "Blind Coders: Delete Note"
+      },
+      {
         "command": "blindCoders.listFiles",
         "title": "Blind Coders: List Files in This Project"
       },
