@@ -214,6 +214,9 @@ const gitignoreHandlers = lazyNamespace<
 const codeownersHandlers = lazyNamespace<
   typeof import('./codeownersHandlers')
 >(() => require('./codeownersHandlers'));
+const issueTemplateHandlers = lazyNamespace<
+  typeof import('./issueTemplateHandlers')
+>(() => require('./issueTemplateHandlers'));
 const mdLinksHandlers = lazyNamespace<
   typeof import('./mdLinksHandlers')
 >(() => require('./mdLinksHandlers'));
@@ -2750,6 +2753,23 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('editorconfigIndentAloud', () =>
     void editorconfigHandlers.editorconfigIndent(speak),
+  );
+  register('listIssueTemplatesAloud', () =>
+    void issueTemplateHandlers.listIssueTemplates(speak),
+  );
+  register('issueTemplateAskAloud', async () => {
+    const name = await vscode.window.showInputBox({
+      prompt: 'Issue template to read aloud (nothing is submitted)',
+      placeHolder: 'bug report',
+    });
+    if (name?.trim()) {
+      await issueTemplateHandlers.readIssueTemplateAsk(speak, name.trim());
+    } else {
+      await speak('Type a template name, like bug report.');
+    }
+  });
+  register('pullRequestTemplateAskAloud', () =>
+    void issueTemplateHandlers.readPullRequestTemplateAsk(speak),
   );
   register('checkLinksInThisFileAloud', () =>
     void mdLinksHandlers.checkLinksInThisFile(speak),
