@@ -1351,9 +1351,15 @@ function packageName(item: Node): string {
     return unwrapped.name;
   }
   if (unwrapped.kind === 'select') {
-    const parts = [...unwrapped.path];
+    let parts = [...unwrapped.path];
     if (parts[0] === 'pkgs' || parts[0] === 'self') {
       parts.shift();
+    }
+    // nixpkgs.legacyPackages.x86_64-linux.openssl -> openssl:
+    // everything up to a system segment is plumbing, not name.
+    const systemIndex = parts.findIndex((part) => SYSTEM_NAME.test(part));
+    if (systemIndex >= 0 && systemIndex < parts.length - 1) {
+      parts = parts.slice(systemIndex + 1);
     }
     return parts.slice(-2).join('.') || 'expression';
   }
