@@ -2945,33 +2945,111 @@ let stopSpeakingCancelled = 0;
 
   await check('find all reads counts and locations, file and workspace', async () => {
     await dispatch('open file auth');
+    // Walking before any search says so instead of jumping somewhere.
+    await dispatch('next match');
+    assert.match(spoken.at(-1), /No search yet/);
     await dispatch('find all login');
-    assert.match(spoken.at(-1), /5 matches for login in 3 files: auth\.js \(1\), index\.ts \(2\), README\.md \(2\)/);
+    assert.match(spoken.at(-1), /5 matches for login in 3 files/);
+    assert.match(spoken.at(-1), /auth\.js \(1\)/);
+    assert.match(spoken.at(-1), /Say next match/);
     await dispatch('find all token in this file');
     assert.match(spoken.at(-1), /4 matches for token in this file: line 2, line 3, line 4, line 6/);
+    assert.match(spoken.at(-1), /Match 1 of 4 for token/);
     assert.equal(currentEditor.selection.active.line, 1);
     assert.equal(currentEditor.selection.active.character, 8);
+    // The match itself is selected, cursor at its start.
+    assert.equal(currentEditor.selection.active.character, 8);
+    assert.equal(currentEditor.selection.anchor.character, 13);
     await dispatch('find all zzz');
     assert.match(spoken.at(-1), /No matches for zzz in the workspace/);
     await dispatch('find all zzz in this file');
     assert.match(spoken.at(-1), /No matches for zzz in this file/);
   });
 
-  await check('replace in file replaces every occurrence and reports the count', async () => {
+  await check('next/previous match walk the remembered search, count recounts', async () => {
+    await dispatch('open file auth');
+    await dispatch('find token in this file');
+    assert.match(spoken.at(-1), /Match 1 of 4/);
+    await dispatch('next match');
+    assert.match(spoken.at(-1), /Match 2 of 4 for token, src\/auth\.js, line 3/);
+    assert.equal(currentEditor.selection.active.line, 2);
+    await dispatch('next match');
+    assert.match(spoken.at(-1), /Match 3 of 4/);
+    await dispatch('previous match');
+    assert.match(spoken.at(-1), /Match 2 of 4/);
+    await dispatch('last match');
+    assert.match(spoken.at(-1), /Match 4 of 4/);
+    // Past the end wraps, and the wrap is announced.
+    await dispatch('next match');
+    assert.match(spoken.at(-1), /Wrapped back to the first match\. Match 1 of 4/);
+    await dispatch('first match');
+    assert.match(spoken.at(-1), /Match 1 of 4/);
+    await dispatch('how many matches');
+    assert.match(spoken.at(-1), /^4 matches for token in this file\./);
+    await dispatch('how many matches for login in the workspace');
+    assert.match(spoken.at(-1), /^5 matches for login in the workspace in 3 files\./);
+    // Workspace walking crosses files, opening the match's file.
+    await dispatch('find all login');
+    await dispatch('next match');
+    assert.match(spoken.at(-1), /Match \d of 5 for login/);
+    await dispatch('previous match');
+    assert.match(spoken.at(-1), /Match \d of 5 for login/);
+    // Hindi walking and counting use the same remembered search.
+    await dispatch('open file auth');
+    await dispatch('इस फ़ाइल में login ढूंढो');
+    assert.match(spoken.at(-1), /1 match for login in this file/);
+    await dispatch('कितने मैच हैं');
+    assert.match(spoken.at(-1), /^1 match for login in this file\./);
+  });
+
+  await check('replace in file previews first and only applies on confirm', async () => {
     await dispatch('open file auth');
     await dispatch('replace token with authtoken');
+    assert.match(spoken.at(-1), /Replace preview: 4 matches of token in this file, to become authtoken/);
+    assert.match(spoken.at(-1), /const token = authenticate\(user\); becomes const authtoken = authenticate\(user\);/);
+    assert.match(spoken.at(-1), /Nothing has changed yet\. Say confirm replace, or yes/);
+    // Preview alone changed nothing.
+    assert.equal(currentEditor.document._lines[1], '  const token = authenticate(user);');
+    await dispatch('confirm replace');
     assert.match(spoken.at(-1), /Replaced 4 occurrences of token with authtoken/);
     assert.equal(currentEditor.document._lines[1], '  const authtoken = authenticate(user);');
     assert.equal(currentEditor.document._lines[5], '  return authtoken;');
     await dispatch('replace zzz with yyy');
-    assert.match(spoken.at(-1), /nothing replaced/);
+    assert.match(spoken.at(-1), /nothing to replace/);
+    // Cancel drops the preview; a later confirm has nothing to apply.
+    await dispatch('replace authtoken with token');
+    assert.match(spoken.at(-1), /Replace preview: 4 matches/);
+    await dispatch('cancel replace');
+    assert.match(spoken.at(-1), /Replace cancelled\. Nothing was changed\./);
+    assert.equal(currentEditor.document._lines[1], '  const authtoken = authenticate(user);');
+    await dispatch('confirm replace');
+    assert.match(spoken.at(-1), /Nothing to confirm/);
+    // A stale preview (code changed after it) applies nothing.
+    await dispatch('replace authtoken with sessiontoken');
+    assert.match(spoken.at(-1), /Replace preview: 4 matches/);
+    const originalLine = currentEditor.document._lines[1];
+    currentEditor.document._lines[1] = '  const changedtoken = authenticate(user);';
+    await dispatch('confirm replace');
+    assert.match(spoken.at(-1), /changed since that preview, so nothing was replaced/);
+    assert.equal(currentEditor.document._lines[5], '  return authtoken;');
+    currentEditor.document._lines[1] = originalLine;
+    // Bare yes confirms a fresh preview (and restores token).
+    await dispatch('replace authtoken with token');
+    assert.match(spoken.at(-1), /Replace preview: 4 matches/);
+    await dispatch('yes');
+    assert.match(spoken.at(-1), /Replaced 4 occurrences of authtoken with token/);
+    assert.equal(currentEditor.document._lines[1], '  const token = authenticate(user);');
+    // Replacing text with itself is refused, not previewed.
+    await dispatch('replace token with token');
+    assert.match(spoken.at(-1), /would change nothing/);
   });
 
   await check('workspace replace asks first and only applies on confirm', async () => {
     await dispatch('open file auth');
     await dispatch('replace login with signin in workspace');
-    assert.match(spoken.at(-1), /Found 5 matches of login in 3 files/);
-    assert.match(spoken.at(-1), /Say confirm replace/);
+    assert.match(spoken.at(-1), /Replace preview: 5 matches of login in 3 files in the workspace, to become signin/);
+    assert.match(spoken.at(-1), /becomes/);
+    assert.match(spoken.at(-1), /Nothing has changed yet\. Say confirm replace, or yes/);
     // Nothing changed yet: the search was read-only.
     assert.equal(currentEditor.document._lines[0], 'function login(user) {');
     await dispatch('confirm replace');
@@ -2983,7 +3061,7 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /Nothing to confirm/);
     // Cancel drops the pending replace without changing anything.
     await dispatch('replace signin with login in workspace');
-    assert.match(spoken.at(-1), /Say confirm replace/);
+    assert.match(spoken.at(-1), /Replace preview: 5 matches of signin/);
     await dispatch('cancel replace');
     assert.match(spoken.at(-1), /Replace cancelled/);
     assert.equal(currentEditor.document._lines[0], 'function signin(user) {');
