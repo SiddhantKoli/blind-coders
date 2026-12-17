@@ -13,10 +13,10 @@ Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
    In the Blind Coders Voice sidebar you can instead **hold Space to
-   talk and release to stop** (Space still types normally in the
-   editor). The sidebar also has a **Where am I** button, and
-   `F9` speaks your file, line and
-   function breadcrumb from anywhere.
+   talk and release to stop**, or **double-tap Space** to hear
+   where you are — file, line and function breadcrumb (Space still
+   types normally in the editor). The sidebar also has a
+   **Where am I** button.
 2. Say **"help"** to hear the topics (reading, errors, editing, folding, finding and replacing text, files and folders, bookmarks, notes, running, git
    and GitHub, debugging, AI explanations, building apps, display and
    braille, packages and scripts, settings, comments and TODOs,
@@ -64,8 +64,9 @@ cut off by a text-to-speech time limit.
    If you press it and say nothing for ~2.5 s, listening stops by itself
    (VAD silence auto-stop). In the Voice sidebar, **hold Space to talk,
    release to stop** — true hold-to-talk, scoped to that view so editor
-   typing is untouched. **Where am I** (sidebar button or `F9`)
-   speaks file, line and function breadcrumb.
+   typing is untouched. **Double-tap Space** in the sidebar (or
+   the **Where am I** button) speaks file, line and function
+   breadcrumb — one big key, no function key to hunt for.
 - **Speech never overlaps** — confirmations, readback and announcements
    queue one at a time instead of talking over each other. A failed
    terminal command (or a dead mic) is an error: it cuts in ahead of
