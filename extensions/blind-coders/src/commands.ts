@@ -247,6 +247,9 @@ const gitlabCiHandlers = lazyNamespace<
 const ansibleHandlers = lazyNamespace<
   typeof import('./ansibleHandlers')
 >(() => require('./ansibleHandlers'));
+const jenkinsHandlers = lazyNamespace<typeof import('./jenkinsHandlers')>(
+  () => require('./jenkinsHandlers'),
+);
 const azureHandlers = lazyNamespace<typeof import('./azureHandlers')>(() =>
   require('./azureHandlers'),
 );
@@ -2981,6 +2984,19 @@ async function executeIntentInner(
       return;
     case 'listAnsibleRoles':
       await ansibleHandlers.listAnsibleRoles(speak, intent.language ?? 'en');
+      return;
+    case 'explainJenkinsfile':
+      await jenkinsHandlers.explainJenkinsfile(speak, intent.language ?? 'en');
+      return;
+    case 'listJenkinsStages':
+      await jenkinsHandlers.listJenkinsStages(speak, intent.language ?? 'en');
+      return;
+    case 'explainJenkinsStage':
+      await jenkinsHandlers.explainJenkinsStage(
+        speak,
+        intent.stage,
+        intent.language ?? 'en',
+      );
       return;
     case 'explainAzurePipeline':
       await azureHandlers.explainAzurePipeline(speak, intent.language ?? 'en');

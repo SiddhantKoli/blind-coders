@@ -9974,6 +9974,83 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('jenkinsfile reader: explain, stages, stage (english + hindi)', async () => {
+    FAKE_FILES['/workspace/Jenkinsfile'] = [
+      "@Library('my-lib@v1.2') _",
+      'pipeline {',
+      "  agent { label 'linux' }",
+      "  environment { APP = 'demo'; TOKEN = credentials('tok-id'); SECRET = 'e2e-env-secret' }",
+      '  parameters {',
+      "    string(name: 'TAG', defaultValue: 'latest')",
+      "    password(name: 'PW', defaultValue: 'e2e-pw-secret')",
+      '  }',
+      "  triggers { cron('H 2 * * *') }",
+      '  stages {',
+      "    stage('Build') { steps { checkout scm; sh 'make build'; echo 'built' } }",
+      "    stage('Deploy') { when { branch 'main' } steps { withCredentials([string(credentialsId: 'deploy-token', variable: 'DEPLOY_TOKEN')]) { sh 'deploy.sh --token e2e-inline-secret' } junit 'reports/*.xml' } }",
+      '  }',
+      "  post { always { cleanWs() } }",
+      '}',
+    ];
+    try {
+      // Found walking up from src/script.py; secrets never
+      // spoken, Jenkins never run.
+      await dispatch('open file script.py');
+      await dispatch('explain this jenkinsfile');
+      assert.match(spoken.at(-1), /declarative Jenkins pipeline/);
+      assert.match(spoken.at(-1), /Shared libraries: my-lib version v1\.2/);
+      assert.match(spoken.at(-1), /The agent is label linux/);
+      assert.match(spoken.at(-1), /2 stages, in order: Build and Deploy/);
+      assert.match(spoken.at(-1), /Environment variables, names only: APP, TOKEN and SECRET/);
+      assert.match(spoken.at(-1), /PW \(password, default never read\)/);
+      assert.match(spoken.at(-1), /Triggers: cron 'H 2 \* \* \*'/);
+      assert.match(spoken.at(-1), /Post conditions: always/);
+      assert.match(spoken.at(-1), /I did not run Jenkins; this is read-only and offline/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-env-secret|e2e-pw-secret/);
+      await dispatch('list jenkins stages');
+      assert.match(spoken.at(-1), /Stage 1, Build/);
+      assert.match(spoken.at(-1), /Stage 2, Deploy; runs only when: branch main/);
+      await dispatch('what does the build stage do');
+      assert.match(spoken.at(-1), /Stage Build in Jenkinsfile/);
+      assert.match(spoken.at(-1), /a shell step with 1 command, starting with: make/);
+      await dispatch('what does the deploy stage do');
+      assert.match(spoken.at(-1), /credentials binding \(variables: DEPLOY_TOKEN; credential IDs: deploy-token\)/);
+      assert.match(spoken.at(-1), /publishes JUnit results from 'reports\/\*\.xml'/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-inline-secret/);
+      // The open Jenkinsfile itself is read too.
+      await dispatch('open file Jenkinsfile');
+      await dispatch('explain this jenkinsfile');
+      assert.match(spoken.at(-1), /The agent is label linux/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('jenkinsfile samjhao');
+      assert.match(spoken.at(-1), /यह Jenkinsfile है, एक declarative Jenkins pipeline।/);
+      assert.match(spoken.at(-1), /मैंने Jenkins नहीं चलाया/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-pw-secret/);
+      await dispatch('jenkins stages batao');
+      assert.match(spoken.at(-1), /stages हैं/);
+      await dispatch('do not explain this jenkinsfile');
+      assert.doesNotMatch(spoken.at(-1), /declarative Jenkins pipeline/);
+      await dispatch('jenkinsfile mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /declarative Jenkins pipeline/);
+      await dispatch('build stage mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /Stage Build in Jenkinsfile/);
+      // Neighbours keep their intents: the bare pipeline and
+      // job forms stay GitLab's, workflow stays Actions.
+      await dispatch('explain this pipeline');
+      assert.match(spoken.at(-1), /could not find a \.gitlab-ci\.yml/);
+      await dispatch('what does the build job do');
+      assert.doesNotMatch(spoken.at(-1), /Jenkins pipeline/);
+      await dispatch('explain this workflow');
+      assert.match(spoken.at(-1), /does not look like a GitHub Actions workflow/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /declarative Jenkins pipeline/);
+      await dispatch('help with jenkins');
+      assert.match(spoken.at(-1), /explain this workflow/);
+    } finally {
+      delete FAKE_FILES['/workspace/Jenkinsfile'];
+    }
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {
