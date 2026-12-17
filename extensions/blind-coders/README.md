@@ -8,14 +8,14 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 272 commands in the Command
+Welcome / Getting Started**. There are 273 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
 2. Say **"help"** to hear the topics (reading, errors, editing, finding and replacing text, files and folders, bookmarks, running, git
    and GitHub, debugging, AI explanations, building apps, display and
    braille, packages and scripts, settings, comments and TODOs,
-   tabs and splits, voice, guided tutorial), then **"help with git"** (or any topic) for example
+   tabs and splits, voice, snippets, guided tutorial), then **"help with git"** (or any topic) for example
    phrases. Every phrase help advertises is a phrase the parser really
    understands. An unrecognised command also points you at help, and
    **Blind Coders: Help — What Can I Say?** in the Command Palette
@@ -39,7 +39,7 @@ Palette, but you do not need to memorise them:
    are in the Command Palette (**Blind Coders: Start Guided
    Tutorial**, **Next/Previous/Repeat Tutorial Lesson**, **Tutorial
    Practice Prompt**, **Tutorial Progress**, **Restart Guided
-   Tutorial**; 272 commands in total), and "help with tutorial"
+   Tutorial**; 273 commands in total), and "help with tutorial"
    speaks the phrases.
 
 No key is needed to start: with no Gradium key, readback uses the
@@ -208,6 +208,20 @@ cut off by a text-to-speech time limit.
    the body so you can keep going. JavaScript/TypeScript first, Python
    second, detected from the active file. Template-based and deterministic
    — no LLM, no network, no API key needed for this feature.
+- **Snippets by voice** — "insert a function called login", "insert a
+   class", "insert an if statement", "insert an if else statement",
+   "insert a for loop", "insert a try catch" (Python hears try/except)
+   and, in JavaScript/TypeScript, "insert a React component" drop a
+   template at the cursor in the active file's language and read it
+   back. A bare if leaves the condition empty with the cursor in it,
+   so the next thing you dictate becomes the condition. "List
+   snippets" speaks what is available in this file's language. Hindi
+   works too: "फंक्शन डालो", "इफ डालो", "ट्राई डालो", "स्निपेट्स की
+   सूची" (or Hinglish: "function dalo", "login naam ka function
+   dalo", "snippets ki suchi"). The same commands are in the Command
+   Palette (**Blind Coders: Insert Snippet**, **Blind Coders: List
+   Snippets**; 273 commands in total), and "help with snippets"
+   speaks the phrases.
 - **Generate tests by voice** — say "generate tests for this function"
    and a test file is written next to the source (`auth.test.js`,
    `test_math.py`) and opened: three cases (typical input, empty/zero
@@ -249,6 +263,11 @@ cut off by a text-to-speech time limit.
 | add a comment saying fix this later | `// fix this later` | `# fix this later` |
 | create a class called user | `class User { … }` | `class User: pass` |
 | return user | `return user;` | `return user` |
+| insert an if statement | `if () { … }` (cursor in the condition) | `if : pass` (cursor in the condition) |
+| insert an if else statement | `if () { … } else { … }` | `if : pass else: pass` |
+| insert a try catch | `try { … } catch (error) { … }` | `try: pass except Exception as error: pass` |
+| insert a for loop | `for (let i = 0; i < 10; i++) { … }` | `for i in range(10): pass` |
+| list snippets | speaks the 7 JavaScript snippets | speaks the 6 Python snippets |
 
 Also understood: "set to" with strings (`"hello"`), true/false and
 numbers; conditions such as "is empty", "equals five", "is greater than
@@ -365,7 +384,7 @@ wire in your real server request where the code says so.
    "इंपोर्ट ठीक करो" / "import theek karo", "क्विक फिक्स बताओ" /
    "quick fix batao", "दूसरा क्विक फिक्स लगाओ" / "dusra quick fix
    lagao", "हाँ फिक्स लगाओ". The same nine commands are in the
-   Command Palette (272 commands in total), and "help with
+   Command Palette (273 commands in total), and "help with
    refactoring" lists the phrases.
 
 - **Sonified code map** — hear a file's structure before reading it.
@@ -444,7 +463,7 @@ at all, every feature falls back to its deterministic offline answer.
   "एरर हैंडलिंग जोड़ो" / "error handling jodo", "इस फंक्शन के टेस्ट पहले
   दिखाओ" / "test preview dikhao", "प्रीव्यू पक्का करो" / "preview pakka
   karo", "प्रीव्यू रद्द करो". The same six commands are in the Command
-  Palette (272 commands in total), and "help with AI" lists the phrases.
+  Palette (273 commands in total), and "help with AI" lists the phrases.
 
 ## Voice commands (debugging and git)
 
@@ -572,7 +591,7 @@ messages lose their original capitalisation.
    seven commands are in the Command Palette (**Blind Coders: List
    Dependencies Aloud**, **Install Package (Reads the Command Back
    First)**, **Check for Outdated Packages Aloud** and friends;
-   272 commands in total), and "help with packages" speaks the
+   273 commands in total), and "help with packages" speaks the
    phrases.
 - **Comments, TODOs and docstrings by voice** — "add a comment above
    this line saying fix this later" inserts the comment on its own
@@ -662,7 +681,7 @@ messages lose their original capitalisation.
   par jao". The same ten commands are in the Command Palette
   (**Blind Coders: List Open Tabs Aloud**, **Switch to Tab by
   Name or Number**, **Close Tab (Asks Before Discarding Unsaved
-  Changes)**, **Split Editor Right** and friends; 272 commands
+  Changes)**, **Split Editor Right** and friends; 273 commands
   in total), and "help with tabs" speaks the phrases.
 - **Audio cues (earcons)** — short tones generated locally, no key or
    network: an ascending chime when a build task passes, a descending

@@ -170,9 +170,17 @@ export type Intent =
   | { type: 'selectOccurrences'; text: string }
   | {
       type: 'insertSnippet';
-      kind: 'forLoop' | 'reactComponent' | 'function' | 'class';
+      kind:
+        | 'forLoop'
+        | 'reactComponent'
+        | 'function'
+        | 'class'
+        | 'if'
+        | 'ifElse'
+        | 'tryCatch';
       name?: string;
     }
+  | { type: 'listSnippets' }
   | { type: 'readTestResults' }
   | { type: 'readPage'; url?: string }
   | { type: 'readPageHeadings' }
@@ -894,6 +902,34 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'ट्यूटोरियल प्रगति': { type: 'tutorialProgress' },
   'ट्यूटोरियल फिर से शुरू करो': { type: 'restartTutorial' },
   'ट्यूटोरियल दोबारा शुरू करो': { type: 'restartTutorial' },
+  // Snippets: list, and insert function/class/if/for/try by voice.
+  'स्निपेट्स की सूची': { type: 'listSnippets' },
+  'स्निपेट की सूची': { type: 'listSnippets' },
+  'स्निपेट बताओ': { type: 'listSnippets' },
+  'स्निपेट्स बताओ': { type: 'listSnippets' },
+  'कौन से स्निपेट हैं': { type: 'listSnippets' },
+  'फंक्शन डालो': { type: 'insertSnippet', kind: 'function' },
+  'फ़ंक्शन डालो': { type: 'insertSnippet', kind: 'function' },
+  'एक फंक्शन डालो': { type: 'insertSnippet', kind: 'function' },
+  'फंक्शन लगाओ': { type: 'insertSnippet', kind: 'function' },
+  'क्लास डालो': { type: 'insertSnippet', kind: 'class' },
+  'एक क्लास डालो': { type: 'insertSnippet', kind: 'class' },
+  'क्लास लगाओ': { type: 'insertSnippet', kind: 'class' },
+  'इफ डालो': { type: 'insertSnippet', kind: 'if' },
+  'एक इफ डालो': { type: 'insertSnippet', kind: 'if' },
+  'इफ स्टेटमेंट डालो': { type: 'insertSnippet', kind: 'if' },
+  'शर्त डालो': { type: 'insertSnippet', kind: 'if' },
+  'इफ एल्स डालो': { type: 'insertSnippet', kind: 'ifElse' },
+  'इफ एल्स स्टेटमेंट डालो': { type: 'insertSnippet', kind: 'ifElse' },
+  'फॉर लूप डालो': { type: 'insertSnippet', kind: 'forLoop' },
+  'फोर लूप डालो': { type: 'insertSnippet', kind: 'forLoop' },
+  'एक फॉर लूप डालो': { type: 'insertSnippet', kind: 'forLoop' },
+  'लूप डालो': { type: 'insertSnippet', kind: 'forLoop' },
+  'ट्राई डालो': { type: 'insertSnippet', kind: 'tryCatch' },
+  'ट्राई कैच डालो': { type: 'insertSnippet', kind: 'tryCatch' },
+  'ट्राई एक्सेप्ट डालो': { type: 'insertSnippet', kind: 'tryCatch' },
+  'ट्राई ब्लॉक डालो': { type: 'insertSnippet', kind: 'tryCatch' },
+  'रिएक्ट कंपोनेंट डालो': { type: 'insertSnippet', kind: 'reactComponent' },
   // Session recap / undo / redo / repeat
   'मैंने क्या किया': { type: 'sessionRecap' },
   'मैंने क्या क्या किया': { type: 'sessionRecap' },
@@ -1235,6 +1271,33 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'tutorial ki pragati': { type: 'tutorialProgress' },
   'tutorial phir se shuru karo': { type: 'restartTutorial' },
   'tutorial dobara shuru karo': { type: 'restartTutorial' },
+  // Snippets: list, and insert function/class/if/for/try by voice.
+  'snippets ki suchi': { type: 'listSnippets' },
+  'snippet ki suchi': { type: 'listSnippets' },
+  'snippet batao': { type: 'listSnippets' },
+  'snippets batao': { type: 'listSnippets' },
+  'kaun se snippets hain': { type: 'listSnippets' },
+  'function dalo': { type: 'insertSnippet', kind: 'function' },
+  'function daalo': { type: 'insertSnippet', kind: 'function' },
+  'ek function dalo': { type: 'insertSnippet', kind: 'function' },
+  'function lagao': { type: 'insertSnippet', kind: 'function' },
+  'class dalo': { type: 'insertSnippet', kind: 'class' },
+  'ek class dalo': { type: 'insertSnippet', kind: 'class' },
+  'class lagao': { type: 'insertSnippet', kind: 'class' },
+  'if dalo': { type: 'insertSnippet', kind: 'if' },
+  'ek if dalo': { type: 'insertSnippet', kind: 'if' },
+  'if statement dalo': { type: 'insertSnippet', kind: 'if' },
+  'shart dalo': { type: 'insertSnippet', kind: 'if' },
+  'if else dalo': { type: 'insertSnippet', kind: 'ifElse' },
+  'if else statement dalo': { type: 'insertSnippet', kind: 'ifElse' },
+  'for loop dalo': { type: 'insertSnippet', kind: 'forLoop' },
+  'ek for loop dalo': { type: 'insertSnippet', kind: 'forLoop' },
+  'loop dalo': { type: 'insertSnippet', kind: 'forLoop' },
+  'try dalo': { type: 'insertSnippet', kind: 'tryCatch' },
+  'try catch dalo': { type: 'insertSnippet', kind: 'tryCatch' },
+  'try except dalo': { type: 'insertSnippet', kind: 'tryCatch' },
+  'try block dalo': { type: 'insertSnippet', kind: 'tryCatch' },
+  'react component dalo': { type: 'insertSnippet', kind: 'reactComponent' },
   // Session recap / undo / redo / repeat
   'maine kya kiya': { type: 'sessionRecap' },
   'aaj maine kya kiya': { type: 'sessionRecap' },
@@ -1723,6 +1786,33 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'tutorial pragati': { type: 'tutorialProgress' },
   'tutorial phir se shuru karo': { type: 'restartTutorial' },
   'tutorial dobara shuru karo': { type: 'restartTutorial' },
+  // Snippets: list, and insert function/class/if/for/try by voice.
+  'snippets ki suchi': { type: 'listSnippets' },
+  'snippet ki suchi': { type: 'listSnippets' },
+  'snippet batao': { type: 'listSnippets' },
+  'snippets batao': { type: 'listSnippets' },
+  'kaun se snippets hain': { type: 'listSnippets' },
+  'function dalo': { type: 'insertSnippet', kind: 'function' },
+  'function daalo': { type: 'insertSnippet', kind: 'function' },
+  'ek function dalo': { type: 'insertSnippet', kind: 'function' },
+  'function lagao': { type: 'insertSnippet', kind: 'function' },
+  'class dalo': { type: 'insertSnippet', kind: 'class' },
+  'ek class dalo': { type: 'insertSnippet', kind: 'class' },
+  'class lagao': { type: 'insertSnippet', kind: 'class' },
+  'if dalo': { type: 'insertSnippet', kind: 'if' },
+  'ek if dalo': { type: 'insertSnippet', kind: 'if' },
+  'if statement dalo': { type: 'insertSnippet', kind: 'if' },
+  'shart dalo': { type: 'insertSnippet', kind: 'if' },
+  'if else dalo': { type: 'insertSnippet', kind: 'ifElse' },
+  'if else statement dalo': { type: 'insertSnippet', kind: 'ifElse' },
+  'for loop dalo': { type: 'insertSnippet', kind: 'forLoop' },
+  'ek for loop dalo': { type: 'insertSnippet', kind: 'forLoop' },
+  'loop dalo': { type: 'insertSnippet', kind: 'forLoop' },
+  'try dalo': { type: 'insertSnippet', kind: 'tryCatch' },
+  'try catch dalo': { type: 'insertSnippet', kind: 'tryCatch' },
+  'try except dalo': { type: 'insertSnippet', kind: 'tryCatch' },
+  'try block dalo': { type: 'insertSnippet', kind: 'tryCatch' },
+  'react component dalo': { type: 'insertSnippet', kind: 'reactComponent' },
   // Session recap / undo / redo / repeat
   'maine kya kiya': { type: 'sessionRecap' },
   'maine kya kya kiya': { type: 'sessionRecap' },
@@ -3353,6 +3443,31 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const hinglishHit = ownValue(HINGLISH_COMMANDS, text);
   if (hinglishHit) {
     return hinglishHit;
+  }
+  // Parameterized Hindi snippets with a name: "login naam ka function
+  // dalo", "user service naam ki class dalo", "login नाम का फंक्शन
+  // डालो". The name must be Latin words (that is what an identifier is
+  // made from); a Devanagari name is refused rather than guessed at.
+  const hindiSnippetMatch =
+    text.match(
+      /^(.+?)\s+naam\s+k[ai]\s+(function|class|react\s+component)\s+(?:dalo|daalo|lagao|jodo)$/,
+    ) ??
+    text.match(
+      /^(.+?)\s+नाम\s+क[ाी]\s+(फंक्शन|फ़ंक्शन|क्लास)\s+(?:डालो|लगाओ|जोड़ो)$/,
+    );
+  if (hindiSnippetMatch) {
+    const name = hindiSnippetMatch[1].trim();
+    if (!/^[a-z][a-z0-9 ]*$/.test(name)) {
+      return { type: 'unknown', raw };
+    }
+    const kindText = hindiSnippetMatch[2];
+    const kind =
+      kindText === 'class' || kindText === 'क्लास'
+        ? 'class'
+        : kindText === 'react component'
+          ? 'reactComponent'
+          : 'function';
+    return { type: 'insertSnippet', kind, name };
   }
   // Parameterized Hindi tabs: switch by name/number ("टैब 2 पर जाओ",
   // "auth टैब पर जाओ", "tab do par jao") and close by name/number
@@ -5202,6 +5317,61 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     return { type: 'describeLastBuild' };
   }
 
+  // --- Snippets ("insert a for loop", "insert an if statement", …) -----
+  // Must run before code generation and the dictate branch: a bare
+  // "add an if statement" is a template with an empty condition, not
+  // codegen checking a variable called "statement", and "insert …"
+  // would otherwise be dictated verbatim. The pattern is exact — a
+  // loop over a collection ("insert a for loop over users") or an if
+  // with a spoken condition ("add an if statement checking …") is not
+  // a bare snippet and falls through to code generation / dictation.
+  if (
+    text === 'list snippets' ||
+    text === 'show snippets' ||
+    text === 'list the snippets' ||
+    text === 'show me the snippets' ||
+    text === 'what snippets are there' ||
+    text === 'what snippets are available' ||
+    text === 'which snippets are available' ||
+    text === 'which snippets can i insert' ||
+    text === 'what snippets can i insert' ||
+    text === 'snippets list'
+  ) {
+    return { type: 'listSnippets' };
+  }
+  const snippetMatch = text.match(
+    /^(?:insert|add)\s+(?:an?\s+)?(for\s+loop|react\s+component|function|class|if[-\s]else(?:\s+statement)?|if(?:\s+statement)?|try[-\s](?:catch|except)(?:\s+(?:block|statement))?|try(?:\s+(?:block|statement))?)(?:\s+snippet)?(?:\s+called\s+(.+))?$/,
+  );
+  if (snippetMatch) {
+    const kindText = snippetMatch[1].replace(/-/g, ' ');
+    const name = snippetMatch[2]?.replace(/^["']|["']$/g, '').trim();
+    const kind =
+      kindText === 'for loop'
+        ? 'forLoop'
+        : kindText === 'react component'
+          ? 'reactComponent'
+          : kindText === 'function'
+            ? 'function'
+            : kindText === 'class'
+              ? 'class'
+              : kindText.startsWith('if else')
+                ? 'ifElse'
+                : kindText.startsWith('if')
+                  ? 'if'
+                  : 'tryCatch';
+    // "insert a for loop called x" makes no sense; only functions,
+    // classes and components take a name.
+    const takesName =
+      kind === 'function' || kind === 'class' || kind === 'reactComponent';
+    if (name && !takesName) {
+      // Fall through to dictation rather than guessing.
+    } else {
+      return name
+        ? { type: 'insertSnippet', kind, name }
+        : { type: 'insertSnippet', kind };
+    }
+  }
+
   // --- Code generation ("make a function …", "log …", …) ------------------
   // Must run BEFORE the generic dictate branch below, or "dictate …"
   // is not the only risk: a bare code phrase has no dictate prefix, but
@@ -5211,36 +5381,6 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   // handler falls back to dictating the request verbatim.
   if (isCodeGenRequest(text)) {
     return { type: 'generateCode', request: text };
-  }
-
-  // --- Snippets ("insert a for loop", "insert a react component …") ---
-  // Must run before the dictate branch: "insert …" would otherwise be
-  // dictated verbatim. A bare "insert a for loop" is a template; a loop
-  // over a collection ("insert a for loop over users") is not a snippet
-  // and falls through to dictation.
-  const snippetMatch = text.match(
-    /^(?:insert|add)\s+(?:a\s+)?(for\s+loop|react\s+component|function|class)(?:\s+called\s+(.+))?$/,
-  );
-  if (snippetMatch) {
-    const kindText = snippetMatch[1];
-    const name = snippetMatch[2]?.replace(/^["']|["']$/g, '').trim();
-    const kind =
-      kindText === 'for loop'
-        ? 'forLoop'
-        : kindText === 'react component'
-          ? 'reactComponent'
-          : kindText === 'function'
-            ? 'function'
-            : 'class';
-    // "insert a for loop called x" makes no sense; only functions,
-    // classes and components take a name.
-    if (kind === 'forLoop' && name) {
-      // Fall through to dictation rather than guessing.
-    } else {
-      return name
-        ? { type: 'insertSnippet', kind, name }
-        : { type: 'insertSnippet', kind };
-    }
   }
 
   // --- Dictation ("dictate …" / "type …" / "insert …") ------------------

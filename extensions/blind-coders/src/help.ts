@@ -331,6 +331,20 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: 'snippets',
+    label: 'snippets',
+    aliases: ['snippet', 'templates', 'template', 'inserting code'],
+    examples: [
+      'list snippets',
+      'insert a function called login',
+      'insert a class',
+      'insert an if statement',
+      'insert an if else statement',
+      'insert a for loop',
+      'insert a try catch',
+    ],
+  },
+  {
     id: 'tutorial',
     label: 'guided tutorial',
     aliases: ['tutorial', 'lessons', 'lesson', 'learning', 'learn'],
@@ -376,7 +390,7 @@ export function formatHelp(rawTopic?: string): string {
   }
   return (
     `I can help with: ${topicList}. ` +
-    'Say help with reading, or help with git. ' +
+    'Say help with git. ' +
     'Try "read this line" or "what changed".'
   );
 }

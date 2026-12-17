@@ -3895,6 +3895,49 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /only available in JavaScript or TypeScript/);
     assert.equal(currentEditor.document._lines[0], '');
   });
+
+  await check('snippets list, if and try by voice, Hindi included', async () => {
+    await dispatch('open file scratch.js');
+    await dispatch('list snippets');
+    assert.match(spoken.at(-1), /7 snippets for JavaScript/);
+    assert.match(spoken.at(-1), /try catch/);
+    assert.match(spoken.at(-1), /React component/);
+
+    currentEditor.selection = new Selection(new Position(4, 0), new Position(4, 0));
+    await dispatch('insert an if statement');
+    assert.equal(currentEditor.document._lines[4], 'if () {\n  \n}');
+    // Cursor sits in the empty condition, ready for dictation.
+    assert.equal(currentEditor.selection.active.line, 4);
+    assert.equal(currentEditor.selection.active.character, 4);
+    assert.match(spoken.at(-1), /Inserted an if statement/);
+
+    currentEditor.selection = new Selection(new Position(5, 0), new Position(5, 0));
+    await dispatch('insert a try catch');
+    assert.equal(
+      currentEditor.document._lines[5],
+      'try {\n  \n} catch (error) {\n  \n}',
+    );
+    assert.match(spoken.at(-1), /Inserted a try catch/);
+
+    // Python: try except, no React in the list, Hindi inserts too.
+    await dispatch('open file script.py');
+    await dispatch('snippets ki suchi');
+    assert.match(spoken.at(-1), /6 snippets for Python/);
+    assert.match(spoken.at(-1), /try except/);
+    assert.doesNotMatch(spoken.at(-1), /React/);
+
+    currentEditor.selection = new Selection(new Position(1, 0), new Position(1, 0));
+    await dispatch('ट्राई डालो');
+    assert.equal(
+      currentEditor.document._lines[1],
+      'try:\n    pass\nexcept Exception as error:\n    pass',
+    );
+    assert.match(spoken.at(-1), /Inserted a try except/);
+
+    currentEditor.selection = new Selection(new Position(2, 0), new Position(2, 0));
+    await dispatch('login naam ka function dalo');
+    assert.equal(currentEditor.document._lines[2], 'def login():\n    pass');
+  });
   await check('diff review by voice: review, walk, approve, undo reverts one hunk', async () => {
     gitCliCalls.diff = 0;
     gitCliCalls.apply.length = 0;
