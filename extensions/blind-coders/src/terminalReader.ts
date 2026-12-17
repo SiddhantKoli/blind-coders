@@ -29,6 +29,7 @@ import {
   summarizeTerminalLines,
 } from './terminal';
 import type { SpeakFn, TerminalReaderLike } from './terminal';
+import type { SpeechPriority } from './speechQueue';
 
 type WriteTerminalDataEvent = {
   terminal: vscode.Terminal;
@@ -55,9 +56,16 @@ export class TerminalReader implements TerminalReaderLike, vscode.Disposable {
   /**
     * @param announce speaks one-line summaries when a command finishes.
     *   Fire-and-forget: failures are swallowed so terminal events can
-    *   never break the editor.
+    *   never break the editor. A failed command announces at 'error'
+    *   priority (preempts readback, see speechQueue.ts); a successful
+    *   one queues normally behind whatever is speaking.
     */
-  constructor(private readonly announce: (text: string) => void) {
+  constructor(
+    private readonly announce: (
+      text: string,
+      priority: SpeechPriority,
+    ) => void,
+  ) {
     const windowWithProposed = vscode.window as unknown as {
       onDidWriteTerminalData?: vscode.Event<WriteTerminalDataEvent>;
     };
@@ -211,12 +219,15 @@ export class TerminalReader implements TerminalReaderLike, vscode.Disposable {
       const commandPart = command
         ? `Command ${command} ${outcome}.`
         : `Command ${outcome}.`;
+      const priority: SpeechPriority =
+        exitCode !== undefined && exitCode !== 0 ? 'error' : 'normal';
       if (newLines.length === 0) {
-        this.announce(`${commandPart} No output.`);
+        this.announce(`${commandPart} No output.`, priority);
         return;
       }
       this.announce(
         `${commandPart} Last line: ${clip(newLines[newLines.length - 1])}`,
+        priority,
       );
     } catch {
       // Auto-announce must never break terminal handling.

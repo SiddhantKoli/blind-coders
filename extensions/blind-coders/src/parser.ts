@@ -44,6 +44,7 @@ export type Intent =
   | { type: 'stopTranslation' }
   | { type: 'cloneVoice' }
   | { type: 'stopListening' }
+  | { type: 'stopSpeaking' }
   | { type: 'setBreakpoint' }
   | { type: 'removeBreakpoint' }
   | { type: 'listBreakpoints' }
@@ -253,6 +254,12 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'सुनना बंद करो': { type: 'stopListening' },
   'सुनना रोक दो': { type: 'stopListening' },
   'सुनना बंद': { type: 'stopListening' },
+  'बोलना बंद करो': { type: 'stopSpeaking' },
+  'बोलना रोक दो': { type: 'stopSpeaking' },
+  'पढ़ना बंद करो': { type: 'stopSpeaking' },
+  'चुप करो': { type: 'stopSpeaking' },
+  'चुप रहो': { type: 'stopSpeaking' },
+  'चुप हो जाओ': { type: 'stopSpeaking' },
   'बंद करो': { type: 'closeEditor' },
   'फ़ाइल बंद करो': { type: 'closeEditor' },
   'फाइल बंद करो': { type: 'closeEditor' },
@@ -414,6 +421,12 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'ruk jao': { type: 'stopListening' },
   'sunna band karo': { type: 'stopListening' },
   'sunna rok do': { type: 'stopListening' },
+  'bolna band karo': { type: 'stopSpeaking' },
+  'bolna rok do': { type: 'stopSpeaking' },
+  'padhna band karo': { type: 'stopSpeaking' },
+  'chup karo': { type: 'stopSpeaking' },
+  'chup raho': { type: 'stopSpeaking' },
+  'chup ho jao': { type: 'stopSpeaking' },
   'band karo': { type: 'closeEditor' },
   'file band karo': { type: 'closeEditor' },
   // Reading
@@ -498,6 +511,12 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'sunna band karo': { type: 'stopListening' },
   'sunna rok do': { type: 'stopListening' },
   'sunna band': { type: 'stopListening' },
+  'bolna band karo': { type: 'stopSpeaking' },
+  'bolna rok do': { type: 'stopSpeaking' },
+  'padhna band karo': { type: 'stopSpeaking' },
+  'chup karo': { type: 'stopSpeaking' },
+  'chup raho': { type: 'stopSpeaking' },
+  'chup ho jao': { type: 'stopSpeaking' },
   'band karo': { type: 'closeEditor' },
   'file band karo': { type: 'closeEditor' },
   'file ko band karo': { type: 'closeEditor' },
@@ -1733,6 +1752,25 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   }
 
   // --- Session control -------------------------------------------------
+  // "stop speaking" silences readback/announcements but keeps
+  // listening, so the next command can follow immediately. Bare
+  // "stop" stays stop-listening (the long-standing meaning while a
+  // listening session is open); push-to-talk is the other way to
+  // cut speech off — starting to listen cancels it (extension.ts).
+  if (
+    text === 'stop speaking' ||
+    text === 'stop talking' ||
+    text === 'stop reading' ||
+    text === 'stop speech' ||
+    text === 'cancel speech' ||
+    text === 'stop the voice' ||
+    text === 'be quiet' ||
+    text === 'quiet' ||
+    text === 'shut up' ||
+    text === 'silence'
+  ) {
+    return { type: 'stopSpeaking' };
+  }
   if (text === 'stop listening' || text === 'stop') {
     return { type: 'stopListening' };
   }
