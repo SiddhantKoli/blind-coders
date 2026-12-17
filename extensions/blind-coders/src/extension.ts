@@ -217,6 +217,9 @@ const mdLinksHandlers = lazyNamespace<
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
+const tokenHandlers = lazyNamespace<typeof import('./tokenHandlers')>(() =>
+  require('./tokenHandlers'),
+);
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2661,6 +2664,9 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('nextBrokenLinkAloud', () =>
     void mdLinksHandlers.nextBrokenLink(speak),
+  );
+  register('whatIsThisTokenAloud', () =>
+    void tokenHandlers.identifyTokenAtCursor(speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
