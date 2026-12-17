@@ -2441,6 +2441,9 @@
         "path": "./themes/blind-coders-light-color-theme.json"
       }
     ],
+    "configurationDefaults": {
+      "workbench.colorTheme": "Blind Coders Light"
+    },
     "keybindings": [
       {
         "command": "blindCoders.toggleVoice",
