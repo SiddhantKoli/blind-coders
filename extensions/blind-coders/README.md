@@ -1502,6 +1502,42 @@ messages lose their original capitalisation.
   501 commands in total), and "help with helm" (or "help with
   chart" / "help with values" / "help with packages") lists
   the phrases.
+- **Kustomize reader by voice** — "explain this
+  kustomization" finds `kustomization.yaml`,
+  `kustomization.yml` or `Kustomization` beside the open
+  file, walking up folder by folder to the workspace root
+  (the open file itself counts when it is one of those
+  names, unsaved changes included), and speaks the
+  namespace, name prefix and suffix, the common label and
+  annotation keys (keys only, values not read), and the
+  resources, legacy bases and components (capped) — local
+  paths named as written, remote entries reduced to their
+  host only, credentials stripped and never fetched. It
+  also speaks the image overrides (name to new name, new
+  tag, or a digest noted as set, never read out), replica
+  overrides, the patch count with each patch's written
+  target, and the `configMapGenerator` / `secretGenerator`
+  names with their env files — generator literal values are
+  never read, only names, env files and counts are spoken.
+  "What images does this kustomization override" lists the
+  image overrides (capped), and "what patches does this
+  kustomization apply" lists each patch as inline or a
+  named file with its target kind and name (capped) — patch
+  content is never read out. A malformed kustomization file
+  is named unreadable rather than guessed at, and a file
+  over 1 MB is refused by name. Read-only and offline:
+  kustomize and kubectl are never run, nothing is rendered
+  (the rendered output is not produced here), no remote
+  base is fetched, and no cluster is contacted. Hindi too:
+  "kustomization samjhao", "यह kustomize समझाओ",
+  "kustomize ke patches batao". The same three commands are
+  in the Command Palette (**Blind Coders: Explain This
+  Kustomization Aloud**, **What Images Does This
+  Kustomization Override Aloud**, **What Patches Does This
+  Kustomization Apply Aloud**; 504 commands in total), and
+  "help with kustomize" (or "help with kustomization" /
+  "help with overlay" / "help with packages") lists the
+  phrases.
 - **Tasks and scripts by voice** — "list tasks" (or "list tasks and
    scripts", "what can i run") hears every VS Code task and
    package.json script together, counts first, running ones and

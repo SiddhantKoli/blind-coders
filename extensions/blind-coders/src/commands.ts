@@ -226,6 +226,9 @@ const k8sHandlers = lazyNamespace<typeof import('./k8sHandlers')>(() =>
 const helmHandlers = lazyNamespace<typeof import('./helmHandlers')>(() =>
   require('./helmHandlers'),
 );
+const kustomizeHandlers = lazyNamespace<
+  typeof import('./kustomizeHandlers')
+>(() => require('./kustomizeHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3470,6 +3473,24 @@ async function executeIntentInner(
       return;
     case 'helmTemplates':
       await helmHandlers.listHelmTemplates(speak, intent.language ?? 'en');
+      return;
+    case 'kustomizeExplain':
+      await kustomizeHandlers.explainKustomization(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'kustomizeImages':
+      await kustomizeHandlers.kustomizationImages(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'kustomizePatches':
+      await kustomizeHandlers.kustomizationPatches(
+        speak,
+        intent.language ?? 'en',
+      );
       return;
     case 'nixExplain':
       await nixHandlers.explainNixFlake(speak, intent.language ?? 'en');
