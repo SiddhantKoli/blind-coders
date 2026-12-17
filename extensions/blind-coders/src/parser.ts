@@ -1712,6 +1712,7 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       text === 'cancel switch' ||
       text === 'stay here' ||
       text === 'no stay here' ||
+      text === 'no, stay here' ||
       text === 'do not switch' ||
       text === "don't switch" ||
       text === 'मत बदलो' ||
