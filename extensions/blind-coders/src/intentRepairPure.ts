@@ -295,8 +295,20 @@ const PHRASE_FIXES: Array<[RegExp, string]> = [
  * fixed, filler dropped, each remaining token mapped through
  * the ASR/Hindi confusion table.
  */
+/**
+ * A garbled command is a short utterance; canonical phrases
+ * are under 40 chars. Anything far longer cannot match, and
+ * scoring it is quadratic (edit distance per catalogue
+ * token), so cap before any work: a 2 MB transcript took
+ * ~13 s in decideRepair before this cap (audit36 fuzz).
+ */
+export const MAX_REPAIR_INPUT_CHARS = 400;
+
 export function normalizeForRepair(input: string): string {
-  let text = (input ?? '').toLowerCase().trim();
+  let text = (input ?? '')
+    .slice(0, MAX_REPAIR_INPUT_CHARS)
+    .toLowerCase()
+    .trim();
   text = text.replace(/[.!?,;:"'“”‘’()[\]{}]/g, ' ');
   for (const [pattern, replacement] of PHRASE_FIXES) {
     text = text.replace(pattern, replacement);
@@ -471,7 +483,13 @@ export function formatRepairAnswer(
   language: IntentRepairLanguage = 'en',
 ): string {
   const decision = decideRepair(garbled);
-  const heard = garbled.trim();
+  // Echo back only a bounded slice: the answer is spoken,
+  // so a huge transcript must not become a huge utterance.
+  const trimmed = garbled.trim();
+  const heard =
+    trimmed.length > MAX_REPAIR_INPUT_CHARS
+      ? `${trimmed.slice(0, MAX_REPAIR_INPUT_CHARS)}…`
+      : trimmed;
   if (language === 'hi') {
     if (decision.kind === 'clear') {
       const { entry, confidence } = decision.candidate;
