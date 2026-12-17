@@ -497,6 +497,7 @@ const configDefaults = {
 
 const vscodeStub = {
   Uri,
+  FileType: { Unknown: 0, File: 1, Directory: 2, SymbolicLink: 64 },
   Position,
   Range,
   Selection,
@@ -585,9 +586,31 @@ const vscodeStub = {
         if (uri.fsPath in FAKE_FILES) {
           return { type: 1, size: 0, ctime: 0, mtime: 0 };
         }
+        const prefix = `${uri.fsPath}/`;
+        if (Object.keys(FAKE_FILES).some((p) => p.startsWith(prefix))) {
+          return { type: 2, size: 0, ctime: 0, mtime: 0 };
+        }
         const err = new Error(`File not found: ${uri.fsPath}`);
         err.code = 'FileNotFound';
         throw err;
+      },
+      // Directory listing derived from FAKE_FILES paths, the same
+      // store the editor stub reads from: [name, FileType] pairs.
+      async readDirectory(uri) {
+        const prefix = `${uri.fsPath}/`;
+        const entries = new Map();
+        for (const filePath of Object.keys(FAKE_FILES)) {
+          if (!filePath.startsWith(prefix)) continue;
+          const rest = filePath.slice(prefix.length);
+          const [head, ...tail] = rest.split('/');
+          entries.set(head, tail.length > 0 ? 2 : 1);
+        }
+        if (entries.size === 0 && uri.fsPath !== '/workspace') {
+          const err = new Error(`File not found: ${uri.fsPath}`);
+          err.code = 'FileNotFound';
+          throw err;
+        }
+        return [...entries.entries()];
       },
       async readFile(uri) {
         return new TextEncoder().encode(
@@ -984,7 +1007,7 @@ let stopSpeakingCancelled = 0;
   await check('open file picks the best match and speaks it', async () => {
     await dispatch('open file auth');
     assert.equal(calls.showTextDocument.at(-1).fileName, '/workspace/src/auth.js');
-    assert.match(spoken.at(-1), /Opened auth\.js/);
+    assert.match(spoken.at(-1), /Opened src\/auth\.js\./);
   });
 
   await check('go to line understands number words', async () => {
@@ -4014,6 +4037,55 @@ let stopSpeakingCancelled = 0;
     assert.equal(currentEditor.document._lines[0], '  const token = authenticate(user);');
     await dispatch('बुकमार्क login हटाओ');
     assert.match(spoken.at(-1), /Deleted bookmark "login"/);
+  });
+
+  await check('file explorer: list files and folders by voice', async () => {
+    await dispatch('list files');
+    assert.match(spoken.at(-1), /the project root has 1 folder and \d+ files: folder src, .*package\.json, README\.md/);
+    await dispatch('list folders');
+    assert.match(spoken.at(-1), /the project root has 1 folder: folder src/);
+    await dispatch('list files in src');
+    assert.match(spoken.at(-1), /src has 0 folders and \d+ files: auth\.js, auth\.test\.js/);
+    await dispatch('list files in nowhere');
+    assert.match(spoken.at(-1), /No folder matching "nowhere"/);
+    await dispatch('open file auth');
+    await dispatch('list files here');
+    assert.match(spoken.at(-1), /^src has /);
+    // Hindi and Hinglish list the same way.
+    await dispatch('फ़ाइलें दिखाओ');
+    assert.match(spoken.at(-1), /the project root has/);
+    await dispatch('src folder mein files dikhao');
+    assert.match(spoken.at(-1), /^src has /);
+  });
+
+  await check('file explorer: fuzzy open, ambiguity refused, recent files', async () => {
+    resetBookmarks();
+    await dispatch('open file read me');
+    assert.equal(currentEditor.document.fileName, '/workspace/README.md');
+    assert.match(spoken.at(-1), /Opened README\.md/);
+    await dispatch('open file auht');
+    assert.equal(currentEditor.document.fileName, '/workspace/src/auth.js');
+    await dispatch('open file math');
+    assert.equal(currentEditor.document.fileName, '/workspace/src/math.js');
+    await dispatch('recent files');
+    assert.match(spoken.at(-1), /Recent files, most recent first: 1\. src\/math\.js; 2\. src\/auth\.js; 3\. README\.md/);
+    await dispatch('open most recent file');
+    assert.equal(currentEditor.document.fileName, '/workspace/src/auth.js');
+    await dispatch('haal ki files dikhao');
+    assert.match(spoken.at(-1), /Recent files/);
+    // Two files with the same name: candidates spoken, nothing opened.
+    FAKE_FILES['/workspace/lib/index.ts'] = ['export {};'];
+    try {
+      await dispatch('open file index');
+      assert.match(spoken.at(-1), /More than one file matches "index": lib\/index\.ts, src\/index\.ts/);
+      assert.equal(currentEditor.document.fileName, '/workspace/src/auth.js');
+      await dispatch('open file lib slash index');
+      assert.equal(currentEditor.document.fileName, '/workspace/lib/index.ts');
+    } finally {
+      delete FAKE_FILES['/workspace/lib/index.ts'];
+    }
+    await dispatch('open file zzzzzz');
+    assert.match(spoken.at(-1), /No file matching "zzzzzz"/);
   });
 
   await check('session recap: what did i do speaks commands, edits, tests, commits', async () => {
