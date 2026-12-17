@@ -62,7 +62,9 @@ export default function main(argv: string[]): void { }
 test('ts fixture: every export form, grouped with signatures', () => {
   const surface = analyseApiSurface(TS_FIXTURE);
   assert.equal(surface.total, 23);
-  const byName = new Map(surface.entries.map((e) => [e.name, e]));
+  const byName = new Map(
+    surface.entries.filter((e) => !e.isDefault).map((e) => [e.name, e]),
+  );
   assert.equal(byName.get('fake'), undefined, 'string export ignored');
   assert.equal(byName.get('Commented'), undefined, 'comment export ignored');
 
@@ -176,7 +178,9 @@ test('commonjs exports are read too', () => {
   const surface = analyseApiSurface(
     'exports.run = (job) => job;\nfunction stop() { }\nmodule.exports = { stop };',
   );
-  const byName = new Map(surface.entries.map((e) => [e.name, e]));
+  const byName = new Map(
+    surface.entries.filter((e) => !e.isDefault).map((e) => [e.name, e]),
+  );
   assert.equal(byName.get('run')?.kind, 'function');
   assert.equal(byName.get('stop')?.kind, 'function');
 });
@@ -236,7 +240,9 @@ test('python __all__: listed names only, kinds resolved, no secrets', () => {
     surface.entries.map((e) => e.name),
     ['fetch', 'Store', 'MAX_SIZE', 'helper', '_private_but_listed'],
   );
-  const byName = new Map(surface.entries.map((e) => [e.name, e]));
+  const byName = new Map(
+    surface.entries.filter((e) => !e.isDefault).map((e) => [e.name, e]),
+  );
   assert.equal(byName.get('fetch')?.kind, 'function');
   assert.equal(byName.get('fetch')?.isAsync, true);
   assert.equal(byName.get('fetch')?.isDeprecated, true);
@@ -480,4 +486,31 @@ test('help: aliases only, no new topic, caps and uniqueness hold', () => {
       seen.set(alias, topic.id);
     }
   }
+});
+
+test('audit39: comment-heavy files cannot hang the export scan', () => {
+  const start = Date.now();
+  const surface = analyseApiSurface(
+    `${'// comment\n'.repeat(100000)}export function late() {}\n`,
+    false,
+  );
+  assert.ok(Date.now() - start < 3000, 'bounded time');
+  assert.deepEqual(
+    surface.entries.map((entry) => entry.name),
+    ['late'],
+  );
+  assert.equal(surface.entries[0].line, 100001);
+});
+
+test('audit39: export lines are the declaration lines, across blank lines', () => {
+  const surface = analyseApiSurface(
+    'const a = 1;\n\n\nexport function foo() {}\n  export const bar = 2;\nexport default foo;\n',
+    false,
+  );
+  const byName = new Map(
+    surface.entries.filter((e) => !e.isDefault).map((e) => [e.name, e]),
+  );
+  assert.equal(byName.get('foo')?.line, 4);
+  assert.equal(byName.get('bar')?.line, 5);
+  assert.equal(surface.defaultExport?.line, 6);
 });
