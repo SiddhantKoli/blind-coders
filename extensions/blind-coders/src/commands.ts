@@ -265,6 +265,9 @@ const circleCiHandlers = lazyNamespace<
 const ansibleHandlers = lazyNamespace<
   typeof import('./ansibleHandlers')
 >(() => require('./ansibleHandlers'));
+const dbtHandlers = lazyNamespace<typeof import('./dbtHandlers')>(() =>
+  require('./dbtHandlers'),
+);
 const jenkinsHandlers = lazyNamespace<typeof import('./jenkinsHandlers')>(
   () => require('./jenkinsHandlers'),
 );
@@ -3045,6 +3048,15 @@ async function executeIntentInner(
       return;
     case 'listAnsibleRoles':
       await ansibleHandlers.listAnsibleRoles(speak, intent.language ?? 'en');
+      return;
+    case 'explainDbtProject':
+      await dbtHandlers.explainDbtProject(speak, intent.language ?? 'en');
+      return;
+    case 'listDbtModels':
+      await dbtHandlers.listDbtModels(speak, intent.language ?? 'en');
+      return;
+    case 'listDbtPackages':
+      await dbtHandlers.listDbtPackages(speak, intent.language ?? 'en');
       return;
     case 'explainJenkinsfile':
       await jenkinsHandlers.explainJenkinsfile(speak, intent.language ?? 'en');
