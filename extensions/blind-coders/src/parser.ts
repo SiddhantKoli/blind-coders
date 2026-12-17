@@ -28,6 +28,7 @@ import { parseConvertPhrase } from './convertPhrase';
 import { parseA11yPhrase } from './a11yPhrase';
 import { parseKeysPhrase } from './keysPhrase';
 import { parseDockerPhrase } from './dockerPhrase';
+import { parseActionsPhrase } from './actionsPhrase';
 import type { NumberBase } from './convertPure';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
@@ -269,6 +270,9 @@ export type Intent =
   | { type: 'dockerBaseImage'; language?: 'hi' | 'en' }
   | { type: 'dockerPorts'; language?: 'hi' | 'en' }
   | { type: 'checkDockerfile'; language?: 'hi' | 'en' }
+  | { type: 'explainWorkflow'; language?: 'hi' | 'en' }
+  | { type: 'workflowJobs'; language?: 'hi' | 'en' }
+  | { type: 'workflowTriggers'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -3130,6 +3134,17 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const dockerIntent = parseDockerPhrase(text, raw);
   if (dockerIntent) {
     return dockerIntent;
+  }
+  // GitHub Actions workflow reader (explain this workflow / what
+  // jobs are in this workflow / when does this workflow run) —
+  // exact phrases in actionsPhrase.ts, every one carrying
+  // "workflow". Before the Hindi tables and the AI explain phrases;
+  // neighbours ("explain this cron", "what keys are here",
+  // "project summary", "explain this workflow with ai") match
+  // nothing there and keep their intents.
+  const actionsIntent = parseActionsPhrase(text, raw);
+  if (actionsIntent) {
+    return actionsIntent;
   }
   // Number/unit converter (what is this number in hex / convert
   // 255 to hex / convert 1024 bytes to kilobytes / convert 90
