@@ -448,6 +448,9 @@ export const HELP_TOPICS: HelpTopic[] = [
       'rust',
       'manifest',
       'manifests',
+      'python',
+      'pyproject',
+      'requirements',
     ],
     examples: [
       'list dependencies',
@@ -466,6 +469,8 @@ export const HELP_TOPICS: HelpTopic[] = [
       'explain this license',
       'explain this go module',
       'explain this cargo file',
+      'explain this pyproject',
+      'list python dependencies',
     ],
   },
   {
