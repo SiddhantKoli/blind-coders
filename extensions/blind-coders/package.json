@@ -1845,6 +1845,18 @@
         "command": "blindCoders.biggestChangedFilesAloud",
         "title": "Blind Coders: Which Files Changed the Most Aloud"
       },
+      {
+        "command": "blindCoders.draftReleaseNotesAloud",
+        "title": "Blind Coders: Draft Release Notes Aloud"
+      },
+      {
+        "command": "blindCoders.newFeaturesSinceReleaseAloud",
+        "title": "Blind Coders: What New Features Since the Last Release Aloud"
+      },
+      {
+        "command": "blindCoders.breakingChangesSinceReleaseAloud",
+        "title": "Blind Coders: Any Breaking Changes Since the Last Release Aloud"
+      },
         {
           "command": "blindCoders.explainNixFlakeAloud",
           "title": "Blind Coders: Explain This Nix Flake Aloud"
