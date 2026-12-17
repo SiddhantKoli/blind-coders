@@ -94,6 +94,19 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: 'dictation',
+    label: 'dictation',
+    aliases: ['dictation', 'dictate', 'code speak', 'spelling', 'camel case'],
+    examples: [
+      'dictate hello comma world period',
+      'camel case user name',
+      'snake case user name',
+      'dictate spell a u t h',
+      'spell mode on',
+      'spell mode off',
+    ],
+  },
+  {
     id: 'search',
     label: 'finding and replacing text',
     aliases: ['search', 'find', 'finding', 'replace', 'replacing', 'matches'],
