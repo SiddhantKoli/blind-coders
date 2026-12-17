@@ -1,6 +1,7 @@
 import { resolveSpokenTemplateName } from './appTemplates';
 import { pendingConfirmKind } from './pendingConfirm';
 import { isUsableBookmarkName } from './bookmarks';
+import { normalizeSpokenFileName } from './fileExplorer';
 import type { AppTemplateId } from './appTemplates';
 
 /**
@@ -15,6 +16,15 @@ import type { AppTemplateId } from './appTemplates';
 
 export type Intent =
   | { type: 'openFile'; name: string }
+  | { type: 'listFiles'; folder?: string; here?: boolean }
+  | { type: 'listFolders'; folder?: string; here?: boolean }
+  | { type: 'recentFiles' }
+  | { type: 'openRecentFile' }
+  | { type: 'createFile'; name: string }
+  | { type: 'renameFile'; name?: string; newName: string }
+  | { type: 'deleteFile'; name?: string; folder?: boolean }
+  | { type: 'confirmFileOperation' }
+  | { type: 'cancelFileOperation' }
   | { type: 'goToLine'; line: number }
   | { type: 'goToSymbol'; name: string }
   | { type: 'readLine' }
@@ -468,6 +478,29 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'हाँ पेस्ट करो': { type: 'confirmPaste' },
   'पेस्ट मत करो': { type: 'cancelPaste' },
   'पेस्ट रद्द करो': { type: 'cancelPaste' },
+  // File explorer: list / recent / delete-this / confirm-cancel.
+  // Parameterized forms (create, rename, delete by name, list in a
+  // folder) are regexes in parseVoiceCommand, like open-by-name.
+  'फ़ाइलें दिखाओ': { type: 'listFiles' },
+  'फाइलें दिखाओ': { type: 'listFiles' },
+  'फ़ाइलों की सूची': { type: 'listFiles' },
+  'फाइलों की सूची': { type: 'listFiles' },
+  'फ़ोल्डर दिखाओ': { type: 'listFolders' },
+  'फोल्डर दिखाओ': { type: 'listFolders' },
+  'फ़ोल्डरों की सूची': { type: 'listFolders' },
+  'हाल की फ़ाइलें': { type: 'recentFiles' },
+  'हाल की फाइलें': { type: 'recentFiles' },
+  'हाल की फ़ाइलें दिखाओ': { type: 'recentFiles' },
+  'पिछली फ़ाइल खोलो': { type: 'openRecentFile' },
+  'पिछली फाइल खोलो': { type: 'openRecentFile' },
+  'फ़ाइल हटाओ': { type: 'deleteFile' },
+  'फाइल हटाओ': { type: 'deleteFile' },
+  'यह फ़ाइल हटाओ': { type: 'deleteFile' },
+  'यह फाइल हटाओ': { type: 'deleteFile' },
+  'हाँ हटाओ': { type: 'confirmFileOperation' },
+  'हाँ बनाओ': { type: 'confirmFileOperation' },
+  'मत हटाओ': { type: 'cancelFileOperation' },
+  'फ़ाइल ऑपरेशन रद्द करो': { type: 'cancelFileOperation' },
   // Session recap / undo / redo / repeat
   'मैंने क्या किया': { type: 'sessionRecap' },
   'मैंने क्या क्या किया': { type: 'sessionRecap' },
@@ -590,6 +623,19 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'haan paste karo': { type: 'confirmPaste' },
   'paste mat karo': { type: 'cancelPaste' },
   'paste radd karo': { type: 'cancelPaste' },
+  // File explorer (parameterized forms are regexes below)
+  'files dikhao': { type: 'listFiles' },
+  'filein dikhao': { type: 'listFiles' },
+  'folders dikhao': { type: 'listFolders' },
+  'haal ki files': { type: 'recentFiles' },
+  'haal ki files dikhao': { type: 'recentFiles' },
+  'recent files dikhao': { type: 'recentFiles' },
+  'pichhli file kholo': { type: 'openRecentFile' },
+  'file hatao': { type: 'deleteFile' },
+  'yeh file hatao': { type: 'deleteFile' },
+  'haan hatao': { type: 'confirmFileOperation' },
+  'haan banao': { type: 'confirmFileOperation' },
+  'mat hatao': { type: 'cancelFileOperation' },
   // Session recap / undo / redo / repeat
   'maine kya kiya': { type: 'sessionRecap' },
   'aaj maine kya kiya': { type: 'sessionRecap' },
@@ -810,6 +856,22 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'haan paste karo': { type: 'confirmPaste' },
   'paste mat karo': { type: 'cancelPaste' },
   'paste radd karo': { type: 'cancelPaste' },
+  // File explorer (parameterized forms are regexes below)
+  'files dikhao': { type: 'listFiles' },
+  'filein dikhao': { type: 'listFiles' },
+  'files ki soochi': { type: 'listFiles' },
+  'folders dikhao': { type: 'listFolders' },
+  'folders ki soochi': { type: 'listFolders' },
+  'haal ki files': { type: 'recentFiles' },
+  'haal ki files dikhao': { type: 'recentFiles' },
+  'recent files dikhao': { type: 'recentFiles' },
+  'pichhli file kholo': { type: 'openRecentFile' },
+  'file hatao': { type: 'deleteFile' },
+  'yeh file hatao': { type: 'deleteFile' },
+  'haan hatao': { type: 'confirmFileOperation' },
+  'haan banao': { type: 'confirmFileOperation' },
+  'mat hatao': { type: 'cancelFileOperation' },
+  'file operation radd karo': { type: 'cancelFileOperation' },
   // Session recap / undo / redo / repeat
   'maine kya kiya': { type: 'sessionRecap' },
   'maine kya kya kiya': { type: 'sessionRecap' },
@@ -1465,6 +1527,41 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'cancelPaste' };
     }
   }
+  if (pending === 'fileOperation') {
+    // A proposed create/rename/delete ("Delete src/old.js? Say yes")
+    // claims bare yes/no while pending — in Hindi too, since the
+    // proposal may have been asked for in Hindi. Nothing is created,
+    // renamed or deleted until this yes arrives.
+    if (
+      isYes ||
+      text === 'yes do it' ||
+      text === 'yes create it' ||
+      text === 'yes delete it' ||
+      text === 'yes rename it' ||
+      text === 'go ahead' ||
+      text === 'confirm' ||
+      text === 'confirm file operation' ||
+      text === 'हाँ हटाओ' ||
+      text === 'हाँ बनाओ' ||
+      text === 'haan hatao' ||
+      text === 'haan banao'
+    ) {
+      return { type: 'confirmFileOperation' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel file operation' ||
+      text === 'मत हटाओ' ||
+      text === 'mat hatao' ||
+      text === 'रद्द करो' ||
+      text === 'radd karo'
+    ) {
+      return { type: 'cancelFileOperation' };
+    }
+  }
   if (
     text === 'confirm fix' ||
     text === 'confirm the fix' ||
@@ -1784,6 +1881,89 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     if (isUsableBookmarkName(name)) {
       return { type: 'deleteBookmark', name };
     }
+  }
+  // Parameterized Hindi file explorer: list in a folder, create,
+  // rename, delete by name (Devanagari and Roman). These run before
+  // open-by-name below, whose object-first form ("<name> खोलो") must
+  // never claim them, and a captured name carrying a negation
+  // ("file auth mat hatao" = do NOT delete auth) is refused outright
+  // via isPlaceholderArg — acting on it would do the opposite of
+  // what was said. Create/rename targets are normalised from speech
+  // ("notes dot md" -> "notes.md"); the handler still only proposes
+  // the operation and waits for a spoken yes.
+  const hindiListFolderMatch =
+    text.match(
+      /^(.+?)\s+(?:फ़ोल्डर|फोल्डर|folder)\s+(?:में|mein)\s+(?:फ़ाइलें|फाइलें|files|filein)\s+(?:दिखाओ|dikhao)$/,
+    ) ||
+    text.match(
+      /^(.+?)\s+(?:फ़ोल्डर|फोल्डर|folder)\s+(?:की|ki)\s+(?:फ़ाइलें|फाइलें|files|filein)\s+(?:दिखाओ|dikhao)$/,
+    );
+  if (hindiListFolderMatch) {
+    const folder = hindiListFolderMatch[1].trim();
+    if (folder && !isPlaceholderArg(folder)) {
+      return { type: 'listFiles', folder };
+    }
+  }
+  const hindiCreateMatch =
+    text.match(/^(?:नई\s+)?(?:फ़ाइल|फाइल)\s+बनाओ\s+(.+)$/) ||
+    text.match(/^(.+?)\s+नाम\s+की\s+(?:फ़ाइल|फाइल)\s+बनाओ$/) ||
+    text.match(/^(?:nayi\s+)?file\s+banao\s+(.+)$/) ||
+    text.match(/^(.+?)\s+naam\s+ki\s+file\s+banao$/);
+  if (hindiCreateMatch) {
+    const rawName = hindiCreateMatch[1].trim();
+    if (rawName && !isPlaceholderArg(rawName)) {
+      return { type: 'createFile', name: normalizeSpokenFileName(rawName) };
+    }
+    return { type: 'unknown', raw };
+  }
+  const hindiRenameThisMatch =
+    text.match(/^इस\s+(?:फ़ाइल|फाइल)\s+का\s+नाम\s+(.+?)\s+रखो$/) ||
+    text.match(/^is\s+file\s+ka\s+naam\s+(.+?)\s+rakho$/);
+  if (hindiRenameThisMatch) {
+    const rawNew = hindiRenameThisMatch[1].trim();
+    if (rawNew && !isPlaceholderArg(rawNew)) {
+      return {
+        type: 'renameFile',
+        newName: normalizeSpokenFileName(rawNew),
+      };
+    }
+    return { type: 'unknown', raw };
+  }
+  const hindiRenameMatch =
+    text.match(
+      /^(?:फ़ाइल|फाइल)\s+(.+?)\s+का\s+नाम\s+(.+?)\s+(?:रखो|करो)$/,
+    ) ||
+    text.match(/^(.+?)\s+(?:फ़ाइल|फाइल)\s+का\s+नाम\s+बदलकर\s+(.+?)\s+करो$/) ||
+    text.match(/^file\s+(.+?)\s+ka\s+naam\s+(.+?)\s+(?:rakho|karo)$/) ||
+    text.match(/^(.+?)\s+file\s+ka\s+naam\s+badal\s+kar\s+(.+?)\s+karo$/);
+  if (hindiRenameMatch) {
+    const name = hindiRenameMatch[1].trim();
+    const rawNew = hindiRenameMatch[2].trim();
+    if (
+      name &&
+      rawNew &&
+      !isPlaceholderArg(name) &&
+      !isPlaceholderArg(rawNew)
+    ) {
+      return {
+        type: 'renameFile',
+        name,
+        newName: normalizeSpokenFileName(rawNew),
+      };
+    }
+    return { type: 'unknown', raw };
+  }
+  const hindiDeleteMatch =
+    text.match(/^(?:फ़ाइल|फाइल)\s+(.+?)\s+हटाओ$/) ||
+    text.match(/^(.+?)\s+(?:फ़ाइल|फाइल)\s+हटाओ$/) ||
+    text.match(/^file\s+(.+?)\s+hatao$/) ||
+    text.match(/^(.+?)\s+file\s+hatao$/);
+  if (hindiDeleteMatch) {
+    const name = hindiDeleteMatch[1].trim();
+    if (name && !isPlaceholderArg(name)) {
+      return { type: 'deleteFile', name };
+    }
+    return { type: 'unknown', raw };
   }
   // Parameterized Hindi: "फ़ाइल खोलो auth" / "खोलो auth" /
   // "file kholo auth" / "kholo auth" (open by name).
@@ -2141,6 +2321,173 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'use my voice'
   ) {
     return { type: 'cloneVoice' };
+  }
+
+  // --- File explorer: list / recent / create / rename / delete -------
+  // Placed before rename-symbol ("rename file auth to login" is a
+  // file, not a symbol), the app builder ("create a file …" is not a
+  // template) and open-by-name ("open recent file" is not a file
+  // called "recent file"). Create/rename/delete only PROPOSE in the
+  // handler — nothing on disk changes until a spoken yes confirms
+  // the exact path read back (see fileExplorerHandlers.ts).
+  if (
+    text === 'list files' ||
+    text === 'show files' ||
+    text === 'list all files' ||
+    text === 'what files are here' ||
+    text === 'what files are in this project' ||
+    text === 'what files are in the project' ||
+    text === 'what files are in this workspace' ||
+    text === 'files in this project' ||
+    text === "what's in this project" ||
+    text === 'what is in this project'
+  ) {
+    return { type: 'listFiles' };
+  }
+  if (
+    text === 'list files here' ||
+    text === 'show files here' ||
+    text === "what's in this folder" ||
+    text === 'what is in this folder' ||
+    text === 'list this folder'
+  ) {
+    return { type: 'listFiles', here: true };
+  }
+  if (
+    text === 'list folders' ||
+    text === 'show folders' ||
+    text === 'list directories' ||
+    text === 'show directories' ||
+    text === 'what folders are here' ||
+    text === 'what folders are in this project'
+  ) {
+    return { type: 'listFolders' };
+  }
+  const listInFolderMatch = text.match(
+    /^(?:list|show)\s+(files|folders|directories)\s+in\s+(?:the\s+)?(.+?)(?:\s+(?:folder|directory))?$/,
+  );
+  if (listInFolderMatch) {
+    const folder = listInFolderMatch[2].trim();
+    if (folder && folder !== 'this project' && folder !== 'the project') {
+      return listInFolderMatch[1] === 'files'
+        ? { type: 'listFiles', folder }
+        : { type: 'listFolders', folder };
+    }
+    return listInFolderMatch[1] === 'files'
+      ? { type: 'listFiles' }
+      : { type: 'listFolders' };
+  }
+  if (
+    text === 'recent files' ||
+    text === 'list recent files' ||
+    text === 'show recent files' ||
+    text === 'my recent files' ||
+    text === 'what files did i open recently' ||
+    text === 'which files did i open recently' ||
+    text === 'recently opened files'
+  ) {
+    return { type: 'recentFiles' };
+  }
+  if (
+    text === 'open recent file' ||
+    text === 'open the recent file' ||
+    text === 'open most recent file' ||
+    text === 'open the most recent file' ||
+    text === 'open last file' ||
+    text === 'open the last file' ||
+    text === 'open previous file' ||
+    text === 'open the previous file'
+  ) {
+    return { type: 'openRecentFile' };
+  }
+  if (
+    text === 'confirm file operation' ||
+    text === 'confirm create' ||
+    text === 'confirm delete' ||
+    text === 'confirm rename' ||
+    text === 'yes create it' ||
+    text === 'yes delete it' ||
+    text === 'yes rename it'
+  ) {
+    return { type: 'confirmFileOperation' };
+  }
+  if (
+    text === 'cancel file operation' ||
+    text === 'cancel create' ||
+    text === 'cancel delete' ||
+    text === 'cancel rename' ||
+    text === "don't delete it" ||
+    text === 'do not delete it'
+  ) {
+    return { type: 'cancelFileOperation' };
+  }
+  if (text === 'create file' || text === 'new file' || text === 'create a file') {
+    return { type: 'createFile', name: '' };
+  }
+  const createFileMatch =
+    text.match(
+      /^(?:create|make|add)\s+(?:a\s+)?(?:new\s+)?file\s+(?:called\s+|named\s+)?(.+)$/,
+    ) || text.match(/^new\s+file\s+(.+)$/);
+  if (createFileMatch) {
+    const rawName = createFileMatch[1].trim();
+    if (rawName && !isPlaceholderArg(rawName)) {
+      return { type: 'createFile', name: normalizeSpokenFileName(rawName) };
+    }
+    return { type: 'unknown', raw };
+  }
+  const renameThisFileMatch = text.match(
+    /^rename\s+(?:this|the\s+current|current)\s+file\s+to\s+(.+)$/,
+  );
+  if (renameThisFileMatch) {
+    const rawNew = renameThisFileMatch[1].trim();
+    if (rawNew && !isPlaceholderArg(rawNew)) {
+      return { type: 'renameFile', newName: normalizeSpokenFileName(rawNew) };
+    }
+    return { type: 'unknown', raw };
+  }
+  const renameFileMatch =
+    text.match(/^rename\s+(?:the\s+)?file\s+(.+?)\s+to\s+(.+)$/) ||
+    text.match(/^rename\s+(.+?)\s+file\s+to\s+(.+)$/);
+  if (renameFileMatch) {
+    const name = renameFileMatch[1].trim();
+    const rawNew = renameFileMatch[2].trim();
+    if (name && rawNew && !isPlaceholderArg(name) && !isPlaceholderArg(rawNew)) {
+      return {
+        type: 'renameFile',
+        name,
+        newName: normalizeSpokenFileName(rawNew),
+      };
+    }
+    return { type: 'unknown', raw };
+  }
+  if (
+    text === 'delete this file' ||
+    text === 'remove this file' ||
+    text === 'delete the current file' ||
+    text === 'delete file' ||
+    text === 'remove file'
+  ) {
+    return { type: 'deleteFile' };
+  }
+  const deleteFolderMatch = text.match(
+    /^(?:delete|remove)\s+(?:the\s+)?(?:folder|directory)\s+(.+)$/,
+  );
+  if (deleteFolderMatch) {
+    const name = deleteFolderMatch[1].trim();
+    if (name && !isPlaceholderArg(name)) {
+      return { type: 'deleteFile', name, folder: true };
+    }
+    return { type: 'unknown', raw };
+  }
+  const deleteFileMatch =
+    text.match(/^(?:delete|remove|trash)\s+(?:the\s+)?file\s+(.+)$/) ||
+    text.match(/^(?:delete|remove|trash)\s+(.+?)\s+file$/);
+  if (deleteFileMatch) {
+    const name = deleteFileMatch[1].trim();
+    if (name && !isPlaceholderArg(name)) {
+      return { type: 'deleteFile', name };
+    }
+    return { type: 'unknown', raw };
   }
 
   // --- Editing: rename / extract / find / replace / select -------------
