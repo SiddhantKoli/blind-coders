@@ -226,6 +226,9 @@ const tokenHandlers = lazyNamespace<typeof import('./tokenHandlers')>(() =>
 const manifestHandlers = lazyNamespace<
   typeof import('./manifestHandlers')
 >(() => require('./manifestHandlers'));
+const makefileHandlers = lazyNamespace<
+  typeof import('./makefileHandlers')
+>(() => require('./makefileHandlers'));
 const pyprojectHandlers = lazyNamespace<
   typeof import('./pyprojectHandlers')
 >(() => require('./pyprojectHandlers'));
@@ -2543,6 +2546,23 @@ export function activate(context: vscode.ExtensionContext): void {
   register('listRustDependencies', () =>
     void manifestHandlers.listRustDependencies(speak),
   );
+  register('explainMakefile', () =>
+    void makefileHandlers.explainMakefile(speak),
+  );
+  register('listMakefileTargets', () =>
+    void makefileHandlers.listMakefileTargets(speak),
+  );
+  register('explainMakefileTarget', async () => {
+    const target = await vscode.window.showInputBox({
+      prompt: 'Makefile target to explain aloud (make is not run)',
+      placeHolder: 'build',
+    });
+    if (target?.trim()) {
+      await makefileHandlers.explainMakefileTarget(speak, target.trim());
+    } else {
+      await speak('Type a target name, like build.');
+    }
+  });
   register('explainPyproject', () =>
     void pyprojectHandlers.explainPyproject(speak),
   );
