@@ -8,7 +8,7 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 237 commands in the Command
+Welcome / Getting Started**. There are 243 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
@@ -345,7 +345,7 @@ wire in your real server request where the code says so.
    "इंपोर्ट ठीक करो" / "import theek karo", "क्विक फिक्स बताओ" /
    "quick fix batao", "दूसरा क्विक फिक्स लगाओ" / "dusra quick fix
    lagao", "हाँ फिक्स लगाओ". The same nine commands are in the
-   Command Palette (237 commands in total), and "help with
+   Command Palette (243 commands in total), and "help with
    refactoring" lists the phrases.
 
 - **Sonified code map** — hear a file's structure before reading it.
@@ -403,6 +403,28 @@ at all, every feature falls back to its deterministic offline answer.
   in memory only. With no explanation yet, a follow-up says so and sends
   nothing. Both are also in the Command Palette as **Blind Coders: Ask Muse
   a Follow-Up** and **Blind Coders: Explain More (Muse Follow-Up)**.
+- **AI selection explain and fix preview** — select code and say **explain
+  the selection** to hear exactly that code explained, named by its lines
+  (with nothing selected it says so and sends nothing; it never falls back
+  to the whole function). **Simplify the selection** and **add error
+  handling** (the selection, or the function at the cursor) ask the
+  provider for a rewrite and only *preview* it aloud: the summary, the
+  line counts before and after, and the replacement itself when it is
+  short. Nothing changes until **confirm preview** or a bare **yes**;
+  **cancel preview** or **no** drops it, confirming re-checks that the
+  exact original code still sits at the previewed place, and a selection
+  too large to send in full is refused rather than rewritten from an
+  excerpt. **Preview tests for this function** generates tests — with the
+  provider when one answers, else the deterministic sketch, said plainly —
+  and previews the function, destination file and counted test cases
+  without writing anything; confirming writes and opens the test file,
+  and an existing test file is never overwritten. One preview waits at a
+  time; a new one replaces the old and says so. Hindi too: "चुना हुआ कोड
+  समझाओ" / "selection samjhao", "सेलेक्शन आसान करो" / "code saral karo",
+  "एरर हैंडलिंग जोड़ो" / "error handling jodo", "इस फंक्शन के टेस्ट पहले
+  दिखाओ" / "test preview dikhao", "प्रीव्यू पक्का करो" / "preview pakka
+  karo", "प्रीव्यू रद्द करो". The same six commands are in the Command
+  Palette (243 commands in total), and "help with AI" lists the phrases.
 
 ## Voice commands (debugging and git)
 
@@ -530,7 +552,7 @@ messages lose their original capitalisation.
    seven commands are in the Command Palette (**Blind Coders: List
    Dependencies Aloud**, **Install Package (Reads the Command Back
    First)**, **Check for Outdated Packages Aloud** and friends;
-   237 commands in total), and "help with packages" speaks the
+   243 commands in total), and "help with packages" speaks the
    phrases.
 - **Comments, TODOs and docstrings by voice** — "add a comment above
    this line saying fix this later" inserts the comment on its own
