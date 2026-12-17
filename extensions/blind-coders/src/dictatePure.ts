@@ -394,13 +394,109 @@ function matchCaseEnd(words: string[], i: number): number {
   return 0;
 }
 
+
+/** NATO phonetic names, for spelling identifiers unambiguously. */
+const NATO_LETTERS: Record<string, string> = {
+  alpha: 'a', bravo: 'b', charlie: 'c', delta: 'd', echo: 'e',
+  foxtrot: 'f', golf: 'g', hotel: 'h', india: 'i', juliett: 'j',
+  juliet: 'j', kilo: 'k', lima: 'l', mike: 'm', november: 'n',
+  oscar: 'o', papa: 'p', quebec: 'q', romeo: 'r', sierra: 's',
+  tango: 't', uniform: 'u', victor: 'v', whiskey: 'w', xray: 'x',
+  'x-ray': 'x', yankee: 'y', zulu: 'z',
+};
+
+/** Spoken digit names in spell mode (English, Hindi, Roman Hindi). */
+const SPELL_DIGITS: Record<string, string> = {
+  zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5',
+  six: '6', seven: '7', eight: '8', nine: '9',
+  'शून्य': '0', 'एक': '1', 'दो': '2', 'तीन': '3', 'चार': '4',
+  'पाँच': '5', 'पांच': '5', 'छह': '6', 'सात': '7', 'आठ': '8', 'नौ': '9',
+  shunya: '0', ek: '1', do: '2', teen: '3', char: '4', panch: '5',
+  chhah: '6', saat: '7', aath: '8', nau: '9',
+};
+
+/**
+ * Spell-mode expansion: every token is one character, joined with no
+ * spaces, so an identifier STT would mangle can be dictated exactly:
+ * "a u t h capital t o k e n" is `authToken`. "capital" (or Hindi
+ * "बड़ा") upper-cases the next letter, digit names and NATO phonetic
+ * names work, symbol names insert their character, and "space" /
+ * "new line" are the only ways to get whitespace. A multi-letter
+ * token STT grouped together ("auth") is kept as-is.
+ */
+export function expandSpelledDictation(text: string): string {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  let out = '';
+  let capitalizeNext = false;
+  let upperNext = false;
+  for (let i = 0; i < words.length; ) {
+    const word = words[i];
+    const lower = word.toLowerCase();
+    if (
+      lower === 'capital' ||
+      lower === 'uppercase' ||
+      lower === 'big' ||
+      lower === 'बड़ा' ||
+      lower === 'bada'
+    ) {
+      capitalizeNext = true;
+      i += 1;
+      continue;
+    }
+    if (lower === 'all' && words[i + 1]?.toLowerCase() === 'caps') {
+      upperNext = true;
+      i += 2;
+      continue;
+    }
+    const symbol = matchSymbol(words, i);
+    let chunk: string;
+    if (symbol && symbol.length > 1) {
+      chunk = symbol.entry.symbol;
+      i += symbol.length;
+    } else if (NATO_LETTERS[lower]) {
+      chunk = NATO_LETTERS[lower];
+      i += 1;
+    } else if (SPELL_DIGITS[lower]) {
+      chunk = SPELL_DIGITS[lower];
+      i += 1;
+    } else if (symbol && symbol.entry.kind !== 'word') {
+      // One-word symbol names: "underscore", "dot", "comma", "space".
+      chunk = symbol.entry.symbol;
+      i += 1;
+    } else {
+      chunk = word;
+      i += 1;
+    }
+    if (upperNext) {
+      chunk = chunk.toUpperCase();
+    } else if (capitalizeNext) {
+      chunk = chunk.charAt(0).toUpperCase() + chunk.slice(1);
+    }
+    capitalizeNext = false;
+    upperNext = false;
+    out += chunk;
+  }
+  return out;
+}
+
+export interface DictationOptions {
+  /** Interpret the text letter-by-letter (see expandSpelledDictation). */
+  spellMode?: boolean;
+}
+
 /**
  * Expand spoken punctuation/symbol names in dictated text into the
  * characters themselves. Ordinary words pass through unchanged, so
  * "hello world" stays "hello world" while "hello comma world period"
  * becomes "hello, world.". "literal <name>" keeps the name as words.
  */
-export function expandDictation(text: string): string {
+export function expandDictation(
+  text: string,
+  options: DictationOptions = {},
+): string {
+  if (options.spellMode) {
+    return expandSpelledDictation(text);
+  }
   // Hindi trailing form: "user name camel case mein" / "user name
   // कैमल केस में" converts the whole phrase before it.
   const trailing = text

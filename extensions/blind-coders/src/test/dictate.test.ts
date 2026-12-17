@@ -164,3 +164,56 @@ test('case conversion in Hindi and Roman Hindi forms', () => {
 test('a case opener with no name stays prose', () => {
   assert.equal(expandDictation('camel case'), 'camel case');
 });
+
+test('spell mode joins letters with no spaces', () => {
+  assert.equal(
+    expandDictation('a u t h capital t o k e n', { spellMode: true }),
+    'authToken',
+  );
+  assert.equal(expandDictation('x y z', { spellMode: true }), 'xyz');
+  // A token STT grouped together is kept as-is.
+  assert.equal(expandDictation('auth token', { spellMode: true }), 'authtoken');
+});
+
+test('spell mode digits, symbols and explicit space', () => {
+  assert.equal(
+    expandDictation('v two dot zero', { spellMode: true }),
+    'v2.0',
+  );
+  assert.equal(
+    expandDictation('user underscore name space equals space x', {
+      spellMode: true,
+    }),
+    'user_name = x',
+  );
+  assert.equal(
+    expandDictation('a open paren b close paren', { spellMode: true }),
+    'a(b)',
+  );
+});
+
+test('spell mode NATO phonetic and all caps', () => {
+  assert.equal(
+    expandDictation('alpha bravo charlie', { spellMode: true }),
+    'abc',
+  );
+  assert.equal(
+    expandDictation('all caps a p i', { spellMode: true }),
+    'Api',
+  );
+  assert.equal(
+    expandDictation('capital alpha', { spellMode: true }),
+    'A',
+  );
+});
+
+test('spell mode Hindi digit and capital names', () => {
+  assert.equal(
+    expandDictation('a बड़ा b एक दो', { spellMode: true }),
+    'aB12',
+  );
+  assert.equal(
+    expandDictation('x bada y ek do', { spellMode: true }),
+    'xY12',
+  );
+});
