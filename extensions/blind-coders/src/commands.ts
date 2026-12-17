@@ -4202,6 +4202,9 @@ async function executeIntentInner(
     case 'setTheme':
       await settingsVoiceHandlers.setTheme(intent.theme, speak);
       return;
+    case 'setLargeText':
+      await display.setLargeText(intent.on, speak);
+      return;
     case 'setFontSize':
       await settingsVoiceHandlers.setFontSize(intent.size, speak);
       return;

@@ -39,18 +39,18 @@ export function voiceSidebarHtml(): string {
   body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); background: var(--vscode-sideBar-background); margin: 0; padding: 12px; }
   h1 { font-size: 13px; font-weight: 600; margin: 0 0 8px; }
   h2 { font-size: 13px; margin: 0 0 8px; }
-  .status { padding: 8px; border: 1px solid var(--vscode-panel-border); border-radius: 6px; margin-bottom: 12px; }
-  .status[data-status="listening"], .status[data-status="hearing"] { border-color: var(--vscode-progressBar-background); }
+  .status { padding: 8px; border: 2px solid var(--vscode-panel-border); border-radius: 6px; margin-bottom: 12px; font-weight: 600; }
+  .status[data-status="listening"], .status[data-status="hearing"] { border-color: var(--vscode-progressBar-background); background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
   .status[data-status="translating"] { border-color: var(--vscode-charts-blue); }
-  .status[data-status="no-key"] { border-color: var(--vscode-errorForeground); }
+  .status[data-status="no-key"] { border-color: var(--vscode-errorForeground); color: var(--vscode-errorForeground); }
   /* Essential text uses the theme foreground, never the muted
      description colour, so it keeps full contrast in every theme. */
   .pair { color: var(--vscode-foreground); margin: 0 0 12px; }
   .hint { color: var(--vscode-foreground); margin: 0 0 12px; }
-  .transcript { min-height: 48px; padding: 8px; border: 1px solid var(--vscode-panel-border); border-radius: 6px; margin-bottom: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .transcript { min-height: 48px; padding: 8px; border: 2px solid var(--vscode-panel-border); border-radius: 6px; margin-bottom: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .transcript .partial { color: var(--vscode-foreground); font-style: italic; border-left: 3px solid var(--vscode-progressBar-background); padding-left: 6px; }
   .buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-  button { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border: 1px solid var(--vscode-button-border, transparent); border-radius: 4px; padding: 6px 12px; min-height: 28px; cursor: pointer; font: inherit; }
+  button { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border: 2px solid var(--vscode-button-border, transparent); border-radius: 4px; padding: 6px 12px; min-height: 28px; cursor: pointer; font: inherit; font-weight: 600; }
   button:hover { background: var(--vscode-button-hoverBackground); }
   button:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 2px; }
   ul { list-style: none; margin: 0; padding: 0; }
@@ -60,6 +60,13 @@ export function voiceSidebarHtml(): string {
   li .time { color: var(--vscode-descriptionForeground); font-size: 12px; }
   .empty { color: var(--vscode-foreground); }
   .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  /* Large text (blindCoders.largeText): low-vision sizing for the
+     whole sidebar — 20px text, taller touch targets, same layout. */
+  body.large-text { font-size: 20px; line-height: 1.5; }
+  body.large-text h1, body.large-text h2 { font-size: 22px; }
+  body.large-text button { font-size: 20px; min-height: 48px; padding: 12px 18px; }
+  body.large-text .transcript { min-height: 72px; }
+  body.large-text li .time { font-size: 16px; }
   @media (forced-colors: active) {
     .status, .transcript, li { border-color: CanvasText; }
     button { border-color: ButtonText; forced-color-adjust: none; }
@@ -198,6 +205,7 @@ export function voiceSidebarHtml(): string {
     }
     function render() {
       if (!state) { return; }
+      document.body.classList.toggle('large-text', !!state.largeText);
       statusEl.dataset.status = state.status;
       const statusText = {
         'idle': 'Idle \\u2014 hold Space here, or press Ctrl+Alt+Space, to listen',

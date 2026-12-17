@@ -669,6 +669,7 @@ export type Intent =
   | { type: 'speechRateSlower' }
   | { type: 'setSpeechRate'; rate: number }
   | { type: 'setTheme'; theme: 'dark' | 'light' | 'highContrast' }
+  | { type: 'setLargeText'; on: boolean }
   | { type: 'setFontSize'; size: number }
   | { type: 'setLanguage'; language: 'hi' | 'en' }
   | { type: 'readSettings' }

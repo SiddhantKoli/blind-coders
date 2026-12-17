@@ -8,6 +8,10 @@ export const FONT_SIZE_STEP = 2;
 export const FONT_SIZE_MIN = 6;
 export const FONT_SIZE_MAX = 72;
 export const FONT_SIZE_DEFAULT = 14;
+/** Editor size applied by the large-text option (low vision). */
+export const LARGE_TEXT_FONT_SIZE = 22;
+/** Editor line-height multiplier applied by the large-text option. */
+export const LARGE_TEXT_LINE_HEIGHT = 1.6;
 
 /** The font size after one step in `direction`, clamped to 6–72. */
 export function nextFontSize(

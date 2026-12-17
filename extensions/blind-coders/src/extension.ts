@@ -1299,6 +1299,11 @@ export function activate(context: vscode.ExtensionContext): void {
         return;
     }
   });
+  sidebar.setLargeText(
+    vscode.workspace
+      .getConfiguration('blindCoders')
+      .get<boolean>('largeText', false),
+  );
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(
       VoiceSidebarProvider.viewId,
@@ -3615,6 +3620,13 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     }),
     vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration('blindCoders.largeText')) {
+        sidebar?.setLargeText(
+          vscode.workspace
+            .getConfiguration('blindCoders')
+            .get<boolean>('largeText', false),
+        );
+      }
       if (
         event.affectsConfiguration(
           `blindCoders.${LEGACY_GRADIUM_API_KEY_SETTING}`,

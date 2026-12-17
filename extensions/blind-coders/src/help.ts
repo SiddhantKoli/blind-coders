@@ -624,12 +624,12 @@ export const HELP_TOPICS: HelpTopic[] = [
     examples: [
       'read my settings',
       'be brief',
-      'verbosity normal',
       'speak faster',
       'speak slower',
       'set speech rate to 200',
       'dark theme',
       'light theme',
+      'large text on',
       'turn on high contrast',
       'set font size to 18',
       'set language to hindi',

@@ -30,6 +30,8 @@ export interface CommandHistoryEntry {
 
 export interface VoiceSidebarState {
   status: VoiceStatus;
+  /** blindCoders.largeText — bigger sidebar text/buttons (low vision). */
+  largeText?: boolean;
   /** Live partial transcript (what the recogniser hears right now). */
   partial: string;
   /** Most recent final transcript. */
@@ -62,6 +64,7 @@ export class VoiceSidebarProvider implements vscode.WebviewViewProvider {
   private view: vscode.WebviewView | undefined;
   private state: VoiceSidebarState = {
     status: 'idle',
+    largeText: false,
     partial: '',
     lastFinal: '',
     history: [],
@@ -111,6 +114,15 @@ export class VoiceSidebarProvider implements vscode.WebviewViewProvider {
       history: [...this.state.history],
       pair: this.state.pair ? { ...this.state.pair } : undefined,
     };
+  }
+
+  /** Reflect blindCoders.largeText in the webview (low-vision sizing). */
+  setLargeText(on: boolean): void {
+    if (this.state.largeText === on) {
+      return;
+    }
+    this.state.largeText = on;
+    this.postState();
   }
 
   setStatus(status: VoiceStatus): void {
