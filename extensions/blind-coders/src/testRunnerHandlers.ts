@@ -47,6 +47,7 @@ import {
   MIN_FILE_MATCH_SCORE,
   rankFileMatches,
   resolveFileMatch,
+  resolveRankedFileMatch,
 } from './fileExplorer';
 import { sessionTracker } from './sessionRecap';
 
@@ -261,7 +262,7 @@ async function resolveTestFile(
   const testPaths = paths.filter(isTestFilePath);
   const rankedTests = rankFileMatches(query, testPaths);
   if (rankedTests[0] && rankedTests[0].score >= MIN_FILE_MATCH_SCORE) {
-    const resolution = resolveFileMatch(query, testPaths);
+    const resolution = resolveRankedFileMatch(rankedTests);
     if (resolution.kind === 'found') {
       return { kind: 'found', file: resolution.path };
     }

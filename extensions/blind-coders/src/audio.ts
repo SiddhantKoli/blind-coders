@@ -16,10 +16,12 @@
 
 import * as vscode from 'vscode';
 import { spawnSync } from 'child_process';
-import { record } from 'node-record-lpcm16';
+// node-record-lpcm16 loads on first mic capture, not at activation.
+type RecordFn = typeof import('node-record-lpcm16').record;
 import { earconPcm } from './earcons';
 import type { EarconKind } from './earcons';
-import { sonifyPcm } from './sonify';
+import { lazyNamespace } from './lazyModule';
+const sonify = lazyNamespace<typeof import('./sonify')>(() => require('./sonify'));
 import type { SonifyNote } from './sonify';
 
 export interface MicHandle {
@@ -45,25 +47,59 @@ export function createPcmChunker(
   if (!Number.isInteger(frameBytes) || frameBytes <= 0) {
     throw new Error('frameBytes must be a positive integer');
   }
-  let pending = new Uint8Array(0);
+  // Queue of not-yet-framed chunks with a read offset into the head.
+  // The previous version merged pending+data into a fresh array on
+  // every push, so a recorder delivering small writes re-copied the
+  // whole partial frame each time. Here bytes are copied once, when
+  // their frame is assembled.
+  let queue: Uint8Array[] = [];
+  let headIndex = 0;
+  let headOffset = 0;
+  let queued = 0;
+  const takeFrame = (bytes: number, pad: boolean): Uint8Array => {
+    const frame = new Uint8Array(bytes);
+    let written = 0;
+    while (written < bytes && headIndex < queue.length) {
+      const head = queue[headIndex];
+      const available = head.length - headOffset;
+      const n = Math.min(available, bytes - written);
+      frame.set(head.subarray(headOffset, headOffset + n), written);
+      written += n;
+      headOffset += n;
+      queued -= n;
+      if (headOffset >= head.length) {
+        headIndex++;
+        headOffset = 0;
+      }
+    }
+    if (!pad && written < bytes) {
+      return frame.subarray(0, written);
+    }
+    return frame;
+  };
   return {
     push(data: Uint8Array): void {
-      const merged = new Uint8Array(pending.length + data.length);
-      merged.set(pending, 0);
-      merged.set(data, pending.length);
-      pending = merged;
-      while (pending.length >= frameBytes) {
-        onChunk(pending.slice(0, frameBytes));
-        pending = pending.slice(frameBytes);
+      if (data.length === 0) {
+        return;
+      }
+      queue.push(data);
+      queued += data.length;
+      while (queued >= frameBytes) {
+        onChunk(takeFrame(frameBytes, false));
+      }
+      if (headIndex > 64 && headIndex * 2 >= queue.length) {
+        queue = queue.slice(headIndex);
+        headIndex = 0;
       }
     },
     flush(): void {
-      if (pending.length > 0) {
+      if (queued > 0) {
         // Pad the tail with silence so the last partial frame stays aligned.
-        const padded = new Uint8Array(frameBytes);
-        padded.set(pending, 0);
-        onChunk(padded);
-        pending = new Uint8Array(0);
+        onChunk(takeFrame(frameBytes, true));
+        queue = [];
+        headIndex = 0;
+        headOffset = 0;
+        queued = 0;
       }
     },
   };
@@ -145,8 +181,11 @@ export function startMicCapture(
   }
   const chunker = createPcmChunker(onChunk);
   let stopped = false;
-  let recording: ReturnType<typeof record> | undefined;
+  let recording: ReturnType<RecordFn> | undefined;
   try {
+    const { record } = require('node-record-lpcm16') as {
+      record: RecordFn;
+    };
     recording = record({
       sampleRate: INPUT_SAMPLE_RATE,
       channels: 1,
@@ -329,6 +368,6 @@ export class AudioPlayer {
     * from the note sequence; no key, network or sound file is involved.
     */
   playSonify(notes: SonifyNote[]): void {
-    this.play(sonifyPcm(notes));
+    this.play(sonify.sonifyPcm(notes));
   }
 }

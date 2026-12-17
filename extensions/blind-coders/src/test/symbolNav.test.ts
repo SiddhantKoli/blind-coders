@@ -199,3 +199,9 @@ test('scanSymbolsFromLines ignores calls and control flow', () => {
   ]);
   assert.deepEqual(scanned, []);
 });
+
+test('scanSymbolsFromLines handles a constructor method line', () => {
+  assert.deepEqual(scanSymbolsFromLines(['  constructor() {']), [
+    { name: 'constructor', kindLabel: 'method', line: 1 },
+  ]);
+});

@@ -64,7 +64,29 @@ export function normalizeSpokenName(name: string): string {
  * 40 every spoken word appears in the name, else -1.
  */
 export function scoreSymbolMatch(query: string, name: string): number {
-  const q = normalizeSpokenName(query);
+  return scorePreparedSymbolMatch(prepareSymbolQuery(query), name);
+}
+
+interface PreparedSymbolQuery {
+  q: string;
+  words: string[];
+}
+
+function prepareSymbolQuery(query: string): PreparedSymbolQuery {
+  return {
+    q: normalizeSpokenName(query),
+    words: query
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean),
+  };
+}
+
+function scorePreparedSymbolMatch(
+  prepared: PreparedSymbolQuery,
+  name: string,
+): number {
+  const { q, words } = prepared;
   const n = normalizeSpokenName(name);
   if (!q || !n) {
     return -1;
@@ -78,10 +100,6 @@ export function scoreSymbolMatch(query: string, name: string): number {
   if (n.includes(q)) {
     return 60;
   }
-  const words = query
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean);
   if (words.length > 1 && words.every((w) => n.includes(w))) {
     return 40;
   }
@@ -99,11 +117,12 @@ export function findSymbolMatches(
   group?: SymbolGroup,
 ): NavSymbol[] {
   const pool = group ? symbolsInGroup(symbols, group) : symbols;
+  const prepared = prepareSymbolQuery(query);
   return pool
     .map((symbol, index) => ({
       symbol,
       index,
-      score: scoreSymbolMatch(query, symbol.name),
+      score: scorePreparedSymbolMatch(prepared, symbol.name),
     }))
     .filter((x) => x.score > 0)
     .sort(
@@ -241,10 +260,80 @@ const METHOD_KEYWORDS = new Set([
  * duplicate names at different lines are kept (overloads, same-named
  * methods in different classes) because navigation must reach each.
  */
+/**
+ * Which SCAN_PATTERNS (by index) a line starting with each keyword
+ * can possibly match, in pattern order. Dispatching on the first
+ * word means a `const x = compute()` line tries two regexes instead
+ * of eleven; a non-keyword line can only be the indented method
+ * shape (pattern 10).
+ */
+const SCAN_DISPATCH: Record<string, number[]> = {
+  export: [0, 1, 2, 3, 4, 5],
+  default: [0, 3],
+  async: [0, 7, 9, 10],
+  function: [0],
+  const: [1, 2, 5],
+  let: [1, 2],
+  var: [1, 2],
+  class: [3],
+  interface: [4],
+  enum: [5],
+  struct: [6],
+  abstract: [3],
+  public: [3, 4, 10],
+  private: [3, 10],
+  protected: [3, 10],
+  static: [10],
+  override: [10],
+  readonly: [10],
+  pub: [6, 9],
+  def: [7],
+  func: [8],
+  fn: [9],
+};
+
 export function scanSymbolsFromLines(lines: string[]): NavSymbol[] {
   const out: NavSymbol[] = [];
   for (let i = 0; i < lines.length; i++) {
-    for (const { kindLabel, pattern } of SCAN_PATTERNS) {
+    // Quick reject: declaration patterns start with a keyword above;
+    // the one exception is the indented method shape
+    // ("  login(user) {"), which must contain '(' and end with '{'.
+    // Most lines in a file are neither, and skip all eleven regexes.
+    const line = lines[i];
+    let start = 0;
+    while (start < line.length && (line[start] === ' ' || line[start] === '\t')) {
+      start++;
+    }
+    let end = start;
+    while (end < line.length) {
+      const c = line.charCodeAt(end);
+      if (!((c >= 65 && c <= 90) || (c >= 97 && c <= 122))) {
+        break;
+      }
+      end++;
+    }
+    const starter = line.slice(start, end);
+    // Own-key only: a method named "constructor" must not resolve
+    // through Object.prototype.
+    let patternIndexes = Object.prototype.hasOwnProperty.call(
+      SCAN_DISPATCH,
+      starter,
+    )
+      ? SCAN_DISPATCH[starter]
+      : undefined;
+    if (!patternIndexes) {
+      const trimmedEnd = line.trimEnd();
+      if (
+        start === 0 ||
+        !trimmedEnd.endsWith('{') ||
+        !line.includes('(')
+      ) {
+        continue;
+      }
+      patternIndexes = [10];
+    }
+    for (const patternIndex of patternIndexes) {
+      const { kindLabel, pattern } = SCAN_PATTERNS[patternIndex];
       const match = lines[i].match(pattern);
       if (!match) {
         continue;

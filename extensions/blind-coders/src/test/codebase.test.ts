@@ -205,3 +205,32 @@ test('searchIndex clamps a non-positive limit and dedupes query tokens', () => {
   const twice = searchIndex(index, 'login login login');
   assert.equal(twice[0].score, once[0].score);
 });
+
+test('buildWorkspaceIndex reuses unchanged files, never stale ones', () => {
+  const v1 = [{ path: 'src/cacheprobe.ts', content: 'export function alpha() {}' }];
+  const first = buildWorkspaceIndex(v1);
+  const second = buildWorkspaceIndex([
+    { path: 'src/cacheprobe.ts', content: 'export function alpha() {}' },
+  ]);
+  assert.deepEqual(second, first);
+  const changed = buildWorkspaceIndex([
+    { path: 'src/cacheprobe.ts', content: 'export function beta() {}' },
+  ]);
+  assert.ok(changed.some((e) => e.name === 'beta'));
+  assert.ok(!changed.some((e) => e.name === 'alpha'));
+});
+
+test('searchIndex top-k keeps score/path/line order with ties', () => {
+  const files = Array.from({ length: 20 }, (_, i) => ({
+    path: `src/mod${String(i).padStart(2, '0')}/login.ts`,
+    content: 'export function login() {}',
+  }));
+  const idx = buildWorkspaceIndex(files);
+  const hits = searchIndex(idx, 'login', 3);
+  assert.equal(hits.length, 3);
+  assert.deepEqual(
+    hits.map((h) => h.entry.path),
+    [...hits.map((h) => h.entry.path)].sort(),
+  );
+  assert.ok(hits.every((h) => h.score === hits[0].score));
+});

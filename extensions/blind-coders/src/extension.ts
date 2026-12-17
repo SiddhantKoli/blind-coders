@@ -18,6 +18,7 @@
   */
 
 import * as vscode from 'vscode';
+import { ifLazyLoaded, lazyNamespace } from './lazyModule';
 import { GradiumVoice, NoApiKeyError, readVoiceSettings } from './gradium';
 import type { SttSession, S2sSession } from './gradium';
 import { AudioPlayer, startMicCapture } from './audio';
@@ -27,43 +28,103 @@ import { formatOfflineVoiceStatus } from './offlineMatrix';
 import { LocalModel, LOCAL_MODEL_DOWNLOAD_MB, formatLocalModelStatus } from './localModel';
 import { VoiceSidebarProvider } from './sidebar';
 import type { VoiceStatus } from './sidebar';
-import { cloneVoiceFlow } from './voiceclone';
-import * as cmd from './commands';
-import * as appBuilder from './appBuilder';
-import * as debug from './debug';
-import * as edit from './edit';
-import * as git from './git';
-import * as github from './github';
-import * as tdd from './tddHandler';
-import * as understand from './understand';
-import * as museReview from './museReview';
-import { GEMINI_API_KEY_SECRET } from './aiProvider';
+// Handler modules load lazily on first use (see lazyModule.ts):
+// activation only needs the voice/audio/offline core below, not
+// GitHub/TDD/app-builder/etc. code for commands never spoken.
+const voiceclone = lazyNamespace<typeof import('./voiceclone')>(() =>
+  require('./voiceclone'),
+);
+const cmd = lazyNamespace<typeof import('./commands')>(() =>
+  require('./commands'),
+);
+const appBuilder = lazyNamespace<typeof import('./appBuilder')>(() =>
+  require('./appBuilder'),
+);
+const debug = lazyNamespace<typeof import('./debug')>(() =>
+  require('./debug'),
+);
+const edit = lazyNamespace<typeof import('./edit')>(() =>
+  require('./edit'),
+);
+const git = lazyNamespace<typeof import('./git')>(() =>
+  require('./git'),
+);
+const github = lazyNamespace<typeof import('./github')>(() =>
+  require('./github'),
+);
+const tdd = lazyNamespace<typeof import('./tddHandler')>(() =>
+  require('./tddHandler'),
+);
+const understand = lazyNamespace<typeof import('./understand')>(() =>
+  require('./understand'),
+);
+const museReview = lazyNamespace<typeof import('./museReview')>(() =>
+  require('./museReview'),
+);
+const aiProvider = lazyNamespace<typeof import('./aiProvider')>(() =>
+  require('./aiProvider'),
+);
 import {
   GRADIUM_API_KEY_SECRET,
   LEGACY_GRADIUM_API_KEY_SETTING,
   clearGradiumKey,
   storeGradiumKey,
 } from './gradiumKey';
-import * as testgen from './testgenHandler';
-import * as pairProgrammer from './pairProgrammer';
-import * as display from './display';
-import * as braille from './braille';
-import * as sonify from './sonifyHandlers';
-import * as symbolHandlers from './symbolHandlers';
-import * as bookmarkHandlers from './bookmarkHandlers';
-import * as fileExplorerHandlers from './fileExplorerHandlers';
-import * as terminalVoiceHandlers from './terminalVoiceHandlers';
-import * as refactorHandlers from './refactorHandlers';
-import * as testRunnerHandlers from './testRunnerHandlers';
-import * as settingsVoiceHandlers from './settingsVoiceHandlers';
-import * as packageVoiceHandlers from './packageVoiceHandlers';
-import * as docsVoiceHandlers from './docsVoiceHandlers';
-import * as selectEditHandlers from './selectEditHandlers';
-import * as tabVoiceHandlers from './tabVoiceHandlers';
-import * as aiSelectionHandlers from './aiSelectionHandlers';
+const testgen = lazyNamespace<typeof import('./testgenHandler')>(() =>
+  require('./testgenHandler'),
+);
+const pairProgrammer = lazyNamespace<typeof import('./pairProgrammer')>(() =>
+  require('./pairProgrammer'),
+);
+const display = lazyNamespace<typeof import('./display')>(() =>
+  require('./display'),
+);
+const braille = lazyNamespace<typeof import('./braille')>(() =>
+  require('./braille'),
+);
+const sonify = lazyNamespace<typeof import('./sonifyHandlers')>(() =>
+  require('./sonifyHandlers'),
+);
+const symbolHandlers = lazyNamespace<typeof import('./symbolHandlers')>(() =>
+  require('./symbolHandlers'),
+);
+const bookmarkHandlers = lazyNamespace<typeof import('./bookmarkHandlers')>(() =>
+  require('./bookmarkHandlers'),
+);
+const fileExplorerHandlers = lazyNamespace<typeof import('./fileExplorerHandlers')>(() =>
+  require('./fileExplorerHandlers'),
+);
+const terminalVoiceHandlers = lazyNamespace<typeof import('./terminalVoiceHandlers')>(() =>
+  require('./terminalVoiceHandlers'),
+);
+const refactorHandlers = lazyNamespace<typeof import('./refactorHandlers')>(() =>
+  require('./refactorHandlers'),
+);
+const testRunnerHandlers = lazyNamespace<typeof import('./testRunnerHandlers')>(() =>
+  require('./testRunnerHandlers'),
+);
+const settingsVoiceHandlers = lazyNamespace<typeof import('./settingsVoiceHandlers')>(() =>
+  require('./settingsVoiceHandlers'),
+);
+const packageVoiceHandlers = lazyNamespace<typeof import('./packageVoiceHandlers')>(() =>
+  require('./packageVoiceHandlers'),
+);
+const docsVoiceHandlers = lazyNamespace<typeof import('./docsVoiceHandlers')>(() =>
+  require('./docsVoiceHandlers'),
+);
+const selectEditHandlers = lazyNamespace<typeof import('./selectEditHandlers')>(() =>
+  require('./selectEditHandlers'),
+);
+const tabVoiceHandlers = lazyNamespace<typeof import('./tabVoiceHandlers')>(() =>
+  require('./tabVoiceHandlers'),
+);
+const aiSelectionHandlers = lazyNamespace<typeof import('./aiSelectionHandlers')>(() =>
+  require('./aiSelectionHandlers'),
+);
 import { parseVoiceCommand } from './parser';
+import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
-import { formatHelp } from './help';
+const helpModule = lazyNamespace<typeof import('./help')>(() => require('./help'));
 import {
   WELCOME_SEEN_KEY,
   formatWelcome,
@@ -74,7 +135,10 @@ import {
   resolveVerbosity,
   splitSpokenText,
 } from './spoken';
-import { TeachSession } from './macros';
+import type { TeachSession } from './macros';
+const macrosModule = lazyNamespace<typeof import('./macros')>(() =>
+  require('./macros'),
+);
 import { SpeechQueue } from './speechQueue';
 import type { SpeechPriority } from './speechQueue';
 import { TerminalReader } from './terminalReader';
@@ -372,7 +436,7 @@ async function dispatchVoiceCommand(transcript: string): Promise<void> {
   }
   // Record the spoken confirmation so the sidebar history shows results.
   let lastSpoken = '';
-  const recordingSpeak: cmd.SpeakFn = async (text) => {
+  const recordingSpeak: SpeakFn = async (text) => {
     lastSpoken = text;
     await speak(text);
   };
@@ -467,7 +531,7 @@ async function clearGradiumApiKeyCommand(): Promise<void> {
 /** Start (or restart) the guided "teach me a command" flow. */
 async function startTeachSession(): Promise<void> {
   if (!teachSession) {
-    teachSession = new TeachSession({
+    teachSession = new macrosModule.TeachSession({
       speak,
       getMacros: () => cmd.loadMacros(),
       saveMacro: async (macro) => {
@@ -756,7 +820,7 @@ function stopTranslation(): void {
 
 /** "Clone my voice" — runs the voice clone setup flow (voiceclone.ts). */
 async function cloneVoiceCommand(): Promise<void> {
-  await cloneVoiceFlow(voice!, speak);
+  await voiceclone.cloneVoiceFlow(voice!, speak);
 }
 
 /**
@@ -931,9 +995,16 @@ export function activate(context: vscode.ExtensionContext): void {
     storageDir: context.globalStorageUri.fsPath,
     onLog: (message) => log(message),
   });
-  // Probe once at activation (the Windows SAPI probe takes ~1 s); the
-  // result is cached and drives the status bar / sidebar state.
-  offlineTtsAvailable = offline.isTtsAvailable().available;
+  // Probe TTS availability in the background: the Windows SAPI probe
+  // is a ~1 s PowerShell spawn and must not block activation. The
+  // result is cached in OfflineVoice and drives the status bar /
+  // sidebar state once it lands; the welcome below waits for it so
+  // it never claims offline speech is missing when it is not.
+  const ttsProbe = offline.warmTtsAvailability().then((tts) => {
+    offlineTtsAvailable = tts.available;
+    updateStatus();
+    return tts;
+  });
   output = vscode.window.createOutputChannel('Blind Coders');
   sidebar = new VoiceSidebarProvider((action) => {
     switch (action) {
@@ -1187,7 +1258,7 @@ export function activate(context: vscode.ExtensionContext): void {
       return;
     }
     try {
-      await context.secrets.store(GEMINI_API_KEY_SECRET, key);
+      await context.secrets.store(aiProvider.GEMINI_API_KEY_SECRET, key);
     } catch {
       await speak('Could not save the Gemini API key in secure storage.');
       return;
@@ -1196,7 +1267,7 @@ export function activate(context: vscode.ExtensionContext): void {
   });
   register('clearGeminiApiKey', async () => {
     try {
-      await context.secrets.delete(GEMINI_API_KEY_SECRET);
+      await context.secrets.delete(aiProvider.GEMINI_API_KEY_SECRET);
     } catch {
       await speak('Could not clear the Gemini API key from secure storage.');
       return;
@@ -1948,7 +2019,7 @@ export function activate(context: vscode.ExtensionContext): void {
   register('run', () => void cmd.runTask('run', speak));
   register('teachCommand', () => void startTeachSession());
   register('listCommands', () => void cmd.listMacros(speak, {}));
-  register('help', () => void speak(formatHelp()));
+  register('help', () => void speak(helpModule.formatHelp()));
   register('sessionRecap', () => void cmd.sessionRecap(speak));
   register('undoHistory', () => void cmd.undoHistory(speak));
   register('undo', () => void cmd.undoEdit(speak));
@@ -2081,7 +2152,7 @@ export function activate(context: vscode.ExtensionContext): void {
   // entry points await the same promise, so nothing can speak (or
   // report "no key") before migration has run. Only the migration
   // status is logged — never the key.
-  void voice.initialize().then((migration) => {
+  void Promise.all([voice.initialize(), ttsProbe]).then(([migration]) => {
     if (migration.status === 'migrated') {
       log('Gradium API key migrated from the legacy setting to SecretStorage; the plain setting was cleared.');
     } else if (
@@ -2146,10 +2217,10 @@ export function deactivate(): void {
   }
   terminalReader?.dispose();
   terminalReader = undefined;
-  terminalVoiceHandlers.clearPendingTerminalVoice();
-  testRunnerHandlers.clearPendingTestCommand();
-  packageVoiceHandlers.clearPendingPackageInstall();
-  tabVoiceHandlers.clearPendingCloseTab();
+  ifLazyLoaded(terminalVoiceHandlers, (m) => m.clearPendingTerminalVoice());
+  ifLazyLoaded(testRunnerHandlers, (m) => m.clearPendingTestCommand());
+  ifLazyLoaded(packageVoiceHandlers, (m) => m.clearPendingPackageInstall());
+  ifLazyLoaded(tabVoiceHandlers, (m) => m.clearPendingCloseTab());
   micHandle?.stop();
   sttSession?.stop();
   s2sSession?.stop();
@@ -2163,9 +2234,9 @@ export function deactivate(): void {
   teachSession = undefined;
   sidebar = undefined;
   bookmarkStore = undefined;
-  bookmarkHandlers.clearPendingPaste();
-  fileExplorerHandlers.clearPendingFileOperation();
-  pairProgrammer.disposeIndexCache();
+  ifLazyLoaded(bookmarkHandlers, (m) => m.clearPendingPaste());
+  ifLazyLoaded(fileExplorerHandlers, (m) => m.clearPendingFileOperation());
+  ifLazyLoaded(pairProgrammer, (m) => m.disposeIndexCache());
   speechQueue.stop();
   audioPlayer?.dispose();
 }

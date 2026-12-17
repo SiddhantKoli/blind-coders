@@ -30,7 +30,9 @@
   */
 
 import * as vscode from 'vscode';
-import { GradiumClient } from '@gradium/sdk';
+// The SDK loads on first voice use, not at activation: a keyless
+// offline session should not pay for it (see lazyModule.ts).
+type GradiumClient = import('@gradium/sdk').GradiumClient;
 import type { S2SSetup, VadPrediction } from '@gradium/sdk';
 import { redactErrorMessage, redactSecrets } from './redact';
 import {
@@ -210,6 +212,8 @@ export class GradiumVoice {
     }
     // First use, or the key changed: rebuild so rotation takes
     // effect without a window reload.
+    const { GradiumClient } =
+      require('@gradium/sdk') as typeof import('@gradium/sdk');
     this.client = new GradiumClient({ apiKey });
     this.clientKey = apiKey;
     return this.client;
