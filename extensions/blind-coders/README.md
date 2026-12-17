@@ -1538,6 +1538,38 @@ messages lose their original capitalisation.
   "help with kustomize" (or "help with kustomization" /
   "help with overlay" / "help with packages") lists the
   phrases.
+- **Skaffold config reader by voice** — "explain this
+  skaffold config" finds `skaffold.yaml` or `skaffold.yml`
+  beside the open file, walking up folder by folder to the
+  workspace root (the open file itself counts when it is
+  one of those names, unsaved changes included), and speaks
+  each config in the file (several configs separated by
+  `---` are all read): its apiVersion and name, the build
+  artifacts (capped) with their context, dockerfile and
+  build type — docker, buildpacks, bazel, kaniko or custom,
+  a custom build command summarized as its first program
+  only, never in full — the tag policy, the deploy type
+  (kubectl manifests, kustomize paths, or helm releases
+  named), the port-forward entries, and the profiles named
+  with their activation conditions. Secret-looking env
+  values in an activation condition are hidden, and
+  buildArgs / helm setValues values are counted only, never
+  read. "What artifacts does skaffold build" lists the
+  artifacts with their build types (capped), and "what
+  profiles does this skaffold config have" lists the
+  profiles with their activation conditions (capped). A
+  malformed skaffold file is named unreadable rather than
+  guessed at, and a file over 1 MB is refused by name.
+  Read-only and offline: skaffold is never run, nothing is
+  built or deployed, and no cluster is contacted. Hindi
+  too: "skaffold config samjhao", "यह skaffold समझाओ",
+  "skaffold artifacts batao". The same three commands are
+  in the Command Palette (**Blind Coders: Explain This
+  Skaffold Config Aloud**, **What Artifacts Does Skaffold
+  Build Aloud**, **What Profiles Does This Skaffold Config
+  Have Aloud**; 507 commands in total), and "help with
+  skaffold" (or "help with skaffold config" / "help with
+  packages") lists the phrases.
 - **Tasks and scripts by voice** — "list tasks" (or "list tasks and
    scripts", "what can i run") hears every VS Code task and
    package.json script together, counts first, running ones and
