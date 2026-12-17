@@ -253,6 +253,9 @@ const workflowPlanHandlers = lazyNamespace<
 const complexityHandlers = lazyNamespace<
   typeof import('./complexityHandlers')
 >(() => require('./complexityHandlers'));
+const errorMemoryHandlers = lazyNamespace<
+  typeof import('./errorMemoryHandlers')
+>(() => require('./errorMemoryHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3644,6 +3647,39 @@ async function executeIntentInner(
       await workflowPlanHandlers.workflowCapabilities(
         speak,
         intent.goal,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'errorMemoryCheck':
+      await errorMemoryHandlers.checkSeenBefore(
+        speak,
+        intent.message,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'errorMemoryFrequent':
+      await errorMemoryHandlers.recurringErrors(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'errorMemoryForget':
+      await errorMemoryHandlers.forgetRememberedErrors(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'errorMemoryRemember':
+      await errorMemoryHandlers.rememberError(
+        speak,
+        intent.message,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'errorMemoryFix':
+      await errorMemoryHandlers.rememberFix(
+        speak,
+        intent.note,
         intent.language ?? 'en',
       );
       return;

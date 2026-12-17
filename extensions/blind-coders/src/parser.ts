@@ -53,6 +53,7 @@ import { parseIntentRepairPhrase } from './intentRepairPhrase';
 import { parseListenBudgetPhrase } from './listenBudgetPhrase';
 import { parseWorkflowPlanPhrase } from './workflowPlanPhrase';
 import { parseComplexityPhrase } from './complexityPhrase';
+import { parseErrorMemoryPhrase } from './errorMemoryPhrase';
 import { parseNixPhrase } from './nixPhrase';
 import { parseVagrantPhrase } from './vagrantPhrase';
 import { parseDenoPhrase } from './denoPhrase';
@@ -477,6 +478,19 @@ export type Intent =
       goal?: string;
       language?: 'hi' | 'en';
     }
+  | {
+      type: 'errorMemoryCheck';
+      message?: string;
+      language?: 'hi' | 'en';
+    }
+  | { type: 'errorMemoryFrequent'; language?: 'hi' | 'en' }
+  | { type: 'errorMemoryForget'; language?: 'hi' | 'en' }
+  | {
+      type: 'errorMemoryRemember';
+      message: string;
+      language?: 'hi' | 'en';
+    }
+  | { type: 'errorMemoryFix'; note: string; language?: 'hi' | 'en' }
   | { type: 'nixExplain'; language?: 'hi' | 'en' }
   | { type: 'nixShellPackages'; language?: 'hi' | 'en' }
   | { type: 'nixFlakeInputs'; language?: 'hi' | 'en' }
@@ -3209,6 +3223,17 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const complexityIntent = parseComplexityPhrase(text, raw);
   if (complexityIntent) {
     return complexityIntent;
+  }
+  // Error memory (have I seen this error before / what
+  // errors keep coming back / forget remembered errors /
+  // remember this error … / remember the fix was …) —
+  // exact/prefix phrases in errorMemoryPhrase.ts, store in
+  // errorMemoryPure.ts. Before the ask-codebase catch-all,
+  // while "explain this error", "list errors" and error
+  // navigation keep their intents. In-memory only.
+  const errorMemoryIntent = parseErrorMemoryPhrase(text, raw);
+  if (errorMemoryIntent) {
+    return errorMemoryIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------
