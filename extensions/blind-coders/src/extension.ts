@@ -6,7 +6,8 @@
   * (commands.ts), with the parser (parser.ts) in the middle.
   *
   * Key rules:
-  * - No API key here, ever. GradiumVoice resolves it from settings/env.
+  * - No API key here, ever. GradiumVoice resolves it from
+ *   SecretStorage/env (the legacy plain setting is migrated once).
   * - With no key, voice falls back to the on-device path (offlineVoice.ts):
   *   readback speaks through the OS text-to-speech, and commands are
   *   transcribed locally by whisper.cpp once its model is downloaded.
@@ -37,6 +38,12 @@ import * as tdd from './tddHandler';
 import * as understand from './understand';
 import * as museReview from './museReview';
 import { GEMINI_API_KEY_SECRET } from './aiProvider';
+import {
+  GRADIUM_API_KEY_SECRET,
+  LEGACY_GRADIUM_API_KEY_SETTING,
+  clearGradiumKey,
+  storeGradiumKey,
+} from './gradiumKey';
 import * as testgen from './testgenHandler';
 import * as pairProgrammer from './pairProgrammer';
 import * as display from './display';
@@ -98,9 +105,11 @@ let lastSpeechAt = 0;
 let heardFinal = false;
 
 function log(message: string): void {
-  // Last line of defence: a Bearer token quoted by any SDK error
-  // must never land in the output channel.
-  output?.appendLine(`[blind-coders] ${redactSecrets(message, [])}`);
+  // Last line of defence: a Bearer token quoted by any SDK error,
+  // or the Gradium key itself echoed bare, must never land in the
+  // output channel. voice.redact knows the key without exposing it.
+  const safe = voice ? voice.redact(message) : redactSecrets(message, []);
+  output?.appendLine(`[blind-coders] ${safe}`);
 }
 
 function updateStatus(speaking = false): void {
@@ -127,7 +136,7 @@ function updateStatus(speaking = false): void {
     } else {
       statusBar.text = '$(circle-slash) Blind Coders: no API key';
       statusBar.tooltip =
-        'Blind Coders — no Gradium API key. Set blindCoders.apiKey or the GRADIUM_API_KEY environment variable.';
+        'Blind Coders — no Gradium API key. Run "Blind Coders: Set Gradium API Key" or set the GRADIUM_API_KEY environment variable.';
     }
   } else if (translating) {
     statusBar.text = '$(globe) Blind Coders: translating';
@@ -228,7 +237,7 @@ function readAutoStopSettings(): { autoStop: boolean; silenceTimeoutMs: number }
 function requireVoice(): boolean {
   if (!voice!.hasKey()) {
     void vscode.window.showWarningMessage(
-      'Blind Coders: no Gradium API key set. Set blindCoders.apiKey or the GRADIUM_API_KEY environment variable, then try again.',
+      'Blind Coders: no Gradium API key set. Run "Blind Coders: Set Gradium API Key" or set the GRADIUM_API_KEY environment variable, then try again.',
     );
     return false;
   }
@@ -270,6 +279,8 @@ async function dispatchVoiceCommand(transcript: string): Promise<void> {
     museSecrets,
     githubSecrets: museSecrets,
     onSetGitHubToken: () => setGitHubTokenCommand(),
+    onSetGradiumApiKey: () => setGradiumApiKeyCommand(),
+    onClearGradiumApiKey: () => clearGradiumApiKeyCommand(),
     onTeachCommand: () => startTeachSession(),
     onPlaySonify: (pcm) => audioPlayer?.play(pcm),
     offlineStatus: async () => offlineStatusLine(),
@@ -301,6 +312,47 @@ async function setGitHubTokenCommand(): Promise<void> {
   } else {
     await speak('Could not save the GitHub token in secure storage.');
   }
+}
+
+/** Prompt for a Gradium API key and store it in SecretStorage only. */
+async function setGradiumApiKeyCommand(): Promise<void> {
+  // Password input box -> SecretStorage. The key is never spoken,
+  // logged, exported or written to a setting or file.
+  const key = (
+    await vscode.window.showInputBox({
+      prompt: 'Enter your Gradium API key (stored in VS Code SecretStorage only)',
+      password: true,
+      validateInput: (value) =>
+        value.trim() ? undefined : 'Enter a Gradium API key.',
+    })
+  )?.trim();
+  if (!key) {
+    return;
+  }
+  if (!museSecrets || !(await storeGradiumKey(museSecrets, key))) {
+    await speak('Could not save the Gradium API key in secure storage.');
+    return;
+  }
+  // A legacy plain copy must not outlive the new stored key.
+  await voice?.remigrateLegacyKey();
+  await voice?.refreshKey();
+  updateStatus();
+  await speak('Gradium API key saved. Voice is ready.');
+}
+
+/** Delete the Gradium API key from SecretStorage. */
+async function clearGradiumApiKeyCommand(): Promise<void> {
+  if (!museSecrets || !(await clearGradiumKey(museSecrets))) {
+    await speak('Could not clear the Gradium API key from secure storage.');
+    return;
+  }
+  await voice?.refreshKey();
+  updateStatus();
+  await speak(
+    process.env.GRADIUM_API_KEY?.trim()
+      ? 'Gradium API key cleared from secure storage. The GRADIUM_API_KEY environment variable is still set, so voice still has a key.'
+      : 'Gradium API key cleared.',
+  );
 }
 
 /** Start (or restart) the guided "teach me a command" flow. */
@@ -396,7 +448,7 @@ async function startGradiumListening(): Promise<void> {
   } catch (err) {
     if (err instanceof NoApiKeyError) {
       void vscode.window.showWarningMessage(
-        'Blind Coders: no Gradium API key set. Set blindCoders.apiKey or the GRADIUM_API_KEY environment variable.',
+        'Blind Coders: no Gradium API key set. Run "Blind Coders: Set Gradium API Key" or set the GRADIUM_API_KEY environment variable.',
       );
     } else {
       log(`startListening failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -418,21 +470,21 @@ async function startGradiumListening(): Promise<void> {
 async function startOfflineListening(): Promise<void> {
   if (!offlineFallbackEnabled() || !offline) {
     void vscode.window.showWarningMessage(
-      'Blind Coders: no Gradium API key set. Set blindCoders.apiKey or the GRADIUM_API_KEY environment variable, then try again.',
+      'Blind Coders: no Gradium API key set. Run "Blind Coders: Set Gradium API Key" or set the GRADIUM_API_KEY environment variable, then try again.',
     );
     return;
   }
   const stt = offline.sttStatus();
   if (stt.unsupported) {
     void vscode.window.showWarningMessage(
-      `Blind Coders: no API key, and offline commands are unavailable here (${stt.unsupported}). Set blindCoders.apiKey to use voice.`,
+      `Blind Coders: no API key, and offline commands are unavailable here (${stt.unsupported}). Run "Blind Coders: Set Gradium API Key" to use voice.`,
     );
     return;
   }
   if (!stt.binary || (!stt.model && !stt.baseModel)) {
     void vscode.window.showWarningMessage(
       'Blind Coders: no API key, and the offline voice model is not downloaded yet. ' +
-        'Run "Blind Coders: Check Offline Voice" to download it (about 227 MB, once: binary + tiny + base models), or set blindCoders.apiKey.',
+        'Run "Blind Coders: Check Offline Voice" to download it (about 227 MB, once: binary + tiny + base models), or run "Blind Coders: Set Gradium API Key".',
     );
     return;
   }
@@ -738,7 +790,7 @@ async function simulateVoiceCommand(): Promise<void> {
 
 export function activate(context: vscode.ExtensionContext): void {
   museSecrets = context.secrets;
-  voice = new GradiumVoice();
+  voice = new GradiumVoice(context.secrets);
   audioPlayer = new AudioPlayer(context);
   offline = new OfflineVoice({
     storageDir: context.globalStorageUri.fsPath,
@@ -902,6 +954,8 @@ export function activate(context: vscode.ExtensionContext): void {
   register('walkRepo', () => void pairProgrammer.walkRepo(speak));
   register('describeFile', () => void pairProgrammer.describeFile(speak, context.secrets));
   register('goThere', () => void pairProgrammer.goToPendingTarget(speak));
+  register('setGradiumApiKey', () => void setGradiumApiKeyCommand());
+  register('clearGradiumApiKey', () => void clearGradiumApiKeyCommand());
   register('setMuseApiKey', async () => {
     const key = (await vscode.window.showInputBox({
       prompt: 'Enter your Muse API key',
@@ -1304,27 +1358,68 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   log('Blind Coders activated.');
-  if (!voice.hasKey()) {
-    log(
-      offlineTtsAvailable
-        ? 'No Gradium API key configured — readback uses offline on-device speech.'
-        : 'No Gradium API key configured — voice features will ask for one.',
-    );
+  // One-time migration of the legacy plain `blindCoders.apiKey`
+  // setting into SecretStorage, then cache the stored key. Voice
+  // entry points await the same promise, so nothing can speak (or
+  // report "no key") before migration has run. Only the migration
+  // status is logged — never the key.
+  void voice.initialize().then((migration) => {
+    if (migration.status === 'migrated') {
+      log('Gradium API key migrated from the legacy setting to SecretStorage; the plain setting was cleared.');
+    } else if (
+      migration.status === 'store-failed' ||
+      migration.status === 'unreadable' ||
+      migration.status === 'unavailable'
+    ) {
+      log(`Gradium API key migration: ${migration.status}. The legacy setting was kept so the next start can retry.`);
+      void vscode.window.showWarningMessage(
+        'Blind Coders: could not move your Gradium API key into secure storage. ' +
+          'Run "Blind Coders: Set Gradium API Key" to store it safely, then remove blindCoders.apiKey from your settings.',
+      );
+    } else if (migration.status === 'clear-failed') {
+      log('Gradium API key is in SecretStorage, but clearing the legacy plain setting failed; will retry next start.');
+    }
     updateStatus();
-  }
-  // First run only: a new user cannot discover the push-to-talk key,
-  // "help", or which keys are optional from a silent editor. Mark
-  // seen before speaking so a crash cannot loop the welcome, and
-  // never speak it again — "getting started" replays it on demand.
-  if (shouldSpeakWelcome(context.globalState.get(WELCOME_SEEN_KEY))) {
-    void context.globalState.update(WELCOME_SEEN_KEY, true);
-    void speak(
-      formatWelcome({
-        hasGradiumKey: voice.hasKey(),
-        offlineTtsAvailable,
-      }),
-    );
-  }
+    if (!voice!.hasKey()) {
+      log(
+        offlineTtsAvailable
+          ? 'No Gradium API key configured — readback uses offline on-device speech.'
+          : 'No Gradium API key configured — voice features will ask for one.',
+      );
+    }
+    // First run only: a new user cannot discover the push-to-talk key,
+    // "help", or which keys are optional from a silent editor. Mark
+    // seen before speaking so a crash cannot loop the welcome, and
+    // never speak it again — "getting started" replays it on demand.
+    if (shouldSpeakWelcome(context.globalState.get(WELCOME_SEEN_KEY))) {
+      void context.globalState.update(WELCOME_SEEN_KEY, true);
+      void speak(
+        formatWelcome({
+          hasGradiumKey: voice!.hasKey(),
+          offlineTtsAvailable,
+        }),
+      );
+    }
+  });
+  // Keep the cached key in step: a Set/Clear in another window, or a
+  // plain legacy copy pasted back into settings.json (migrate and
+  // clear it again — clear text must not survive).
+  context.subscriptions.push(
+    context.secrets.onDidChange((event) => {
+      if (event.key === GRADIUM_API_KEY_SECRET) {
+        void voice?.refreshKey().then(() => updateStatus());
+      }
+    }),
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (
+        event.affectsConfiguration(
+          `blindCoders.${LEGACY_GRADIUM_API_KEY_SETTING}`,
+        )
+      ) {
+        void voice?.remigrateLegacyKey().then(() => updateStatus());
+      }
+    }),
+  );
 }
 
 export function deactivate(): void {
