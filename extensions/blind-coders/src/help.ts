@@ -53,6 +53,12 @@ export const HELP_TOPICS: HelpTopic[] = [
       'row',
       'columns',
       'column',
+      // Complexity reader aliases (aliases only, no new
+      // topic label and no example, so the overview stays
+      // 492/500 and this topic's spoken help is unchanged).
+      'complexity',
+      'complex functions',
+      'cyclomatic',
     ],
     examples: [
       'where am i',
@@ -81,7 +87,18 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'errors',
     label: 'errors and problems',
-    aliases: ['errors', 'error', 'problems', 'diagnostics'],
+    // Error-memory aliases only, no example: the overview
+    // is 492/500 chars, so no new topic label, and this
+    // topic's spoken help stays unchanged.
+    aliases: [
+      'errors',
+      'error',
+      'problems',
+      'diagnostics',
+      'error memory',
+      'remembered errors',
+      'recurring errors',
+    ],
     examples: [
       'list errors',
       'list errors in the workspace',
@@ -272,7 +289,10 @@ export const HELP_TOPICS: HelpTopic[] = [
     // and this topic comes first, so it shadowed that topic entirely
     // ("help with building" spoke running/testing). The build phrase
     // itself stays in the examples below.
-    aliases: ['running', 'run', 'testing', 'tests', 'tasks', 'task', 'coverage', 'makefile', 'make', 'targets', 'cmake', 'cmakelists', 'gradle', 'android build', 'bazel', 'starlark', 'sbt', 'scala build'],
+    // Test-results triage aliases only (no example: the help
+    // overview is 492/500 chars, so no new topic label, and
+    // this topic's spoken help stays unchanged).
+    aliases: ['running', 'run', 'testing', 'tests', 'tasks', 'task', 'coverage', 'test results file', 'results file', 'junit', 'slowest tests', 'makefile', 'make', 'targets', 'cmake', 'cmakelists', 'gradle', 'android build', 'bazel', 'starlark', 'sbt', 'scala build'],
     examples: [
       'run tests',
       'run tests in this file',

@@ -30,6 +30,7 @@ import { parseKeysPhrase } from './keysPhrase';
 import { parseDockerPhrase } from './dockerPhrase';
 import { parseActionsPhrase } from './actionsPhrase';
 import { parseCoveragePhrase } from './coveragePhrase';
+import { parseTestResultsFilePhrase } from './testResultsFilePhrase';
 import { parseStashPhrase } from './stashPhrase';
 import type { StashMutation } from './stashPure';
 import { parseLicensePhrase } from './licensePhrase';
@@ -51,6 +52,8 @@ import { parseDaggerPhrase } from './daggerPhrase';
 import { parseIntentRepairPhrase } from './intentRepairPhrase';
 import { parseListenBudgetPhrase } from './listenBudgetPhrase';
 import { parseWorkflowPlanPhrase } from './workflowPlanPhrase';
+import { parseComplexityPhrase } from './complexityPhrase';
+import { parseErrorMemoryPhrase } from './errorMemoryPhrase';
 import { parseNixPhrase } from './nixPhrase';
 import { parseVagrantPhrase } from './vagrantPhrase';
 import { parseDenoPhrase } from './denoPhrase';
@@ -398,6 +401,9 @@ export type Intent =
   | { type: 'coverageSummary'; language?: 'hi' | 'en' }
   | { type: 'coverageThisFile'; language?: 'hi' | 'en' }
   | { type: 'coverageNoFiles'; language?: 'hi' | 'en' }
+  | { type: 'testResultsFileSummary'; language?: 'hi' | 'en' }
+  | { type: 'testResultsFileFailures'; language?: 'hi' | 'en' }
+  | { type: 'testResultsFileSlowest'; language?: 'hi' | 'en' }
   | { type: 'licenseSummary'; language?: 'hi' | 'en' }
   | { type: 'dependencyLicenses'; language?: 'hi' | 'en' }
   | { type: 'gitignoreCheck'; target?: string; language?: 'hi' | 'en' }
@@ -464,11 +470,27 @@ export type Intent =
     }
   | { type: 'workflowPlan'; goal: string; language?: 'hi' | 'en' }
   | { type: 'workflowList'; language?: 'hi' | 'en' }
+  | { type: 'complexityFile'; language?: 'hi' | 'en' }
+  | { type: 'complexityWorst'; language?: 'hi' | 'en' }
+  | { type: 'complexityList'; language?: 'hi' | 'en' }
   | {
       type: 'workflowCapabilities';
       goal?: string;
       language?: 'hi' | 'en';
     }
+  | {
+      type: 'errorMemoryCheck';
+      message?: string;
+      language?: 'hi' | 'en';
+    }
+  | { type: 'errorMemoryFrequent'; language?: 'hi' | 'en' }
+  | { type: 'errorMemoryForget'; language?: 'hi' | 'en' }
+  | {
+      type: 'errorMemoryRemember';
+      message: string;
+      language?: 'hi' | 'en';
+    }
+  | { type: 'errorMemoryFix'; note: string; language?: 'hi' | 'en' }
   | { type: 'nixExplain'; language?: 'hi' | 'en' }
   | { type: 'nixShellPackages'; language?: 'hi' | 'en' }
   | { type: 'nixFlakeInputs'; language?: 'hi' | 'en' }
@@ -2881,6 +2903,20 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
     return coverageIntent;
   }
 
+  // Test-results triage reader (explain these test results /
+  // how did the tests do / what tests failed in the results
+  // file / what were the slowest tests) — exact phrases in
+  // testResultsFilePhrase.ts, parsers in
+  // testResultsFilePure.ts, right after coverage and well
+  // before the ask-codebase catch-all. The bare terminal
+  // phrases ("which tests failed", "test results") and the
+  // test runner ("run tests", "test summary history") keep
+  // their intents; this only reads a results file on disk.
+  const testResultsFileIntent = parseTestResultsFilePhrase(text, raw);
+  if (testResultsFileIntent) {
+    return testResultsFileIntent;
+  }
+
   // Git stash reader (list stashes / how many stashes / what is
   // in stash 0) — every phrase carries "stash", so "git status",
   // "last commits" and "list branches" keep their intents, and
@@ -3174,6 +3210,30 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const workflowPlanIntent = parseWorkflowPlanPhrase(text, raw);
   if (workflowPlanIntent) {
     return workflowPlanIntent;
+  }
+  // Code complexity reader (how complex is this file / what
+  // is the most complex function here / list complex
+  // functions) — exact phrases in complexityPhrase.ts,
+  // heuristic analyser in complexityPure.ts. Before the
+  // ask-codebase catch-all and the AI explain phrases, so
+  // "explain complexity of this file" is measured while
+  // "explain this file", "explain this function", the
+  // listening-budget summary and the workflow planner keep
+  // their intents. Read-only: nothing is run or fetched.
+  const complexityIntent = parseComplexityPhrase(text, raw);
+  if (complexityIntent) {
+    return complexityIntent;
+  }
+  // Error memory (have I seen this error before / what
+  // errors keep coming back / forget remembered errors /
+  // remember this error … / remember the fix was …) —
+  // exact/prefix phrases in errorMemoryPhrase.ts, store in
+  // errorMemoryPure.ts. Before the ask-codebase catch-all,
+  // while "explain this error", "list errors" and error
+  // navigation keep their intents. In-memory only.
+  const errorMemoryIntent = parseErrorMemoryPhrase(text, raw);
+  if (errorMemoryIntent) {
+    return errorMemoryIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------

@@ -187,6 +187,9 @@ const actionsHandlers = lazyNamespace<
 const coverageHandlers = lazyNamespace<
   typeof import('./coverageHandlers')
 >(() => require('./coverageHandlers'));
+const testResultsFileHandlers = lazyNamespace<
+  typeof import('./testResultsFileHandlers')
+>(() => require('./testResultsFileHandlers'));
 const stashHandlers = lazyNamespace<typeof import('./stashHandlers')>(() =>
   require('./stashHandlers'),
 );
@@ -247,6 +250,12 @@ const listenBudgetHandlers = lazyNamespace<
 const workflowPlanHandlers = lazyNamespace<
   typeof import('./workflowPlanHandlers')
 >(() => require('./workflowPlanHandlers'));
+const complexityHandlers = lazyNamespace<
+  typeof import('./complexityHandlers')
+>(() => require('./complexityHandlers'));
+const errorMemoryHandlers = lazyNamespace<
+  typeof import('./errorMemoryHandlers')
+>(() => require('./errorMemoryHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3334,6 +3343,24 @@ async function executeIntentInner(
         intent.language ?? 'en',
       );
       return;
+    case 'testResultsFileSummary':
+      await testResultsFileHandlers.explainTestResultsFile(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'testResultsFileFailures':
+      await testResultsFileHandlers.failedTestsInResultsFile(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'testResultsFileSlowest':
+      await testResultsFileHandlers.slowestTestsInResultsFile(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
     case 'licenseSummary':
       await licenseHandlers.readLicenseSummary(
         speak,
@@ -3585,6 +3612,24 @@ async function executeIntentInner(
         intent.language ?? 'en',
       );
       return;
+    case 'complexityFile':
+      await complexityHandlers.explainFileComplexity(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'complexityWorst':
+      await complexityHandlers.mostComplexFunction(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'complexityList':
+      await complexityHandlers.listComplexFunctions(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
     case 'intentRepairExplain':
       await intentRepairHandlers.explainCommandRepair(
         speak,
@@ -3602,6 +3647,39 @@ async function executeIntentInner(
       await workflowPlanHandlers.workflowCapabilities(
         speak,
         intent.goal,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'errorMemoryCheck':
+      await errorMemoryHandlers.checkSeenBefore(
+        speak,
+        intent.message,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'errorMemoryFrequent':
+      await errorMemoryHandlers.recurringErrors(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'errorMemoryForget':
+      await errorMemoryHandlers.forgetRememberedErrors(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'errorMemoryRemember':
+      await errorMemoryHandlers.rememberError(
+        speak,
+        intent.message,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'errorMemoryFix':
+      await errorMemoryHandlers.rememberFix(
+        speak,
+        intent.note,
         intent.language ?? 'en',
       );
       return;

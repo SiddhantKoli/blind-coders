@@ -9511,6 +9511,69 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('test-results triage reader: summary, failures, slowest, no file, malformed (english + hindi)', async () => {
+    const junit = [
+      '<?xml version="1.0"?>',
+      '<testsuites><testsuite name="auth">',
+      '<testcase classname="auth.test" name="login works" time="0.25"/>',
+      '<testcase classname="auth.test" name="login rejects" time="2.5">',
+      '<failure message="expected 401 to be 200, password=e2e-secret-value">stack</failure>',
+      '</testcase>',
+      '<testcase classname="util.test" name="adds numbers" time="1.25"/>',
+      '<testcase classname="util.test" name="sso login" time="0"><skipped/></testcase>',
+      '</testsuite></testsuites>',
+    ];
+    try {
+      // No results file anywhere in the bounded list: honest,
+      // naming where it looked, and it never runs tests.
+      await dispatch('open file script.py');
+      await dispatch('explain these test results');
+      assert.match(spoken.at(-1), /I found no test results file\. I looked in the workspace for: test-results\.xml, junit\.xml, test-results\.json/);
+      assert.match(spoken.at(-1), /reports\/junit\.xml/);
+      assert.match(spoken.at(-1), /I never run tests/);
+      // A malformed file is named unreadable, not guessed at.
+      FAKE_FILES['/workspace/junit.xml'] = ['<testsuites><testsuite><testcase name="x">'];
+      await dispatch('how did the tests do');
+      assert.match(spoken.at(-1), /I found junit\.xml, but I could not read it; it looks malformed/);
+      // A readable file later in the list is used instead.
+      FAKE_FILES['/workspace/reports/junit.xml'] = junit;
+      await dispatch('explain these test results');
+      assert.match(spoken.at(-1), /^Test results from junit\.xml\. 4 tests: 2 passed, 1 failed, 0 errors, 1 skipped\./);
+      assert.match(spoken.at(-1), /Failures grouped by file or class: auth\.test 1\./);
+      assert.match(spoken.at(-1), /First failure: login rejects — expected 401 to be 200, password=\[redacted\]\./);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      assert.match(spoken.at(-1), /I only read the results file; I did not run tests\./);
+      await dispatch('what tests failed in the results file');
+      assert.match(spoken.at(-1), /^1 test failed or errored: login rejects — expected 401/);
+      await dispatch('what were the slowest tests');
+      assert.match(spoken.at(-1), /^Slowest tests: login rejects \(2\.5 seconds\), adds numbers \(1\.25 seconds\)/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('test results samjhao');
+      assert.match(spoken.at(-1), /टेस्ट रिज़ल्ट/);
+      assert.match(spoken.at(-1), /कुल 4 टेस्ट: 2 पास, 1 फेल/);
+      await dispatch('सबसे धीमे टेस्ट बताओ');
+      assert.match(spoken.at(-1), /सबसे धीमे टेस्ट: login rejects/);
+      // The active results file wins over the workspace list.
+      FAKE_FILES['/workspace/elsewhere/results.json'] = [JSON.stringify([
+        { name: 'only test', status: 'passed', durationMs: 100 },
+      ])];
+      await dispatch('open file results.json');
+      await dispatch('explain these test results');
+      assert.match(spoken.at(-1), /^Test results from results\.json\. 1 test: 1 passed, 0 failed/);
+      // Negation reads nothing; neighbours keep their intents.
+      await dispatch('do not explain these test results');
+      assert.doesNotMatch(spoken.at(-1), /^Test results from/);
+      await dispatch('which tests failed');
+      assert.doesNotMatch(spoken.at(-1), /results file/);
+      await dispatch('help with test results file');
+      assert.match(spoken.at(-1), /Help with running and testing/);
+    } finally {
+      delete FAKE_FILES['/workspace/junit.xml'];
+      delete FAKE_FILES['/workspace/reports/junit.xml'];
+      delete FAKE_FILES['/workspace/elsewhere/results.json'];
+    }
+  });
+
   await check('git stash reader: list, count, show, hindi, refusals (read-only)', async () => {
     stashListFixture = [
       'stash@{0}\x1fOn feature/login: wip login fix\x1f5 minutes ago',
@@ -11266,6 +11329,55 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /Help with summary/);
   });
 
+  await check('complexity reader: file, worst, list, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/src/complexity-monster.ts'] = [
+      'export function small(a) { return a + 1; }',
+      'function monster(a, b, c) {',
+      '  let total = 0;',
+      '  for (const x of a) {',
+      '    if (x && b) {',
+      '      while (total < 10) {',
+      '        total += x > 2 ? 1 : 2;',
+      '      }',
+      '    } else if (x || c) {',
+      '      total++;',
+      '    }',
+      '  }',
+      '  switch (b) { case 1: total++; break; case 2: total += 2; break; default: break; }',
+      '  try { risky(); } catch (e) { total = -1; }',
+      "  const apiKey = check(a && b) ? 'e2e-complexity-secret' : 'x';",
+      '  return total;',
+      '}',
+    ];
+    try {
+      await dispatch('open file complexity-monster.ts');
+      await dispatch('how complex is this file');
+      assert.match(spoken.at(-1), /^Complexity of complexity-monster\.ts: 2 functions, average score 6\./);
+      assert.match(spoken.at(-1), /Worst is monster at line 2, score 11 \(complex\): 10 branches, nesting 3 deep, 3 parameters/);
+      assert.match(spoken.at(-1), /heuristic estimate/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-complexity-secret/);
+      await dispatch('what is the most complex function here');
+      assert.match(spoken.at(-1), /^The most complex function in complexity-monster\.ts is monster at line 2, score 11/);
+      await dispatch('list complex functions');
+      assert.match(spoken.at(-1), /^1 complex function in complexity-monster\.ts \(score above 10\), worst first: monster at line 2, score 11 \(complex\)/);
+      assert.doesNotMatch(spoken.at(-1), /small/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('is file ki complexity batao');
+      assert.match(spoken.at(-1), /complexity-monster\.ts की complexity: 2 functions/);
+      assert.match(spoken.at(-1), /सबसे जटिल monster है/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-complexity-secret/);
+      // Negations measure nothing; neighbours keep theirs.
+      await dispatch('do not explain complexity of this file');
+      assert.doesNotMatch(spoken.at(-1), /^Complexity of complexity-monster/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /^Complexity of complexity-monster/);
+      await dispatch('help with complexity');
+      assert.match(spoken.at(-1), /Help with reading code/);
+    } finally {
+      delete FAKE_FILES['/workspace/src/complexity-monster.ts'];
+    }
+  });
+
   await check('jenkinsfile reader: explain, stages, stage (english + hindi)', async () => {
     FAKE_FILES['/workspace/Jenkinsfile'] = [
       "@Library('my-lib@v1.2') _",
@@ -11802,6 +11914,55 @@ let stopSpeakingCancelled = 0;
     assert.doesNotMatch(spoken.at(-1), /You probably meant|I could not repair/);
     await dispatch('help with command repair');
     assert.match(spoken.at(-1), /Help with voice and your own commands/);
+  });
+
+
+  await check('error memory: seen before, fix note, recurring, forget, hindi, negation, neighbours', async () => {
+    // Clean slate, then the current diagnostic in math.js
+    // (nearest to the cursor) is new the first time and
+    // recognised the second.
+    await dispatch('forget remembered errors');
+    await dispatch('open file math.js');
+    assert.equal(currentEditor.document.uri.fsPath, '/workspace/src/math.js', spoken.at(-1));
+    currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+    await dispatch('have i seen this error before');
+    assert.match(spoken.at(-1), /^No, this error is new to me: Division by zero\./);
+    assert.match(spoken.at(-1), /resets when the editor reloads/);
+    await dispatch('have i seen this error before');
+    assert.match(spoken.at(-1), /^Yes, you have seen this error 1 time before, last just now: Division by zero\./);
+    // Fix note recorded, then spoken back on the next sighting.
+    await dispatch('remember the fix was guard the divisor');
+    assert.match(spoken.at(-1), /Fix note remembered for this error: Division by zero/);
+    await dispatch('have i seen this error before');
+    assert.match(spoken.at(-1), /seen this error 2 times before/);
+    assert.match(spoken.at(-1), /the fix was: guard the divisor/);
+    // Spoken-text recording; secrets redacted before storing.
+    await dispatch('remember this error missing semicolon password=hunter2secret');
+    assert.match(spoken.at(-1), /^Remembered: missing semicolon password=\[redacted\]\./);
+    assert.doesNotMatch(spoken.at(-1), /hunter2secret/);
+    await dispatch('what errors keep coming back');
+    assert.match(spoken.at(-1), /^Errors that keep coming back: 1: Division by zero, 3 times, last just now\. 2: missing semicolon/);
+    assert.doesNotMatch(spoken.at(-1), /hunter2secret/);
+    // Hindi ask, Devanagari answer.
+    await dispatch('kya ye error pehle dekha hai');
+    assert.match(spoken.at(-1), /हाँ, यह error पहले/);
+    // Negated forget forgets nothing.
+    await dispatch('do not forget remembered errors');
+    assert.doesNotMatch(spoken.at(-1), /I forgot/);
+    await dispatch('what errors keep coming back');
+    assert.match(spoken.at(-1), /Division by zero/);
+    // Neighbours keep their intents.
+    await dispatch('list errors');
+    assert.match(spoken.at(-1), /Problem 1 of 1/);
+    await dispatch('explain this error');
+    assert.doesNotMatch(spoken.at(-1), /seen this error .* before/);
+    // Exact-phrase forget clears and confirms.
+    await dispatch('forget remembered errors');
+    assert.match(spoken.at(-1), /^Done\. I forgot 2 remembered errors\. Error memory is now empty\./);
+    await dispatch('what errors keep coming back');
+    assert.match(spoken.at(-1), /^No errors are remembered yet\./);
+    await dispatch('help with error memory');
+    assert.match(spoken.at(-1), /Help with errors and problems/);
   });
 
 
