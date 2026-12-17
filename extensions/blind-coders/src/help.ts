@@ -245,7 +245,10 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'files',
     label: 'files and folders',
-    aliases: ['files', 'file', 'folders', 'folder', 'file explorer', 'recent files', 'compare', 'comparing', 'diff', 'difference', 'differences', 'env', 'environment', 'env file', 'env keys', 'secrets', 'links', 'broken links', 'markdown links', 'markdown'],
+    // Env-usage aliases only (no example, no new label, so
+    // the overview stays 492/500 and this topic's spoken
+    // help is unchanged; aliases stay unique).
+    aliases: ['files', 'file', 'folders', 'folder', 'file explorer', 'recent files', 'compare', 'comparing', 'diff', 'difference', 'differences', 'env', 'environment', 'env file', 'env keys', 'secrets', 'links', 'broken links', 'markdown links', 'markdown', 'env usage', 'environment variables', 'env vars used', 'documented env vars', 'unused env vars', 'example file'],
     examples: [
       'list files',
       'list files in src',
