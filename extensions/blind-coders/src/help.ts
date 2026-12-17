@@ -218,6 +218,27 @@ export const HELP_TOPICS: HelpTopic[] = [
     examples: ['make the text bigger', 'show braille', 'sonify this file', 'read this page'],
   },
   {
+    id: 'packages',
+    label: 'packages and scripts',
+    aliases: [
+      'packages',
+      'package',
+      'dependencies',
+      'scripts',
+      'install',
+      'outdated',
+      'npm',
+    ],
+    examples: [
+      'list dependencies',
+      'list dev dependencies',
+      'list scripts',
+      'install package lodash',
+      'install lodash as a dev dependency',
+      'check for outdated packages',
+    ],
+  },
+  {
     id: 'settings',
     label: 'settings by voice',
     aliases: ['settings', 'setting', 'verbosity', 'speech rate', 'theme', 'language', 'font size'],

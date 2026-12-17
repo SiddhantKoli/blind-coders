@@ -4129,6 +4129,125 @@ let stopSpeakingCancelled = 0;
     delete configStore['editor.fontSize'];
   });
 
+  // --- Packages by voice ---------------------------------------------------
+  // Lists read the fake package.json; installs are proposals that read
+  // the exact command back and type nothing until a spoken yes; the
+  // denylist refuses outright; outdated speaks a fake CLI report.
+  const setFakePackages = () => {
+    setFakePackageJson({
+      name: 'demo',
+      dependencies: { react: '^18.2.0', lodash: '^4.17.21' },
+      devDependencies: { typescript: '^5.4.0' },
+      scripts: { dev: 'vite', test: 'node --test' },
+    });
+    FAKE_FILES['/workspace/package-lock.json'] = ['{}'];
+  };
+  const restoreFakePackages = () => {
+    delete FAKE_FILES['/workspace/package-lock.json'];
+    restoreFakePackageJson();
+  };
+
+  await check('packages by voice: list dependencies and scripts', async () => {
+    setFakePackages();
+    await dispatch('list dependencies');
+    assert.match(spoken.at(-1), /2 dependencies and 1 dev dependencies in demo/);
+    assert.match(spoken.at(-1), /lodash \^4\.17\.21/);
+    await dispatch('list dev dependencies');
+    assert.match(spoken.at(-1), /1 dev dependency in demo: typescript/);
+    await dispatch('list scripts');
+    assert.match(spoken.at(-1), /2 scripts in demo/);
+    assert.match(spoken.at(-1), /dev: vite/);
+    await dispatch('डिपेंडेंसी दिखाओ');
+    assert.match(spoken.at(-1), /2 dependencies/);
+    await dispatch('scripts dikhao');
+    assert.match(spoken.at(-1), /2 scripts/);
+    restoreFakePackages();
+  });
+
+  await check('packages by voice: install reads exact command, yes runs it', async () => {
+    setFakePackages();
+    const sentBefore = calls.terminalSendText.length;
+    await dispatch('install package axios');
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    assert.match(spoken.at(-1), /The command is: npm install axios\./);
+    assert.match(spoken.at(-1), /Say yes to install it, or no to cancel/);
+    assert.match(spoken.at(-1), /Nothing has been installed yet/);
+    await dispatch('yes');
+    assert.equal(calls.terminalSendText.at(-1), 'npm install axios');
+    assert.match(spoken.at(-1), /Installing axios: npm install axios/);
+    // Dev install, confirmed in Hindi.
+    await dispatch('install vite as a dev dependency');
+    assert.match(
+      spoken.at(-1),
+      /The command is: npm install vite --save-dev\./,
+    );
+    await dispatch('हाँ');
+    assert.equal(
+      calls.terminalSendText.at(-1),
+      'npm install vite --save-dev',
+    );
+    // Already-declared packages say so in the proposal.
+    await dispatch('lodash install karo');
+    assert.match(spoken.at(-1), /already declared in dependencies/);
+    await dispatch('no');
+    assert.match(spoken.at(-1), /Cancelled\. lodash was not installed/);
+    restoreFakePackages();
+  });
+
+  await check('packages by voice: denylist refuses, no yes can run it', async () => {
+    setFakePackages();
+    const sentBefore = calls.terminalSendText.length;
+    await dispatch('install axios globally');
+    assert.match(spoken.at(-1), /will not install that by voice/);
+    assert.match(spoken.at(-1), /project-local only, never global/);
+    await dispatch('install https://example.com/evil.tgz');
+    assert.match(spoken.at(-1), /only registry package names/);
+    await dispatch('install npm');
+    assert.match(spoken.at(-1), /denylist/);
+    await dispatch('yes');
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    restoreFakePackages();
+  });
+
+  await check('packages by voice: outdated report is spoken, nothing updates', async () => {
+    setFakePackages();
+    const sentBefore = calls.terminalSendText.length;
+    let seenManager;
+    await dispatch('check for outdated packages', {
+      packageOutdatedRunner: async (manager) => {
+        seenManager = manager;
+        return {
+          stdout: JSON.stringify({
+            react: {
+              current: '17.0.2',
+              wanted: '17.0.2',
+              latest: '18.2.0',
+              type: 'dependencies',
+            },
+          }),
+          exitCode: 1,
+        };
+      },
+    });
+    assert.equal(seenManager, 'npm');
+    assert.match(spoken.at(-1), /1 package is outdated/);
+    assert.match(spoken.at(-1), /react 17\.0\.2 to 18\.2\.0/);
+    assert.match(spoken.at(-1), /major version jump/);
+    assert.match(spoken.at(-1), /Nothing was updated/);
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    await dispatch('पुराने पैकेज चेक करो', {
+      packageOutdatedRunner: async () => ({ stdout: '{}', exitCode: 0 }),
+    });
+    assert.match(spoken.at(-1), /up to date/);
+    // A failed check is never reported as up to date.
+    await dispatch('check for outdated packages', {
+      packageOutdatedRunner: async () => ({ stdout: '', exitCode: 1 }),
+    });
+    assert.match(spoken.at(-1), /could not read an outdated report/);
+    assert.doesNotMatch(spoken.at(-1), /All packages are up to date/);
+    restoreFakePackages();
+  });
+
   await check('hindi commands drive the same handlers (devanagari + transliterated)', async () => {
     await dispatch('फ़ाइल खोलो auth');
     assert.equal(calls.showTextDocument.at(-1).fileName, '/workspace/src/auth.js');

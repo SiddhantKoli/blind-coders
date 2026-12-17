@@ -50,6 +50,7 @@ import * as terminalVoiceHandlers from './terminalVoiceHandlers';
 import * as refactorHandlers from './refactorHandlers';
 import * as testRunnerHandlers from './testRunnerHandlers';
 import * as settingsVoiceHandlers from './settingsVoiceHandlers';
+import * as packageVoiceHandlers from './packageVoiceHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
 import {
@@ -139,6 +140,8 @@ export interface IntentHooks {
   bookmarkStore?: BookmarkStore;
   /** Test-history persistence (context.workspaceState, owned by extension.ts). */
   testHistoryStore?: testRunnerHandlers.TestHistoryStore;
+  /** Outdated-report runner override; tests supply a fake CLI result. */
+  packageOutdatedRunner?: packageVoiceHandlers.OutdatedRunner;
   /** Macro store overrides; when absent the blindCoders.macros setting is used. */
   getMacros?: () => Macro[];
   saveMacros?: (macros: Macro[]) => Promise<void>;
@@ -2466,6 +2469,30 @@ async function executeIntentInner(
       return;
     case 'readSettings':
       await settingsVoiceHandlers.readSettings(speak);
+      return;
+    case 'listDependencies':
+      await packageVoiceHandlers.listDependencies(intent.kind, speak);
+      return;
+    case 'listPackageScripts':
+      await packageVoiceHandlers.listPackageScripts(speak);
+      return;
+    case 'installPackage':
+      await packageVoiceHandlers.proposeInstallPackage(
+        intent.name,
+        intent.dev,
+        speak,
+      );
+      return;
+    case 'confirmInstallPackage':
+      await packageVoiceHandlers.confirmInstallPackage(speak);
+      return;
+    case 'cancelInstallPackage':
+      await packageVoiceHandlers.cancelInstallPackage(speak);
+      return;
+    case 'checkOutdatedPackages':
+      await packageVoiceHandlers.checkOutdatedPackages(speak, {
+        runOutdated: hooks.packageOutdatedRunner,
+      });
       return;
     case 'readForBraille':
       await braille.readForBraille(speak);
