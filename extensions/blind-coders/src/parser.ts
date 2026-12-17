@@ -21,6 +21,7 @@ import { parseFileFormatPhrase } from './fileFormatPhrase';
 import { parseComparePhrase } from './comparePhrase';
 import { parseRegexPhrase } from './regexPhrase';
 import { parseColourPhrase } from './colourPhrase';
+import { parseCronPhrase } from './cronPhrase';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
 import { parsePackagePhrase } from './packagePhrase';
@@ -232,6 +233,8 @@ export type Intent =
       language?: 'hi' | 'en';
     }
   | { type: 'listColoursInFile'; language?: 'hi' | 'en' }
+  | { type: 'explainCron'; expression?: string; language?: 'hi' | 'en' }
+  | { type: 'cronNextRuns'; expression?: string; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -3039,6 +3042,15 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const colourIntent = parseColourPhrase(text, raw);
   if (colourIntent) {
     return colourIntent;
+  }
+  // Cron explainer (explain this cron / explain cron 0 9 * * 1-5 /
+  // when does this cron run next) — deterministic, no AI, phrases
+  // in cronPhrase.ts. Before the Hindi tables and the AI explain
+  // phrases below; neighbours ("explain this regex / function /
+  // error", "explain this cron with ai") match nothing there.
+  const cronIntent = parseCronPhrase(text, raw);
+  if (cronIntent) {
+    return cronIntent;
   }
   // Workspace-wide search and result navigation — phrases in
   // workspaceSearchPhrase.ts. Before the Hindi tables, the repo
