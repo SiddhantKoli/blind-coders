@@ -6138,6 +6138,45 @@ let stopSpeakingCancelled = 0;
     resetTutorial();
   });
 
+  await check('project summary: languages, lines, TODOs, errors, branch, tests, dependencies (english + hindi)', async () => {
+    fakeGitRepo.state.HEAD.name = 'main';
+    FAKE_FILES['/workspace/src/summary-todo.ts'] = [
+      '// TODO: summary fixture',
+      'export const summaryFixture = 1;',
+    ];
+    FAKE_FILES['/workspace/package.json'] = [
+      JSON.stringify({
+        name: 'demo-app',
+        dependencies: { react: '^19.0.0' },
+        devDependencies: { typescript: '^5.0.0' },
+        scripts: { test: 'node --test' },
+      }),
+    ];
+    await dispatch('project summary');
+    const english = spoken.at(-1);
+    assert.match(english, /Project summary for demo-app\./);
+    assert.match(english, /\d+ files, \d+ lines in total/);
+    assert.match(english, /Languages: .*TypeScript \d+ files?, \d+ lines? \(\d+%\)/);
+    assert.match(english, /[1-9]\d* TODO/);
+    // The diagnostics stub is fixed: 3 errors in 2 files, 1 warning.
+    assert.match(english, /3 errors in 2 files and 1 warning\./);
+    assert.match(english, /On git branch main\./);
+    assert.match(english, /\d+ test files?, and package\.json has a test script\./);
+    assert.match(english, /1 dependency declared in package\.json: react, plus 1 dev dependency\./);
+    assert.match(english, /largest file is \S+ at \d+ lines/);
+    // Asked in Hindi, the same report is spoken back in Hindi.
+    await dispatch('प्रोजेक्ट का सारांश');
+    assert.match(spoken.at(-1), /प्रोजेक्ट demo-app का सारांश।/);
+    assert.match(spoken.at(-1), /भाषाएँ: .*TypeScript/);
+    assert.match(spoken.at(-1), /Git branch main है।/);
+    assert.match(spoken.at(-1), /package\.json में 1 dependencies: react/);
+    await dispatch('project summary sunao');
+    assert.match(spoken.at(-1), /प्रोजेक्ट demo-app का सारांश।/);
+    // Neighbouring asks are not hijacked.
+    await dispatch('summarize this file');
+    assert.doesNotMatch(spoken.at(-1), /Project summary for/);
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {
