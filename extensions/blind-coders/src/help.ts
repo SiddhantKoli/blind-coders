@@ -81,7 +81,18 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'errors',
     label: 'errors and problems',
-    aliases: ['errors', 'error', 'problems', 'diagnostics'],
+    // Error-memory aliases only, no example: the overview
+    // is 492/500 chars, so no new topic label, and this
+    // topic's spoken help stays unchanged.
+    aliases: [
+      'errors',
+      'error',
+      'problems',
+      'diagnostics',
+      'error memory',
+      'remembered errors',
+      'recurring errors',
+    ],
     examples: [
       'list errors',
       'list errors in the workspace',
