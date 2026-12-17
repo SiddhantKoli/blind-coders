@@ -178,6 +178,9 @@ const a11yHandlers = lazyNamespace<typeof import('./a11yHandlers')>(
 const keysHandlers = lazyNamespace<typeof import('./keysHandlers')>(() =>
   require('./keysHandlers'),
 );
+const coverageHandlers = lazyNamespace<
+  typeof import('./coverageHandlers')
+>(() => require('./coverageHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2850,6 +2853,24 @@ async function executeIntentInner(
     case 'listShortcuts':
       await keysHandlers.listShortcuts(
         intent.category,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'coverageSummary':
+      await coverageHandlers.readCoverageSummary(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'coverageThisFile':
+      await coverageHandlers.readCoverageThisFile(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'coverageNoFiles':
+      await coverageHandlers.readCoverageNoFiles(
         speak,
         intent.language ?? 'en',
       );
