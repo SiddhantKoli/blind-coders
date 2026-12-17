@@ -50,6 +50,7 @@ import { parseRuntimePhrase } from './runtimePhrase';
 import { parseMakefilePhrase } from './makefilePhrase';
 import { parseBazelPhrase } from './bazelPhrase';
 import { parseCMakePhrase } from './cmakePhrase';
+import { parseConanPhrase } from './conanPhrase';
 import { parseGitlabCiPhrase } from './gitlabCiPhrase';
 import { parsePrecommitPhrase } from './precommitPhrase';
 import { parseCircleCiPhrase } from './circleCiPhrase';
@@ -301,6 +302,9 @@ export type Intent =
   | { type: 'explainCMake'; language?: 'hi' | 'en' }
   | { type: 'listCMakeTargets'; language?: 'hi' | 'en' }
   | { type: 'cmakeTargetLinks'; target?: string; language?: 'hi' | 'en' }
+  | { type: 'explainConanfile'; language?: 'hi' | 'en' }
+  | { type: 'listConanDependencies'; language?: 'hi' | 'en' }
+  | { type: 'explainVcpkgManifest'; language?: 'hi' | 'en' }
   | { type: 'explainGitlabCi'; language?: 'hi' | 'en' }
   | { type: 'listGitlabJobs'; language?: 'hi' | 'en' }
   | { type: 'explainGitlabJob'; job?: string; language?: 'hi' | 'en' }
@@ -3383,6 +3387,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const cmakeIntent = parseCMakePhrase(text, raw);
   if (cmakeIntent) {
     return cmakeIntent;
+  }
+  // Conan + vcpkg reader (explain this conanfile / list
+  // conan dependencies / explain this vcpkg manifest) —
+  // static parsing, conan and vcpkg are never run and
+  // nothing is downloaded, phrases in conanPhrase.ts.
+  // Before the ask-codebase catch-all below; every phrase
+  // names conan or vcpkg, so neighbours ("explain this
+  // cmake", "list dependencies", "explain this file") keep
+  // their intents.
+  const conanIntent = parseConanPhrase(text, raw);
+  if (conanIntent) {
+    return conanIntent;
   }
   const editorconfigIntent = parseEditorconfigPhrase(text, raw);
   if (editorconfigIntent) {
