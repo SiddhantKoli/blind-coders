@@ -535,6 +535,10 @@ export function parseOutdatedOutput(
         !Array.isArray(entry[1]),
     )
     .map(([name, value]) => outdatedEntry(name, value))
+    // An npm error report ({"error": {...}}) is not a package: an
+    // entry with no version information at all is dropped, so the
+    // handler reports the failed check instead of a phantom package.
+    .filter((entry) => entry.current || entry.wanted || entry.latest)
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
