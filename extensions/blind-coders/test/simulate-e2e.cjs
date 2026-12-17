@@ -8770,6 +8770,121 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('issue/PR template reader: discovery, form fields, config, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/.github/ISSUE_TEMPLATE/bug.yml'] = [
+      'name: Bug Report',
+      'description: Report a bug',
+      'labels: ["bug", "triage"]',
+      'body:',
+      '  - type: markdown',
+      '    attributes:',
+      '      value: Thanks for reporting.',
+      '  - type: textarea',
+      '    id: what-happened',
+      '    attributes:',
+      '      label: What happened?',
+      '      placeholder: It crashed when...',
+      '    validations:',
+      '      required: true',
+      '  - type: dropdown',
+      '    id: version',
+      '    attributes:',
+      '      label: Version',
+      '      options:',
+      '        - 1.0',
+      '        - 2.0',
+    ];
+    FAKE_FILES['/workspace/.github/ISSUE_TEMPLATE/feature.md'] = [
+      '---', 'name: Feature Request', 'about: Suggest an idea',
+      'labels: enhancement', '---',
+      '## Problem', '## Proposed solution',
+      '- [ ] I searched existing issues',
+    ];
+    FAKE_FILES['/workspace/.github/ISSUE_TEMPLATE/broken.yml'] = [
+      'name: [unclosed', 'body: nope',
+    ];
+    FAKE_FILES['/workspace/.github/ISSUE_TEMPLATE/config.yml'] = [
+      'blank_issues_enabled: false',
+      'contact_links:',
+      '  - name: Community Support',
+      '    url: https://example.com/support',
+      '    about: Ask the community',
+    ];
+    FAKE_FILES['/workspace/.github/PULL_REQUEST_TEMPLATE.md'] = [
+      '## Summary', '## Test plan',
+      '- [ ] Tests pass', '- [ ] Docs updated',
+    ];
+    const cleanup = () => {
+      for (const key of Object.keys(FAKE_FILES)) {
+        if (key.includes('ISSUE_TEMPLATE') || key.includes('PULL_REQUEST_TEMPLATE')) {
+          delete FAKE_FILES[key];
+        }
+      }
+    };
+    try {
+      await dispatch('open file scratch.js');
+      // Discovery walks up from src/ to the workspace root;
+      // the malformed form is named, the others still list.
+      await dispatch('what issue templates does this repo have');
+      assert.match(spoken.at(-1), /^This repo has 2 issue templates:/);
+      assert.match(spoken.at(-1), /1\. Bug Report — Report a bug\. Labels: bug, triage\./);
+      assert.match(spoken.at(-1), /2\. Feature Request — Suggest an idea\./);
+      assert.match(spoken.at(-1), /broken\.yml could not be read as an issue form/);
+      assert.match(spoken.at(-1), /Blank issues are disabled/);
+      assert.match(spoken.at(-1), /Contact links: Community Support — Ask the community/);
+      assert.match(spoken.at(-1), /submitted nothing/);
+      // Form fields in order, guidance noted as guidance.
+      await dispatch('what does the bug report template ask');
+      assert.match(spoken.at(-1), /asks 2 things:/);
+      assert.match(spoken.at(-1), /1\. Guidance text: Thanks for reporting\./);
+      assert.match(spoken.at(-1), /2\. What happened\? — a text box, required\./);
+      assert.match(spoken.at(-1), /3\. Version — a dropdown, optional\. Options: 1\.0, 2\.0\./);
+      // Markdown template headings are the questions.
+      await dispatch('what does the feature request template ask');
+      assert.match(spoken.at(-1), /asks under these headings: 1\. Problem 2\. Proposed solution/);
+      assert.match(spoken.at(-1), /Checklist: checkbox: I searched existing issues/);
+      // Pull request template headings and checklist.
+      await dispatch('what does the pull request template ask');
+      assert.match(spoken.at(-1), /asks under these headings: 1\. Summary 2\. Test plan/);
+      assert.match(spoken.at(-1), /Checklist: checkbox: Tests pass; checkbox: Docs updated\./);
+      // Hindi ask, Devanagari answer.
+      await dispatch('issue templates batao');
+      assert.match(spoken.at(-1), /इस repo में 2 issue template हैं/);
+      await dispatch('bug report template kya poochta hai');
+      assert.match(spoken.at(-1), /चीज़ें माँगता है/);
+      await dispatch('यह repo issue mein kya maangta hai');
+      assert.match(spoken.at(-1), /इस repo में 2 issue template हैं/);
+      // Negations refused; neighbours keep their intents.
+      await dispatch('do not read the issue templates');
+      assert.doesNotMatch(spoken.at(-1), /^This repo has 2 issue templates/);
+      await dispatch('issue templates mat batao');
+      assert.doesNotMatch(spoken.at(-1), /issue template हैं/);
+      await dispatch('list issues');
+      assert.doesNotMatch(spoken.at(-1), /^This repo has 2 issue templates/);
+      await dispatch('read the pull request');
+      assert.doesNotMatch(spoken.at(-1), /asks under these headings/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /issue templates:|asks under these headings/);
+      await dispatch('help with issue template');
+      assert.match(spoken.at(-1), /who owns this file/);
+      // Discovery falls through to a legacy docs template,
+      // then to an honest refusal naming locations checked.
+      cleanup();
+      FAKE_FILES['/workspace/docs/ISSUE_TEMPLATE.md'] = [
+        '## Summary', '## Steps to reproduce',
+      ];
+      await dispatch('what does the issue template ask');
+      assert.match(spoken.at(-1), /asks under these headings: 1\. Summary 2\. Steps to reproduce/);
+      delete FAKE_FILES['/workspace/docs/ISSUE_TEMPLATE.md'];
+      await dispatch('what issue templates does this repo have');
+      assert.match(spoken.at(-1), /^No issue templates found — I checked the \.github\/ISSUE_TEMPLATE folder/);
+      await dispatch('what does the pull request template ask');
+      assert.match(spoken.at(-1), /^No pull request template found — I checked \.github\/PULL_REQUEST_TEMPLATE\.md/);
+    } finally {
+      cleanup();
+    }
+  });
+
   await check('markdown link checker: offline summary, next broken link, hindi (english + hindi)', async () => {
     FAKE_FILES['/workspace/docs/linkcheck.md'] = [
       '# Link Check',
