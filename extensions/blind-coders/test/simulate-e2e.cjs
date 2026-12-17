@@ -9257,6 +9257,97 @@ let stopSpeakingCancelled = 0;
       FAKE_FILES['/workspace/package.json'] = ['{ "name": "demo" }'];
     }
   });
+  await check('kubernetes reader: folder discovery, single file, containers, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/k8s/deployment.yaml'] = [
+      'apiVersion: apps/v1',
+      'kind: Deployment',
+      'metadata: {name: web, namespace: prod}',
+      'spec:',
+      '  replicas: 3',
+      '  template:',
+      '    spec:',
+      '      containers:',
+      '        - name: web',
+      '          image: nginx:1.25',
+      '          ports: [{containerPort: 80, name: http}]',
+      '          env:',
+      '            - name: MODE',
+      '              value: env-secret-value',
+      '          envFrom:',
+      '            - secretRef: {name: db-creds}',
+      '          resources: {requests: {cpu: 250m, memory: 128Mi}}',
+      '---',
+      'apiVersion: v1',
+      'kind: Secret',
+      'metadata: {name: db-creds, namespace: prod}',
+      'data: {password: cGFzc3dvcmQtc2VjcmV0}',
+    ];
+    FAKE_FILES['/workspace/k8s/service.yaml'] = [
+      'apiVersion: v1',
+      'kind: Service',
+      'metadata: {name: web, namespace: prod}',
+      'spec: {type: LoadBalancer, selector: {app: web}, ports: [{port: 80, targetPort: 8080}]}',
+    ];
+    FAKE_FILES['/workspace/k8s/ci.yaml'] = ['name: ci', 'on: [push]'];
+    FAKE_FILES['/workspace/k8s/notes.md'] = ['# deploy notes'];
+    try {
+      // Beside a non-manifest file, the folder's YAML is read together.
+      await dispatch('open file notes.md');
+      assert.equal(currentEditor.document.fileName, '/workspace/k8s/notes.md');
+      await dispatch('explain this kubernetes manifest');
+      assert.match(spoken.at(-1), /^Kubernetes manifests in k8s: 3 YAML files read/);
+      assert.match(spoken.at(-1), /Deployment web in namespace prod: 3 replicas; containers: web \(image nginx:1\.25, ports 80 \(http\)\)\./);
+      assert.match(spoken.at(-1), /Secret db-creds in namespace prod: type Opaque by default; 1 key \(password\); values are never read out\./);
+      assert.match(spoken.at(-1), /Service web in namespace prod: type LoadBalancer; ports 80 to 8080; selector app=web\./);
+      assert.match(spoken.at(-1), /1 document is not a Kubernetes manifest/);
+      assert.match(spoken.at(-1), /kubectl was not run and no cluster was contacted/);
+      assert.doesNotMatch(spoken.at(-1), /env-secret-value|cGFzc3dvcmQtc2VjcmV0/);
+      await dispatch('what containers does this run');
+      assert.match(spoken.at(-1), /^The manifests in k8s run 1 container\./);
+      assert.match(spoken.at(-1), /requests cpu 250m, memory 128Mi; env names: MODE \(values are not read out\); env from Secret db-creds/);
+      assert.doesNotMatch(spoken.at(-1), /env-secret-value/);
+      await dispatch('list kubernetes resources');
+      assert.match(spoken.at(-1), /^3 Kubernetes resources in k8s: Deployment web in namespace prod, Secret db-creds in namespace prod, Service web in namespace prod\./);
+      // The open file is itself a manifest: only it is read.
+      await dispatch('open file deployment.yaml');
+      assert.equal(currentEditor.document.fileName, '/workspace/k8s/deployment.yaml');
+      await dispatch('explain this kubernetes manifest');
+      assert.match(spoken.at(-1), /^The open file deployment\.yaml is a Kubernetes manifest with 2 resources\. Only the open file was read\./);
+      assert.doesNotMatch(spoken.at(-1), /Service web/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('kubernetes manifest samjhao');
+      assert.match(spoken.at(-1), /एक Kubernetes manifest है/);
+      assert.match(spoken.at(-1), /kubectl नहीं चलाया गया/);
+      await dispatch('यह manifest समझाओ');
+      assert.match(spoken.at(-1), /एक Kubernetes manifest है/);
+      await dispatch('kaun se containers chalte hain');
+      assert.match(spoken.at(-1), /containers चलाते हैं/);
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this kubernetes manifest');
+      assert.doesNotMatch(spoken.at(-1), /Kubernetes manifest with/);
+      await dispatch('manifest mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /एक Kubernetes manifest है/);
+      await dispatch('explain this dockerfile');
+      assert.doesNotMatch(spoken.at(-1), /Kubernetes manifest with/);
+      await dispatch('explain this terraform');
+      assert.doesNotMatch(spoken.at(-1), /Kubernetes manifest with/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /Kubernetes manifest with/);
+      await dispatch('what keys are here');
+      assert.doesNotMatch(spoken.at(-1), /Kubernetes manifest with/);
+      await dispatch('help with kubernetes');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+      // Beside a file with no YAML neighbours: honest no.
+      await dispatch('open file scratch.js');
+      await dispatch('explain this kubernetes manifest');
+      assert.match(spoken.at(-1), /^No \.yaml or \.yml files found in src\./);
+    } finally {
+      delete FAKE_FILES['/workspace/k8s/deployment.yaml'];
+      delete FAKE_FILES['/workspace/k8s/service.yaml'];
+      delete FAKE_FILES['/workspace/k8s/ci.yaml'];
+      delete FAKE_FILES['/workspace/k8s/notes.md'];
+    }
+  });
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);

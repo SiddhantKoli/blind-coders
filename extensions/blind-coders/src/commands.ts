@@ -211,6 +211,9 @@ const changelogHandlers = lazyNamespace<
 const terraformHandlers = lazyNamespace<
   typeof import('./terraformHandlers')
 >(() => require('./terraformHandlers'));
+const k8sHandlers = lazyNamespace<typeof import('./k8sHandlers')>(() =>
+  require('./k8sHandlers'),
+);
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -3151,6 +3154,24 @@ async function executeIntentInner(
       return;
     case 'terraformVariables':
       await terraformHandlers.readTerraformVariables(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'k8sExplain':
+      await k8sHandlers.explainKubernetesManifest(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'k8sContainers':
+      await k8sHandlers.kubernetesContainers(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'k8sListResources':
+      await k8sHandlers.listKubernetesResources(
         speak,
         intent.language ?? 'en',
       );
