@@ -52,6 +52,7 @@ import * as testRunnerHandlers from './testRunnerHandlers';
 import * as settingsVoiceHandlers from './settingsVoiceHandlers';
 import * as packageVoiceHandlers from './packageVoiceHandlers';
 import * as docsVoiceHandlers from './docsVoiceHandlers';
+import * as selectEditHandlers from './selectEditHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
 import {
@@ -2506,6 +2507,36 @@ async function executeIntentInner(
       return;
     case 'addDocstring':
       await docsVoiceHandlers.addDocstring(speak);
+      return;
+    case 'selectThisLine':
+      await selectEditHandlers.selectThisLine(speak);
+      return;
+    case 'selectThisFunction':
+      await selectEditHandlers.selectThisFunction(speak);
+      return;
+    case 'selectThisBlock':
+      await selectEditHandlers.selectThisBlock(speak);
+      return;
+    case 'deleteLine':
+      await selectEditHandlers.proposeDeleteLine(speak);
+      return;
+    case 'confirmDeleteLine':
+      await selectEditHandlers.confirmDeleteLine(speak);
+      return;
+    case 'cancelDeleteLine':
+      await selectEditHandlers.cancelDeleteLine(speak);
+      return;
+    case 'duplicateLine':
+      await selectEditHandlers.duplicateLine(speak);
+      return;
+    case 'moveLine':
+      await selectEditHandlers.moveLine(intent.direction, speak);
+      return;
+    case 'toggleComment':
+      await selectEditHandlers.toggleComment(speak);
+      return;
+    case 'indentLines':
+      await selectEditHandlers.indentOrOutdent(intent.direction, speak);
       return;
     case 'readForBraille':
       await braille.readForBraille(speak);
