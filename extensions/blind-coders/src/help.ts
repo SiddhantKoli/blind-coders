@@ -1,7 +1,8 @@
 /**
  * Spoken help — pure TypeScript, no VS Code dependency.
  *
- * There are 374 palette commands and over a hundred voice phrases; a
+ * There are 383 palette commands and over a hundred voice phrases; a
+ * There are 382 palette commands and over a hundred voice phrases; a
  * blind user cannot scan a menu to discover them, so "help" must work
  * by voice and must not dump everything at once. The overview names
  * the topics only (one short utterance); "help with git" then speaks
@@ -269,7 +270,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     // and this topic comes first, so it shadowed that topic entirely
     // ("help with building" spoke running/testing). The build phrase
     // itself stays in the examples below.
-    aliases: ['running', 'run', 'testing', 'tests', 'tasks', 'task'],
+    aliases: ['running', 'run', 'testing', 'tests', 'tasks', 'task', 'coverage'],
     examples: [
       'run tests',
       'run tests in this file',
@@ -284,6 +285,9 @@ export const HELP_TOPICS: HelpTopic[] = [
       'stop task',
       'test this function',
       'generate tests for this function',
+      'what is the test coverage',
+      'coverage of this file',
+      'which files have no coverage',
     ],
   },
   {
@@ -302,8 +306,8 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'git',
     label: 'git and GitHub',
-    aliases: ['git', 'github', 'pull requests', 'commits', 'blame'],
-    examples: ['what changed', 'detailed git status', 'diff summary', 'last commits', 'who wrote this line', 'who wrote this function', 'list branches', 'list stashes', 'create a pull request'],
+    aliases: ['git', 'github', 'pull requests', 'commits', 'blame', 'workflow', 'workflows', 'github actions', 'actions', 'ci'],
+    examples: ['what changed', 'detailed git status', 'diff summary', 'last commits', 'who wrote this line', 'who wrote this function', 'list branches', 'list stashes', 'create a pull request', 'explain this workflow', 'what jobs are in this workflow', 'when does this workflow run'],
   },
   {
     id: 'debugging',
@@ -416,6 +420,9 @@ export const HELP_TOPICS: HelpTopic[] = [
       'query',
       'queries',
       'database',
+      'docker',
+      'dockerfile',
+      'base image',
     ],
     examples: [
       'list dependencies',
@@ -429,6 +436,9 @@ export const HELP_TOPICS: HelpTopic[] = [
       'explain this query',
       'what tables does this query use',
       'is this query destructive',
+      'explain this dockerfile',
+      'what ports does this expose',
+      'check this dockerfile',
     ],
   },
   {

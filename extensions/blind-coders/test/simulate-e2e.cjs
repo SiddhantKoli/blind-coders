@@ -7743,6 +7743,222 @@ let stopSpeakingCancelled = 0;
     assert.doesNotMatch(spoken.at(-1), /shortcut for/);
   });
 
+
+  await check('dockerfile reader: explain, base, ports, check (english + hindi)', async () => {
+    const secret = 'e2e-docker-secret-456';
+    FAKE_FILES['/workspace/Dockerfile'] = [
+      'ARG NODE_VERSION=20',
+      'FROM node:${NODE_VERSION}-alpine AS builder',
+      'WORKDIR /app',
+      'COPY package.json ./',
+      'RUN npm ci',
+      'COPY . .',
+      'RUN npm run build',
+      'FROM node:20-alpine',
+      'WORKDIR /app',
+      `ENV NODE_ENV=production API_TOKEN=${secret}`,
+      'COPY --from=builder /app/dist ./dist',
+      'EXPOSE 3000',
+      'USER node',
+      'CMD ["node", "dist/server.js"]',
+    ];
+    FAKE_FILES['/workspace/Dockerfile.dev'] = [
+      'FROM ubuntu:latest',
+      'RUN apt-get install -y curl',
+      'COPY . .',
+      'RUN pip install -r requirements.txt',
+      'CMD python app.py',
+    ];
+    const spokenFrom = spoken.length;
+    try {
+      await dispatch('open file Dockerfile');
+      await dispatch('explain this dockerfile');
+      assert.match(spoken.at(-1), /^Dockerfile is a 2-stage Docker build\./);
+      assert.match(spoken.at(-1), /named builder, builds on node:20-alpine/);
+      assert.match(spoken.at(-1), /env keys, names only: NODE_ENV and API_TOKEN/);
+      assert.match(spoken.at(-1), /exposes port 3000; runs as user node; command: node dist\/server\.js/);
+      await dispatch('what base image does this use');
+      assert.match(spoken.at(-1), /final image builds on node:20-alpine/);
+      await dispatch('what ports does this expose');
+      assert.match(spoken.at(-1), /^Dockerfile exposes port 3000\./);
+      await dispatch('check this dockerfile');
+      assert.match(spoken.at(-1), /1 warning found/);
+      assert.match(spoken.at(-1), /API_TOKEN looks like a secret/);
+      // The warning-heavy dev file: latest, apt, cache, root, shell CMD.
+      await dispatch('open file Dockerfile.dev');
+      await dispatch('check this dockerfile');
+      assert.match(spoken.at(-1), /warnings found/);
+      assert.match(spoken.at(-1), /uses the latest tag/);
+      assert.match(spoken.at(-1), /no cleanup of the apt lists/);
+      assert.match(spoken.at(-1), /whole build context is copied before the dependency install/);
+      assert.match(spoken.at(-1), /may run as root/);
+      assert.match(spoken.at(-1), /CMD is in shell form/);
+      // Hindi ask, Hindi answer.
+      await dispatch('open file Dockerfile');
+      await dispatch('dockerfile samjhao');
+      assert.match(spoken.at(-1), /2-stage Docker build है/);
+      await dispatch('base image kya hai');
+      assert.match(spoken.at(-1), /आख़िरी image node:20-alpine/);
+      await dispatch('dockerfile check karo');
+      assert.match(spoken.at(-1), /warning मिलीं/);
+      // Negation explains nothing; neighbours keep their intents.
+      await dispatch('do not explain this dockerfile');
+      assert.doesNotMatch(spoken.at(-1), /2-stage Docker build/);
+      await dispatch('list env keys');
+      assert.match(spoken.at(-1), /is not an env file/);
+      await dispatch('help with dockerfile');
+      assert.match(spoken.at(-1), /explain this dockerfile/);
+      assert.match(spoken.at(-1), /check this dockerfile/);
+      // Non-Dockerfile refused by name.
+      FAKE_FILES['/workspace/app.ts'] = ['const x = 1;'];
+      await dispatch('open file app.ts');
+      await dispatch('explain this dockerfile');
+      assert.match(spoken.at(-1), /^app\.ts is not a Dockerfile/);
+      delete FAKE_FILES['/workspace/app.ts'];
+      // The hard rule, across everything spoken in this scenario.
+      const everything = spoken.slice(spokenFrom).join('\n');
+      assert.ok(!everything.includes(secret), 'env value never spoken');
+    } finally {
+      delete FAKE_FILES['/workspace/Dockerfile'];
+      delete FAKE_FILES['/workspace/Dockerfile.dev'];
+    }
+  });
+  await check('github actions workflow reader: explain, jobs, triggers (english + hindi)', async () => {
+    FAKE_FILES['/workspace/.github/workflows/ci.yml'] = [
+      'name: CI',
+      "'on':",
+      '  push:',
+      "    branches: [main, 'release/*']",
+      '  schedule:',
+      "    - cron: '0 9 * * 1-5'",
+      '  workflow_dispatch:',
+      'permissions:',
+      '  contents: read',
+      'env:',
+      '  NODE_ENV: production-secret-value',
+      '  TOKEN: ${{ secrets.MY_TOKEN }}',
+      'jobs:',
+      '  build:',
+      '    name: Build it',
+      '    runs-on: ubuntu-latest',
+      '    strategy:',
+      '      matrix:',
+      '        node: [18, 20]',
+      '    steps:',
+      '      - uses: actions/checkout@v4',
+      '      - name: Install',
+      '        run: npm ci --token=inline-secret',
+      '  deploy:',
+      '    needs: [build]',
+      '    uses: ./.github/workflows/reuse.yml',
+      '    secrets: inherit',
+    ];
+    FAKE_FILES['/workspace/docker-compose.yml'] = [
+      'services:',
+      '  web:',
+      '    image: nginx',
+    ];
+    try {
+      await dispatch('open file ci.yml');
+      await dispatch('explain this workflow');
+      assert.match(spoken.at(-1), /^Workflow "CI"\./);
+      assert.match(spoken.at(-1), /on push to branches main and release\/\*/);
+      assert.match(spoken.at(-1), /Cron "0 9 \* \* 1-5": runs at 9:00 AM/);
+      assert.match(spoken.at(-1), /In GitHub Actions this time is UTC/);
+      assert.match(spoken.at(-1), /manually, from workflow dispatch/);
+      assert.match(spoken.at(-1), /Job build \("Build it"\), runs on ubuntu-latest, matrix over node \(18 and 20\): 2 combinations, 2 steps/);
+      assert.match(spoken.at(-1), /Job deploy, calls the reusable workflow/);
+      assert.match(spoken.at(-1), /Permissions: contents read\./);
+      assert.match(spoken.at(-1), /Secrets referenced, names only: MY_TOKEN, and one job inherits all secrets\./);
+      // Env values and run commands are never spoken.
+      assert.doesNotMatch(spoken.at(-1), /production-secret-value|inline-secret|npm ci/);
+      await dispatch('what jobs are in this workflow');
+      assert.match(spoken.at(-1), /^This workflow has 2 jobs\./);
+      await dispatch('when does this workflow run');
+      assert.match(spoken.at(-1), /^This workflow runs on push/);
+      // Hindi ask, Hindi answer.
+      await dispatch('workflow samjhao');
+      assert.match(spoken.at(-1), /यह workflow चलता है/);
+      assert.match(spoken.at(-1), /इसमें 2 jobs हैं।/);
+      await dispatch('is workflow mein kaun se jobs hain');
+      assert.match(spoken.at(-1), /^इस workflow में 2 jobs हैं।/);
+      await dispatch('yeh workflow kab chalta hai');
+      assert.match(spoken.at(-1), /^यह workflow चलता है:/);
+      // Non-workflow YAML refused by name; negation explains nothing.
+      await dispatch('open file docker-compose.yml');
+      await dispatch('explain this workflow');
+      assert.match(spoken.at(-1), /^docker-compose\.yml does not look like a GitHub Actions workflow/);
+      await dispatch('open file ci.yml');
+      await dispatch('do not explain this workflow');
+      assert.doesNotMatch(spoken.at(-1), /^Workflow "CI"/);
+      // Neighbours and help keep their intents.
+      await dispatch('what keys are here');
+      assert.doesNotMatch(spoken.at(-1), /^Workflow "CI"/);
+      await dispatch('help with workflow');
+      assert.match(spoken.at(-1), /explain this workflow/);
+      assert.match(spoken.at(-1), /when does this workflow run/);
+    } finally {
+      delete FAKE_FILES['/workspace/.github/workflows/ci.yml'];
+      delete FAKE_FILES['/workspace/docker-compose.yml'];
+    }
+  });
+  await check('test coverage reader: summary, this file, zero files, no report (english + hindi)', async () => {
+    const m = (total, covered) => ({ total, covered, skipped: 0, pct: (covered / total) * 100 });
+    try {
+      // No report anywhere: honest, and it never runs tests.
+      await dispatch('what is the test coverage');
+      assert.match(spoken.at(-1), /no coverage report in the workspace/);
+      assert.match(spoken.at(-1), /I never run tests or generate coverage/);
+      // A malformed report is named as unreadable, not guessed at.
+      FAKE_FILES['/workspace/coverage/coverage-summary.json'] = ['{not json'];
+      await dispatch('read coverage');
+      assert.match(spoken.at(-1), /coverage-summary\.json, but I could not read it/);
+      // A valid lcov beside it is used instead.
+      FAKE_FILES['/workspace/coverage/lcov.info'] = [
+        'SF:src/auth.js', 'LF:10', 'LH:8', 'FNF:2', 'FNH:1', 'end_of_record',
+        'SF:src/legacy.js', 'LF:20', 'LH:0', 'end_of_record',
+      ];
+      await dispatch('what is the test coverage');
+      assert.match(spoken.at(-1), /^Test coverage: lines 26\.7 percent, functions 50 percent\./);
+      assert.match(spoken.at(-1), /Worst covered: legacy\.js 0 percent/);
+      // A valid istanbul summary outranks the lcov.
+      FAKE_FILES['/workspace/coverage/coverage-summary.json'] = [JSON.stringify({
+        total: { lines: m(200, 165), statements: m(220, 176), functions: m(40, 34), branches: m(60, 39) },
+        '/workspace/src/auth.js': { lines: m(100, 90), statements: m(110, 99), functions: m(20, 18), branches: m(30, 21) },
+        '/workspace/src/legacy.js': { lines: m(50, 0), statements: m(55, 0), functions: m(10, 0), branches: m(10, 0) },
+        '/workspace/src/util.js': { lines: m(50, 50), statements: m(55, 55), functions: m(10, 10), branches: m(20, 18) },
+      })];
+      FAKE_FILES['/workspace/src/auth.js'] = ['function login() {}'];
+      await dispatch('open file auth.js');
+      await dispatch('what is the test coverage');
+      assert.match(spoken.at(-1), /^Test coverage: lines 82\.5 percent, statements 80 percent, functions 85 percent, branches 65 percent\./);
+      assert.match(spoken.at(-1), /3 files in the report, 1 at 100 percent/);
+      await dispatch('coverage of this file');
+      assert.match(spoken.at(-1), /^Coverage of auth\.js: lines 90 percent/);
+      assert.match(spoken.at(-1), /90 of 100 lines covered/);
+      await dispatch('which files have no coverage');
+      assert.match(spoken.at(-1), /^1 file has no coverage: legacy\.js\./);
+      // Hindi ask, Hindi answer.
+      await dispatch('coverage kitna hai');
+      assert.match(spoken.at(-1), /Kul 3 files/);
+      await dispatch('is file ka coverage batao');
+      assert.match(spoken.at(-1), /^auth\.js ka coverage: lines 90 percent/);
+      await dispatch('kaunsi files ka coverage nahi hai');
+      assert.match(spoken.at(-1), /coverage bilkul nahi hai: legacy\.js/);
+      // Negation reads nothing; neighbours keep their intents.
+      await dispatch('do not read coverage');
+      assert.doesNotMatch(spoken.at(-1), /^Test coverage:/);
+      await dispatch('test summary history');
+      assert.doesNotMatch(spoken.at(-1), /^Test coverage:/);
+      await dispatch('help with coverage');
+      assert.match(spoken.at(-1), /what is the test coverage/);
+    } finally {
+      delete FAKE_FILES['/workspace/coverage/coverage-summary.json'];
+      delete FAKE_FILES['/workspace/coverage/lcov.info'];
+      delete FAKE_FILES['/workspace/src/auth.js'];
+    }
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {

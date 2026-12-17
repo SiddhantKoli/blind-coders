@@ -193,6 +193,15 @@ const a11yHandlers = lazyNamespace<typeof import('./a11yHandlers')>(
 const keysHandlers = lazyNamespace<typeof import('./keysHandlers')>(() =>
   require('./keysHandlers'),
 );
+const dockerHandlers = lazyNamespace<typeof import('./dockerHandlers')>(() =>
+  require('./dockerHandlers'),
+);
+const actionsHandlers = lazyNamespace<
+  typeof import('./actionsHandlers')
+>(() => require('./actionsHandlers'));
+const coverageHandlers = lazyNamespace<
+  typeof import('./coverageHandlers')
+>(() => require('./coverageHandlers'));
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2477,6 +2486,13 @@ export function activate(context: vscode.ExtensionContext): void {
   register('explainSql', () => void sqlHandlers.explainSql(speak));
   register('sqlTables', () => void sqlHandlers.sqlTables(speak));
   register('sqlDestructive', () => void sqlHandlers.sqlDestructive(speak));
+  register('explainWorkflow', () =>
+    void actionsHandlers.explainWorkflow(speak),
+  );
+  register('workflowJobs', () => void actionsHandlers.workflowJobs(speak));
+  register('workflowTriggers', () =>
+    void actionsHandlers.workflowTriggers(speak),
+  );
   register('listEnvKeys', () => void envHandlers.listEnvKeys(speak));
   register('checkEnvKey', async () => {
     const key = await vscode.window.showInputBox({
@@ -2545,6 +2561,25 @@ export function activate(context: vscode.ExtensionContext): void {
       await keysHandlers.listShortcuts(text.trim() || undefined, speak);
     }
   });
+  register('explainDockerfile', () =>
+    void dockerHandlers.explainDockerfile(speak),
+  );
+  register('dockerBaseImage', () =>
+    void dockerHandlers.dockerBaseImage(speak),
+  );
+  register('dockerPorts', () => void dockerHandlers.dockerPorts(speak));
+  register('checkDockerfile', () =>
+    void dockerHandlers.checkDockerfile(speak),
+  );
+  register('readCoverageAloud', () =>
+    void coverageHandlers.readCoverageSummary(speak),
+  );
+  register('coverageOfThisFileAloud', () =>
+    void coverageHandlers.readCoverageThisFile(speak),
+  );
+  register('filesWithNoCoverageAloud', () =>
+    void coverageHandlers.readCoverageNoFiles(speak),
+  );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
   register('forgetCommand', async () => {

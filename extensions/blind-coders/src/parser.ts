@@ -27,6 +27,9 @@ import { parseEnvPhrase } from './envPhrase';
 import { parseConvertPhrase } from './convertPhrase';
 import { parseA11yPhrase } from './a11yPhrase';
 import { parseKeysPhrase } from './keysPhrase';
+import { parseDockerPhrase } from './dockerPhrase';
+import { parseActionsPhrase } from './actionsPhrase';
+import { parseCoveragePhrase } from './coveragePhrase';
 import type { NumberBase } from './convertPure';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
@@ -264,6 +267,16 @@ export type Intent =
   | { type: 'a11yStructure'; language?: 'hi' | 'en' }
   | { type: 'shortcutFor'; action: string; language?: 'hi' | 'en' }
   | { type: 'listShortcuts'; category?: string; language?: 'hi' | 'en' }
+  | { type: 'explainDockerfile'; language?: 'hi' | 'en' }
+  | { type: 'dockerBaseImage'; language?: 'hi' | 'en' }
+  | { type: 'dockerPorts'; language?: 'hi' | 'en' }
+  | { type: 'checkDockerfile'; language?: 'hi' | 'en' }
+  | { type: 'explainWorkflow'; language?: 'hi' | 'en' }
+  | { type: 'workflowJobs'; language?: 'hi' | 'en' }
+  | { type: 'workflowTriggers'; language?: 'hi' | 'en' }
+  | { type: 'coverageSummary'; language?: 'hi' | 'en' }
+  | { type: 'coverageThisFile'; language?: 'hi' | 'en' }
+  | { type: 'coverageNoFiles'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -2656,6 +2669,16 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
     return keysIntent;
   }
 
+  // Test coverage reader (what is the test coverage / coverage of
+  // this file / which files have no coverage) — every phrase
+  // carries "coverage", so "run tests" and "test summary history"
+  // stay with the test runner; phrases in coveragePhrase.ts,
+  // parsers in coveragePure.ts. It only reads an existing report.
+  const coverageIntent = parseCoveragePhrase(text, raw);
+  if (coverageIntent) {
+    return coverageIntent;
+  }
+
   // --- Guided tutorial ---------------------------------------------------
   // Exact phrases only, like help: "start tutorial" teaches, but a
   // sentence merely containing the word must not hijack the lesson
@@ -3114,6 +3137,28 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const sqlIntent = parseSqlPhrase(text, raw);
   if (sqlIntent) {
     return sqlIntent;
+  }
+  // Dockerfile reader (explain this dockerfile / what base image
+  // does this use / what ports does this expose / check this
+  // dockerfile) — static, never builds; phrases in
+  // dockerPhrase.ts. Before the Hindi tables and the AI explain
+  // phrases; neighbours ("explain this query / cron / regex",
+  // "list env keys", "explain this dockerfile with ai") match
+  // nothing there.
+  const dockerIntent = parseDockerPhrase(text, raw);
+  if (dockerIntent) {
+    return dockerIntent;
+  }
+  // GitHub Actions workflow reader (explain this workflow / what
+  // jobs are in this workflow / when does this workflow run) —
+  // exact phrases in actionsPhrase.ts, every one carrying
+  // "workflow". Before the Hindi tables and the AI explain phrases;
+  // neighbours ("explain this cron", "what keys are here",
+  // "project summary", "explain this workflow with ai") match
+  // nothing there and keep their intents.
+  const actionsIntent = parseActionsPhrase(text, raw);
+  if (actionsIntent) {
+    return actionsIntent;
   }
   // Number/unit converter (what is this number in hex / convert
   // 255 to hex / convert 1024 bytes to kilobytes / convert 90
