@@ -86,7 +86,7 @@ function isOurPhrase(text: string): boolean {
 }
 
 const KEYWORD =
-  /where was i|catch me up|catch up|what was i doing|leave off|where i was|open right now|open now|editors are open|open in the editor|needs attention|need attention|look at first|kahan tha|kar raha tha|chhoda tha|ruka tha|khula hai|khule hain|dhyaan|dhyan|कहाँ था|कर रहा था|छोड़ा था|खुला है|खुले हैं|ध्यान/;
+  /where was i|catch me up|catch up|what was i doing|leave off|where i was|open right now|open now|editors are open|open in the editor|needs attention|needs my attention|need attention|look at first|kahan tha|kar raha tha|chhoda tha|ruka tha|khula hai|khule hain|dhyaan|dhyan|कहाँ था|कर रहा था|छोड़ा था|खुला है|खुले हैं|ध्यान/;
 
 export function parseWhereWasIPhrase(
   text: string,
