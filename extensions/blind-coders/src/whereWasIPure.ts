@@ -20,6 +20,7 @@
  */
 
 import { isSecretPath } from './codebase';
+import { redactSecrets } from './redact';
 
 export type WhereWasILanguage = 'en' | 'hi';
 
@@ -79,7 +80,10 @@ export interface WhereWasISnapshot {
 }
 
 function clean(text: string, cap: number): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
+  // Branch names, last commands and file names are spoken:
+  // a credential-shaped one is redacted before the cap can
+  // split it into a speakable fragment (audit39 fuzz).
+  const flat = redactSecrets(text, []).replace(/\s+/g, ' ').trim();
   return flat.length > cap ? `${flat.slice(0, cap - 1)}…` : flat;
 }
 
