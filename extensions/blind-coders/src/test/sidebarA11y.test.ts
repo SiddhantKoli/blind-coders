@@ -74,8 +74,8 @@ test('history entries are labelled and the list is not rebuilt blindly', () => {
 });
 
 test('focus is visible, targets are big enough, forced colors honoured', () => {
-  assert.match(html, /button:focus-visible \{[^}]*outline: 2px solid var\(--vscode-focusBorder\)/);
-  assert.match(html, /button \{[^}]*min-height: 28px/);
+  assert.match(html, /button:focus-visible \{[^}]*outline: 3px solid #7B00C9/);
+  assert.match(html, /button \{[^}]*min-height: 32px/);
   assert.match(html, /@media \(forced-colors: active\)/);
   assert.match(html, /@media \(prefers-reduced-motion: reduce\)/);
 });
