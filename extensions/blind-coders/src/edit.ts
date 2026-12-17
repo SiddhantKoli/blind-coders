@@ -34,6 +34,11 @@ import {
   type SearchScope,
 } from './searchPure';
 import { clearPendingConfirm, setPendingConfirm } from './pendingConfirm';
+import {
+  isWorkspaceSearchablePath,
+  looksBinaryText,
+  WS_SEARCH_MAX_FILE_CHARS,
+} from './workspaceSearchPure';
 
 const MAX_SPOKEN_FILES = 5;
 
@@ -179,23 +184,20 @@ function scanDocument(
 }
 
 const WORKSPACE_SEARCH_MAX_FILES = 300;
-const BINARY_EXTENSIONS = new Set([
-  '.png', '.jpg', '.jpeg', '.gif', '.ico', '.webp', '.bmp', '.svg',
-  '.woff', '.woff2', '.ttf', '.otf', '.eot',
-  '.pdf', '.zip', '.tar', '.gz', '.exe', '.dll', '.so', '.dylib',
-  '.mp3', '.wav', '.ogg', '.mp4', '.mov', '.wasm', '.map',
-]);
 
 /**
  * Workspace search without the (untyped in this SDK) findTextInFiles
  * API: list text files in path order (so match walking is stable),
  * open each one, and scan it with the same case-insensitive literal
- * matcher the file search uses. Binary files are skipped by
- * extension, unreadable files are skipped silently. The scan stops
- * at SEARCH_MATCH_LIMIT matches or WORKSPACE_SEARCH_MAX_FILES files
- * and says so via `truncated` — a count past the cap is spoken as
- * "at least", and a replace past the cap is refused, never
- * partially applied.
+ * matcher the file search uses. Safety matches workspace search
+ * (workspaceSearchPure.ts): secret files, dependency/generated
+ * folders and binary files are refused by name before opening,
+ * oversized files by size and content, binary-looking content is
+ * skipped — a replace preview must never speak a secret line. The
+ * scan stops at SEARCH_MATCH_LIMIT matches or
+ * WORKSPACE_SEARCH_MAX_FILES files and says so via `truncated` — a
+ * count past the cap is spoken as "at least", and a replace past
+ * the cap is refused, never partially applied.
  */
 async function scanWorkspace(query: string): Promise<ScanResult> {
   const files = await vscode.workspace.findFiles(
@@ -215,8 +217,7 @@ async function scanWorkspace(query: string): Promise<ScanResult> {
       truncated = true;
       break;
     }
-    const ext = uri.fsPath.slice(uri.fsPath.lastIndexOf('.')).toLowerCase();
-    if (BINARY_EXTENSIONS.has(ext)) {
+    if (!isWorkspaceSearchablePath(relativeName(uri))) {
       continue;
     }
     // Prefer the live document when the file is open, so unsaved
@@ -226,8 +227,18 @@ async function scanWorkspace(query: string): Promise<ScanResult> {
     );
     let doc: vscode.TextDocument;
     try {
+      if (!open) {
+        const stat = await vscode.workspace.fs.stat(uri);
+        if (stat.size > WS_SEARCH_MAX_FILE_CHARS) {
+          continue;
+        }
+      }
       doc = open ?? (await vscode.workspace.openTextDocument(uri));
     } catch {
+      continue;
+    }
+    const text = doc.getText();
+    if (text.length > WS_SEARCH_MAX_FILE_CHARS || looksBinaryText(text)) {
       continue;
     }
     const found = scanDocument(doc, query);

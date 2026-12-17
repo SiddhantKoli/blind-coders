@@ -6412,6 +6412,61 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /login is used in 1 place/);
   });
 
+
+  await check('workspace search: project search, result jumps, safety, hindi', async () => {
+    // A unique token in two temp files; secret, dependency, binary
+    // and oversized files holding it must never be counted/spoken.
+    FAKE_FILES['/workspace/src/ws-a.txt'] = ['zebratoken one', 'x zebratoken'];
+    FAKE_FILES['/workspace/src/ws-b.txt'] = ['zebratoken'];
+    FAKE_FILES['/workspace/.env'] = ['zebratoken=secretvalue'];
+    FAKE_FILES['/workspace/node_modules/pkg/index.js'] = ['zebratoken'];
+    FAKE_FILES['/workspace/media/icon.png'] = ['zebratoken'];
+    FAKE_FILES['/workspace/big.txt'] = ['x'.repeat(100001), 'zebratoken'];
+    try {
+      await dispatch('next search result');
+      assert.match(spoken.at(-1), /No workspace search yet/);
+      await dispatch('search the project for zebratoken');
+      assert.match(spoken.at(-1), /^3 matches for zebratoken in 2 files: src\/ws-a\.txt \(2\), src\/ws-b\.txt \(1\)\./);
+      assert.doesNotMatch(spoken.at(-1), /secretvalue|\.env|node_modules/);
+      // Jump by number: result 2 is ws-a line 2.
+      await dispatch('go to search result 2');
+      assert.match(spoken.at(-1), /^Search result 2 of 3 for zebratoken, src\/ws-a\.txt, line 2, column 3: x zebratoken/);
+      assert.equal(currentEditor.document.fileName, '/workspace/src/ws-a.txt');
+      assert.equal(currentEditor.selection.active.line, 1);
+      await dispatch('next search result');
+      assert.match(spoken.at(-1), /^Search result 3 of 3 for zebratoken, src\/ws-b\.txt, line 1/);
+      assert.equal(currentEditor.document.fileName, '/workspace/src/ws-b.txt');
+      await dispatch('previous search result');
+      assert.match(spoken.at(-1), /^Search result 2 of 3/);
+      // Past the end: no jump, and the count is said plainly.
+      await dispatch('go to search result 9');
+      assert.match(spoken.at(-1), /only 3 search results for zebratoken, so there is no result 9/);
+      assert.equal(currentEditor.document.fileName, '/workspace/src/ws-a.txt');
+      // The all-files wording is the same search; the in-file
+      // wording stays in this file.
+      await dispatch('find zebratoken in all files');
+      assert.match(spoken.at(-1), /^3 matches for zebratoken in 2 files/);
+      await dispatch('open file auth');
+      await dispatch('find login in this file');
+      assert.match(spoken.at(-1), /1 match for login in this file/);
+      // Hindi ask, Hindi answer, Hindi stepping.
+      await dispatch('pure project mein zebratoken dhundho');
+      assert.match(spoken.at(-1), /पूरे प्रोजेक्ट में zebratoken के 3 matches 2 files में मिले/);
+      await dispatch('agla search result');
+      assert.match(spoken.at(-1), /zebratoken का search result 1 \/ 3, src\/ws-a\.txt, लाइन 1/);
+      // A negated ask searches nothing.
+      await dispatch('do not search the project for zebratoken');
+      assert.doesNotMatch(spoken.at(-1), /^3 matches/);
+    } finally {
+      delete FAKE_FILES['/workspace/src/ws-a.txt'];
+      delete FAKE_FILES['/workspace/src/ws-b.txt'];
+      delete FAKE_FILES['/workspace/.env'];
+      delete FAKE_FILES['/workspace/node_modules/pkg/index.js'];
+      delete FAKE_FILES['/workspace/media/icon.png'];
+      delete FAKE_FILES['/workspace/big.txt'];
+    }
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {
