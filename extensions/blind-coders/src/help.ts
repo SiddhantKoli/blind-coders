@@ -364,6 +364,18 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: 'summary',
+    label: 'summary',
+    aliases: ['summary', 'project', 'workspace', 'overview', 'stats', 'statistics'],
+    examples: [
+      'project summary',
+      'summarize this workspace',
+      'tell me about this project',
+      'how many lines of code',
+      'walk me through this repo',
+    ],
+  },
+  {
     id: 'tutorial',
     label: 'guided tutorial',
     aliases: ['tutorial', 'lessons', 'lesson', 'learning', 'learn'],
