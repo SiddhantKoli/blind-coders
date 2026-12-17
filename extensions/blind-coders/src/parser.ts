@@ -1818,19 +1818,19 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     return { type: 'cancelAppBuild' };
   }
   const findMatch = text.match(
-    /^find\s+all\s+(.+?)(?:\s+in\s+(?:the\s+)?workspace|\s+in\s+(?:this\s+)?file)?$/,
+    /^find\s+all\s+(.+?)(?:\s+in\s+(?:the\s+)?workspace|\s+in\s+(?:the\s+|this\s+)?file)?$/,
   );
   if (findMatch) {
     const query = findMatch[1].trim();
     if (query) {
-      const scope = /\bin\s+(?:this\s+)?file$/.test(text)
+      const scope = /\bin\s+(?:the\s+|this\s+)?file$/.test(text)
         ? 'file'
         : 'workspace';
       return { type: 'findAll', text: query, scope };
     }
   }
   const replaceMatch = text.match(
-    /^replace\s+(.+?)\s+with\s+(.+?)(?:\s+in\s+(?:the\s+)?workspace|\s+in\s+(?:this\s+)?file)?$/,
+    /^replace\s+(.+?)\s+with\s+(.+?)(?:\s+in\s+(?:the\s+)?workspace|\s+in\s+(?:the\s+|this\s+)?file)?$/,
   );
   if (replaceMatch) {
     const from = replaceMatch[1].trim();
