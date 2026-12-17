@@ -93,7 +93,7 @@ const SCRIPTS_HI = new Set([
 ]);
 
 const KEYWORD =
-  /lockfile|duplicate|install scripts?|dependency health|healthy are|डुप्लिकेट|इंस्टॉल script/;
+  /lockfile|duplicate|install scripts?|dependency health|healthy are|kitni healthy|कितनी healthy|डुप्लिकेट|इंस्टॉल script/;
 
 function matchSet(text: string): Intent | undefined {
   if (EXPLAIN_EN.has(text)) {
