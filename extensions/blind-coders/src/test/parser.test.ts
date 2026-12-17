@@ -1320,6 +1320,18 @@ test('voice GitHub intents', () => {
   assert.deepEqual(parseVoiceCommand('clear github token'), {
     type: 'clearGitHubToken',
   });
+  assert.deepEqual(parseVoiceCommand('set gradium api key'), {
+    type: 'setGradiumApiKey',
+  });
+  assert.deepEqual(parseVoiceCommand('set my gradium key'), {
+    type: 'setGradiumApiKey',
+  });
+  assert.deepEqual(parseVoiceCommand('clear gradium api key'), {
+    type: 'clearGradiumApiKey',
+  });
+  assert.deepEqual(parseVoiceCommand('remove gradium key'), {
+    type: 'clearGradiumApiKey',
+  });
   // Local diff review is untouched by the PR phrases.
   assert.deepEqual(parseVoiceCommand('review changes'), {
     type: 'reviewDiff',

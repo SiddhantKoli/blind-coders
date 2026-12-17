@@ -8,7 +8,7 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 121 commands in the Command
+Welcome / Getting Started**. There are 124 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
@@ -201,6 +201,7 @@ TDD fix proposals — can use either of two AI providers:
   service answers 503) or stalls, the editor retries once on
   `gemini-flash-lite-latest` and never waits more than 18 seconds in
   total before speaking an answer or a fixed "Gemini is busy" message.
+  **Blind Coders: Clear Gemini API Key** removes it.
 - **Muse** — run **Blind Coders: Set Muse API Key** and enter your
   Meta Model API key. **Blind Coders: Clear Muse API Key** removes it.
 
@@ -424,14 +425,19 @@ Linux: `sudo apt install sox` or your distro's equivalent.)
 
 | Key | Unlocks | How to set it |
 |---|---|---|
-| Gradium | Live voice commands, readback and translation | `GRADIUM_API_KEY` environment variable, or the `blindCoders.apiKey` setting |
+| Gradium | Live voice commands, readback and translation | **Blind Coders: Set Gradium API Key** (or say "set Gradium API key"), or the `GRADIUM_API_KEY` environment variable |
 | Gemini (free) | AI explanations, review, fixes, test generation, app builder | **Blind Coders: Set Gemini API Key** (free key from [aistudio.google.com](https://aistudio.google.com/app/apikey)) |
 | Muse | The same AI features, as an alternative provider | **Blind Coders: Set Muse API Key** |
 | GitHub token | Voice pull requests | Say "set GitHub token", or sign in to GitHub in VS Code |
 
-Gemini, Muse and GitHub keys live in VS Code SecretStorage only —
-never in a file, setting, or log. Reload the window after setting a
-key. With no Gradium key set, voice falls back to the on-device path
+All four keys — Gradium, Gemini, Muse and GitHub — live in VS Code
+SecretStorage only, never in a file, setting, or log, and are never
+included in a settings export. Each has a Set and a Clear command
+(**Blind Coders: Clear Gradium API Key**, and likewise for the
+others); a new key takes effect immediately, no reload needed. The
+old plain `blindCoders.apiKey` setting is deprecated: a value left
+there is migrated into SecretStorage once on startup and then
+removed from your settings. With no Gradium key set, voice falls back to the on-device path
 below instead of failing — the extension never crashes and never
 logs your key.
 
@@ -497,7 +503,7 @@ is ever committed to the repo.
 
 | Setting | Default | Notes |
 |---|---|---|
-| `blindCoders.apiKey` | `""` | Gradium API key (or `GRADIUM_API_KEY` env var) |
+| `blindCoders.apiKey` | `""` | Deprecated: Gradium key now lives in SecretStorage (**Blind Coders: Set Gradium API Key**); a value here is migrated once on startup and cleared |
 | `blindCoders.aiProvider` | `"auto"` | Which AI brain answers: `auto` (Gemini when a Gemini key is set, else Muse), `gemini`, `muse`, or `off` (disables AI answers) |
 | `blindCoders.geminiModel` | `"gemini-flash-latest"` | Gemini model for spoken AI explanations (free tier covers Flash; key via `Blind Coders: Set Gemini API Key`, SecretStorage only; one `gemini-flash-lite-latest` fallback try, 18s cap) |
 | `blindCoders.verbosity` | `"normal"` | `"brief"` shortens routine spoken prompts; help and errors unchanged |

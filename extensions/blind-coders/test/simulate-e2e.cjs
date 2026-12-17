@@ -604,6 +604,12 @@ const vscodeStub = {
               configStore[`${section}.${key}`] = value;
               calls.configUpdates.push([`${section}.${key}`, value]);
             },
+            // inspect(): user (global) value only, like the real API
+            // for an application-scoped setting.
+            inspect: (key) => ({
+              key: `${section}.${key}`,
+              globalValue: configStore[`${section}.${key}`],
+            }),
           },
     findFiles(pattern) {
       // Strip a leading "**/" (and a leading "*" from "**/*name*"
@@ -846,6 +852,7 @@ const audio = require(path.join(OUT, 'audio.js'));
 const sidebarModule = require(path.join(OUT, 'sidebar.js'));
 const voiceclone = require(path.join(OUT, 'voiceclone.js'));
 const { GradiumVoice, NoApiKeyError, readVoiceSettings } = require(path.join(OUT, 'gradium.js'));
+const gradiumKey = require(path.join(OUT, 'gradiumKey.js'));
 const sonify = require(path.join(OUT, 'sonify.js'));
 const macrosModule = require(path.join(OUT, 'macros.js'));
 const offlineVoice = require(path.join(OUT, 'offlineVoice.js'));
@@ -2372,6 +2379,71 @@ const translateTargets = [];
     );
   });
 
+  await check('legacy Gradium setting migrates to SecretStorage and is cleared', async () => {
+    const entries = new Map();
+    const fakeSecrets = {
+      get: async (k) => entries.get(k),
+      store: async (k, v) => { entries.set(k, v); },
+      delete: async (k) => { entries.delete(k); },
+    };
+    configStore['blindCoders.apiKey'] = 'e2e-legacy-gradium-key';
+    try {
+      const voice = new GradiumVoice(fakeSecrets);
+      assert.equal(voice.hasKey(), false, 'no key before migration runs');
+      const migration = await voice.initialize();
+      assert.equal(migration.status, 'migrated');
+      assert.ok(!JSON.stringify(migration).includes('e2e-legacy-gradium-key'));
+      assert.equal(
+        entries.get(gradiumKey.GRADIUM_API_KEY_SECRET),
+        'e2e-legacy-gradium-key',
+      );
+      assert.equal(
+        configStore['blindCoders.apiKey'],
+        undefined,
+        'plain setting cleared after migration',
+      );
+      assert.equal(voice.hasKey(), true);
+      assert.ok(
+        !voice.redact('oops e2e-legacy-gradium-key leaked').includes(
+          'e2e-legacy-gradium-key',
+        ),
+        'log redaction hides the migrated key',
+      );
+      // Clear command path: delete + refresh drops the cached key.
+      assert.equal(await gradiumKey.clearGradiumKey(fakeSecrets), true);
+      await voice.refreshKey();
+      assert.equal(voice.hasKey(), false);
+    } finally {
+      delete configStore['blindCoders.apiKey'];
+    }
+  });
+
+  await check('stored Gradium key wins over a leftover plain setting', async () => {
+    const entries = new Map([
+      [gradiumKey.GRADIUM_API_KEY_SECRET, 'e2e-stored-gradium-key'],
+    ]);
+    const fakeSecrets = {
+      get: async (k) => entries.get(k),
+      store: async (k, v) => { entries.set(k, v); },
+      delete: async (k) => { entries.delete(k); },
+    };
+    configStore['blindCoders.apiKey'] = 'e2e-legacy-gradium-key';
+    try {
+      const voice = new GradiumVoice(fakeSecrets);
+      const migration = await voice.initialize();
+      assert.equal(migration.status, 'already-stored');
+      assert.equal(
+        entries.get(gradiumKey.GRADIUM_API_KEY_SECRET),
+        'e2e-stored-gradium-key',
+        'plain copy never overwrites the stored key',
+      );
+      assert.equal(configStore['blindCoders.apiKey'], undefined);
+      assert.equal(voice.hasKey(), true);
+    } finally {
+      delete configStore['blindCoders.apiKey'];
+    }
+  });
+
   await check('PCM chunker emits exact 80 ms frames from odd-sized writes', async () => {
     const input = Buffer.alloc(48000);
     for (let i = 0; i < 24000; i++) {
@@ -2798,6 +2870,21 @@ const translateTargets = [];
       MOCK_GITHUB_TOKEN,
     );
     assert.ok(!spoken.join(' ').includes(MOCK_GITHUB_TOKEN));
+  });
+
+  await check('voice Gradium key: set/clear route to the masked-box hooks, key never spoken', async () => {
+    const callsSeen = [];
+    const gradiumHooks = {
+      onSetGradiumApiKey: async () => { callsSeen.push('set'); },
+      onClearGradiumApiKey: async () => { callsSeen.push('clear'); },
+    };
+    await dispatch('set gradium api key', gradiumHooks);
+    await dispatch('clear gradium api key', gradiumHooks);
+    assert.deepEqual(callsSeen, ['set', 'clear']);
+    // Without hooks (keyless harness) the fallback names the palette
+    // command instead of asking the user to speak a key aloud.
+    await dispatch('set gradium api key');
+    assert.match(spoken.at(-1), /Set Gradium API Key from the Command Palette/);
   });
 
   await check('voice GitHub: title it, then confirm creates the PR (mocked)', async () => {

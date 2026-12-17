@@ -34,6 +34,16 @@ export function redactSecrets(
   // A Bearer token we were not handed explicitly (an SDK error
   // quoting its own Authorization header) is still a secret.
   out = out.replace(/Bearer\s+[A-Za-z0-9._~+/=-]{8,}/g, 'Bearer [redacted]');
+  // Known credential shapes, for a secret we were not handed at all
+  // (a GitHub/Gemini/Muse token quoted by an error or a model
+  // answer): GitHub classic + fine-grained PATs, Google API keys
+  // (Gemini), and sk- style keys. Length floors keep ordinary code
+  // identifiers ("sk-test", "AIza" in a comment) untouched.
+  out = out
+    .replace(/\bgh[pousr]_[A-Za-z0-9]{20,}\b/g, '[redacted]')
+    .replace(/\bgithub_pat_[A-Za-z0-9_]{20,}\b/g, '[redacted]')
+    .replace(/\bAIza[0-9A-Za-z_-]{20,}\b/g, '[redacted]')
+    .replace(/\bsk-[A-Za-z0-9_-]{16,}\b/g, '[redacted]');
   return out;
 }
 
