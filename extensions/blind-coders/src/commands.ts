@@ -63,7 +63,8 @@ import {
   sortErrors,
   stepError,
 } from './errorNavPure';
-import type { ErrorItem, ErrorSeverity, ErrorStep } from './errorNavPure';
+import { severityFromVscode } from './errorNavPure';
+import type { ErrorItem, ErrorStep } from './errorNavPure';
 import {
   commandLabel,
   formatSessionRecap,
@@ -696,13 +697,6 @@ export function clearPreviewPage(): void {
   clearLastPage();
 }
 
-const SEVERITY_BY_VSCODE: Record<number, ErrorSeverity> = {
-  [vscode.DiagnosticSeverity.Error]: 'error',
-  [vscode.DiagnosticSeverity.Warning]: 'warning',
-  [vscode.DiagnosticSeverity.Information]: 'information',
-  [vscode.DiagnosticSeverity.Hint]: 'hint',
-};
-
 function toErrorItem(d: vscode.Diagnostic, file?: string): ErrorItem {
   const code =
     typeof d.code === 'object' && d.code !== null
@@ -716,7 +710,7 @@ function toErrorItem(d: vscode.Diagnostic, file?: string): ErrorItem {
     character: d.range.start.character,
     endLine: d.range.end.line,
     endCharacter: d.range.end.character,
-    severity: SEVERITY_BY_VSCODE[d.severity] ?? 'information',
+    severity: severityFromVscode(d.severity),
     message: d.message,
     source: d.source,
     code,
