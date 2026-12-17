@@ -1067,6 +1067,34 @@
       {
         "command": "blindCoders.focusOtherEditorGroup",
         "title": "Blind Coders: Focus the Other Editor Group"
+      },
+      {
+        "command": "blindCoders.startTutorial",
+        "title": "Blind Coders: Start Guided Tutorial"
+      },
+      {
+        "command": "blindCoders.nextTutorialLesson",
+        "title": "Blind Coders: Next Tutorial Lesson"
+      },
+      {
+        "command": "blindCoders.previousTutorialLesson",
+        "title": "Blind Coders: Previous Tutorial Lesson"
+      },
+      {
+        "command": "blindCoders.repeatTutorialLesson",
+        "title": "Blind Coders: Repeat Tutorial Lesson"
+      },
+      {
+        "command": "blindCoders.tutorialPractice",
+        "title": "Blind Coders: Tutorial Practice Prompt"
+      },
+      {
+        "command": "blindCoders.tutorialProgress",
+        "title": "Blind Coders: Tutorial Progress"
+      },
+      {
+        "command": "blindCoders.restartTutorial",
+        "title": "Blind Coders: Restart Guided Tutorial"
       }
     ],
     "configuration": {

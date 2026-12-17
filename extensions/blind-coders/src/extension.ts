@@ -61,6 +61,7 @@ import * as docsVoiceHandlers from './docsVoiceHandlers';
 import * as selectEditHandlers from './selectEditHandlers';
 import * as tabVoiceHandlers from './tabVoiceHandlers';
 import * as aiSelectionHandlers from './aiSelectionHandlers';
+import * as tutorialHandlers from './tutorialHandlers';
 import { parseVoiceCommand } from './parser';
 import { sessionTracker } from './sessionRecap';
 import { formatHelp } from './help';
@@ -86,6 +87,8 @@ let voice: GradiumVoice | undefined;
 let museSecrets: vscode.SecretStorage | undefined;
 /** Bookmark persistence (context.workspaceState, set in activate). */
 let bookmarkStore: vscode.Memento | undefined;
+/** Tutorial progress (context.globalState, set in activate). */
+let tutorialStore: vscode.Memento | undefined;
 let audioPlayer: AudioPlayer | undefined;
 /** Offline fallback (OS TTS + local whisper STT); undefined before activate. */
 let offline: OfflineVoice | undefined;
@@ -383,6 +386,7 @@ async function dispatchVoiceCommand(transcript: string): Promise<void> {
     onPlaySonify: (pcm) => audioPlayer?.play(pcm),
     offlineStatus: async () => offlineStatusLine(),
     bookmarkStore,
+    tutorialStore,
     testHistoryStore: bookmarkStore,
   });
   sidebar?.addCommand(transcript, lastSpoken || intent.type);
@@ -911,6 +915,7 @@ async function simulateVoiceCommand(): Promise<void> {
 export function activate(context: vscode.ExtensionContext): void {
   museSecrets = context.secrets;
   bookmarkStore = context.workspaceState;
+  tutorialStore = context.globalState;
   voice = new GradiumVoice(context.secrets);
   audioPlayer = new AudioPlayer(context);
   offline = new OfflineVoice({
@@ -1954,6 +1959,27 @@ export function activate(context: vscode.ExtensionContext): void {
       }),
     ),
   );
+  register('startTutorial', () =>
+    void tutorialHandlers.startTutorialLesson(speak, context.globalState),
+  );
+  register('nextTutorialLesson', () =>
+    void tutorialHandlers.nextTutorialLesson(speak, context.globalState),
+  );
+  register('previousTutorialLesson', () =>
+    void tutorialHandlers.previousTutorialLesson(speak, context.globalState),
+  );
+  register('repeatTutorialLesson', () =>
+    void tutorialHandlers.repeatTutorialLesson(speak, context.globalState),
+  );
+  register('tutorialPractice', () =>
+    void tutorialHandlers.tutorialPractice(speak, context.globalState),
+  );
+  register('tutorialProgress', () =>
+    void tutorialHandlers.tutorialProgress(speak, context.globalState),
+  );
+  register('restartTutorial', () =>
+    void tutorialHandlers.restartTutorialLesson(speak, context.globalState),
+  );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
   register('forgetCommand', async () => {
@@ -2153,6 +2179,7 @@ export function deactivate(): void {
   teachSession = undefined;
   sidebar = undefined;
   bookmarkStore = undefined;
+  tutorialStore = undefined;
   bookmarkHandlers.clearPendingPaste();
   fileExplorerHandlers.clearPendingFileOperation();
   pairProgrammer.disposeIndexCache();
