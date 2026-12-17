@@ -166,6 +166,9 @@ const csvTableHandlers = lazyNamespace<
 const fileFormatHandlers = lazyNamespace<
   typeof import('./fileFormatHandlers')
 >(() => require('./fileFormatHandlers'));
+const compareHandlers = lazyNamespace<
+  typeof import('./compareHandlers')
+>(() => require('./compareHandlers'));
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2394,6 +2397,24 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('trimTrailingWhitespace', () =>
     void fileFormatHandlers.proposeConversion('trimTrailingWhitespace', speak),
+  );
+  register('compareWithClipboard', () =>
+    void compareHandlers.compareWithClipboard(speak),
+  );
+  register('compareWithOpenFile', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Open file to compare this file with (a name like auth works)',
+      placeHolder: 'auth',
+    });
+    if (text?.trim()) {
+      await compareHandlers.compareWithOpenFile(text.trim(), speak);
+    }
+  });
+  register('nextDifference', () =>
+    void compareHandlers.stepDifference('next', speak),
+  );
+  register('previousDifference', () =>
+    void compareHandlers.stepDifference('previous', speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
