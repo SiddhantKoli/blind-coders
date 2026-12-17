@@ -277,6 +277,9 @@ const circleCiHandlers = lazyNamespace<
 const ansibleHandlers = lazyNamespace<
   typeof import('./ansibleHandlers')
 >(() => require('./ansibleHandlers'));
+const dbtHandlers = lazyNamespace<typeof import('./dbtHandlers')>(() =>
+  require('./dbtHandlers'),
+);
 const jenkinsHandlers = lazyNamespace<typeof import('./jenkinsHandlers')>(
   () => require('./jenkinsHandlers'),
 );
@@ -2713,6 +2716,13 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('listAnsibleRoles', () =>
     void ansibleHandlers.listAnsibleRoles(speak),
+  );
+  register('explainDbtProject', () =>
+    void dbtHandlers.explainDbtProject(speak),
+  );
+  register('listDbtModels', () => void dbtHandlers.listDbtModels(speak));
+  register('listDbtPackages', () =>
+    void dbtHandlers.listDbtPackages(speak),
   );
   register('explainJenkinsfile', () =>
     void jenkinsHandlers.explainJenkinsfile(speak),
