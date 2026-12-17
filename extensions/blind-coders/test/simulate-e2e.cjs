@@ -238,6 +238,7 @@ function fakeExecFile(file, args, options, callback) {
     const err = new Error('fatal: not a git repository');
     err.stderr = 'fatal: not a git repository (or any of the parent directories): .git\n';
     return process.nextTick(() => callback(err));
+  }
   if (releaseNotesStub.enabled && args[0] === 'rev-parse') {
     return process.nextTick(() =>
       callback(null, { stdout: 'true\n', stderr: '' }),
@@ -12232,7 +12233,6 @@ let stopSpeakingCancelled = 0;
     assert.doesNotMatch(spoken.at(-1), /open right now/);
     await dispatch('help with where was i');
     assert.match(spoken.at(-1), /Help with voice and your own commands/);
-    }
   });
   await check('release notes draft: grouped, breaking, hindi, negation, neighbours, no-tag, no-repo', async () => {
     const rec = (hash, parents, subject, body = '') =>
