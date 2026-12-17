@@ -193,6 +193,9 @@ const a11yHandlers = lazyNamespace<typeof import('./a11yHandlers')>(
 const keysHandlers = lazyNamespace<typeof import('./keysHandlers')>(() =>
   require('./keysHandlers'),
 );
+const keyConflictsHandlers = lazyNamespace<
+  typeof import('./keyConflictsHandlers')
+>(() => require('./keyConflictsHandlers'));
 const dockerHandlers = lazyNamespace<typeof import('./dockerHandlers')>(() =>
   require('./dockerHandlers'),
 );
@@ -271,6 +274,12 @@ const complexityHandlers = lazyNamespace<
 const apiSurfaceHandlers = lazyNamespace<
   typeof import('./apiSurfaceHandlers')
 >(() => require('./apiSurfaceHandlers'));
+const testGapHandlers = lazyNamespace<
+  typeof import('./testGapHandlers')
+>(() => require('./testGapHandlers'));
+const envUsageHandlers = lazyNamespace<
+  typeof import('./envUsageHandlers')
+>(() => require('./envUsageHandlers'));
 const lockHealthHandlers = lazyNamespace<
   typeof import('./lockHealthHandlers')
 >(() => require('./lockHealthHandlers'));
@@ -2973,6 +2982,24 @@ export function activate(context: vscode.ExtensionContext): void {
       await keysHandlers.listShortcuts(text.trim() || undefined, speak);
     }
   });
+  register('checkKeybindingConflictsAloud', () =>
+    void keyConflictsHandlers.checkKeybindingConflicts(speak),
+  );
+  register('whichShortcutsConflictAloud', () =>
+    void keyConflictsHandlers.whichShortcutsConflict(speak),
+  );
+  register('whatIsBoundToKeyAloud', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Key to look up (blank lists chord shortcuts)',
+      placeHolder: 'ctrl alt space',
+    });
+    if (text !== undefined) {
+      await keyConflictsHandlers.whatIsBoundToKey(
+        speak,
+        text.trim() || undefined,
+      );
+    }
+  });
   register('explainDockerfile', () =>
     void dockerHandlers.explainDockerfile(speak),
   );
@@ -3212,6 +3239,24 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('whatIsDefaultExportAloud', () =>
     void apiSurfaceHandlers.whatIsDefaultExport(speak),
+  );
+  register('whichFilesHaveNoTestsAloud', () =>
+    void testGapHandlers.whichFilesHaveNoTests(speak),
+  );
+  register('howMuchProjectHasTestsAloud', () =>
+    void testGapHandlers.howMuchProjectHasTests(speak),
+  );
+  register('orphanTestsAloud', () =>
+    void testGapHandlers.areThereOrphanTests(speak),
+  );
+  register('envVarsUsedAloud', () =>
+    void envUsageHandlers.envVarsUsed(speak),
+  );
+  register('envVarsMissingFromExampleAloud', () =>
+    void envUsageHandlers.envVarsMissingFromExample(speak),
+  );
+  register('documentedEnvVarsUnusedAloud', () =>
+    void envUsageHandlers.documentedEnvVarsUnused(speak),
   );
   register('explainLockfileHealthAloud', () =>
     void lockHealthHandlers.explainLockfileHealth(speak),

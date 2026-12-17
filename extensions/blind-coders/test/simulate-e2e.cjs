@@ -11478,6 +11478,45 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('test-gap finder: gaps, share, orphans, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/src/gapdemo.ts'] = ['export const gapDemo = 1;'];
+    FAKE_FILES['/workspace/src/ghost.test.ts'] = ['// tests nothing by name'];
+    FAKE_FILES['/workspace/node_modules/pkg/index.js'] = ['module.exports = {};'];
+    FAKE_FILES['/workspace/src/secretKeys.ts'] = ["export const k = 'e2e-gap-secret';"];
+    try {
+      await dispatch('which files have no tests');
+      assert.match(spoken.at(-1), /source files have no matching test file by name:/);
+      assert.match(spoken.at(-1), /src\/gapdemo\.ts/);
+      assert.doesNotMatch(spoken.at(-1), /src\/auth\.js/);
+      assert.doesNotMatch(spoken.at(-1), /node_modules|secretKeys|e2e-gap-secret/);
+      assert.match(spoken.at(-1), /name matching only/);
+      assert.match(spoken.at(-1), /coverage was not measured/);
+      await dispatch('how much of this project has tests');
+      assert.match(spoken.at(-1), /have a matching test file by name, which is [0-9.]+ percent/);
+      assert.match(spoken.at(-1), /By folder:/);
+      await dispatch('are there orphan tests');
+      assert.match(spoken.at(-1), /test files are orphans/);
+      assert.match(spoken.at(-1), /src\/ghost\.test\.ts/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('test gaps batao');
+      assert.match(spoken.at(-1), /के नाम से मिलता कोई test file नहीं है/);
+      assert.match(spoken.at(-1), /सिर्फ़ नाम मिलान है/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-gap-secret/);
+      // Negations find nothing; neighbours keep theirs.
+      await dispatch('do not find test gaps');
+      assert.doesNotMatch(spoken.at(-1), /have no matching test file by name/);
+      await dispatch('what is the test coverage');
+      assert.doesNotMatch(spoken.at(-1), /have no matching test file by name/);
+      await dispatch('help with test gaps');
+      assert.match(spoken.at(-1), /Help with running and testing/);
+    } finally {
+      delete FAKE_FILES['/workspace/src/gapdemo.ts'];
+      delete FAKE_FILES['/workspace/src/ghost.test.ts'];
+      delete FAKE_FILES['/workspace/node_modules/pkg/index.js'];
+      delete FAKE_FILES['/workspace/src/secretKeys.ts'];
+    }
+  });
+
   await check('lockfile health reader: explain, duplicates, scripts, hindi, negation, neighbours', async () => {
     FAKE_FILES['/workspace/package-lock.json'] = [JSON.stringify({
       name: 'demo',
@@ -12284,6 +12323,112 @@ let stopSpeakingCancelled = 0;
     assert.doesNotMatch(spoken.at(-1), /Release notes draft: .* commits since tag/);
     await dispatch('help with draft release notes');
     assert.match(spoken.at(-1), /Help with git and GitHub/);
+  });
+
+  await check('env usage reader: used, missing, unused, hindi, negation, neighbours, secrets never spoken', async () => {
+    FAKE_FILES['/workspace/src/env-usage.ts'] = [
+      'const db = process.env.DATABASE_URL;',
+      "const key = process.env['API_KEY'] || 'e2e-fallback-secret';",
+      'const mode = import.meta.env.VITE_MODE;',
+    ];
+    FAKE_FILES['/workspace/.env.example'] = [
+      'DATABASE_URL=e2e-example-secret',
+      'UNUSED_DOCUMENTED=',
+    ];
+    FAKE_FILES['/workspace/.env'] = ['REAL_SECRET=e2e-real-secret'];
+    const spokenFrom = spoken.length;
+    try {
+      await dispatch('open file env-usage.ts');
+      await dispatch('what environment variables does this code use');
+      assert.match(spoken.at(-1), /^env-usage\.ts reads 3 environment variables \(3 references\): DATABASE_URL \(1 use, fallback: no\); API_KEY \(1 use, fallback: yes\); VITE_MODE \(1 use, fallback: no\)\./);
+      assert.match(spoken.at(-1), /Names only; I never read or speak values\./);
+      // Workspace scan against the example file's key names only.
+      await dispatch('which env vars are missing from the example file');
+      assert.match(spoken.at(-1), /missing from \.env\.example:/);
+      assert.match(spoken.at(-1), /API_KEY/);
+      assert.match(spoken.at(-1), /VITE_MODE/);
+      await dispatch('which documented env vars are unused');
+      assert.match(spoken.at(-1), /never used in code: UNUSED_DOCUMENTED\./);
+      // Hindi ask, Devanagari answer.
+      await dispatch('ye code kaun se environment variables use karta hai');
+      assert.match(spoken.at(-1), /env-usage\.ts कुल 3 environment variables पढ़ता है/);
+      assert.match(spoken.at(-1), /सिर्फ़ नाम/);
+      // Negations scan nothing; neighbours keep theirs.
+      await dispatch('do not list env vars used in this code');
+      assert.doesNotMatch(spoken.at(-1), /^env-usage\.ts reads/);
+      await dispatch('list env keys');
+      assert.match(spoken.at(-1), /^env-usage\.ts is not an env file/);
+      await dispatch('help with env usage');
+      assert.match(spoken.at(-1), /Help with files and folders/);
+      // The hard rule, across everything spoken in this scenario:
+      // no fallback default, no example value, no real .env content.
+      const everything = spoken.slice(spokenFrom).join('\n');
+      assert.ok(!everything.includes('e2e-fallback-secret'), 'fallback never spoken');
+      assert.ok(!everything.includes('e2e-example-secret'), 'example value never spoken');
+      assert.ok(!everything.includes('e2e-real-secret'), 'real .env never opened');
+      assert.ok(!everything.includes('REAL_SECRET'), 'real .env keys never spoken');
+    } finally {
+      delete FAKE_FILES['/workspace/src/env-usage.ts'];
+      delete FAKE_FILES['/workspace/.env.example'];
+      delete FAKE_FILES['/workspace/.env'];
+    }
+  });
+
+
+  await check('keybinding conflict reader: check, which, bound to, hindi, negation, neighbours, none-found', async () => {
+    const savedPackage = FAKE_FILES['/workspace/package.json'];
+    FAKE_FILES['/workspace/package.json'] = ['{ "name": "demo" }'];
+    FAKE_FILES['/workspace/.vscode/keybindings.json'] = [
+      '[',
+      '  // Push to talk, clashing with the terminal toggle.',
+      '  { "key": "ctrl+alt+space", "command": "blindCoders.pushToTalk" },',
+      '  { "key": "Alt+Ctrl+Space", "command": "workbench.action.terminal.toggleTerminal", "args": { "text": "e2e-key-secret" } },',
+      '  { "key": "ctrl+enter", "command": "editor.action.insertLineAfter", "when": "editorTextFocus" },',
+      '  { "key": "ctrl+enter", "command": "workbench.action.terminal.sendSequence", "when": "terminalFocus" },',
+      '  { "key": "ctrl+k ctrl+s", "command": "workbench.action.openKeyboardShortcuts" },',
+      ']',
+    ];
+    FAKE_FILES['/workspace/src/plain.ts'] = ['export const plain = 1;'];
+    try {
+      await dispatch('open file plain.ts');
+      await dispatch('check my keybindings for conflicts');
+      assert.match(spoken.at(-1), /^Checked 5 keybindings in \.vscode\/keybindings\.json\./);
+      assert.match(spoken.at(-1), /1 true conflict: Control plus Alt plus Space/);
+      assert.match(spoken.at(-1), /blindCoders\.pushToTalk/);
+      assert.match(spoken.at(-1), /1 key depends on context, which is not a conflict/);
+      assert.match(spoken.at(-1), /User-level keybindings outside the workspace were not read/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-key-secret/);
+      await dispatch('which shortcuts conflict');
+      assert.match(spoken.at(-1), /^1 shortcut conflicts: Control plus Alt plus Space/);
+      await dispatch('what is bound to ctrl alt space');
+      assert.match(spoken.at(-1), /^Control plus Alt plus Space is bound to:/);
+      assert.match(spoken.at(-1), /That is a true conflict/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('meri keybindings check karo');
+      assert.match(spoken.at(-1), /keybindings जाँची गईं/);
+      assert.match(spoken.at(-1), /सच्चे conflicts मिले/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-key-secret/);
+      // Negation refused; neighbours keep their intents.
+      await dispatch('do not check my keybindings for conflicts');
+      assert.doesNotMatch(spoken.at(-1), /^Checked 5 keybindings/);
+      await dispatch('what is the shortcut for save');
+      assert.match(spoken.at(-1), /Control plus S/);
+      await dispatch('help with keybinding conflicts');
+      assert.match(spoken.at(-1), /Help with display, braille and sound/);
+      // Honest none-found once the workspace file is gone.
+      delete FAKE_FILES['/workspace/.vscode/keybindings.json'];
+      await dispatch('check my keybindings for conflicts');
+      assert.match(spoken.at(-1), /^No keybindings found\./);
+      assert.match(spoken.at(-1), /user-level keybindings outside the workspace were not read/i);
+    } finally {
+      delete FAKE_FILES['/workspace/.vscode/keybindings.json'];
+      delete FAKE_FILES['/workspace/src/plain.ts'];
+      if (savedPackage === undefined) {
+        delete FAKE_FILES['/workspace/package.json'];
+      } else {
+        FAKE_FILES['/workspace/package.json'] = savedPackage;
+      }
+    }
   });
 
 

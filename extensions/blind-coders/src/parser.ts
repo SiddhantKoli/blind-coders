@@ -27,6 +27,7 @@ import { parseEnvPhrase } from './envPhrase';
 import { parseConvertPhrase } from './convertPhrase';
 import { parseA11yPhrase } from './a11yPhrase';
 import { parseKeysPhrase } from './keysPhrase';
+import { parseKeyConflictsPhrase } from './keyConflictsPhrase';
 import { parseDockerPhrase } from './dockerPhrase';
 import { parseActionsPhrase } from './actionsPhrase';
 import { parseCoveragePhrase } from './coveragePhrase';
@@ -54,6 +55,8 @@ import { parseListenBudgetPhrase } from './listenBudgetPhrase';
 import { parseWorkflowPlanPhrase } from './workflowPlanPhrase';
 import { parseComplexityPhrase } from './complexityPhrase';
 import { parseApiSurfacePhrase } from './apiSurfacePhrase';
+import { parseTestGapPhrase } from './testGapPhrase';
+import { parseEnvUsagePhrase } from './envUsagePhrase';
 import { parseLockHealthPhrase } from './lockHealthPhrase';
 import { parseErrorMemoryPhrase } from './errorMemoryPhrase';
 import { parseDiffRiskPhrase } from './diffRiskPhrase';
@@ -394,6 +397,9 @@ export type Intent =
   | { type: 'a11yAudit'; language?: 'hi' | 'en' }
   | { type: 'a11yNextIssue'; language?: 'hi' | 'en' }
   | { type: 'a11yStructure'; language?: 'hi' | 'en' }
+  | { type: 'keybindingConflicts'; language?: 'hi' | 'en' }
+  | { type: 'whichShortcutsConflict'; language?: 'hi' | 'en' }
+  | { type: 'boundToKey'; key: string; language?: 'hi' | 'en' }
   | { type: 'shortcutFor'; action: string; language?: 'hi' | 'en' }
   | { type: 'listShortcuts'; category?: string; language?: 'hi' | 'en' }
   | { type: 'explainDockerfile'; language?: 'hi' | 'en' }
@@ -481,6 +487,12 @@ export type Intent =
   | { type: 'apiSurface'; language?: 'hi' | 'en' }
   | { type: 'apiExportedFunctions'; language?: 'hi' | 'en' }
   | { type: 'apiDefaultExport'; language?: 'hi' | 'en' }
+  | { type: 'testGapList'; language?: 'hi' | 'en' }
+  | { type: 'testGapShare'; language?: 'hi' | 'en' }
+  | { type: 'testGapOrphans'; language?: 'hi' | 'en' }
+  | { type: 'envUsageUsed'; language?: 'hi' | 'en' }
+  | { type: 'envUsageMissing'; language?: 'hi' | 'en' }
+  | { type: 'envUsageUnused'; language?: 'hi' | 'en' }
   | { type: 'lockHealthExplain'; language?: 'hi' | 'en' }
   | { type: 'lockHealthDuplicates'; language?: 'hi' | 'en' }
   | { type: 'lockHealthScripts'; language?: 'hi' | 'en' }
@@ -2901,6 +2913,20 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
     return { type: 'help', topic: helpTopicMatch[1].trim() };
   }
 
+  // Keybinding conflict reader (check my keybindings for
+  // conflicts / which shortcuts conflict / what is bound to
+  // ctrl alt space) — right after help and before the
+  // shortcut reader, so conflict wording reaches the
+  // conflict check while "what is the shortcut for save",
+  // "list shortcuts for editing", "read my settings" and
+  // "help with shortcuts" keep their intents; phrases in
+  // keyConflictsPhrase.ts, analysis in keyConflictsPure.ts.
+  // Read-only: it never edits a keybinding.
+  const keyConflictsIntent = parseKeyConflictsPhrase(text, raw);
+  if (keyConflictsIntent) {
+    return keyConflictsIntent;
+  }
+
   // Keyboard shortcut reader (what is the shortcut for save / list
   // shortcuts for editing / save ka shortcut kya hai) — right after
   // help, before code generation can read "comment karne ka
@@ -3255,6 +3281,33 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const apiSurfaceIntent = parseApiSurfacePhrase(text, raw);
   if (apiSurfaceIntent) {
     return apiSurfaceIntent;
+  }
+  // Test-gap finder (which files have no tests / how much
+  // of this project has tests / are there orphan tests) —
+  // exact phrases in testGapPhrase.ts, name-matching
+  // analyser in testGapPure.ts. Before the ask-codebase
+  // catch-all, while "what is the test coverage" and
+  // "which files have no coverage" (coverage reader),
+  // "run tests", "which tests failed" and the complexity
+  // phrases keep their intents. Read-only: file names
+  // only, nothing is run or read.
+  const testGapIntent = parseTestGapPhrase(text, raw);
+  if (testGapIntent) {
+    return testGapIntent;
+  }
+  // Environment-variable usage reader (what environment
+  // variables does this code use / which env vars are
+  // missing from the example file / which documented env
+  // vars are unused) — exact phrases in envUsagePhrase.ts,
+  // names-only scanner in envUsagePure.ts. Before the
+  // ask-codebase catch-all, while the safe env reader
+  // ("list env keys", "compare env with env example"),
+  // "explain this file" and workspace search keep their
+  // intents. Names only: values are never read or spoken,
+  // and a real .env is never opened.
+  const envUsageIntent = parseEnvUsagePhrase(text, raw);
+  if (envUsageIntent) {
+    return envUsageIntent;
   }
   // Dependency lockfile health reader (explain this
   // lockfile / what duplicate packages are there / which

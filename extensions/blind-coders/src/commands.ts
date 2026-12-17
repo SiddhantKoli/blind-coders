@@ -178,6 +178,9 @@ const a11yHandlers = lazyNamespace<typeof import('./a11yHandlers')>(
 const keysHandlers = lazyNamespace<typeof import('./keysHandlers')>(() =>
   require('./keysHandlers'),
 );
+const keyConflictsHandlers = lazyNamespace<
+  typeof import('./keyConflictsHandlers')
+>(() => require('./keyConflictsHandlers'));
 const dockerHandlers = lazyNamespace<typeof import('./dockerHandlers')>(() =>
   require('./dockerHandlers'),
 );
@@ -256,6 +259,12 @@ const complexityHandlers = lazyNamespace<
 const apiSurfaceHandlers = lazyNamespace<
   typeof import('./apiSurfaceHandlers')
 >(() => require('./apiSurfaceHandlers'));
+const testGapHandlers = lazyNamespace<
+  typeof import('./testGapHandlers')
+>(() => require('./testGapHandlers'));
+const envUsageHandlers = lazyNamespace<
+  typeof import('./envUsageHandlers')
+>(() => require('./envUsageHandlers'));
 const lockHealthHandlers = lazyNamespace<
   typeof import('./lockHealthHandlers')
 >(() => require('./lockHealthHandlers'));
@@ -3316,6 +3325,25 @@ async function executeIntentInner(
     case 'a11yNextIssue':
       await a11yHandlers.nextAccessibilityIssue(speak, intent.language ?? 'en');
       return;
+    case 'keybindingConflicts':
+      await keyConflictsHandlers.checkKeybindingConflicts(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'whichShortcutsConflict':
+      await keyConflictsHandlers.whichShortcutsConflict(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'boundToKey':
+      await keyConflictsHandlers.whatIsBoundToKey(
+        speak,
+        intent.key,
+        intent.language ?? 'en',
+      );
+      return;
     case 'shortcutFor':
       await keysHandlers.shortcutForAction(
         intent.action,
@@ -3664,6 +3692,33 @@ async function executeIntentInner(
       return;
     case 'apiDefaultExport':
       await apiSurfaceHandlers.whatIsDefaultExport(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'testGapList':
+      await testGapHandlers.whichFilesHaveNoTests(speak, intent.language ?? 'en');
+      return;
+    case 'envUsageUsed':
+      await envUsageHandlers.envVarsUsed(speak, intent.language ?? 'en');
+      return;
+    case 'envUsageMissing':
+      await envUsageHandlers.envVarsMissingFromExample(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'testGapShare':
+      await testGapHandlers.howMuchProjectHasTests(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'testGapOrphans':
+      await testGapHandlers.areThereOrphanTests(speak, intent.language ?? 'en');
+      return;
+    case 'envUsageUnused':
+      await envUsageHandlers.documentedEnvVarsUnused(
         speak,
         intent.language ?? 'en',
       );

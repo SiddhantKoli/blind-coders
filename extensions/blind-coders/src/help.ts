@@ -245,7 +245,10 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'files',
     label: 'files and folders',
-    aliases: ['files', 'file', 'folders', 'folder', 'file explorer', 'recent files', 'compare', 'comparing', 'diff', 'difference', 'differences', 'env', 'environment', 'env file', 'env keys', 'secrets', 'links', 'broken links', 'markdown links', 'markdown'],
+    // Env-usage aliases only (no example, no new label, so
+    // the overview stays 492/500 and this topic's spoken
+    // help is unchanged; aliases stay unique).
+    aliases: ['files', 'file', 'folders', 'folder', 'file explorer', 'recent files', 'compare', 'comparing', 'diff', 'difference', 'differences', 'env', 'environment', 'env file', 'env keys', 'secrets', 'links', 'broken links', 'markdown links', 'markdown', 'env usage', 'environment variables', 'env vars used', 'documented env vars', 'unused env vars', 'example file'],
     examples: [
       'list files',
       'list files in src',
@@ -302,7 +305,9 @@ export const HELP_TOPICS: HelpTopic[] = [
     // Test-results triage aliases only (no example: the help
     // overview is 492/500 chars, so no new topic label, and
     // this topic's spoken help stays unchanged).
-    aliases: ['running', 'run', 'testing', 'tests', 'tasks', 'task', 'coverage', 'test results file', 'results file', 'junit', 'slowest tests', 'makefile', 'make', 'targets', 'cmake', 'cmakelists', 'gradle', 'android build', 'bazel', 'starlark', 'sbt', 'scala build'],
+    // Test-gap aliases only, same reason: no new label, no
+    // example, overview stays 492/500.
+    aliases: ['running', 'run', 'testing', 'tests', 'tasks', 'task', 'coverage', 'test gaps', 'untested files', 'orphan tests', 'files with no tests', 'test results file', 'results file', 'junit', 'slowest tests', 'makefile', 'make', 'targets', 'cmake', 'cmakelists', 'gradle', 'android build', 'bazel', 'starlark', 'sbt', 'scala build'],
     examples: [
       'run tests',
       'run tests in this file',
@@ -417,6 +422,13 @@ export const HELP_TOPICS: HelpTopic[] = [
       'shortcut',
       'keyboard',
       'keybindings',
+      // Keybinding conflict aliases only, no example: the
+      // overview is 492/500 chars, so no new topic label,
+      // and this topic's spoken help stays unchanged.
+      'keybinding conflicts',
+      'shortcut conflicts',
+      'conflicting shortcuts',
+      'bound to a key',
       'token',
       'tokens',
       'jwt',
