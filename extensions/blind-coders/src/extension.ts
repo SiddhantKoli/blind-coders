@@ -256,6 +256,9 @@ const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
 const gitlabCiHandlers = lazyNamespace<
   typeof import('./gitlabCiHandlers')
 >(() => require('./gitlabCiHandlers'));
+const azureHandlers = lazyNamespace<typeof import('./azureHandlers')>(() =>
+  require('./azureHandlers'),
+);
 const gradleHandlers = lazyNamespace<typeof import('./gradleHandlers')>(() =>
   require('./gradleHandlers'),
 );
@@ -2633,6 +2636,21 @@ export function activate(context: vscode.ExtensionContext): void {
     });
     if (job?.trim()) {
       await gitlabCiHandlers.explainGitlabJob(speak, job.trim());
+    } else {
+      await speak('Type a job name, like build.');
+    }
+  });
+  register('explainAzurePipeline', () =>
+    void azureHandlers.explainAzurePipeline(speak),
+  );
+  register('listAzureJobs', () => void azureHandlers.listAzureJobs(speak));
+  register('explainAzureJob', async () => {
+    const job = await vscode.window.showInputBox({
+      prompt: 'Azure job to explain aloud (no pipeline is triggered)',
+      placeHolder: 'build',
+    });
+    if (job?.trim()) {
+      await azureHandlers.explainAzureJob(speak, job.trim());
     } else {
       await speak('Type a job name, like build.');
     }

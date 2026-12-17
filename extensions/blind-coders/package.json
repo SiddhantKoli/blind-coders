@@ -1774,6 +1774,18 @@
         "title": "Blind Coders: Explain a GitLab Job Aloud"
       },
       {
+        "command": "blindCoders.explainAzurePipeline",
+        "title": "Blind Coders: Explain This Azure Pipeline Aloud"
+      },
+      {
+        "command": "blindCoders.listAzureJobs",
+        "title": "Blind Coders: List Azure Jobs Aloud"
+      },
+      {
+        "command": "blindCoders.explainAzureJob",
+        "title": "Blind Coders: Explain an Azure Job Aloud"
+      },
+      {
         "command": "blindCoders.explainGradle",
         "title": "Blind Coders: Explain This Gradle Build Aloud"
       },
