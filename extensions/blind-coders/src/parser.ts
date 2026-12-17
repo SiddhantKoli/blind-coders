@@ -41,12 +41,15 @@ import { parseMdLinksPhrase } from './mdLinksPhrase';
 import { parseChangelogPhrase } from './changelogPhrase';
 import { parseTerraformPhrase } from './terraformPhrase';
 import { parseK8sPhrase } from './k8sPhrase';
+import { parseHelmPhrase } from './helmPhrase';
 import { parseSemverPhrase } from './semverPhrase';
 import { parseManifestPhrase } from './manifestPhrase';
 import { parseRuntimePhrase } from './runtimePhrase';
 import { parseMakefilePhrase } from './makefilePhrase';
 import { parseCMakePhrase } from './cmakePhrase';
 import { parseGitlabCiPhrase } from './gitlabCiPhrase';
+import { parseAnsiblePhrase } from './ansiblePhrase';
+import { parseAzurePhrase } from './azurePhrase';
 import { parseGradlePhrase } from './gradlePhrase';
 import { parseEditorconfigPhrase } from './editorconfigPhrase';
 import { parsePyprojectPhrase } from './pyprojectPhrase';
@@ -292,6 +295,12 @@ export type Intent =
   | { type: 'explainGitlabCi'; language?: 'hi' | 'en' }
   | { type: 'listGitlabJobs'; language?: 'hi' | 'en' }
   | { type: 'explainGitlabJob'; job?: string; language?: 'hi' | 'en' }
+  | { type: 'explainAnsiblePlaybook'; language?: 'hi' | 'en' }
+  | { type: 'listAnsibleTasks'; language?: 'hi' | 'en' }
+  | { type: 'listAnsibleRoles'; language?: 'hi' | 'en' }
+  | { type: 'explainAzurePipeline'; language?: 'hi' | 'en' }
+  | { type: 'listAzureJobs'; language?: 'hi' | 'en' }
+  | { type: 'explainAzureJob'; job?: string; language?: 'hi' | 'en' }
   | { type: 'explainGradle'; language?: 'hi' | 'en' }
   | { type: 'listGradleDependencies'; language?: 'hi' | 'en' }
   | { type: 'listGradleTasks'; language?: 'hi' | 'en' }
@@ -364,6 +373,9 @@ export type Intent =
   | { type: 'k8sExplain'; language?: 'hi' | 'en' }
   | { type: 'k8sContainers'; language?: 'hi' | 'en' }
   | { type: 'k8sListResources'; language?: 'hi' | 'en' }
+  | { type: 'helmExplain'; language?: 'hi' | 'en' }
+  | { type: 'helmValues'; language?: 'hi' | 'en' }
+  | { type: 'helmTemplates'; language?: 'hi' | 'en' }
   | { type: 'identifyToken'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
@@ -2883,6 +2895,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   if (k8sIntent) {
     return k8sIntent;
   }
+  // Helm chart reader (explain this helm chart / what values
+  // does this chart take / what templates does this chart
+  // have) — exact phrases in helmPhrase.ts, scanner in
+  // helmPure.ts. After the Kubernetes phrases, so "explain
+  // this manifest" stays Kubernetes, and before the
+  // ask-codebase catch-all and the AI explain phrases, so
+  // "explain this file" and "what keys are here" (JSON/YAML
+  // navigation) keep their intents. Read-only: helm is never
+  // run and templates are never rendered.
+  const helmIntent = parseHelmPhrase(text, raw);
+  if (helmIntent) {
+    return helmIntent;
+  }
 
   // --- Guided tutorial ---------------------------------------------------
   // Exact phrases only, like help: "start tutorial" teaches, but a
@@ -3207,9 +3232,34 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   // ("explain this workflow", "what jobs are in this workflow",
   // "what does the build target do", "explain this file",
   // "what keys are here") match nothing there.
+  // Azure Pipelines reader (explain this azure pipeline /
+  // list azure jobs / what does the azure build job do) —
+  // static parsing, a pipeline is never triggered, phrases in
+  // azurePhrase.ts. Before the GitLab phrases, which would
+  // read "azure build" as a GitLab job name, and before the
+  // ask-codebase catch-all; every phrase names azure, so the
+  // bare "explain this pipeline" and "what does the build
+  // job do" stay GitLab's, and neighbours ("explain this
+  // workflow", "list gitlab jobs", "explain this file",
+  // "what keys are here") match nothing there.
+  const azureIntent = parseAzurePhrase(text, raw);
+  if (azureIntent) {
+    return azureIntent;
+  }
   const gitlabCiIntent = parseGitlabCiPhrase(text, raw);
   if (gitlabCiIntent) {
     return gitlabCiIntent;
+  }
+  // Ansible playbook reader (explain this playbook / list
+  // ansible tasks / what roles does this use) — static parsing,
+  // ansible is never run, phrases in ansiblePhrase.ts. Before
+  // the ask-codebase catch-all below, which would otherwise
+  // swallow the playbook and roles questions; neighbours
+  // ("list tasks", "explain this file", "what keys are here",
+  // the k8s and GitLab phrases) match nothing there.
+  const ansibleIntent = parseAnsiblePhrase(text, raw);
+  if (ansibleIntent) {
+    return ansibleIntent;
   }
   // Gradle reader (explain this gradle build / list gradle
   // dependencies / what gradle tasks are defined) — static

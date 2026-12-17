@@ -7922,6 +7922,206 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/ci/templates.yml'];
     }
   });
+  await check('ansible reader: explain, tasks, roles (english + hindi)', async () => {
+    FAKE_FILES['/workspace/site.yml'] = [
+      '- name: Deploy web',
+      '  hosts: webservers',
+      '  become: true',
+      '  vars:',
+      '    db_password: e2e-secret-value',
+      '  roles:',
+      '    - common',
+      '  tasks:',
+      '    - name: Copy config',
+      '      ansible.builtin.copy:',
+      '        src: app.conf',
+      '        dest: /etc/app.conf',
+      '      tags: [config]',
+      '    - name: Extra tasks',
+      '      ansible.builtin.include_tasks: tasks/extra.yml',
+      '  handlers:',
+      '    - name: Restart app',
+      '      ansible.builtin.service:',
+      '        name: app',
+      '        state: restarted',
+    ];
+    FAKE_FILES['/workspace/tasks/extra.yml'] = [
+      '- name: Extra one',
+      '  ansible.builtin.debug:',
+      '    msg: extra',
+    ];
+    FAKE_FILES['/workspace/requirements.yml'] = [
+      'roles:',
+      '  - name: geerlingguy.docker',
+      'collections:',
+      '  - name: community.general',
+    ];
+    FAKE_FILES['/workspace/roles/common/tasks/main.yml'] = [
+      '- name: Common task',
+      '  ansible.builtin.debug:',
+      '    msg: common',
+    ];
+    FAKE_FILES['/workspace/secrets.yml'] = [
+      '$ANSIBLE_VAULT;1.1;AES256',
+      'e2e-vault-body-secret',
+    ];
+    try {
+      // Found walking up from src/script.py; include read one
+      // level, secrets never spoken, ansible never run.
+      await dispatch('open file script.py');
+      await dispatch('explain this playbook');
+      assert.match(spoken.at(-1), /site\.yml is an Ansible playbook with 1 play/);
+      assert.match(spoken.at(-1), /Play 1, "Deploy web" runs on hosts webservers; become is on \(sudo\)/);
+      assert.match(spoken.at(-1), /include_tasks tasks\/extra\.yml read, with 1 task/);
+      assert.match(spoken.at(-1), /I did not run Ansible or connect anywhere; this is read-only and offline/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      await dispatch('list ansible tasks');
+      assert.match(spoken.at(-1), /1\. Copy config \(module copy\)/);
+      assert.match(spoken.at(-1), /Restart app \(module service, a handler\)/);
+      assert.match(spoken.at(-1), /From tasks\/extra\.yml, 1 task: 1\. Extra one \(module debug\)/);
+      await dispatch('what roles does this use');
+      assert.match(spoken.at(-1), /Roles from site\.yml: common/);
+      assert.match(spoken.at(-1), /Roles from requirements\.yml: geerlingguy\.docker/);
+      assert.match(spoken.at(-1), /Collections from requirements\.yml: community\.general/);
+      assert.match(spoken.at(-1), /Local roles folder: common/);
+      // The open playbook itself is read too, YAML key
+      // navigation on it keeps its own intent, and a vault
+      // file is named encrypted, never read further.
+      await dispatch('open file site.yml');
+      await dispatch('explain this playbook');
+      assert.match(spoken.at(-1), /roles applied: common/);
+      await dispatch('what keys are here');
+      assert.doesNotMatch(spoken.at(-1), /Ansible playbook/);
+      await dispatch('open file secrets.yml');
+      await dispatch('explain this playbook');
+      assert.match(spoken.at(-1), /secrets\.yml is Ansible Vault encrypted, so I did not read it further/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-vault-body-secret/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('open file site.yml');
+      await dispatch('playbook samjhao');
+      assert.match(spoken.at(-1), /site\.yml एक Ansible playbook है, जिसमें 1 play हैं।/);
+      assert.match(spoken.at(-1), /मैंने Ansible नहीं चलाया/);
+      await dispatch('ansible tasks batao');
+      assert.match(spoken.at(-1), /tasks हैं, क्रम से:/);
+      await dispatch('do not explain this playbook');
+      assert.doesNotMatch(spoken.at(-1), /runs on hosts/);
+      await dispatch('playbook mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /hosts webservers/);
+      // Neighbours keep their intents.
+      await dispatch('list tasks');
+      assert.doesNotMatch(spoken.at(-1), /Copy config/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /Ansible playbook/);
+      await dispatch('explain this gitlab ci');
+      assert.doesNotMatch(spoken.at(-1), /Ansible playbook/);
+      await dispatch('help with ansible');
+      assert.match(spoken.at(-1), /list dependencies/);
+    } finally {
+      delete FAKE_FILES['/workspace/site.yml'];
+      delete FAKE_FILES['/workspace/tasks/extra.yml'];
+      delete FAKE_FILES['/workspace/requirements.yml'];
+      delete FAKE_FILES['/workspace/roles/common/tasks/main.yml'];
+      delete FAKE_FILES['/workspace/secrets.yml'];
+    }
+  });
+  await check('azure pipelines reader: explain, jobs, job (english + hindi)', async () => {
+    FAKE_FILES['/workspace/azure-pipelines.yml'] = [
+      'trigger:',
+      '  branches:',
+      '    include: [main]',
+      '  paths:',
+      '    include: [src/*]',
+      'pr: none',
+      'pool:',
+      '  vmImage: ubuntu-latest',
+      'variables:',
+      '- name: buildConfiguration',
+      '  value: e2e-secret-value',
+      '- group: prod-secrets',
+      'stages:',
+      '- stage: Build',
+      '  jobs:',
+      '  - job: BuildJob',
+      '    steps:',
+      '    - task: UseDotNet@2',
+      '      displayName: Install .NET',
+      '      inputs:',
+      '        password: e2e-input-secret',
+      '    - script: |',
+      '        npm ci',
+      '        TOKEN=e2e-script-secret npm test',
+      '      displayName: Run tests',
+      '    - template: templates/steps.yml',
+      '- stage: Deploy',
+      '  dependsOn: Build',
+      '  jobs:',
+      '  - deployment: DeployWeb',
+      '    environment: production',
+      '    strategy:',
+      '      runOnce:',
+      '        deploy:',
+      '          steps:',
+      '          - task: AzureWebApp@1',
+    ];
+    FAKE_FILES['/workspace/templates/steps.yml'] = [
+      'steps:',
+      '- script: echo hi',
+      '- task: Npm@1',
+    ];
+    try {
+      // Found walking up from src/script.py; local template read
+      // one level, secrets never spoken, no pipeline triggered.
+      await dispatch('open file script.py');
+      await dispatch('explain this azure pipeline');
+      assert.match(spoken.at(-1), /CI trigger runs on branches main, for paths src\/\*/);
+      assert.match(spoken.at(-1), /pull request trigger is off \(none\)/);
+      assert.match(spoken.at(-1), /default pool: vmImage ubuntu-latest/);
+      assert.match(spoken.at(-1), /2 stages, in order: Build \(1 job\), Deploy \(1 job\)/);
+      assert.match(spoken.at(-1), /variable groups: prod-secrets/);
+      assert.match(spoken.at(-1), /local template templates\/steps\.yml, read, holding 2 steps/);
+      assert.match(spoken.at(-1), /I did not trigger a pipeline; this is read-only and offline/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      await dispatch('list azure jobs');
+      assert.match(spoken.at(-1), /Job BuildJob, stage Build\./);
+      assert.match(spoken.at(-1), /Deployment job DeployWeb, stage Deploy, for environment production/);
+      await dispatch('what does the azure build job do');
+      assert.match(spoken.at(-1), /could not find a job called build/);
+      await dispatch('explain the azure BuildJob job');
+      assert.match(spoken.at(-1), /'Install \.NET' \(task Use Dot Net version 2\)/);
+      assert.match(spoken.at(-1), /'Run tests' \(a script step with 2 commands, starting with: npm and npm\)/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-input-secret|e2e-script-secret/);
+      // The open azure-pipelines.yml itself is read too, and YAML
+      // key navigation on it keeps its own intent.
+      await dispatch('open file azure-pipelines.yml');
+      await dispatch('explain this azure pipeline');
+      assert.match(spoken.at(-1), /default pool: vmImage ubuntu-latest/);
+      await dispatch('what keys are here');
+      assert.match(spoken.at(-1), /trigger has 2 keys: branches/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('azure pipeline samjhao');
+      assert.match(spoken.at(-1), /यह azure-pipelines\.yml है, एक Azure Pipelines pipeline।/);
+      assert.match(spoken.at(-1), /मैंने कोई pipeline नहीं चलाया/);
+      await dispatch('azure jobs batao');
+      assert.match(spoken.at(-1), /jobs हैं/);
+      await dispatch('do not explain this azure pipeline');
+      assert.doesNotMatch(spoken.at(-1), /stages, in order/);
+      await dispatch('azure pipeline mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /stages/);
+      // Neighbours keep their intents: the bare pipeline forms
+      // stay GitLab's, workflow stays Actions.
+      await dispatch('explain this pipeline');
+      assert.match(spoken.at(-1), /could not find a \.gitlab-ci\.yml/);
+      await dispatch('explain this workflow');
+      assert.match(spoken.at(-1), /does not look like a GitHub Actions workflow/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /Azure Pipelines pipeline/);
+      await dispatch('help with azure');
+      assert.match(spoken.at(-1), /explain this workflow/);
+    } finally {
+      delete FAKE_FILES['/workspace/azure-pipelines.yml'];
+      delete FAKE_FILES['/workspace/templates/steps.yml'];
+    }
+  });
   await check('gradle reader: explain, dependencies, tasks (english + hindi)', async () => {
     FAKE_FILES['/workspace/build.gradle.kts'] = [
       'plugins {',
@@ -9657,6 +9857,120 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/k8s/service.yaml'];
       delete FAKE_FILES['/workspace/k8s/ci.yaml'];
       delete FAKE_FILES['/workspace/k8s/notes.md'];
+    }
+  });
+  await check('helm reader: walk-up discovery, values, templates, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/charts/web/Chart.yaml'] = [
+      'apiVersion: v2',
+      'name: web',
+      'description: A web chart for things',
+      'type: application',
+      'version: 0.2.0',
+      'appVersion: "1.16.0"',
+      'kubeVersion: ">=1.19"',
+      'maintainers:',
+      '  - name: Jane Doe',
+      'dependencies:',
+      '  - name: redis',
+      '    version: 17.x.x',
+      '    repository: https://user:s3cr3t-pass@charts.example.com/bitnami',
+      '    condition: redis.enabled',
+    ];
+    FAKE_FILES['/workspace/charts/web/values.yaml'] = [
+      'replicaCount: 3',
+      'image:',
+      '  repository: nginx',
+      '  tag: "1.25"',
+      'service:',
+      '  type: LoadBalancer',
+      'password: hunter2-secret',
+    ];
+    FAKE_FILES['/workspace/charts/web/Chart.lock'] = [
+      'dependencies:',
+      '- name: redis',
+      '  repository: https://charts.example.com',
+      '  version: 17.3.7',
+      'digest: sha256:abc',
+    ];
+    FAKE_FILES['/workspace/charts/web/templates/deployment.yaml'] = [
+      'apiVersion: apps/v1',
+      'kind: Deployment',
+      'metadata:',
+      '  name: web',
+    ];
+    FAKE_FILES['/workspace/charts/web/templates/_helpers.tpl'] = [
+      '{{- define "web.name" -}}web{{- end }}',
+    ];
+    FAKE_FILES['/workspace/charts/web/templates/NOTES.txt'] = ['thanks'];
+    FAKE_FILES['/workspace/charts/web/templates/tests/test-connection.yaml'] = [
+      'apiVersion: v1',
+      'kind: Pod',
+    ];
+    try {
+      // Open a template: discovery walks up to the chart folder.
+      await dispatch('open file deployment.yaml');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/charts/web/templates/deployment.yaml',
+      );
+      await dispatch('explain this helm chart');
+      assert.match(spoken.at(-1), /^Helm chart web in charts\/web: version 0\.2\.0, app version 1\.16\.0, type application\./);
+      assert.match(spoken.at(-1), /redis version 17\.x\.x from charts\.example\.com \(condition redis\.enabled\)/);
+      assert.match(spoken.at(-1), /Chart\.lock pins 1 dependency: redis 17\.3\.7\./);
+      assert.match(spoken.at(-1), /helm was not run, templates were not rendered/);
+      assert.doesNotMatch(spoken.at(-1), /s3cr3t-pass/);
+      await dispatch('what values does this chart take');
+      assert.match(spoken.at(-1), /^Chart web takes 4 top-level values keys:/);
+      assert.match(spoken.at(-1), /password \(string, value hidden\)/);
+      assert.match(spoken.at(-1), /Image repository nginx, tag 1\.25; replica count 3; service type LoadBalancer\./);
+      assert.doesNotMatch(spoken.at(-1), /hunter2-secret/);
+      await dispatch('what templates does this chart have');
+      assert.match(spoken.at(-1), /^Chart web has 4 templates: deployment\.yaml \(Deployment\), tests\/test-connection\.yaml \(test template, Pod\), _helpers\.tpl \(helpers\), NOTES\.txt \(notes\)\./);
+      assert.match(spoken.at(-1), /Go template expressions were not evaluated\./);
+      // The open file is values.yaml itself: same chart.
+      await dispatch('open file values.yaml');
+      assert.equal(
+        currentEditor.document.fileName,
+        '/workspace/charts/web/values.yaml',
+      );
+      await dispatch('explain this helm chart');
+      assert.match(spoken.at(-1), /^Helm chart web in charts\/web:/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('helm chart samjhao');
+      assert.match(spoken.at(-1), /में Helm chart web:/);
+      assert.match(spoken.at(-1), /helm नहीं चलाया गया/);
+      await dispatch('यह chart समझाओ');
+      assert.match(spoken.at(-1), /में Helm chart web:/);
+      await dispatch('chart ki values batao');
+      assert.match(spoken.at(-1), /top-level values keys लेता है/);
+      assert.doesNotMatch(spoken.at(-1), /hunter2-secret/);
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this helm chart');
+      assert.doesNotMatch(spoken.at(-1), /Helm chart web in/);
+      await dispatch('chart mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /में Helm chart web:/);
+      await dispatch('open file deployment.yaml');
+      await dispatch('explain this manifest');
+      assert.match(spoken.at(-1), /Kubernetes manifest/);
+      assert.doesNotMatch(spoken.at(-1), /Helm chart web in/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /Helm chart web in/);
+      await dispatch('what keys are here');
+      assert.doesNotMatch(spoken.at(-1), /Helm chart web in/);
+      await dispatch('help with helm');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+      // Outside any chart: honest no.
+      await dispatch('open file scratch.js');
+      await dispatch('explain this helm chart');
+      assert.match(spoken.at(-1), /^No Chart\.yaml found beside the open file/);
+    } finally {
+      delete FAKE_FILES['/workspace/charts/web/Chart.yaml'];
+      delete FAKE_FILES['/workspace/charts/web/values.yaml'];
+      delete FAKE_FILES['/workspace/charts/web/Chart.lock'];
+      delete FAKE_FILES['/workspace/charts/web/templates/deployment.yaml'];
+      delete FAKE_FILES['/workspace/charts/web/templates/_helpers.tpl'];
+      delete FAKE_FILES['/workspace/charts/web/templates/NOTES.txt'];
+      delete FAKE_FILES['/workspace/charts/web/templates/tests/test-connection.yaml'];
     }
   });
 

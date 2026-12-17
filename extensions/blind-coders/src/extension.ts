@@ -232,6 +232,9 @@ const terraformHandlers = lazyNamespace<
 const k8sHandlers = lazyNamespace<typeof import('./k8sHandlers')>(() =>
   require('./k8sHandlers'),
 );
+const helmHandlers = lazyNamespace<typeof import('./helmHandlers')>(() =>
+  require('./helmHandlers'),
+);
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -256,6 +259,12 @@ const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
 const gitlabCiHandlers = lazyNamespace<
   typeof import('./gitlabCiHandlers')
 >(() => require('./gitlabCiHandlers'));
+const ansibleHandlers = lazyNamespace<
+  typeof import('./ansibleHandlers')
+>(() => require('./ansibleHandlers'));
+const azureHandlers = lazyNamespace<typeof import('./azureHandlers')>(() =>
+  require('./azureHandlers'),
+);
 const gradleHandlers = lazyNamespace<typeof import('./gradleHandlers')>(() =>
   require('./gradleHandlers'),
 );
@@ -2637,6 +2646,30 @@ export function activate(context: vscode.ExtensionContext): void {
       await speak('Type a job name, like build.');
     }
   });
+  register('explainAnsiblePlaybook', () =>
+    void ansibleHandlers.explainAnsiblePlaybook(speak),
+  );
+  register('listAnsibleTasks', () =>
+    void ansibleHandlers.listAnsibleTasks(speak),
+  );
+  register('listAnsibleRoles', () =>
+    void ansibleHandlers.listAnsibleRoles(speak),
+  );
+  register('explainAzurePipeline', () =>
+    void azureHandlers.explainAzurePipeline(speak),
+  );
+  register('listAzureJobs', () => void azureHandlers.listAzureJobs(speak));
+  register('explainAzureJob', async () => {
+    const job = await vscode.window.showInputBox({
+      prompt: 'Azure job to explain aloud (no pipeline is triggered)',
+      placeHolder: 'build',
+    });
+    if (job?.trim()) {
+      await azureHandlers.explainAzureJob(speak, job.trim());
+    } else {
+      await speak('Type a job name, like build.');
+    }
+  });
   register('explainGradle', () => void gradleHandlers.explainGradle(speak));
   register('listGradleDependencies', () =>
     void gradleHandlers.listGradleDependencies(speak),
@@ -2866,6 +2899,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('listKubernetesResourcesAloud', () =>
     void k8sHandlers.listKubernetesResources(speak),
+  );
+  register('explainHelmChartAloud', () =>
+    void helmHandlers.explainHelmChart(speak),
+  );
+  register('helmChartValuesAloud', () =>
+    void helmHandlers.helmChartValues(speak),
+  );
+  register('listHelmTemplatesAloud', () =>
+    void helmHandlers.listHelmTemplates(speak),
   );
   register('checkLinksInThisFileAloud', () =>
     void mdLinksHandlers.checkLinksInThisFile(speak),

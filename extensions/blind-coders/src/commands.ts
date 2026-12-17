@@ -217,6 +217,9 @@ const terraformHandlers = lazyNamespace<
 const k8sHandlers = lazyNamespace<typeof import('./k8sHandlers')>(() =>
   require('./k8sHandlers'),
 );
+const helmHandlers = lazyNamespace<typeof import('./helmHandlers')>(() =>
+  require('./helmHandlers'),
+);
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -241,6 +244,12 @@ const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
 const gitlabCiHandlers = lazyNamespace<
   typeof import('./gitlabCiHandlers')
 >(() => require('./gitlabCiHandlers'));
+const ansibleHandlers = lazyNamespace<
+  typeof import('./ansibleHandlers')
+>(() => require('./ansibleHandlers'));
+const azureHandlers = lazyNamespace<typeof import('./azureHandlers')>(() =>
+  require('./azureHandlers'),
+);
 const gradleHandlers = lazyNamespace<typeof import('./gradleHandlers')>(() =>
   require('./gradleHandlers'),
 );
@@ -2961,6 +2970,31 @@ async function executeIntentInner(
         intent.language ?? 'en',
       );
       return;
+    case 'explainAnsiblePlaybook':
+      await ansibleHandlers.explainAnsiblePlaybook(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'listAnsibleTasks':
+      await ansibleHandlers.listAnsibleTasks(speak, intent.language ?? 'en');
+      return;
+    case 'listAnsibleRoles':
+      await ansibleHandlers.listAnsibleRoles(speak, intent.language ?? 'en');
+      return;
+    case 'explainAzurePipeline':
+      await azureHandlers.explainAzurePipeline(speak, intent.language ?? 'en');
+      return;
+    case 'listAzureJobs':
+      await azureHandlers.listAzureJobs(speak, intent.language ?? 'en');
+      return;
+    case 'explainAzureJob':
+      await azureHandlers.explainAzureJob(
+        speak,
+        intent.job,
+        intent.language ?? 'en',
+      );
+      return;
     case 'explainGradle':
       await gradleHandlers.explainGradle(speak, intent.language ?? 'en');
       return;
@@ -3243,6 +3277,15 @@ async function executeIntentInner(
         speak,
         intent.language ?? 'en',
       );
+      return;
+    case 'helmExplain':
+      await helmHandlers.explainHelmChart(speak, intent.language ?? 'en');
+      return;
+    case 'helmValues':
+      await helmHandlers.helmChartValues(speak, intent.language ?? 'en');
+      return;
+    case 'helmTemplates':
+      await helmHandlers.listHelmTemplates(speak, intent.language ?? 'en');
       return;
     case 'mdCheckLinks':
       await mdLinksHandlers.checkLinksInThisFile(speak, intent.language ?? 'en');
