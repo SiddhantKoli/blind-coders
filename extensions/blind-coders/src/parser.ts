@@ -1410,6 +1410,22 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'openFile', name };
     }
   }
+  // Parameterized Hindi, object-first (natural Hindi word order):
+  // "auth फ़ाइल खोलो" / "रीडमी फ़ाइल खोलो" / "auth खोलो" /
+  // "फ़ाइल auth खोलो". The Roman spellings already worked this way;
+  // Devanagari only had verb-first, so a Hindi speaker using normal
+  // word order got "unknown". Exact table entries ("टर्मिनल खोलो")
+  // were checked above and still win.
+  const hindiOpenObjectMatch =
+    text.match(/^(?:फ़ाइल|फाइल)\s+(.+?)\s+(?:खोलो|खोल)$/) ||
+    text.match(/^(.+?)\s+(?:फ़ाइल|फाइल)\s+(?:खोलो|खोल)$/) ||
+    text.match(/^(.+?)\s+(?:खोलो|खोल)$/);
+  if (hindiOpenObjectMatch) {
+    const name = hindiOpenObjectMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (name && !isPlaceholderArg(name)) {
+      return { type: 'openFile', name };
+    }
+  }
   // Parameterized Hindi: "लाइन ४२ पर जाओ" / "लाइन बयालीस पर जाओ" /
   // "जाओ लाइन ४२ पर" / "line 42 par jao" / "line bayalees par jao"
   // (go to a line). parseNumber handles Devanagari digits, Hindi number

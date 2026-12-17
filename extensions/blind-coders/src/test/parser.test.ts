@@ -1729,3 +1729,22 @@ test('Hindi negation inside an open command does not open the file', () => {
     type: 'openFile', name: 'auth',
   });
 });
+
+test('Devanagari object-first open matches the Roman word order', () => {
+  assert.deepEqual(parseVoiceCommand('auth फ़ाइल खोलो'), {
+    type: 'openFile', name: 'auth',
+  });
+  assert.deepEqual(parseVoiceCommand('रीडमी फ़ाइल खोलो'), {
+    type: 'openFile', name: 'रीडमी',
+  });
+  assert.deepEqual(parseVoiceCommand('auth खोलो'), {
+    type: 'openFile', name: 'auth',
+  });
+  assert.deepEqual(parseVoiceCommand('फ़ाइल auth खोलो'), {
+    type: 'openFile', name: 'auth',
+  });
+  // Table entries and negation still win over the generic pattern.
+  assert.deepEqual(parseVoiceCommand('टर्मिनल खोलो'), { type: 'showTerminal' });
+  assert.equal(parseVoiceCommand('auth मत खोलो').type, 'unknown');
+  assert.equal(parseVoiceCommand('फ़ाइल खोलो').type, 'unknown');
+});
