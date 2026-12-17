@@ -566,6 +566,11 @@ export function convertUnitValue(
  * the honest note that a kilobyte is 1000 bytes and a kibibyte
  * is 1024.
  */
+/** English unit name agreeing with the amount: 1 hour, 2 hours. */
+function unitNameEn(unit: UnitDef, amount: number): string {
+  return Math.abs(amount) === 1 ? unit.en.replace(/s$/, '') : unit.en;
+}
+
 export function formatUnitConversion(
   amount: SpokenAmount,
   from: UnitDef,
@@ -587,7 +592,7 @@ export function formatUnitConversion(
   let spoken =
     language === 'hi'
       ? `${formatAmount(amount.value)} ${from.hi} ${about}${formatAmount(conversion.result)} ${to.hi} ${conversion.exact ? 'है' : 'होता है'}।`
-      : `${formatAmount(amount.value)} ${from.en} is ${about}${formatAmount(conversion.result)} ${to.en}.`;
+      : `${formatAmount(amount.value)} ${unitNameEn(from, amount.value)} is ${about}${formatAmount(conversion.result)} ${unitNameEn(to, conversion.result)}.`;
   if (
     from.kind === 'bytes' &&
     from.scale !== undefined &&
@@ -611,7 +616,7 @@ export function formatUnitConversion(
         spoken +=
           language === 'hi'
             ? ` ${twinAbout}${formatAmount(twinResult.result)} ${twin.hi} भी, क्योंकि 1 ${to.hi} ${formatAmount(to.factor)} बाइट और 1 ${twin.hi} ${formatAmount(twin.factor)} बाइट होता है।`
-            : ` That is also ${twinAbout}${formatAmount(twinResult.result)} ${twin.en}, since 1 ${to.en.replace(/s$/, '')} is ${formatAmount(to.factor)} bytes and 1 ${twin.en.replace(/s$/, '')} is ${formatAmount(twin.factor)} bytes.`;
+            : ` That is also ${twinAbout}${formatAmount(twinResult.result)} ${unitNameEn(twin, twinResult.result)}, since 1 ${to.en.replace(/s$/, '')} is ${formatAmount(to.factor)} bytes and 1 ${twin.en.replace(/s$/, '')} is ${formatAmount(twin.factor)} bytes.`;
       }
     }
   }
@@ -663,7 +668,7 @@ export function formatByteSize(
   if (language === 'hi') {
     return `${subject}${formatAmount(bytes)} बाइट है, यानी ${about(decimal.exact)}${formatAmount(decimal.result)} ${decimalUnit.hi}, या ${about(binary.exact)}${formatAmount(binary.result)} ${binaryUnit.hi}।`;
   }
-  return `${subject}${formatAmount(bytes)} bytes, which is ${about(decimal.exact)}${formatAmount(decimal.result)} ${decimalUnit.en}, or ${about(binary.exact)}${formatAmount(binary.result)} ${binaryUnit.en}.`;
+  return `${subject}${formatAmount(bytes)} bytes, which is ${about(decimal.exact)}${formatAmount(decimal.result)} ${unitNameEn(decimalUnit, decimal.result)}, or ${about(binary.exact)}${formatAmount(binary.result)} ${unitNameEn(binaryUnit, binary.result)}.`;
 }
 
 /* ------------------------------------------------------------------ */

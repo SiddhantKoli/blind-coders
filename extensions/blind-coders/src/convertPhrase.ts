@@ -208,7 +208,7 @@ export function parseConvertPhrase(
       return {
         type: 'convertValue',
         value: split.value,
-        from: split.from,
+        ...(split.from ? { from: split.from } : {}),
         to: convertEn[2],
         language: 'en',
       };
@@ -235,7 +235,7 @@ export function parseConvertPhrase(
       return {
         type: 'convertValue',
         value: split.value,
-        from: split.from,
+        ...(split.from ? { from: split.from } : {}),
         to: whatIn[2],
         language: 'en',
       };
@@ -254,7 +254,7 @@ export function parseConvertPhrase(
       return {
         type: 'convertValue',
         value: split.value,
-        from: split.from,
+        ...(split.from ? { from: split.from } : {}),
         to: howMany[1],
         language: 'en',
       };
@@ -276,7 +276,7 @@ export function parseConvertPhrase(
       return {
         type: 'convertValue',
         value: split.value,
-        from: split.from,
+        ...(split.from ? { from: split.from } : {}),
         to: convertHi[2],
         language: 'hi',
       };
