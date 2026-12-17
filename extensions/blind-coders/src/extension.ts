@@ -118,6 +118,9 @@ const docsVoiceHandlers = lazyNamespace<typeof import('./docsVoiceHandlers')>(()
 const selectEditHandlers = lazyNamespace<typeof import('./selectEditHandlers')>(() =>
   require('./selectEditHandlers'),
 );
+const multiCursorHandlers = lazyNamespace<
+  typeof import('./multiCursorHandlers')
+>(() => require('./multiCursorHandlers'));
 const tabVoiceHandlers = lazyNamespace<typeof import('./tabVoiceHandlers')>(() =>
   require('./tabVoiceHandlers'),
 );
@@ -133,6 +136,12 @@ const taskVoiceHandlers = lazyNamespace<typeof import('./taskVoiceHandlers')>(()
 const workspaceSummaryHandlers = lazyNamespace<
   typeof import('./workspaceSummaryHandlers')
 >(() => require('./workspaceSummaryHandlers'));
+const foldHandlers = lazyNamespace<typeof import('./foldHandlers')>(() =>
+  require('./foldHandlers'),
+);
+const hoverHandlers = lazyNamespace<typeof import('./hoverHandlers')>(() =>
+  require('./hoverHandlers'),
+);
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2135,6 +2144,47 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('workspaceSummary', () =>
     void workspaceSummaryHandlers.workspaceSummary(speak),
+  );
+  register('addCursorAbove', () =>
+    void multiCursorHandlers.addCursor('above', speak),
+  );
+  register('addCursorBelow', () =>
+    void multiCursorHandlers.addCursor('below', speak),
+  );
+  register('selectAllOccurrencesAtCursor', () =>
+    void multiCursorHandlers.selectAllOccurrencesAtCursor(speak),
+  );
+  register('cursorCount', () => void multiCursorHandlers.cursorCount(speak));
+  register('collapseCursors', () =>
+    void multiCursorHandlers.collapseCursors(speak),
+  );
+  register('foldThisFunction', () =>
+    void foldHandlers.foldOrUnfold('fold', 'function', speak),
+  );
+  register('unfoldThisFunction', () =>
+    void foldHandlers.foldOrUnfold('unfold', 'function', speak),
+  );
+  register('foldThisBlock', () =>
+    void foldHandlers.foldOrUnfold('fold', 'block', speak),
+  );
+  register('unfoldThisBlock', () =>
+    void foldHandlers.foldOrUnfold('unfold', 'block', speak),
+  );
+  register('foldAll', () => void foldHandlers.foldOrUnfold('fold', 'all', speak));
+  register('unfoldAll', () =>
+    void foldHandlers.foldOrUnfold('unfold', 'all', speak),
+  );
+  register('toggleFold', () => void foldHandlers.toggleFoldHere(speak));
+  register('listFoldedRegions', () => void foldHandlers.listFoldedRegions(speak));
+  register('readHover', () => void hoverHandlers.readHover(speak));
+  register('goToDefinition', () =>
+    void hoverHandlers.goToDefinition(undefined, speak),
+  );
+  register('peekDefinition', () =>
+    void hoverHandlers.peekDefinition(undefined, speak),
+  );
+  register('findReferences', () =>
+    void hoverHandlers.findReferences(undefined, speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));

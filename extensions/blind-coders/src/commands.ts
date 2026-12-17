@@ -103,6 +103,9 @@ const docsVoiceHandlers = lazyNamespace<typeof import('./docsVoiceHandlers')>(()
 const selectEditHandlers = lazyNamespace<typeof import('./selectEditHandlers')>(() =>
   require('./selectEditHandlers'),
 );
+const multiCursorHandlers = lazyNamespace<
+  typeof import('./multiCursorHandlers')
+>(() => require('./multiCursorHandlers'));
 const tabVoiceHandlers = lazyNamespace<typeof import('./tabVoiceHandlers')>(() =>
   require('./tabVoiceHandlers'),
 );
@@ -118,6 +121,12 @@ const taskVoiceHandlers = lazyNamespace<typeof import('./taskVoiceHandlers')>(()
 const workspaceSummaryHandlers = lazyNamespace<
   typeof import('./workspaceSummaryHandlers')
 >(() => require('./workspaceSummaryHandlers'));
+const foldHandlers = lazyNamespace<typeof import('./foldHandlers')>(() =>
+  require('./foldHandlers'),
+);
+const hoverHandlers = lazyNamespace<typeof import('./hoverHandlers')>(() =>
+  require('./hoverHandlers'),
+);
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2272,7 +2281,20 @@ async function executeIntentInner(
       await edit.selectLines(intent.direction, intent.count, speak);
       return;
     case 'selectOccurrences':
-      await edit.selectAllOccurrences(intent.text, speak);
+      if (intent.text) {
+        await edit.selectAllOccurrences(intent.text, speak);
+      } else {
+        await multiCursorHandlers.selectAllOccurrencesAtCursor(speak);
+      }
+      return;
+    case 'addCursor':
+      await multiCursorHandlers.addCursor(intent.direction, speak);
+      return;
+    case 'cursorCount':
+      await multiCursorHandlers.cursorCount(speak);
+      return;
+    case 'collapseCursors':
+      await multiCursorHandlers.collapseCursors(speak);
       return;
     case 'insertSnippet':
       await insertSnippetAtCursor(intent.kind, intent.name, speak);
@@ -2447,6 +2469,30 @@ async function executeIntentInner(
       return;
     case 'findUsages':
       await understand.findUsages(intent.name, speak);
+      return;
+    case 'readHover':
+      await hoverHandlers.readHover(speak, intent.language ?? 'en');
+      return;
+    case 'goToDefinition':
+      await hoverHandlers.goToDefinition(
+        intent.name,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'peekDefinition':
+      await hoverHandlers.peekDefinition(
+        intent.name,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'findReferences':
+      await hoverHandlers.findReferences(
+        intent.name,
+        speak,
+        intent.language ?? 'en',
+      );
       return;
     case 'explainError':
       await understand.explainError(speak);
@@ -2874,6 +2920,24 @@ async function executeIntentInner(
         speak,
         intent.language ?? 'en',
       );
+      return;
+    case 'foldCode':
+      await foldHandlers.foldOrUnfold('fold', intent.scope, speak, {
+        name: intent.name,
+        language: intent.language ?? 'en',
+      });
+      return;
+    case 'unfoldCode':
+      await foldHandlers.foldOrUnfold('unfold', intent.scope, speak, {
+        name: intent.name,
+        language: intent.language ?? 'en',
+      });
+      return;
+    case 'toggleFold':
+      await foldHandlers.toggleFoldHere(speak, intent.language ?? 'en');
+      return;
+    case 'listFoldedRegions':
+      await foldHandlers.listFoldedRegions(speak, intent.language ?? 'en');
       return;
     case 'sessionRecap':
       await sessionRecap(speak);

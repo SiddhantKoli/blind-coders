@@ -1016,9 +1016,47 @@ const vscodeStub = {
         }
         return Promise.resolve([]);
       }
+      if (command === 'vscode.executeFoldingRangeProvider') {
+        // Ranges match AUTH_LINES the way a language provider reports
+        // them: folding hides up to the line before the closing brace.
+        // Other files have no provider, so the scan fallback answers.
+        if (args[0] && args[0].fsPath === '/workspace/src/auth.js') {
+          return Promise.resolve([
+            { start: 0, end: 5 },
+            { start: 2, end: 3 },
+            { start: 8, end: 9 },
+          ]);
+        }
+        return Promise.resolve([]);
+      }
       if (command === 'vscode.executeHoverProvider') {
+        // On the word "login" (auth.js line 1) the hover carries a
+        // fenced type signature plus docs, like the TS server;
+        // elsewhere docs only (explain-this-function relies on it).
+        const position = args[1];
+        if (position && position.line === 0 && position.character >= 9) {
+          return Promise.resolve([
+            {
+              contents: [
+                { value: '```typescript\nfunction login(user: string): string\n```' },
+                { value: '**Logs** a user in and `returns` a token.' },
+              ],
+            },
+          ]);
+        }
         return Promise.resolve([
           { contents: [{ value: '**Logs** a user in and `returns` a token.' }] },
+        ]);
+      }
+      if (command === 'vscode.executeDefinitionProvider') {
+        // login is defined at auth.js line 1, as a LocationLink
+        // (the shape TS servers return) to exercise normalisation.
+        return Promise.resolve([
+          {
+            targetUri: Uri.file('/workspace/src/auth.js'),
+            targetRange: new Range(new Position(0, 0), new Position(6, 1)),
+            targetSelectionRange: new Range(new Position(0, 9), new Position(0, 14)),
+          },
         ]);
       }
       if (command === 'vscode.executeWorkspaceSymbolProvider') {
@@ -6163,6 +6201,69 @@ let stopSpeakingCancelled = 0;
     resetTutorial();
   });
 
+  await check('multi-cursor by voice: add above/below, occurrences, count, collapse (english + hindi)', async () => {
+    await dispatch('open file auth');
+    currentEditor.document._lines.splice(
+      0,
+      currentEditor.document._lines.length,
+      'function login(user) {',
+      '  const token = authenticate(user);',
+      '  if (!token) {',
+      '    throw new Error("no token");',
+      '  }',
+      '  return token;',
+      '}',
+    );
+    currentEditor.document.lineCount = 7;
+    // Bare occurrences: the word at the cursor, whole-word match.
+    currentEditor.selection = new Selection(new Position(1, 10), new Position(1, 10));
+    currentEditor.selections = [currentEditor.selection];
+    await dispatch('select all occurrences');
+    assert.equal(currentEditor.selections.length, 4);
+    assert.match(spoken.at(-1), /Selected 4 occurrences of token, one cursor on each/);
+    await dispatch('how many cursors');
+    assert.match(spoken.at(-1), /4 cursors, on lines 2, 3, 4 and 6\. Each one has text selected/);
+    await dispatch('collapse cursors');
+    assert.equal(currentEditor.selections.length, 1);
+    assert.match(spoken.at(-1), /Collapsed 4 cursors to one, on line 2/);
+    // Add below copies the selection span and keeps extending.
+    await dispatch('add cursor below');
+    assert.equal(currentEditor.selections.length, 2);
+    assert.match(spoken.at(-1), /Added a cursor below, on line 3.*2 cursors now/);
+    await dispatch('add cursor below');
+    assert.equal(currentEditor.selections.length, 3);
+    assert.match(spoken.at(-1), /Added a cursor below, on line 4.*3 cursors now/);
+    await dispatch('कितने कर्सर हैं');
+    assert.match(spoken.at(-1), /3 cursors, on lines 2, 3 and 4/);
+    // Add above stacks past the topmost; the file edge refuses aloud.
+    await dispatch('add cursor above');
+    assert.equal(currentEditor.selections.length, 4);
+    assert.match(spoken.at(-1), /Added a cursor above, on line 1.*4 cursors now/);
+    await dispatch('add cursor above');
+    assert.equal(currentEditor.selections.length, 4);
+    assert.match(spoken.at(-1), /Already at the top of the file/);
+    await dispatch('कर्सर एक करो');
+    assert.equal(currentEditor.selections.length, 1);
+    assert.match(spoken.at(-1), /Collapsed 4 cursors to one, on line 2/);
+    // No word at the cursor: honest refusal, selections untouched.
+    currentEditor.selection = new Selection(new Position(6, 0), new Position(6, 0));
+    currentEditor.selections = [currentEditor.selection];
+    await dispatch('select all occurrences');
+    assert.match(spoken.at(-1), /No word at the cursor/);
+    assert.equal(currentEditor.selections.length, 1);
+    // A selection with a single occurrence says so.
+    currentEditor.selection = new Selection(new Position(0, 9), new Position(0, 14));
+    currentEditor.selections = [currentEditor.selection];
+    await dispatch('select all occurrences');
+    assert.match(spoken.at(-1), /Only one occurrence of login, on line 1/);
+    // Hinglish add + collapse.
+    await dispatch('neeche cursor jodo');
+    assert.equal(currentEditor.selections.length, 2);
+    await dispatch('baaki cursor hatao');
+    assert.equal(currentEditor.selections.length, 1);
+    assert.match(spoken.at(-1), /Collapsed 2 cursors to one, on line 1/);
+  });
+
   await check('project summary: languages, lines, TODOs, errors, branch, tests, dependencies (english + hindi)', async () => {
     fakeGitRepo.state.HEAD.name = 'main';
     FAKE_FILES['/workspace/src/summary-todo.ts'] = [
@@ -6200,6 +6301,115 @@ let stopSpeakingCancelled = 0;
     // Neighbouring asks are not hijacked.
     await dispatch('summarize this file');
     assert.doesNotMatch(spoken.at(-1), /Project summary for/);
+  });
+
+  await check('folding: function/block/all, spoken list, hindi (english + hindi)', async () => {
+    const foldCalls = () =>
+      calls.executeCommand.filter((c) => c === 'editor.fold').length;
+    // Earlier checks edit auth.js; folding ranges are line-exact, so
+    // start from the pristine fixture the provider stub describes.
+    FAKE_FILES['/workspace/src/auth.js'] = [...AUTH_LINES];
+    await dispatch('open file auth');
+    currentEditor.selection = new Selection(new Position(1, 0), new Position(1, 0));
+    await dispatch('fold this function');
+    assert.match(spoken.at(-1), /^Folded function login, lines 1 to 6, 5 lines hidden\.$/);
+    assert.equal(currentEditor.selection.active.line, 0);
+    assert.ok(calls.executeCommand.includes('editor.fold'));
+    // Folding again says so instead of folding the parent region.
+    const before = foldCalls();
+    await dispatch('fold this function');
+    assert.match(spoken.at(-1), /already folded/);
+    assert.equal(foldCalls(), before);
+    await dispatch('what is folded');
+    assert.match(spoken.at(-1), /^1 region folded by voice in auth\.js: function login/);
+    await dispatch('unfold this function');
+    assert.match(spoken.at(-1), /^Unfolded function login/);
+    assert.ok(calls.executeCommand.includes('editor.unfold'));
+
+    // Block at the cursor, then toggle it back open from its header.
+    currentEditor.selection = new Selection(new Position(3, 0), new Position(3, 0));
+    await dispatch('fold this block');
+    assert.match(spoken.at(-1), /^Folded if \(!token\), lines 3 to 4, 1 line hidden\.$/);
+    await dispatch('toggle fold');
+    assert.match(spoken.at(-1), /^Unfolded if \(!token\)/);
+
+    // Named function from elsewhere in the file.
+    await dispatch('fold function logout');
+    assert.match(spoken.at(-1), /^Folded function logout, lines 9 to 10, 1 line hidden\.$/);
+    assert.equal(currentEditor.selection.active.line, 8);
+
+    await dispatch('fold all');
+    assert.match(spoken.at(-1), /^Folded all 3 regions in auth\.js\./);
+    assert.ok(calls.executeCommand.includes('editor.foldAll'));
+    await dispatch('क्या फोल्ड है');
+    assert.match(spoken.at(-1), /auth\.js में आवाज़ से 3 हिस्से फोल्ड हैं/);
+    assert.match(spoken.at(-1), /function login, लाइन 1 से 6/);
+    await dispatch('सब खोलो');
+    assert.match(spoken.at(-1), /auth\.js में सब खोला: 3 हिस्से खुले।/);
+    assert.ok(calls.executeCommand.includes('editor.unfoldAll'));
+    await dispatch('what is folded');
+    assert.match(spoken.at(-1), /Nothing is folded by voice in auth\.js/);
+
+    // Hinglish asks are answered in Hindi.
+    currentEditor.selection = new Selection(new Position(1, 0), new Position(1, 0));
+    await dispatch('is function ko fold karo');
+    assert.match(spoken.at(-1), /^फोल्ड किया: function login, लाइन 1 से 6/);
+    await dispatch('sab unfold karo');
+    assert.match(spoken.at(-1), /सब खोला: 1 हिस्सा खुला।/);
+
+    // A negated ask never folds, and help teaches the phrases.
+    const foldsBeforeNegation = foldCalls();
+    await dispatch('do not fold this function');
+    assert.equal(foldCalls(), foldsBeforeNegation);
+    await dispatch('help with folding');
+    assert.match(spoken.at(-1), /fold this function/);
+    assert.match(spoken.at(-1), /what is folded/);
+  });
+  await check('hover/definition/references: spoken F12 family (english + hindi)', async () => {
+    // An earlier rename check rewrote login -> signin in this fixture.
+    FAKE_FILES['/workspace/src/index.ts'] = [
+      'import { login } from "./auth";',
+      'login("siddhant");',
+    ];
+    await dispatch('open file auth');
+    // Cursor on the word "login" in "function login(user) {".
+    currentEditor.selection = new Selection(new Position(0, 10), new Position(0, 10));
+    await dispatch('what type is this');
+    assert.match(
+      spoken.at(-1),
+      /login\. Type: function login\(user: string\): string\. Docs: Logs a user in and returns a token\./,
+    );
+    // Peek reads the definition in place: cursor and file unmoved.
+    await dispatch('peek definition');
+    assert.match(spoken.at(-1), /Peek at the definition of login, auth\.js line 1/);
+    assert.match(spoken.at(-1), /Line 1: function login\(user\) \{/);
+    assert.match(spoken.at(-1), /still where you were/);
+    assert.equal(currentEditor.selection.active.line, 0);
+    assert.equal(currentEditor.selection.active.character, 10);
+    // References: definition named apart, each use with its line.
+    await dispatch('find references');
+    assert.match(spoken.at(-1), /login has 1 reference in 1 file/);
+    assert.match(spoken.at(-1), /plus its definition in auth\.js, line 1/);
+    assert.match(spoken.at(-1), /index\.ts, line 2: login\("siddhant"\);/);
+    // Go to definition jumps and speaks the landing place.
+    currentEditor.selection = new Selection(new Position(8, 10), new Position(8, 10));
+    await dispatch('go to definition of login');
+    assert.match(spoken.at(-1), /Jumped to the definition of login: auth\.js, line 1\./);
+    assert.equal(currentEditor.document.fileName, '/workspace/src/auth.js');
+    assert.equal(currentEditor.selection.active.line, 0);
+    // Hindi asks get Hindi answers.
+    currentEditor.selection = new Selection(new Position(0, 10), new Position(0, 10));
+    await dispatch('होवर बताओ');
+    assert.match(spoken.at(-1), /login। Type: function login/);
+    await dispatch('references dikhao');
+    assert.match(spoken.at(-1), /login के 1 references हैं/);
+    await dispatch('definition ki jhalak dikhao');
+    assert.match(spoken.at(-1), /झलक/);
+    await dispatch('डेफिनिशन पर जाओ');
+    assert.match(spoken.at(-1), /definition पर पहुँच गए: auth\.js, line 1/);
+    // Neighbours keep their intents.
+    await dispatch('where is this used');
+    assert.match(spoken.at(-1), /login is used in 1 place/);
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);

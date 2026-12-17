@@ -5,7 +5,10 @@ import { parseDictatePhrase } from './dictatePhrase';
 import { parseEditingPhrase } from './editingPhrase';
 import { normalizeSpokenFileName } from './fileExplorer';
 import { parseFileExplorerPhrase } from './fileExplorerPhrase';
+import { parseFoldPhrase } from './foldPhrase';
 import { parseGitPhrase } from './gitPhrase';
+import { parseMultiCursorPhrase } from './multiCursorPhrase';
+import { parseHoverPhrase } from './hoverPhrase';
 import { isUsableNoteText } from './notes';
 import { parsePackagePhrase } from './packagePhrase';
 import {
@@ -152,6 +155,10 @@ export type Intent =
   | { type: 'nextSonifiedFunction' }
   | { type: 'prevSonifiedFunction' }
   | { type: 'findUsages'; name?: string }
+  | { type: 'readHover'; language?: 'hi' | 'en' }
+  | { type: 'goToDefinition'; name?: string; language?: 'hi' | 'en' }
+  | { type: 'peekDefinition'; name?: string; language?: 'hi' | 'en' }
+  | { type: 'findReferences'; name?: string; language?: 'hi' | 'en' }
   | { type: 'explainError' }
   | { type: 'explainWithMuse' }
   | { type: 'askMuseAboutError' }
@@ -193,7 +200,7 @@ export type Intent =
   | { type: 'confirmReplace' }
   | { type: 'cancelReplace' }
   | { type: 'selectLines'; direction: 'next' | 'previous'; count: number }
-  | { type: 'selectOccurrences'; text: string }
+  | { type: 'selectOccurrences'; text?: string }
   | {
       type: 'insertSnippet';
       kind:
@@ -286,6 +293,9 @@ export type Intent =
   | { type: 'moveLine'; direction: 'up' | 'down' }
   | { type: 'toggleComment' }
   | { type: 'indentLines'; direction: 'indent' | 'outdent' }
+  | { type: 'addCursor'; direction: 'above' | 'below' }
+  | { type: 'cursorCount' }
+  | { type: 'collapseCursors' }
   | { type: 'listOpenTabs' }
   | { type: 'switchTab'; name?: string; index?: number }
   | { type: 'nextTab' }
@@ -335,6 +345,20 @@ export type Intent =
       thisLine?: boolean;
     }
   | { type: 'workspaceSummary'; language?: 'hi' | 'en' }
+  | {
+      type: 'foldCode';
+      scope: 'function' | 'block' | 'all' | 'here';
+      name?: string;
+      language?: 'hi' | 'en';
+    }
+  | {
+      type: 'unfoldCode';
+      scope: 'function' | 'block' | 'all' | 'here';
+      name?: string;
+      language?: 'hi' | 'en';
+    }
+  | { type: 'toggleFold'; language?: 'hi' | 'en' }
+  | { type: 'listFoldedRegions'; language?: 'hi' | 'en' }
   | { type: 'sessionRecap' }
   | { type: 'undoHistory' }
   | { type: 'undoEdit' }
@@ -668,6 +692,18 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'यह क्या करता है': { type: 'explainFunction' },
   'यह कहाँ इस्तेमाल होता है': { type: 'findUsages' },
   'यह कहाँ उपयोग होता है': { type: 'findUsages' },
+  // Hover / definition / references (spoken F12 / Shift+F12 / Alt+F12)
+  'होवर बताओ': { type: 'readHover', language: 'hi' },
+  'होवर सुनाओ': { type: 'readHover', language: 'hi' },
+  'इसका टाइप बताओ': { type: 'readHover', language: 'hi' },
+  'टाइप बताओ': { type: 'readHover', language: 'hi' },
+  'डेफिनिशन पर जाओ': { type: 'goToDefinition', language: 'hi' },
+  'परिभाषा पर जाओ': { type: 'goToDefinition', language: 'hi' },
+  'रेफरेंस दिखाओ': { type: 'findReferences', language: 'hi' },
+  'रेफरेंस बताओ': { type: 'findReferences', language: 'hi' },
+  'सारे रेफरेंस दिखाओ': { type: 'findReferences', language: 'hi' },
+  'डेफिनिशन की झलक दिखाओ': { type: 'peekDefinition', language: 'hi' },
+  'डेफिनिशन की झलक': { type: 'peekDefinition', language: 'hi' },
   'इस एरर का क्या मतलब है': { type: 'explainError' },
   'इस गलती का क्या मतलब है': { type: 'explainError' },
   'वर्तमान गलती समझाओ': { type: 'explainError' },
@@ -802,6 +838,23 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'आउटडेंट करो': { type: 'indentLines', direction: 'outdent' },
   'लाइन आउटडेंट करो': { type: 'indentLines', direction: 'outdent' },
   'इंडेंट घटाओ': { type: 'indentLines', direction: 'outdent' },
+  // Multi-cursor (add above/below, bare occurrences, count, collapse)
+  'ऊपर कर्सर जोड़ो': { type: 'addCursor', direction: 'above' },
+  'एक कर्सर ऊपर जोड़ो': { type: 'addCursor', direction: 'above' },
+  'ऊपर एक और कर्सर जोड़ो': { type: 'addCursor', direction: 'above' },
+  'नीचे कर्सर जोड़ो': { type: 'addCursor', direction: 'below' },
+  'एक कर्सर नीचे जोड़ो': { type: 'addCursor', direction: 'below' },
+  'नीचे एक और कर्सर जोड़ो': { type: 'addCursor', direction: 'below' },
+  'सभी ऑकरेंस चुनो': { type: 'selectOccurrences' },
+  'सारे ऑकरेंस चुनो': { type: 'selectOccurrences' },
+  'इस शब्द के सभी ऑकरेंस चुनो': { type: 'selectOccurrences' },
+  'कितने कर्सर हैं': { type: 'cursorCount' },
+  'कर्सर कितने हैं': { type: 'cursorCount' },
+  'कर्सर गिनो': { type: 'cursorCount' },
+  'कर्सर एक करो': { type: 'collapseCursors' },
+  'एक ही कर्सर रखो': { type: 'collapseCursors' },
+  'बाकी कर्सर हटाओ': { type: 'collapseCursors' },
+  'अतिरिक्त कर्सर हटाओ': { type: 'collapseCursors' },
   // Tabs / editor windows (parameterized switch/close are regexes)
   'खुली फ़ाइलें दिखाओ': { type: 'listOpenTabs' },
   'खुली फाइलें दिखाओ': { type: 'listOpenTabs' },
@@ -1223,6 +1276,23 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'outdent karo': { type: 'indentLines', direction: 'outdent' },
   'line outdent karo': { type: 'indentLines', direction: 'outdent' },
   'indent ghatao': { type: 'indentLines', direction: 'outdent' },
+  // Multi-cursor (add above/below, bare occurrences, count, collapse)
+  'upar cursor jodo': { type: 'addCursor', direction: 'above' },
+  'ek cursor upar jodo': { type: 'addCursor', direction: 'above' },
+  'upar ek aur cursor jodo': { type: 'addCursor', direction: 'above' },
+  'neeche cursor jodo': { type: 'addCursor', direction: 'below' },
+  'ek cursor neeche jodo': { type: 'addCursor', direction: 'below' },
+  'neeche ek aur cursor jodo': { type: 'addCursor', direction: 'below' },
+  'saare occurrences chuno': { type: 'selectOccurrences' },
+  'sab occurrences chuno': { type: 'selectOccurrences' },
+  'is shabd ke saare occurrences chuno': { type: 'selectOccurrences' },
+  'kitne cursor hain': { type: 'cursorCount' },
+  'cursor kitne hain': { type: 'cursorCount' },
+  'cursor gino': { type: 'cursorCount' },
+  'cursor ek karo': { type: 'collapseCursors' },
+  'ek hi cursor rakho': { type: 'collapseCursors' },
+  'baaki cursor hatao': { type: 'collapseCursors' },
+  'extra cursor hatao': { type: 'collapseCursors' },
   // Tabs / editor windows (parameterized switch/close are regexes)
   'khuli files dikhao': { type: 'listOpenTabs' },
   'kaun si files khuli hain': { type: 'listOpenTabs' },
@@ -1655,6 +1725,17 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'yeh kya karta hai': { type: 'explainFunction' },
   'yeh kahan istemal hota hai': { type: 'findUsages' },
   'yeh kahan upyog hota hai': { type: 'findUsages' },
+  // Hover / definition / references (spoken F12 / Shift+F12 / Alt+F12)
+  'hover batao': { type: 'readHover', language: 'hi' },
+  'hover sunao': { type: 'readHover', language: 'hi' },
+  'iska type batao': { type: 'readHover', language: 'hi' },
+  'definition par jao': { type: 'goToDefinition', language: 'hi' },
+  'paribhasha par jao': { type: 'goToDefinition', language: 'hi' },
+  'references dikhao': { type: 'findReferences', language: 'hi' },
+  'references batao': { type: 'findReferences', language: 'hi' },
+  'saare references dikhao': { type: 'findReferences', language: 'hi' },
+  'definition ki jhalak dikhao': { type: 'peekDefinition', language: 'hi' },
+  'definition ki jhalak': { type: 'peekDefinition', language: 'hi' },
   'is error ka kya matlab hai': { type: 'explainError' },
   'is galti ka kya matlab hai': { type: 'explainError' },
   'vartaman galti samjhao': { type: 'explainError' },
@@ -1778,6 +1859,23 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'outdent karo': { type: 'indentLines', direction: 'outdent' },
   'line outdent karo': { type: 'indentLines', direction: 'outdent' },
   'indent ghatao': { type: 'indentLines', direction: 'outdent' },
+  // Multi-cursor (add above/below, bare occurrences, count, collapse)
+  'upar cursor jodo': { type: 'addCursor', direction: 'above' },
+  'ek cursor upar jodo': { type: 'addCursor', direction: 'above' },
+  'upar ek aur cursor jodo': { type: 'addCursor', direction: 'above' },
+  'neeche cursor jodo': { type: 'addCursor', direction: 'below' },
+  'ek cursor neeche jodo': { type: 'addCursor', direction: 'below' },
+  'neeche ek aur cursor jodo': { type: 'addCursor', direction: 'below' },
+  'saare occurrences chuno': { type: 'selectOccurrences' },
+  'sab occurrences chuno': { type: 'selectOccurrences' },
+  'is shabd ke saare occurrences chuno': { type: 'selectOccurrences' },
+  'kitne cursor hain': { type: 'cursorCount' },
+  'cursor kitne hain': { type: 'cursorCount' },
+  'cursor gino': { type: 'cursorCount' },
+  'cursor ek karo': { type: 'collapseCursors' },
+  'ek hi cursor rakho': { type: 'collapseCursors' },
+  'baaki cursor hatao': { type: 'collapseCursors' },
+  'extra cursor hatao': { type: 'collapseCursors' },
   // Tabs / editor windows (parameterized switch/close are regexes)
   'khuli files dikhao': { type: 'listOpenTabs' },
   'kaun si files khuli hain': { type: 'listOpenTabs' },
@@ -2660,6 +2758,21 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   if (summaryIntent) {
     return summaryIntent;
   }
+  // Fold/unfold function/block/all, toggle, and the spoken folded
+  // list — phrases in foldPhrase.ts, before the Hindi tables so an
+  // unfold ("इस फंक्शन को खोलो") is never an open-file guess.
+  const foldIntent = parseFoldPhrase(text, raw);
+  if (foldIntent) {
+    return foldIntent;
+  }
+  // Hover / definition / references (spoken F12 family) — exact and
+  // named phrases in hoverPhrase.ts. Before "go to symbol" and voice
+  // search below, so "go to definition" / "find references" are
+  // never a symbol or a text search.
+  const hoverIntent = parseHoverPhrase(text);
+  if (hoverIntent) {
+    return hoverIntent;
+  }
   if (
     text === 'walk me through this repo' ||
     text === 'walk me through the repo' ||
@@ -3521,6 +3634,16 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'cancel building'
   ) {
     return { type: 'cancelAppBuild' };
+  }
+  // --- Multi-cursor ---------------------------------------------------
+  // Phrases live in multiCursorPhrase.ts (parseVoiceCommand is at
+  // TypeScript's control-flow size limit — see taskPhrase.ts).
+  // Called before voice search so "select all occurrences of this
+  // word" means the word at the cursor, not a search for the
+  // literal words "this word"; the named form falls through.
+  const multiCursorIntent = parseMultiCursorPhrase(text);
+  if (multiCursorIntent) {
+    return multiCursorIntent;
   }
   // --- Voice search: walk matches, count them, find, replace ---------
   // Phrases live in searchPhrase.ts (parseVoiceCommand is at
