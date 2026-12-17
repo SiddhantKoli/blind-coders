@@ -250,6 +250,9 @@ const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
 const gitlabCiHandlers = lazyNamespace<
   typeof import('./gitlabCiHandlers')
 >(() => require('./gitlabCiHandlers'));
+const precommitHandlers = lazyNamespace<
+  typeof import('./precommitHandlers')
+>(() => require('./precommitHandlers'));
 const ansibleHandlers = lazyNamespace<
   typeof import('./ansibleHandlers')
 >(() => require('./ansibleHandlers'));
@@ -2989,6 +2992,24 @@ async function executeIntentInner(
       await gitlabCiHandlers.explainGitlabJob(
         speak,
         intent.job,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'explainPrecommitConfig':
+      await precommitHandlers.explainPrecommitConfig(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'listPrecommitHooks':
+      await precommitHandlers.listPrecommitHooks(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'precommitHooksOnCommit':
+      await precommitHandlers.precommitHooksOnCommit(
+        speak,
         intent.language ?? 'en',
       );
       return;

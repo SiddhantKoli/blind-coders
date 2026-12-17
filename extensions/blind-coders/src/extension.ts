@@ -265,6 +265,9 @@ const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
 const gitlabCiHandlers = lazyNamespace<
   typeof import('./gitlabCiHandlers')
 >(() => require('./gitlabCiHandlers'));
+const precommitHandlers = lazyNamespace<
+  typeof import('./precommitHandlers')
+>(() => require('./precommitHandlers'));
 const ansibleHandlers = lazyNamespace<
   typeof import('./ansibleHandlers')
 >(() => require('./ansibleHandlers'));
@@ -2670,6 +2673,15 @@ export function activate(context: vscode.ExtensionContext): void {
       await speak('Type a job name, like build.');
     }
   });
+  register('explainPrecommitConfig', () =>
+    void precommitHandlers.explainPrecommitConfig(speak),
+  );
+  register('listPrecommitHooks', () =>
+    void precommitHandlers.listPrecommitHooks(speak),
+  );
+  register('precommitHooksOnCommit', () =>
+    void precommitHandlers.precommitHooksOnCommit(speak),
+  );
   register('explainAnsiblePlaybook', () =>
     void ansibleHandlers.explainAnsiblePlaybook(speak),
   );
