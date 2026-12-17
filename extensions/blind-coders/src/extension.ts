@@ -59,6 +59,7 @@ import * as settingsVoiceHandlers from './settingsVoiceHandlers';
 import * as packageVoiceHandlers from './packageVoiceHandlers';
 import * as docsVoiceHandlers from './docsVoiceHandlers';
 import * as selectEditHandlers from './selectEditHandlers';
+import * as tabVoiceHandlers from './tabVoiceHandlers';
 import { parseVoiceCommand } from './parser';
 import { sessionTracker } from './sessionRecap';
 import { formatHelp } from './help';
@@ -1824,6 +1825,64 @@ export function activate(context: vscode.ExtensionContext): void {
   register('outdentLines', () =>
     void selectEditHandlers.indentOrOutdent('outdent', speak),
   );
+  register('listOpenTabs', () => void tabVoiceHandlers.listOpenTabs(speak));
+  register('switchTab', async (...args: unknown[]) => {
+    const given = typeof args[0] === 'string' ? args[0] : undefined;
+    const input =
+      given?.trim() ||
+      (await vscode.window.showInputBox({
+        prompt: 'Tab to switch to (name or number from the spoken list)',
+        placeHolder: 'auth, or 2',
+      }));
+    if (!input?.trim()) {
+      return;
+    }
+    // Reuse the voice parser so typed and spoken targets agree.
+    const intent = parseVoiceCommand(`switch to tab ${input.trim()}`);
+    if (intent.type === 'switchTab') {
+      await tabVoiceHandlers.switchTab(intent.name, intent.index, speak);
+    }
+  });
+  register('nextTab', () => void tabVoiceHandlers.stepTab('next', speak));
+  register('previousTab', () =>
+    void tabVoiceHandlers.stepTab('previous', speak),
+  );
+  register('closeTab', async (...args: unknown[]) => {
+    const given = typeof args[0] === 'string' ? args[0] : undefined;
+    const input =
+      given ??
+      (await vscode.window.showInputBox({
+        prompt:
+          'Tab to close (name or number; empty closes the current tab, unsaved changes ask first)',
+        placeHolder: 'auth, or 2',
+      }));
+    if (input === undefined) {
+      return;
+    }
+    if (!input.trim()) {
+      await tabVoiceHandlers.closeTab(undefined, undefined, speak);
+      return;
+    }
+    const intent = parseVoiceCommand(`close tab ${input.trim()}`);
+    if (intent.type === 'closeTab') {
+      await tabVoiceHandlers.closeTab(intent.name, intent.index, speak);
+    }
+  });
+  register('confirmCloseTab', () =>
+    void tabVoiceHandlers.confirmCloseTab(speak),
+  );
+  register('cancelCloseTab', () =>
+    void tabVoiceHandlers.cancelCloseTab(speak),
+  );
+  register('splitEditorRight', () =>
+    void tabVoiceHandlers.splitEditor('right', speak),
+  );
+  register('splitEditorDown', () =>
+    void tabVoiceHandlers.splitEditor('down', speak),
+  );
+  register('focusOtherEditorGroup', () =>
+    void tabVoiceHandlers.focusOtherGroup(speak),
+  );
   register('readForBraille', () => void braille.readForBraille(speak));
   register('showBraille', () => void braille.showBraille(speak));
   register('braillePanForward', () => void braille.panBraille('forward', speak));
@@ -2069,6 +2128,7 @@ export function deactivate(): void {
   terminalVoiceHandlers.clearPendingTerminalVoice();
   testRunnerHandlers.clearPendingTestCommand();
   packageVoiceHandlers.clearPendingPackageInstall();
+  tabVoiceHandlers.clearPendingCloseTab();
   micHandle?.stop();
   sttSession?.stop();
   s2sSession?.stop();
