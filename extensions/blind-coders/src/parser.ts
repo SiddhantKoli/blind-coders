@@ -16,7 +16,7 @@ import type { AppTemplateId } from './appTemplates';
 export type Intent =
   | { type: 'openFile'; name: string }
   | { type: 'goToLine'; line: number }
-  | { type: 'goToSymbol'; name: string }
+  | { type: 'goToSymbol'; name: string; kind?: 'function' | 'class' }
   | { type: 'readLine' }
   | { type: 'readSelection' }
   | { type: 'whereAmI' }
@@ -67,6 +67,12 @@ export type Intent =
   | { type: 'gitCheckout'; branch: string }
   | { type: 'gitBranch' }
   | { type: 'fileOutline' }
+  | { type: 'listFunctions' }
+  | { type: 'listClasses' }
+  | { type: 'nextFunction' }
+  | { type: 'prevFunction' }
+  | { type: 'nextClass' }
+  | { type: 'prevClass' }
   | { type: 'explainFunction' }
   | { type: 'generateTests' }
   | { type: 'generateTestsWithMuse' }
@@ -428,7 +434,22 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   // Understand: outline, explain, usages, errors
   'इस फ़ाइल में क्या है': { type: 'fileOutline' },
   'इस फाइल में क्या है': { type: 'fileOutline' },
-  'फंक्शन्स की सूची': { type: 'fileOutline' },
+  'फंक्शन्स की सूची': { type: 'listFunctions' },
+  'फ़ंक्शन्स की सूची': { type: 'listFunctions' },
+  'फंक्शन की सूची': { type: 'listFunctions' },
+  'क्लासेस की सूची': { type: 'listClasses' },
+  'क्लास की सूची': { type: 'listClasses' },
+  'अगला फंक्शन': { type: 'nextFunction' },
+  'अगला फ़ंक्शन': { type: 'nextFunction' },
+  'पिछला फंक्शन': { type: 'prevFunction' },
+  'पिछला फ़ंक्शन': { type: 'prevFunction' },
+  'अगली क्लास': { type: 'nextClass' },
+  'पिछली क्लास': { type: 'prevClass' },
+  'इस फाइल की रूपरेखा': { type: 'fileOutline' },
+  'इस फ़ाइल की रूपरेखा': { type: 'fileOutline' },
+  'फाइल की रूपरेखा': { type: 'fileOutline' },
+  'रूपरेखा सुनाओ': { type: 'fileOutline' },
+  'आउटलाइन सुनाओ': { type: 'fileOutline' },
   'यह फंक्शन क्या करता है': { type: 'explainFunction' },
   'यह क्या करता है': { type: 'explainFunction' },
   'यह कहाँ इस्तेमाल होता है': { type: 'findUsages' },
@@ -597,6 +618,15 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'yahan bookmark lagao': { type: 'addBookmark' },
   'is line par bookmark lagao': { type: 'addBookmark' },
   'bookmark dikhao': { type: 'listBookmarks' },
+  // Symbol navigation
+  'functions ki soochi': { type: 'listFunctions' },
+  'classes ki soochi': { type: 'listClasses' },
+  'agla function': { type: 'nextFunction' },
+  'pichla function': { type: 'prevFunction' },
+  'agli class': { type: 'nextClass' },
+  'pichli class': { type: 'prevClass' },
+  'file ki rooprekha': { type: 'fileOutline' },
+  'outline sunao': { type: 'fileOutline' },
   'bookmarks ki soochi': { type: 'listBookmarks' },
   'mere bookmarks': { type: 'listBookmarks' },
   'bookmark hatao': { type: 'deleteBookmark' },
@@ -791,7 +821,17 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'debugging jaari rakho': { type: 'debugContinue' },
   // Understand: outline, explain, usages, errors
   'is file mein kya hai': { type: 'fileOutline' },
-  'functions ki soochi': { type: 'fileOutline' },
+  'functions ki soochi': { type: 'listFunctions' },
+  'classes ki soochi': { type: 'listClasses' },
+  'agla function': { type: 'nextFunction' },
+  'pichla function': { type: 'prevFunction' },
+  'pichhla function': { type: 'prevFunction' },
+  'agli class': { type: 'nextClass' },
+  'pichli class': { type: 'prevClass' },
+  'pichhli class': { type: 'prevClass' },
+  'file ki rooprekha': { type: 'fileOutline' },
+  'is file ka outline': { type: 'fileOutline' },
+  'outline sunao': { type: 'fileOutline' },
   'yeh function kya karta hai': { type: 'explainFunction' },
   'yeh kya karta hai': { type: 'explainFunction' },
   'yeh kahan istemal hota hai': { type: 'findUsages' },
@@ -1539,17 +1579,37 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'what is in this file' ||
     text === 'what is in this file?' ||
     text === "what's in this file?" ||
-    text === 'list functions' ||
-    text === 'list all functions' ||
     text === 'list symbols' ||
     text === 'show symbols' ||
     text === 'file outline' ||
     text === 'show outline' ||
+    text === 'read the outline' ||
+    text === 'outline this file' ||
     text === 'outline' ||
-    text === 'what functions are in this file' ||
     text === 'what is in this file'
   ) {
     return { type: 'fileOutline' };
+  }
+  if (
+    text === 'list functions' ||
+    text === 'list all functions' ||
+    text === 'show functions' ||
+    text === 'list methods' ||
+    text === 'what functions are in this file' ||
+    text === 'which functions are in this file' ||
+    text === 'functions in this file'
+  ) {
+    return { type: 'listFunctions' };
+  }
+  if (
+    text === 'list classes' ||
+    text === 'list all classes' ||
+    text === 'show classes' ||
+    text === 'what classes are in this file' ||
+    text === 'which classes are in this file' ||
+    text === 'classes in this file'
+  ) {
+    return { type: 'listClasses' };
   }
   if (
     text === 'explain this function' ||
@@ -1609,20 +1669,43 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     return { type: 'describeFileStructure' };
   }
   if (
-    text === 'next function' ||
     text === 'next function in the map' ||
-    text === 'go to next function' ||
-    text === 'go to the next function'
+    text === 'next function in the sonified map'
   ) {
     return { type: 'nextSonifiedFunction' };
   }
   if (
-    text === 'previous function' ||
     text === 'previous function in the map' ||
-    text === 'go to previous function' ||
-    text === 'go to the previous function'
+    text === 'previous function in the sonified map'
   ) {
     return { type: 'prevSonifiedFunction' };
+  }
+  if (
+    text === 'next function' ||
+    text === 'go to next function' ||
+    text === 'go to the next function' ||
+    text === 'next method'
+  ) {
+    return { type: 'nextFunction' };
+  }
+  if (
+    text === 'previous function' ||
+    text === 'prev function' ||
+    text === 'go to previous function' ||
+    text === 'go to the previous function' ||
+    text === 'previous method'
+  ) {
+    return { type: 'prevFunction' };
+  }
+  if (text === 'next class' || text === 'go to the next class') {
+    return { type: 'nextClass' };
+  }
+  if (
+    text === 'previous class' ||
+    text === 'prev class' ||
+    text === 'go to the previous class'
+  ) {
+    return { type: 'prevClass' };
   }
   if (
     text === 'where is this used' ||
@@ -1934,12 +2017,57 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   // Parameterized Hindi: "जाओ फंक्शन auth पर" / "jao function auth"
   // (go to a symbol).
   const hindiSymbolMatch =
-    text.match(/^(?:जाओ|जाइए)\s+(?:फ़ंक्शन|फंक्शन|सिंबल|क्लास)\s+(.+?)(?:\s+पर)?$/) ||
-    text.match(/^(?:jao|jaaiye|ja)\s+(?:function|symbol|class)\s+(.+?)(?:\s+par)?$/);
+    text.match(/^(?:जाओ|जाइए)\s+(फ़ंक्शन|फंक्शन|सिंबल|क्लास)\s+(.+?)(?:\s+पर)?$/) ||
+    text.match(/^(?:jao|jaaiye|ja)\s+(function|symbol|class|method)\s+(.+?)(?:\s+par)?$/);
   if (hindiSymbolMatch) {
-    const name = hindiSymbolMatch[1].replace(/^["']|["']$/g, '').trim();
+    const name = hindiSymbolMatch[2].replace(/^["']|["']$/g, '').trim();
     if (name) {
-      return { type: 'goToSymbol', name };
+      const kindWord = hindiSymbolMatch[1];
+      const kind =
+        kindWord === 'क्लास' || kindWord === 'class'
+          ? ('class' as const)
+          : kindWord === 'सिंबल' || kindWord === 'symbol'
+            ? undefined
+            : ('function' as const);
+      return kind ? { type: 'goToSymbol', name, kind } : { type: 'goToSymbol', name };
+    }
+  }
+  // Parameterized Hindi, object-first: "login function par jao" /
+  // "function login par jao" / "लॉगिन फंक्शन पर जाओ" (go to a symbol).
+  const hindiSymbolObjectMatch =
+    text.match(/^(.+?)\s+(function|class|method)\s+par\s+(?:jao|jaaiye)$/) ||
+    text.match(/^(function|class|method)\s+(.+?)\s+par\s+(?:jao|jaaiye)$/);
+  if (hindiSymbolObjectMatch) {
+    const first = hindiSymbolObjectMatch[1];
+    const kindFirst = /^(function|class|method)$/.test(first);
+    const name = (kindFirst ? hindiSymbolObjectMatch[2] : first)
+      .replace(/^["']|["']$/g, '')
+      .trim();
+    const kindWord = kindFirst ? first : hindiSymbolObjectMatch[2];
+    if (name && !isPlaceholderArg(name)) {
+      return {
+        type: 'goToSymbol',
+        name,
+        kind: kindWord === 'class' ? ('class' as const) : ('function' as const),
+      };
+    }
+  }
+  const hindiSymbolObjectDevanagari = text.match(
+    /^(.+?)\s+(फ़ंक्शन|फंक्शन|क्लास)\s+पर\s+(?:जाओ|जाइए)$/,
+  );
+  if (hindiSymbolObjectDevanagari) {
+    const name = hindiSymbolObjectDevanagari[1]
+      .replace(/^["']|["']$/g, '')
+      .trim();
+    if (name) {
+      return {
+        type: 'goToSymbol',
+        name,
+        kind:
+          hindiSymbolObjectDevanagari[2] === 'क्लास'
+            ? ('class' as const)
+            : ('function' as const),
+      };
     }
   }
   // Parameterized Hindi: "कमिट करो fix bug" / "commit karo fix bug"
@@ -2780,10 +2908,21 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
 
   // --- Go to a symbol ----------------------------------------------------
   const symbolMatch = text.match(
-    /^(?:go to|goto|jump to|find)\s+(?:function|symbol|method|class)\s+(.+)$/,
+    /^(?:go to|goto|jump to|find)\s+(function|symbol|method|constructor|class|interface|enum|struct)\s+(.+)$/,
   );
   if (symbolMatch) {
-    return { type: 'goToSymbol', name: symbolMatch[1].trim() };
+    const kindWord = symbolMatch[1];
+    const kind =
+      kindWord === 'class' ||
+      kindWord === 'interface' ||
+      kindWord === 'enum' ||
+      kindWord === 'struct'
+        ? ('class' as const)
+        : kindWord === 'symbol'
+          ? undefined
+          : ('function' as const);
+    const name = symbolMatch[2].trim();
+    return kind ? { type: 'goToSymbol', name, kind } : { type: 'goToSymbol', name };
   }
 
   // --- Reading -----------------------------------------------------------
