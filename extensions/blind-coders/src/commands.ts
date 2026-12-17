@@ -75,6 +75,9 @@ const symbolHandlers = lazyNamespace<typeof import('./symbolHandlers')>(() =>
 const bookmarkHandlers = lazyNamespace<typeof import('./bookmarkHandlers')>(() =>
   require('./bookmarkHandlers'),
 );
+const noteHandlers = lazyNamespace<typeof import('./noteHandlers')>(() =>
+  require('./noteHandlers'),
+);
 const fileExplorerHandlers = lazyNamespace<typeof import('./fileExplorerHandlers')>(() =>
   require('./fileExplorerHandlers'),
 );
@@ -110,6 +113,7 @@ const tutorialHandlers = lazyNamespace<typeof import('./tutorialHandlers')>(() =
 );
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
+import type { NoteStore } from './noteHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
 import {
   displayPath,
@@ -191,6 +195,9 @@ export interface IntentHooks {
   offlineStatus?: () => Promise<string>;
   /** Bookmark persistence (context.workspaceState, owned by extension.ts). */
   bookmarkStore?: BookmarkStore;
+  /** Voice-notes persistence; falls back to bookmarkStore (same
+   * workspaceState) when extension.ts does not pass it separately. */
+  noteStore?: NoteStore;
   /** Tutorial progress (context.globalState, owned by extension.ts). */
   tutorialStore?: TutorialStore;
   /** Test-history persistence (context.workspaceState, owned by extension.ts). */
@@ -2744,6 +2751,34 @@ async function executeIntentInner(
       return;
     case 'cancelPaste':
       await bookmarkHandlers.cancelPaste(speak);
+      return;
+    case 'addNote':
+      await noteHandlers.addNote(
+        intent.text,
+        speak,
+        hooks.noteStore ?? hooks.bookmarkStore,
+      );
+      return;
+    case 'listNotes':
+      await noteHandlers.listNotes(
+        intent.scope,
+        speak,
+        hooks.noteStore ?? hooks.bookmarkStore,
+      );
+      return;
+    case 'readNote':
+      await noteHandlers.readNote(
+        intent,
+        speak,
+        hooks.noteStore ?? hooks.bookmarkStore,
+      );
+      return;
+    case 'deleteNote':
+      await noteHandlers.deleteNote(
+        intent,
+        speak,
+        hooks.noteStore ?? hooks.bookmarkStore,
+      );
       return;
     case 'sessionRecap':
       await sessionRecap(speak);

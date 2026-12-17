@@ -160,6 +160,21 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: 'notes',
+    label: 'notes',
+    aliases: ['notes', 'note', 'journal'],
+    examples: [
+      'add note check the token expiry',
+      'list notes',
+      'notes for this file',
+      'notes on this line',
+      'read note 3',
+      'read latest note',
+      'read note about login',
+      'delete note 3',
+    ],
+  },
+  {
     id: 'running',
     label: 'running and testing',
     aliases: ['running', 'run', 'testing', 'tests', 'building'],
