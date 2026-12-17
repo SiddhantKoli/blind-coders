@@ -372,6 +372,10 @@ export const HELP_TOPICS: HelpTopic[] = [
       'units',
       'timestamp',
       'bytes',
+      'shortcuts',
+      'shortcut',
+      'keyboard',
+      'keybindings',
     ],
     examples: [
       'make the text bigger',
@@ -385,6 +389,8 @@ export const HELP_TOPICS: HelpTopic[] = [
       'convert 255 to hex',
       'convert 90 minutes to hours',
       'what is this timestamp',
+      'what is the shortcut for save',
+      'list shortcuts for editing',
     ],
   },
   {

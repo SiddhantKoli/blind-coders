@@ -169,6 +169,9 @@ const envHandlers = lazyNamespace<typeof import('./envHandlers')>(() =>
 const convertHandlers = lazyNamespace<typeof import('./convertHandlers')>(
   () => require('./convertHandlers'),
 );
+const keysHandlers = lazyNamespace<typeof import('./keysHandlers')>(() =>
+  require('./keysHandlers'),
+);
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2811,6 +2814,20 @@ async function executeIntentInner(
         speak,
         intent.language ?? 'en',
         intent.value,
+      );
+      return;
+    case 'shortcutFor':
+      await keysHandlers.shortcutForAction(
+        intent.action,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'listShortcuts':
+      await keysHandlers.listShortcuts(
+        intent.category,
+        speak,
+        intent.language ?? 'en',
       );
       return;
     case 'documentStats':

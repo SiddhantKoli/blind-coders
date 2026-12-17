@@ -184,6 +184,9 @@ const envHandlers = lazyNamespace<typeof import('./envHandlers')>(() =>
 const convertHandlers = lazyNamespace<typeof import('./convertHandlers')>(
   () => require('./convertHandlers'),
 );
+const keysHandlers = lazyNamespace<typeof import('./keysHandlers')>(() =>
+  require('./keysHandlers'),
+);
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2505,6 +2508,25 @@ export function activate(context: vscode.ExtensionContext): void {
   register('whatIsThisTimestamp', () =>
     void convertHandlers.describeTimestampAtCursor(speak),
   );
+  register('shortcutForActionAloud', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Action whose keyboard shortcut to speak',
+      placeHolder: 'save, comment, go to definition, push to talk',
+    });
+    if (text?.trim()) {
+      await keysHandlers.shortcutForAction(text.trim(), speak);
+    }
+  });
+  register('listShortcutsAloud', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt:
+        'Shortcut category to list (blank for all categories)',
+      placeHolder: 'editing, navigation, debugging, terminal',
+    });
+    if (text !== undefined) {
+      await keysHandlers.listShortcuts(text.trim() || undefined, speak);
+    }
+  });
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
   register('forgetCommand', async () => {
