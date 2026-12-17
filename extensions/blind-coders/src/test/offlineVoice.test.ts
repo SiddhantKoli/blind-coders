@@ -22,6 +22,7 @@ import {
   downloadFile,
   escapePowerShellString,
   mergePartialTranscripts,
+  normalizeOfflineLanguage,
   parseWhisperOutput,
   pcmToChunks,
   probeTts,
@@ -516,4 +517,68 @@ test('downloadFile follows redirects and reports progress', async () => {
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('normalizeOfflineLanguage takes the base subtag and rejects junk', () => {
+  assert.equal(normalizeOfflineLanguage('hi-IN'), 'hi');
+  assert.equal(normalizeOfflineLanguage('EN_us'), 'en');
+  assert.equal(normalizeOfflineLanguage('auto'), 'auto');
+  assert.equal(normalizeOfflineLanguage(''), 'auto');
+  assert.equal(normalizeOfflineLanguage('-l'), 'auto');
+  assert.equal(normalizeOfflineLanguage('../../etc'), 'auto');
+  assert.equal(resolveTtsVoice('hi-IN'), 'hi');
+});
+
+test('buildTtsCommand never lets readback text become an espeak option', () => {
+  const linux = buildTtsCommand('linux', 'en', '-f/etc/passwd', '/tmp/out.wav');
+  const args = linux?.args ?? [];
+  assert.equal(args[args.length - 2], '--');
+  assert.equal(args[args.length - 1], '-f/etc/passwd');
+  // A junk voice cannot reach -v either.
+  const junk = buildTtsCommand('linux', '../../evil', 'hello', '/tmp/out.wav');
+  assert.equal(junk?.args[1], 'en');
+  const mac = buildTtsCommand('darwin', 'en', '-v Alex hello', '/tmp/out.wav');
+  assert.ok(mac?.args[0].startsWith(' '));
+  const win = buildTtsCommand('win32', 'hi', 'namaste', "C:\\Users\\o'brien\\out.wav");
+  assert.match(win?.args.join(' ') ?? '', /hi-IN/);
+  assert.match(win?.args.join(' ') ?? '', /o''brien/);
+});
+
+test('decodeWav handles odd-sized chunks and WAVE_FORMAT_EXTENSIBLE', () => {
+  const pcm = sinePcm(16000, 0.01);
+  const base = writeWav(pcm, 16000);
+  // Insert an odd-sized LIST chunk (3 bytes + pad) before data.
+  const list = Buffer.alloc(8 + 3 + 1);
+  list.write('LIST', 0);
+  list.writeUInt32LE(3, 4);
+  list.write('abc', 8);
+  const withList = Buffer.concat([base.subarray(0, 36), list, base.subarray(36)]);
+  const decoded = decodeWav(withList);
+  assert.equal(decoded.sampleRate, 16000);
+  assert.equal(decoded.samples.length, pcm.length / 2);
+  // Extensible fmt: format 0xfffe, SubFormat GUID starts with PCM (1).
+  const fmt = Buffer.alloc(8 + 40);
+  fmt.write('fmt ', 0);
+  fmt.writeUInt32LE(40, 4);
+  fmt.writeUInt16LE(0xfffe, 8);
+  fmt.writeUInt16LE(1, 10);
+  fmt.writeUInt32LE(16000, 12);
+  fmt.writeUInt32LE(32000, 16);
+  fmt.writeUInt16LE(2, 20);
+  fmt.writeUInt16LE(16, 22);
+  fmt.writeUInt16LE(1, 8 + 24);
+  const extensible = Buffer.concat([
+    base.subarray(0, 12), fmt, base.subarray(36),
+  ]);
+  assert.equal(decodeWav(extensible).samples.length, pcm.length / 2);
+});
+
+test('pcm helpers reject impossible arguments instead of looping', () => {
+  assert.throws(() => pcmToChunks(new Int16Array(4), 0));
+  assert.throws(() => resampleTo48k(new Int16Array(4), 0));
+  assert.equal(parseWhisperOutput('[00:00:00.000 --> 00:00:01.000]   [MUSIC]\n'), '');
+  assert.equal(
+    parseWhisperOutput('[00:00:00.000 --> 00:00:01.000]   go to line 4-2-3.\n'),
+    'go to line 423.',
+  );
 });
