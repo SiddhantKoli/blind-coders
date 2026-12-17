@@ -849,6 +849,10 @@ export function activate(context: vscode.ExtensionContext): void {
     }
   });
   register('readSelection', () => void cmd.readSelection(speak));
+  register('whereAmI', () => void cmd.whereAmI(speak));
+  register('spellWord', () => void cmd.spellCurrentWord(speak));
+  register('readCharacters', () => void cmd.readCharacters(speak));
+  register('whatIsSelected', () => void cmd.whatIsSelected(speak));
   register('readErrors', () => void cmd.readProblems(speak));
   register('fileOutline', () => void understand.fileOutline(speak));
   register('explainFunction', () => void understand.explainFunction(speak));
