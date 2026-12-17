@@ -8,11 +8,11 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 272 commands in the Command
+Welcome / Getting Started**. There are 276 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
-2. Say **"help"** to hear the topics (reading, errors, editing, finding and replacing text, files and folders, bookmarks, running, git
+2. Say **"help"** to hear the topics (reading, errors, editing, finding and replacing text, files and folders, bookmarks, notes, running, git
    and GitHub, debugging, AI explanations, building apps, display and
    braille, packages and scripts, settings, comments and TODOs,
    tabs and splits, voice, guided tutorial), then **"help with git"** (or any topic) for example
@@ -39,7 +39,7 @@ Palette, but you do not need to memorise them:
    are in the Command Palette (**Blind Coders: Start Guided
    Tutorial**, **Next/Previous/Repeat Tutorial Lesson**, **Tutorial
    Practice Prompt**, **Tutorial Progress**, **Restart Guided
-   Tutorial**; 272 commands in total), and "help with tutorial"
+   Tutorial**; 276 commands in total), and "help with tutorial"
    speaks the phrases.
 
 No key is needed to start: with no Gradium key, readback uses the
@@ -365,7 +365,7 @@ wire in your real server request where the code says so.
    "इंपोर्ट ठीक करो" / "import theek karo", "क्विक फिक्स बताओ" /
    "quick fix batao", "दूसरा क्विक फिक्स लगाओ" / "dusra quick fix
    lagao", "हाँ फिक्स लगाओ". The same nine commands are in the
-   Command Palette (272 commands in total), and "help with
+   Command Palette (276 commands in total), and "help with
    refactoring" lists the phrases.
 
 - **Sonified code map** — hear a file's structure before reading it.
@@ -444,7 +444,7 @@ at all, every feature falls back to its deterministic offline answer.
   "एरर हैंडलिंग जोड़ो" / "error handling jodo", "इस फंक्शन के टेस्ट पहले
   दिखाओ" / "test preview dikhao", "प्रीव्यू पक्का करो" / "preview pakka
   karo", "प्रीव्यू रद्द करो". The same six commands are in the Command
-  Palette (272 commands in total), and "help with AI" lists the phrases.
+  Palette (276 commands in total), and "help with AI" lists the phrases.
 
 ## Voice commands (debugging and git)
 
@@ -572,7 +572,7 @@ messages lose their original capitalisation.
    seven commands are in the Command Palette (**Blind Coders: List
    Dependencies Aloud**, **Install Package (Reads the Command Back
    First)**, **Check for Outdated Packages Aloud** and friends;
-   272 commands in total), and "help with packages" speaks the
+   276 commands in total), and "help with packages" speaks the
    phrases.
 - **Comments, TODOs and docstrings by voice** — "add a comment above
    this line saying fix this later" inserts the comment on its own
@@ -662,7 +662,7 @@ messages lose their original capitalisation.
   par jao". The same ten commands are in the Command Palette
   (**Blind Coders: List Open Tabs Aloud**, **Switch to Tab by
   Name or Number**, **Close Tab (Asks Before Discarding Unsaved
-  Changes)**, **Split Editor Right** and friends; 272 commands
+  Changes)**, **Split Editor Right** and friends; 276 commands
   in total), and "help with tabs" speaks the phrases.
 - **Audio cues (earcons)** — short tones generated locally, no key or
    network: an ascending chime when a build task passes, a descending
@@ -774,6 +774,38 @@ Cancel Paste), and they work in Hindi too: "इस लाइन पर बुक
 जाओ" / "bookmark login par jao", "यह लाइन कॉपी करो" / "yeh line
 copy karo", "क्लिपबोर्ड में क्या है" / "clipboard mein kya hai",
 "पेस्ट करो" / "paste karo", then "हाँ" to confirm.
+
+## Voice notes and journal
+
+Spoken thoughts journaled with the file and line you were on, so a
+blind user can park an idea mid-code and hear it back in context
+later — no comment in the code, no separate app:
+
+| Say | Does |
+|---|---|
+| add note check the token expiry | Journal the thought, anchored to the cursor's file and line (with no file open it is a journal note with no place, and the confirmation says so) |
+| add a note | Hear how to phrase one — nothing is journaled |
+| list notes / read my notes | Speak the journal, most recent ten named with their numbers, older ones counted |
+| notes for this file / notes on this line | Only the notes anchored here, with their journal numbers |
+| read note 3 / read latest note | One note in full, with the day and place it was taken |
+| read note about login | The note mentioning login (several matches are named, never guessed between) |
+| delete note 3 / delete latest note / delete note about login | Delete it; the rest renumber and the count left is spoken |
+| delete this note | Delete the note on the cursor line (several on one line are named first) |
+
+Notes are numbered in the order they were taken, and the numbers
+are what the list speaks, so "read note 3" always means the note
+you just heard as 3. They are stored per workspace (VS Code
+workspaceState), so they survive restarts and belong to the
+project, not the machine; the journal keeps up to 200 notes and
+says so instead of silently dropping the oldest. The same commands
+are in the Command Palette (Blind Coders: Add Note for This Line,
+List Notes, Read Note Aloud, Delete Note — 276 commands in total),
+"help with notes" lists the phrases, and they work in Hindi too:
+"नोट जोड़ो टोकन देखना है" / "note jodo token dekhna hai", "मेरे नोट" /
+"mere notes", "इस फ़ाइल के नोट" / "is file ke notes", "इस लाइन के
+नोट" / "is line ke notes", "नोट तीन पढ़ो" / "note teen padho",
+"आखिरी नोट हटाओ" / "aakhri note hatao". A negated delete ("note mat
+hatao") is never read as a delete.
 
 ## Voice find and replace
 
