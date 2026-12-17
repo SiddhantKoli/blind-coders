@@ -753,7 +753,7 @@ const vscodeStub = {
         );
         for (const e of sorted) {
           const { start, end } = e.range;
-          if (start.line === end.line) {
+          if (start.line === end.line && !e.newText.includes('\n')) {
             target[start.line] =
               target[start.line].slice(0, start.character) +
               e.newText +
@@ -866,7 +866,96 @@ const vscodeStub = {
         }
         return Promise.resolve(edit);
       }
+      if (
+        command === 'vscode.executeDocumentFormatProvider' ||
+        command === 'vscode.executeDocumentRangeFormatProvider'
+      ) {
+        // Fake formatter: strips trailing whitespace, in the whole
+        // document or only inside the requested range.
+        const doc = currentEditor?.document;
+        if (!doc) {
+          return Promise.resolve(undefined);
+        }
+        const range =
+          command === 'vscode.executeDocumentRangeFormatProvider'
+            ? args[1]
+            : undefined;
+        const first = range ? range.start.line : 0;
+        const last = range ? range.end.line : doc._lines.length - 1;
+        const edits = [];
+        for (let i = first; i <= last && i < doc._lines.length; i++) {
+          const line = doc._lines[i];
+          const trimmed = line.replace(/[ \t]+$/, '');
+          if (trimmed !== line) {
+            edits.push(
+              new TextEdit(
+                new Range(new Position(i, trimmed.length), new Position(i, line.length)),
+                '',
+              ),
+            );
+          }
+        }
+        return Promise.resolve(edits);
+      }
       if (command === 'vscode.executeCodeActionProvider') {
+        const kind = args[2];
+        const doc = currentEditor.document;
+        if (kind === 'source.organizeImports') {
+          // Fake server: sorts the leading import block.
+          let count = 0;
+          while (
+            count < doc._lines.length &&
+            doc._lines[count].startsWith('import ')
+          ) {
+            count += 1;
+          }
+          const edit = new WorkspaceEdit();
+          if (count > 1) {
+            const sorted = [...doc._lines.slice(0, count)].sort();
+            if (sorted.join('\n') !== doc._lines.slice(0, count).join('\n')) {
+              edit.set(doc.uri, [
+                new TextEdit(
+                  new Range(
+                    new Position(0, 0),
+                    new Position(count - 1, doc._lines[count - 1].length),
+                  ),
+                  sorted.join('\n'),
+                ),
+              ]);
+            }
+          }
+          return Promise.resolve([
+            { title: 'Organize Imports', kind: { value: 'source.organizeImports' }, edit },
+          ]);
+        }
+        if (kind === 'quickfix') {
+          // Fake server: two real fixes plus a refactor that must
+          // never be offered as a quick fix.
+          const importEdit = new WorkspaceEdit();
+          importEdit.set(doc.uri, [
+            new TextEdit(
+              new Range(new Position(0, 0), new Position(0, 0)),
+              'import { authenticate } from "./auth";\n',
+            ),
+          ]);
+          const semicolonEdit = new WorkspaceEdit();
+          const line = doc._lines[4] ?? '';
+          semicolonEdit.set(doc.uri, [
+            new TextEdit(
+              new Range(new Position(4, line.length), new Position(4, line.length)),
+              ';',
+            ),
+          ]);
+          const extractEdit = new WorkspaceEdit();
+          extractEdit.set(doc.uri, [
+            new TextEdit(new Range(new Position(0, 0), new Position(0, 0)), '// extracted\n'),
+          ]);
+          return Promise.resolve([
+            { title: 'Add missing import', kind: { value: 'quickfix' }, edit: importEdit },
+            { title: 'Add missing semicolon', kind: { value: 'quickfix' }, edit: semicolonEdit },
+            { title: 'Extract to function', kind: { value: 'refactor.extract.function' }, edit: extractEdit },
+          ]);
+        }
         // Fake language server: one extract action replacing the
         // selection with a call to the extracted function.
         const edit = new WorkspaceEdit();
@@ -2389,6 +2478,155 @@ let stopSpeakingCancelled = 0;
     assert.doesNotMatch(spoken.at(-1), /1 failed/);
   });
 
+  // --- Test runner by voice ------------------------------------------------
+  // Scoped runs against the fake workspace: a known runner (jest in
+  // package.json) runs at once; an unknown runner is only proposed
+  // and waits for a spoken yes; rerun/history read the captured
+  // terminal output and the persisted workspaceState history.
+  const testRunnerHandlers = require(path.join(OUT, 'testRunnerHandlers.js'));
+  const freshTestStore = () => {
+    const state = new Map();
+    return {
+      state,
+      get: (key) => state.get(key),
+      update: async (key, value) => { state.set(key, value); },
+    };
+  };
+  const setFakePackageJson = (pkg) => {
+    FAKE_FILES['/workspace/package.json'] = [JSON.stringify(pkg)];
+  };
+  const restoreFakePackageJson = () => {
+    FAKE_FILES['/workspace/package.json'] = ['{ "name": "demo" }'];
+  };
+
+  await check('test runner: known runner runs a file and one named test', async () => {
+    testRunnerHandlers.resetTestRunnerStateForTests();
+    setFakePackageJson({
+      scripts: { test: 'jest' },
+      devDependencies: { jest: '^29.0.0' },
+    });
+    const store = freshTestStore();
+    // "auth" prefers the test file over the source file.
+    await dispatch('run tests in auth', { testHistoryStore: store });
+    assert.equal(
+      calls.terminalSendText.at(-1),
+      "npx --no-install jest './src/auth.test.js'",
+    );
+    assert.match(spoken.at(-1), /Running tests in src\/auth\.test\.js/);
+    await dispatch('open file auth.test.js');
+    await dispatch('run the test named rejects a bad password', {
+      testHistoryStore: store,
+    });
+    assert.equal(
+      calls.terminalSendText.at(-1),
+      "npx --no-install jest './src/auth.test.js' -t 'rejects a bad password'",
+    );
+    // Hindi forms run the same scoped commands.
+    await dispatch('is file mein test chalao', { testHistoryStore: store });
+    assert.equal(
+      calls.terminalSendText.at(-1),
+      "npx --no-install jest './src/auth.test.js'",
+    );
+    await dispatch('login naam ka test chalao', { testHistoryStore: store });
+    assert.match(calls.terminalSendText.at(-1), /-t 'login'/);
+    // Every started run is in the persisted history, awaiting a summary.
+    const history = store.state.get('blindCoders.testHistory');
+    assert.equal(history.length, 4);
+    assert.equal(history[0].label, 'tests in src/auth.test.js');
+    restoreFakePackageJson();
+  });
+
+  await check('test runner: unknown runner asks first, Hindi yes runs it', async () => {
+    testRunnerHandlers.resetTestRunnerStateForTests();
+    setFakePackageJson({ scripts: { test: 'npm run test:unit && npm run test:e2e' } });
+    const store = freshTestStore();
+    await dispatch('open file auth.test.js');
+    const sentBefore = calls.terminalSendText.length;
+    await dispatch('run tests in this file', { testHistoryStore: store });
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    assert.match(spoken.at(-1), /could not tell which test runner/);
+    assert.match(spoken.at(-1), /npm test -- '\.\/src\/auth\.test\.js'/);
+    assert.match(spoken.at(-1), /Say yes to run it, or no to cancel/);
+    await dispatch('no', { testHistoryStore: store });
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    assert.match(spoken.at(-1), /Cancelled/);
+    await dispatch('run tests in this file', { testHistoryStore: store });
+    await dispatch('haan', { testHistoryStore: store });
+    assert.equal(
+      calls.terminalSendText.at(-1),
+      "npm test -- './src/auth.test.js'",
+    );
+    assert.match(spoken.at(-1), /Running tests in src\/auth\.test\.js/);
+    restoreFakePackageJson();
+  });
+
+  await check('test runner: rerun failed and summary history agree', async () => {
+    testRunnerHandlers.resetTestRunnerStateForTests();
+    setFakePackageJson({
+      scripts: { test: 'jest' },
+      devDependencies: { jest: '^29.0.0' },
+    });
+    const store = freshTestStore();
+    const reader = new TerminalReader(() => {});
+    reader.feedForTest(
+      [
+        'FAIL src/auth.test.js',
+        '  ● auth › rejects a bad password',
+        '    Expected: false',
+        '  ✕ rejects a bad password (5 ms)',
+        '  ✓ accepts a good password',
+        'Tests:       1 failed, 1 passed, 2 total',
+        '',
+      ].join('\n'),
+    );
+    const deps = { terminalReader: reader, testHistoryStore: store };
+    await dispatch('which tests failed', deps);
+    assert.match(spoken.at(-1), /1 failed, 1 passed, 2 total/);
+    await dispatch('test summary history', deps);
+    assert.match(spoken.at(-1), /Test summary history, 1 run remembered/);
+    assert.match(spoken.at(-1), /1 failed, 1 passed, 2 total/);
+    assert.match(spoken.at(-1), /rejects a bad password/);
+    // Asking again about the same output records nothing new.
+    await dispatch('test summary history', deps);
+    assert.match(spoken.at(-1), /1 run remembered/);
+    await dispatch('rerun the failed tests', deps);
+    assert.match(
+      calls.terminalSendText.at(-1),
+      /^npx --no-install jest -t '.*rejects a bad password'$/,
+    );
+    assert.match(spoken.at(-1), /Running the 1 failed test/);
+    // The rerun is a second history entry once its summary is read.
+    await dispatch('टेस्ट इतिहास बताओ', deps);
+    assert.match(spoken.at(-1), /2 runs remembered/);
+    restoreFakePackageJson();
+  });
+
+  await check('test runner: missing and ambiguous files run nothing', async () => {
+    testRunnerHandlers.resetTestRunnerStateForTests();
+    setFakePackageJson({ scripts: { test: 'jest' } });
+    const store = freshTestStore();
+    const sentBefore = calls.terminalSendText.length;
+    await dispatch('run tests in zzznope', { testHistoryStore: store });
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    assert.match(spoken.at(-1), /could not find a test file/);
+    FAKE_FILES['/workspace/src/index.test.js'] = ['// src index tests'];
+    FAKE_FILES['/workspace/lib/index.test.js'] = ['// lib index tests'];
+    await dispatch('run tests in index', { testHistoryStore: store });
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    assert.match(spoken.at(-1), /More than one file matches "index"/);
+    delete FAKE_FILES['/workspace/src/index.test.js'];
+    delete FAKE_FILES['/workspace/lib/index.test.js'];
+    // Rerun with no failures anywhere explains instead of guessing.
+    const reader = new TerminalReader(() => {});
+    await dispatch('rerun the failed tests', {
+      terminalReader: reader,
+      testHistoryStore: freshTestStore(),
+    });
+    assert.equal(calls.terminalSendText.length, sentBefore);
+    assert.match(spoken.at(-1), /no failed tests to rerun/);
+    restoreFakePackageJson();
+  });
+
   // --- Spoken TDD loop -----------------------------------------------------
   // The loop is turn-based (a test run is async): "test this function"
   // generates + starts the run, "fix this failure" reads the failure
@@ -3038,12 +3276,38 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /Pushed/);
   });
 
-  await check('rename by voice renames the symbol at the cursor', async () => {
+  await check('rename by voice previews, then renames on yes', async () => {
     await dispatch('open file auth');
     currentEditor.selection = new Selection(new Position(0, 10), new Position(0, 10));
     await dispatch('rename this to sign in');
+    // Preview only: places read back, nothing renamed yet.
+    assert.equal(currentEditor.document._lines[0], 'function login(user) {');
+    assert.match(spoken.at(-1), /Rename login to signIn: 1 place in 1 file: src\/auth\.js line 1/);
+    assert.match(spoken.at(-1), /Nothing is renamed yet/);
+    await dispatch('yes');
     assert.equal(currentEditor.document._lines[0], 'function signIn(user) {');
     assert.match(spoken.at(-1), /Renamed login to signIn/);
+    // Cancel leaves the name alone.
+    await dispatch('open file auth');
+    currentEditor.selection = new Selection(new Position(0, 10), new Position(0, 10));
+    await dispatch('rename this to sign in');
+    await dispatch('no');
+    assert.equal(currentEditor.document._lines[0], 'function login(user) {');
+    assert.match(spoken.at(-1), /Rename cancelled/);
+    // A preview made stale by an edit applies nothing.
+    await dispatch('rename this to sign in');
+    currentEditor.document._lines[7] = '// login again';
+    await dispatch('confirm rename');
+    assert.equal(currentEditor.document._lines[0], 'function login(user) {');
+    assert.match(spoken.at(-1), /changed since that preview, so nothing was renamed/);
+    // Hindi rename previews and confirms the same way.
+    await dispatch('open file auth');
+    currentEditor.selection = new Selection(new Position(0, 10), new Position(0, 10));
+    await dispatch('इसका नाम signin रखो');
+    assert.match(spoken.at(-1), /Rename login to signin/);
+    assert.equal(currentEditor.document._lines[0], 'function login(user) {');
+    await dispatch('हाँ');
+    assert.equal(currentEditor.document._lines[0], 'function signin(user) {');
     // "rename X to Y" refuses when the cursor is not on X.
     await dispatch('open file auth');
     currentEditor.selection = new Selection(new Position(1, 10), new Position(1, 10));
@@ -3067,6 +3331,96 @@ let stopSpeakingCancelled = 0;
     currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
     await dispatch('extract function');
     assert.match(spoken.at(-1), /Select the code to extract first/);
+  });
+
+  await check('format document and selection by voice, honestly', async () => {
+    await dispatch('open file auth');
+    currentEditor.document._lines[1] = '  const token = authenticate(user);   ';
+    currentEditor.document._lines[2] = '  if (!token) {  ';
+    await dispatch('format document');
+    assert.equal(currentEditor.document._lines[1], '  const token = authenticate(user);');
+    assert.equal(currentEditor.document._lines[2], '  if (!token) {');
+    assert.match(spoken.at(-1), /Formatted auth\.js: 2 changes/);
+    // Already formatted is said, not claimed as a fresh format.
+    await dispatch('format this file');
+    assert.match(spoken.at(-1), /already formatted/);
+    // Selection format touches only the selection.
+    currentEditor.document._lines[1] = '  const token = authenticate(user);   ';
+    currentEditor.document._lines[2] = '  if (!token) {  ';
+    currentEditor.selection = new Selection(new Position(1, 0), new Position(1, 10));
+    await dispatch('format selection');
+    assert.equal(currentEditor.document._lines[1], '  const token = authenticate(user);');
+    assert.equal(currentEditor.document._lines[2], '  if (!token) {  ');
+    assert.match(spoken.at(-1), /Formatted the selection: 1 change/);
+    // Empty selection asks instead of formatting the file.
+    currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+    await dispatch('format selection');
+    assert.match(spoken.at(-1), /Nothing is selected/);
+    // Hindi format works too.
+    await dispatch('फाइल फॉर्मेट करो');
+    assert.equal(currentEditor.document._lines[2], '  if (!token) {');
+    assert.match(spoken.at(-1), /Formatted auth\.js/);
+  });
+
+  await check('organize imports by voice sorts and reports', async () => {
+    await dispatch('open file auth');
+    currentEditor.document._lines = [
+      'import { b } from "./b";',
+      'import { a } from "./a";',
+      'const x = 1;',
+    ];
+    currentEditor.document.lineCount = 3;
+    await dispatch('organize imports');
+    assert.deepEqual(currentEditor.document._lines.slice(0, 2), [
+      'import { a } from "./a";',
+      'import { b } from "./b";',
+    ]);
+    assert.match(spoken.at(-1), /Organized imports in auth\.js/);
+    // Already organized is said plainly.
+    await dispatch('import theek karo');
+    assert.match(spoken.at(-1), /already organized/);
+  });
+
+  await check('quick fixes: list, choose, preview, confirm or cancel', async () => {
+    await dispatch('open file auth');
+    // Cursor on the line-5 diagnostic.
+    currentEditor.selection = new Selection(new Position(4, 3), new Position(4, 3));
+    await dispatch('list quick fixes');
+    assert.match(spoken.at(-1), /2 quick fixes for the problem on line 5/);
+    assert.match(spoken.at(-1), /1: Add missing import\. 2: Add missing semicolon/);
+    // The refactor action is never offered as a quick fix.
+    assert.doesNotMatch(spoken.at(-1), /Extract to function/);
+    // Choosing previews only; nothing is applied until yes.
+    await dispatch('apply quick fix 1');
+    assert.match(spoken.at(-1), /Quick fix: Add missing import/);
+    assert.match(spoken.at(-1), /Nothing is applied yet/);
+    assert.equal(currentEditor.document._lines[0], 'function login(user) {');
+    await dispatch('yes');
+    assert.equal(
+      currentEditor.document._lines[0],
+      'import { authenticate } from "./auth";',
+    );
+    assert.match(spoken.at(-1), /Applied quick fix: Add missing import/);
+    // Ambiguous title words are refused, then a bare number chooses.
+    await dispatch('open file auth');
+    currentEditor.selection = new Selection(new Position(4, 3), new Position(4, 3));
+    await dispatch('क्विक फिक्स बताओ');
+    assert.match(spoken.at(-1), /2 quick fixes/);
+    await dispatch('apply quick fix add missing');
+    assert.match(spoken.at(-1), /more than one quick fix/);
+    assert.match(spoken.at(-1), /Nothing was applied/);
+    await dispatch('two');
+    assert.match(spoken.at(-1), /Quick fix: Add missing semicolon/);
+    const before = currentEditor.document._lines[4];
+    await dispatch('cancel quick fix');
+    assert.equal(currentEditor.document._lines[4], before);
+    assert.match(spoken.at(-1), /was not applied/);
+    // Hindi choice and confirm.
+    await dispatch('दूसरा क्विक फिक्स लगाओ');
+    assert.match(spoken.at(-1), /Quick fix: Add missing semicolon/);
+    await dispatch('हाँ फिक्स लगाओ');
+    assert.ok(currentEditor.document._lines[4].endsWith(';;') || currentEditor.document._lines[4].endsWith(';'));
+    assert.match(spoken.at(-1), /Applied quick fix: Add missing semicolon/);
   });
 
   await check('find all reads counts and locations, file and workspace', async () => {
@@ -3600,6 +3954,83 @@ let stopSpeakingCancelled = 0;
     assert.deepEqual(calls.configUpdates.at(-1), ['editor.fontSize', 14]);
     await dispatch('वर्ड रैप चालू करो');
     assert.deepEqual(calls.configUpdates.at(-1), ['editor.wordWrap', 'on']);
+  });
+
+  await check('settings by voice: verbosity, rate, theme, font, language, readback', async () => {
+    calls.configUpdates.length = 0;
+    await dispatch('be brief');
+    assert.deepEqual(calls.configUpdates.at(-1), ['blindCoders.verbosity', 'brief']);
+    assert.match(spoken.at(-1), /Verbosity brief/);
+    await dispatch('be brief');
+    assert.match(spoken.at(-1), /already brief/);
+    await dispatch('verbosity normal');
+    assert.deepEqual(calls.configUpdates.at(-1), ['blindCoders.verbosity', 'normal']);
+    await dispatch('speak faster');
+    assert.deepEqual(calls.configUpdates.at(-1), ['blindCoders.speechRate', 175]);
+    assert.match(spoken.at(-1), /175 words per minute for the on-device voice/);
+    await dispatch('set speech rate to 200');
+    assert.deepEqual(calls.configUpdates.at(-1), ['blindCoders.speechRate', 200]);
+    await dispatch('speak slower');
+    assert.deepEqual(calls.configUpdates.at(-1), ['blindCoders.speechRate', 175]);
+    await dispatch('set speech rate to 999');
+    assert.deepEqual(calls.configUpdates.at(-1), ['blindCoders.speechRate', 400]);
+    assert.match(spoken.at(-1), /400 words per minute, the fastest/);
+    await dispatch('speak faster');
+    assert.match(spoken.at(-1), /already at the maximum, 400/);
+    delete configStore['blindCoders.speechRate'];
+    await dispatch('light theme');
+    assert.deepEqual(calls.configUpdates.at(-1), ['workbench.colorTheme', 'Default Light Modern']);
+    assert.match(spoken.at(-1), /Light theme on/);
+    await dispatch('dark theme');
+    assert.deepEqual(calls.configUpdates.at(-1), ['workbench.colorTheme', 'Default Dark Modern']);
+    await dispatch('high contrast theme');
+    assert.deepEqual(calls.configUpdates.at(-1), ['workbench.colorTheme', 'Default High Contrast']);
+    await dispatch('turn off high contrast');
+    assert.deepEqual(calls.configUpdates.at(-1), ['workbench.colorTheme', 'Default Dark Modern']);
+    await dispatch('set font size to 18');
+    assert.deepEqual(calls.configUpdates.at(-1), ['editor.fontSize', 18]);
+    assert.match(spoken.at(-1), /Text size is now 18/);
+    await dispatch('set font size to 200');
+    assert.deepEqual(calls.configUpdates.at(-1), ['editor.fontSize', 72]);
+    assert.match(spoken.at(-1), /72, the maximum/);
+    delete configStore['editor.fontSize'];
+    await dispatch('set language to hindi');
+    assert.deepEqual(calls.configUpdates.at(-1), ['blindCoders.sourceLanguage', 'hi']);
+    assert.match(spoken.at(-1), /भाषा हिंदी/);
+    await dispatch('read my settings');
+    assert.match(spoken.at(-1), /Your settings\. Verbosity normal\./);
+    assert.match(spoken.at(-1), /Language Hindi/);
+    assert.match(spoken.at(-1), /high contrast off/);
+    await dispatch('set language to english');
+    assert.deepEqual(calls.configUpdates.at(-1), ['blindCoders.sourceLanguage', 'en']);
+    assert.match(spoken.at(-1), /Language is now English/);
+    delete configStore['blindCoders.sourceLanguage'];
+    delete configStore['blindCoders.verbosity'];
+  });
+
+  await check('settings by voice in hindi and hinglish', async () => {
+    await dispatch('कम बोलो');
+    assert.deepEqual(calls.configUpdates.at(-1), ['blindCoders.verbosity', 'brief']);
+    await dispatch('तेज़ बोलो');
+    assert.deepEqual(calls.configUpdates.at(-1), ['blindCoders.speechRate', 175]);
+    await dispatch('धीरे बोलो');
+    assert.deepEqual(calls.configUpdates.at(-1), ['blindCoders.speechRate', 150]);
+    await dispatch('डार्क थीम');
+    assert.deepEqual(calls.configUpdates.at(-1), ['workbench.colorTheme', 'Default Dark Modern']);
+    await dispatch('फ़ॉन्ट साइज़ अठारह करो');
+    assert.deepEqual(calls.configUpdates.at(-1), ['editor.fontSize', 18]);
+    await dispatch('मेरी सेटिंग्स पढ़ो');
+    assert.match(spoken.at(-1), /Your settings/);
+    await dispatch('bhasha hindi karo');
+    assert.deepEqual(calls.configUpdates.at(-1), ['blindCoders.sourceLanguage', 'hi']);
+    await dispatch('bhasha english karo');
+    assert.deepEqual(calls.configUpdates.at(-1), ['blindCoders.sourceLanguage', 'en']);
+    await dispatch('font size atharah karo');
+    assert.deepEqual(calls.configUpdates.at(-1), ['editor.fontSize', 18]);
+    delete configStore['blindCoders.verbosity'];
+    delete configStore['blindCoders.speechRate'];
+    delete configStore['blindCoders.sourceLanguage'];
+    delete configStore['editor.fontSize'];
   });
 
   await check('hindi commands drive the same handlers (devanagari + transliterated)', async () => {

@@ -53,6 +53,12 @@ export type Intent =
   | { type: 'lastError' }
   | { type: 'run' }
   | { type: 'runTests' }
+  | { type: 'runTestsInFile'; file?: string }
+  | { type: 'runSingleTest'; name: string; file?: string }
+  | { type: 'rerunFailedTests' }
+  | { type: 'testSummaryHistory' }
+  | { type: 'confirmTestCommand' }
+  | { type: 'cancelTestCommand' }
   | { type: 'tddTestFunction' }
   | { type: 'tddRunAndFix' }
   | { type: 'tddFixFailure' }
@@ -121,6 +127,15 @@ export type Intent =
   | { type: 'goThere' }
   | { type: 'dismissPending' }
   | { type: 'renameSymbol'; newName: string; expectedOldName?: string }
+  | { type: 'confirmRename' }
+  | { type: 'cancelRename' }
+  | { type: 'formatDocument' }
+  | { type: 'formatSelection' }
+  | { type: 'organizeImports' }
+  | { type: 'listQuickFixes' }
+  | { type: 'applyQuickFix'; choice?: string | number }
+  | { type: 'confirmQuickFix' }
+  | { type: 'cancelQuickFix' }
   | { type: 'extractFunction'; name?: string }
   | { type: 'findAll'; text: string; scope: 'file' | 'workspace' }
   | { type: 'nextMatch' }
@@ -181,6 +196,14 @@ export type Intent =
   | { type: 'wordWrapOff' }
   | { type: 'screenReaderOn' }
   | { type: 'screenReaderOff' }
+  | { type: 'setVerbosity'; verbosity: 'brief' | 'normal' }
+  | { type: 'speechRateFaster' }
+  | { type: 'speechRateSlower' }
+  | { type: 'setSpeechRate'; rate: number }
+  | { type: 'setTheme'; theme: 'dark' | 'light' | 'highContrast' }
+  | { type: 'setFontSize'; size: number }
+  | { type: 'setLanguage'; language: 'hi' | 'en' }
+  | { type: 'readSettings' }
   | { type: 'readForBraille' }
   | { type: 'showBraille' }
   | { type: 'braillePanForward' }
@@ -437,6 +460,21 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'टेस्ट रिजल्ट पढ़ो': { type: 'readTestResults' },
   'टेस्ट का नतीजा बताओ': { type: 'readTestResults' },
   'कौन से टेस्ट फेल हुए': { type: 'readTestResults' },
+  // Test runner: this file / rerun failed / summary history / confirm.
+  // Parameterized forms (a named file or test) are regexes below.
+  'इस फ़ाइल में टेस्ट चलाओ': { type: 'runTestsInFile' },
+  'इस फाइल में टेस्ट चलाओ': { type: 'runTestsInFile' },
+  'इस फ़ाइल के टेस्ट चलाओ': { type: 'runTestsInFile' },
+  'इस फाइल के टेस्ट चलाओ': { type: 'runTestsInFile' },
+  'फेल हुए टेस्ट फिर चलाओ': { type: 'rerunFailedTests' },
+  'फेल टेस्ट फिर चलाओ': { type: 'rerunFailedTests' },
+  'असफल टेस्ट फिर चलाओ': { type: 'rerunFailedTests' },
+  'टेस्ट इतिहास बताओ': { type: 'testSummaryHistory' },
+  'टेस्ट का इतिहास': { type: 'testSummaryHistory' },
+  'टेस्ट सारांश इतिहास': { type: 'testSummaryHistory' },
+  'पिछले टेस्ट रिजल्ट बताओ': { type: 'testSummaryHistory' },
+  'हाँ टेस्ट चलाओ': { type: 'confirmTestCommand' },
+  'टेस्ट मत चलाओ': { type: 'cancelTestCommand' },
   // Git
   'गिट स्टेटस': { type: 'gitStatus' },
   'क्या बदला है': { type: 'gitStatus' },
@@ -535,6 +573,26 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'वर्ड रैप बंद करो': { type: 'wordWrapOff' },
   'स्क्रीन रीडर चालू करो': { type: 'screenReaderOn' },
   'स्क्रीन रीडर बंद करो': { type: 'screenReaderOff' },
+  // Settings by voice
+  'मेरी सेटिंग्स पढ़ो': { type: 'readSettings' },
+  'सेटिंग्स पढ़ो': { type: 'readSettings' },
+  'सेटिंग्स क्या हैं': { type: 'readSettings' },
+  'मेरी सेटिंग्स क्या हैं': { type: 'readSettings' },
+  'कम बोलो': { type: 'setVerbosity', verbosity: 'brief' },
+  'छोटा बोलो': { type: 'setVerbosity', verbosity: 'brief' },
+  'सामान्य बोलो': { type: 'setVerbosity', verbosity: 'normal' },
+  'तेज़ बोलो': { type: 'speechRateFaster' },
+  'तेज बोलो': { type: 'speechRateFaster' },
+  'धीरे बोलो': { type: 'speechRateSlower' },
+  'डार्क थीम': { type: 'setTheme', theme: 'dark' },
+  'डार्क थीम करो': { type: 'setTheme', theme: 'dark' },
+  'लाइट थीम': { type: 'setTheme', theme: 'light' },
+  'लाइट थीम करो': { type: 'setTheme', theme: 'light' },
+  'भाषा हिंदी करो': { type: 'setLanguage', language: 'hi' },
+  'हिंदी में बोलो': { type: 'setLanguage', language: 'hi' },
+  'भाषा अंग्रेज़ी करो': { type: 'setLanguage', language: 'en' },
+  'भाषा अंग्रेजी करो': { type: 'setLanguage', language: 'en' },
+  'अंग्रेज़ी में बोलो': { type: 'setLanguage', language: 'en' },
   'ब्रेल के लिए पढ़ो': { type: 'readForBraille' },
   'ब्रेल दिखाओ': { type: 'showBraille' },
   'ब्रेल आगे': { type: 'braillePanForward' },
@@ -605,6 +663,30 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'मत बदलो': { type: 'cancelReplace' },
   'बदलाव रद्द करो': { type: 'cancelReplace' },
   'रिप्लेस रद्द करो': { type: 'cancelReplace' },
+  // Refactor: format / organize imports / quick fixes / rename answer.
+  // Parameterized rename and quick-fix choice are regexes below.
+  'फॉर्मेट करो': { type: 'formatDocument' },
+  'फ़ॉर्मेट करो': { type: 'formatDocument' },
+  'फ़ाइल फॉर्मेट करो': { type: 'formatDocument' },
+  'फाइल फॉर्मेट करो': { type: 'formatDocument' },
+  'कोड फॉर्मेट करो': { type: 'formatDocument' },
+  'चयन फॉर्मेट करो': { type: 'formatSelection' },
+  'चुना हुआ फॉर्मेट करो': { type: 'formatSelection' },
+  'इंपोर्ट ठीक करो': { type: 'organizeImports' },
+  'इम्पोर्ट ठीक करो': { type: 'organizeImports' },
+  'इंपोर्ट सजाओ': { type: 'organizeImports' },
+  'अप्रयुक्त इंपोर्ट हटाओ': { type: 'organizeImports' },
+  'क्विक फिक्स बताओ': { type: 'listQuickFixes' },
+  'क्विक फिक्स की सूची': { type: 'listQuickFixes' },
+  'हाँ नाम बदलो': { type: 'confirmRename' },
+  'नाम बदल दो': { type: 'confirmRename' },
+  'नाम मत बदलो': { type: 'cancelRename' },
+  'नाम बदलना रद्द करो': { type: 'cancelRename' },
+  'हाँ फिक्स लगाओ': { type: 'confirmQuickFix' },
+  'फिक्स लगाओ': { type: 'confirmQuickFix' },
+  'क्विक फिक्स पक्का करो': { type: 'confirmQuickFix' },
+  'फिक्स मत लगाओ': { type: 'cancelQuickFix' },
+  'क्विक फिक्स रद्द करो': { type: 'cancelQuickFix' },
   // Session recap / undo / redo / repeat
   'मैंने क्या किया': { type: 'sessionRecap' },
   'मैंने क्या क्या किया': { type: 'sessionRecap' },
@@ -709,6 +791,16 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'mat chalao': { type: 'cancelTerminalCommand' },
   'haan band karo': { type: 'confirmKillTerminal' },
   'band mat karo': { type: 'cancelKillTerminal' },
+  // Test runner: this file / rerun failed / history / confirm
+  'is file mein test chalao': { type: 'runTestsInFile' },
+  'is file ke test chalao': { type: 'runTestsInFile' },
+  'fail hue test phir chalao': { type: 'rerunFailedTests' },
+  'failed test phir chalao': { type: 'rerunFailedTests' },
+  'test history batao': { type: 'testSummaryHistory' },
+  'test ka itihaas batao': { type: 'testSummaryHistory' },
+  'pichhle test result batao': { type: 'testSummaryHistory' },
+  'haan test chalao': { type: 'confirmTestCommand' },
+  'test mat chalao': { type: 'cancelTestCommand' },
   // Display / accessibility
   'high contrast chalu karo': { type: 'highContrastOn' },
   'high contrast band karo': { type: 'highContrastOff' },
@@ -718,6 +810,22 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'word wrap band karo': { type: 'wordWrapOff' },
   'screen reader chalu karo': { type: 'screenReaderOn' },
   'screen reader band karo': { type: 'screenReaderOff' },
+  // Settings by voice
+  'meri settings padho': { type: 'readSettings' },
+  'settings padho': { type: 'readSettings' },
+  'settings kya hain': { type: 'readSettings' },
+  'meri settings kya hain': { type: 'readSettings' },
+  'kam bolo': { type: 'setVerbosity', verbosity: 'brief' },
+  'chhota bolo': { type: 'setVerbosity', verbosity: 'brief' },
+  'normal bolo': { type: 'setVerbosity', verbosity: 'normal' },
+  'tez bolo': { type: 'speechRateFaster' },
+  'dheere bolo': { type: 'speechRateSlower' },
+  'dark theme karo': { type: 'setTheme', theme: 'dark' },
+  'light theme karo': { type: 'setTheme', theme: 'light' },
+  'bhasha hindi karo': { type: 'setLanguage', language: 'hi' },
+  'hindi mein bolo': { type: 'setLanguage', language: 'hi' },
+  'bhasha english karo': { type: 'setLanguage', language: 'en' },
+  'english mein bolo': { type: 'setLanguage', language: 'en' },
   'braille ke liye padho': { type: 'readForBraille' },
   'braille dikhao': { type: 'showBraille' },
   'braille aage': { type: 'braillePanForward' },
@@ -783,6 +891,28 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'mat badlo': { type: 'cancelReplace' },
   'badlav radd karo': { type: 'cancelReplace' },
   'replace radd karo': { type: 'cancelReplace' },
+  // Refactor: format / organize imports / quick fixes / rename answer.
+  'format karo': { type: 'formatDocument' },
+  'file format karo': { type: 'formatDocument' },
+  'code format karo': { type: 'formatDocument' },
+  'selection format karo': { type: 'formatSelection' },
+  'chuna hua format karo': { type: 'formatSelection' },
+  'import theek karo': { type: 'organizeImports' },
+  'imports theek karo': { type: 'organizeImports' },
+  'import sajao': { type: 'organizeImports' },
+  'unused imports hatao': { type: 'organizeImports' },
+  'quick fix batao': { type: 'listQuickFixes' },
+  'quick fixes batao': { type: 'listQuickFixes' },
+  'quick fix ki soochi': { type: 'listQuickFixes' },
+  'haan naam badlo': { type: 'confirmRename' },
+  'naam badal do': { type: 'confirmRename' },
+  'naam mat badlo': { type: 'cancelRename' },
+  'naam badalna radd karo': { type: 'cancelRename' },
+  'haan fix lagao': { type: 'confirmQuickFix' },
+  'fix lagao': { type: 'confirmQuickFix' },
+  'quick fix pakka karo': { type: 'confirmQuickFix' },
+  'fix mat lagao': { type: 'cancelQuickFix' },
+  'quick fix radd karo': { type: 'cancelQuickFix' },
   // Session recap / undo / redo / repeat
   'maine kya kiya': { type: 'sessionRecap' },
   'aaj maine kya kiya': { type: 'sessionRecap' },
@@ -933,6 +1063,17 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'test result padho': { type: 'readTestResults' },
   'test ka nateeja batao': { type: 'readTestResults' },
   'kaun se test fail hue': { type: 'readTestResults' },
+  // Test runner: this file / rerun failed / summary history / confirm.
+  // Parameterized forms (a named file or test) are regexes below.
+  'is file mein test chalao': { type: 'runTestsInFile' },
+  'is file ke test chalao': { type: 'runTestsInFile' },
+  'fail hue test phir chalao': { type: 'rerunFailedTests' },
+  'failed test phir chalao': { type: 'rerunFailedTests' },
+  'test history batao': { type: 'testSummaryHistory' },
+  'test ka itihaas batao': { type: 'testSummaryHistory' },
+  'pichhle test result batao': { type: 'testSummaryHistory' },
+  'haan test chalao': { type: 'confirmTestCommand' },
+  'test mat chalao': { type: 'cancelTestCommand' },
   // Git
   'git status': { type: 'gitStatus' },
   'kya badla hai': { type: 'gitStatus' },
@@ -1024,6 +1165,22 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'word wrap band karo': { type: 'wordWrapOff' },
   'screen reader chalu karo': { type: 'screenReaderOn' },
   'screen reader band karo': { type: 'screenReaderOff' },
+  // Settings by voice
+  'meri settings padho': { type: 'readSettings' },
+  'settings padho': { type: 'readSettings' },
+  'settings kya hain': { type: 'readSettings' },
+  'meri settings kya hain': { type: 'readSettings' },
+  'kam bolo': { type: 'setVerbosity', verbosity: 'brief' },
+  'chhota bolo': { type: 'setVerbosity', verbosity: 'brief' },
+  'normal bolo': { type: 'setVerbosity', verbosity: 'normal' },
+  'tez bolo': { type: 'speechRateFaster' },
+  'dheere bolo': { type: 'speechRateSlower' },
+  'dark theme karo': { type: 'setTheme', theme: 'dark' },
+  'light theme karo': { type: 'setTheme', theme: 'light' },
+  'bhasha hindi karo': { type: 'setLanguage', language: 'hi' },
+  'hindi mein bolo': { type: 'setLanguage', language: 'hi' },
+  'bhasha english karo': { type: 'setLanguage', language: 'en' },
+  'english mein bolo': { type: 'setLanguage', language: 'en' },
   'braille ke liye padho': { type: 'readForBraille' },
   'braille dikhao': { type: 'showBraille' },
   'braille aage': { type: 'braillePanForward' },
@@ -1083,6 +1240,28 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'mat badlo': { type: 'cancelReplace' },
   'badlav radd karo': { type: 'cancelReplace' },
   'replace radd karo': { type: 'cancelReplace' },
+  // Refactor: format / organize imports / quick fixes / rename answer.
+  'format karo': { type: 'formatDocument' },
+  'file format karo': { type: 'formatDocument' },
+  'code format karo': { type: 'formatDocument' },
+  'selection format karo': { type: 'formatSelection' },
+  'chuna hua format karo': { type: 'formatSelection' },
+  'import theek karo': { type: 'organizeImports' },
+  'imports theek karo': { type: 'organizeImports' },
+  'import sajao': { type: 'organizeImports' },
+  'unused imports hatao': { type: 'organizeImports' },
+  'quick fix batao': { type: 'listQuickFixes' },
+  'quick fixes batao': { type: 'listQuickFixes' },
+  'quick fix ki soochi': { type: 'listQuickFixes' },
+  'haan naam badlo': { type: 'confirmRename' },
+  'naam badal do': { type: 'confirmRename' },
+  'naam mat badlo': { type: 'cancelRename' },
+  'naam badalna radd karo': { type: 'cancelRename' },
+  'haan fix lagao': { type: 'confirmQuickFix' },
+  'fix lagao': { type: 'confirmQuickFix' },
+  'quick fix pakka karo': { type: 'confirmQuickFix' },
+  'fix mat lagao': { type: 'cancelQuickFix' },
+  'quick fix radd karo': { type: 'cancelQuickFix' },
   // Session recap / undo / redo / repeat
   'maine kya kiya': { type: 'sessionRecap' },
   'maine kya kya kiya': { type: 'sessionRecap' },
@@ -1410,7 +1589,12 @@ export function isCodeGenRequest(text: string): boolean {
     /^(?:create|make|add|declare|define|set)\b.*\b(?:variable|constant)\b/.test(
       text,
     ) ||
-    /^set\s+[a-z][a-z0-9 ]*\s+to\s+.+/.test(text) ||
+    // "set verbosity/speech rate/font size/language to …" are settings
+    // commands (below), not code generation.
+    (/^set\s+[a-z][a-z0-9 ]*\s+to\s+.+/.test(text) &&
+      !/^set\s+(?:verbosity|speech rate|speaking rate|voice rate|font size|text size|language)\b/.test(
+        text,
+      )) ||
     /^(?:create|make|add|define)?\s*(?:a\s+)?class\s+(?:called\s+|named\s+)?.+/.test(
       text,
     ) ||
@@ -1918,6 +2102,135 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'cancelKillTerminal' };
     }
   }
+  if (pending === 'renameSymbol') {
+    // A previewed rename ("login to signIn, 4 places in 2 files.
+    // Say confirm rename, or yes") claims bare yes/no while pending.
+    // Nothing is renamed until this yes arrives.
+    if (
+      isYes ||
+      text === 'yes rename' ||
+      text === 'yes rename it' ||
+      text === 'rename it' ||
+      text === 'confirm rename' ||
+      text === 'confirm the rename' ||
+      text === 'do the rename' ||
+      text === 'go ahead' ||
+      text === 'confirm' ||
+      text === 'हाँ नाम बदलो' ||
+      text === 'नाम बदल दो' ||
+      text === 'haan naam badlo' ||
+      text === 'naam badal do'
+    ) {
+      return { type: 'confirmRename' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel rename' ||
+      text === 'cancel the rename' ||
+      text === "don't rename" ||
+      text === 'do not rename' ||
+      text === "don't rename it" ||
+      text === 'do not rename it' ||
+      text === 'नाम मत बदलो' ||
+      text === 'naam mat badlo'
+    ) {
+      return { type: 'cancelRename' };
+    }
+  }
+  if (pending === 'quickFixChoice') {
+    // A spoken quick-fix list is waiting for a choice: a bare number
+    // or ordinal ("two", "second", "2") picks that fix, which is
+    // then read back for a yes — choosing is not applying.
+    const bareNumber = parseNumber(text);
+    if (bareNumber !== undefined && bareNumber >= 1 && bareNumber <= 99) {
+      return { type: 'applyQuickFix', choice: bareNumber };
+    }
+    if (
+      /^(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|पहला|पहली|दूसरा|दूसरी|तीसरा|तीसरी|चौथा|चौथी|आखिरी|pehla|pehli|dusra|dusri|doosra|teesra|teesri|chautha|chauthi|aakhiri)$/.test(
+        text,
+      )
+    ) {
+      return { type: 'applyQuickFix', choice: text };
+    }
+    if (isNo || text === 'never mind' || text === 'nevermind' || text === 'cancel') {
+      return { type: 'cancelQuickFix' };
+    }
+  }
+  if (pending === 'quickFix') {
+    // A previewed quick fix claims bare yes/no while pending, in
+    // the same words its preview offered.
+    if (
+      isYes ||
+      text === 'yes apply it' ||
+      text === 'apply it' ||
+      text === 'apply the quick fix' ||
+      text === 'apply quick fix' ||
+      text === 'confirm quick fix' ||
+      text === 'confirm the quick fix' ||
+      text === 'go ahead' ||
+      text === 'confirm' ||
+      text === 'हाँ फिक्स लगाओ' ||
+      text === 'फिक्स लगाओ' ||
+      text === 'haan fix lagao' ||
+      text === 'fix lagao'
+    ) {
+      return { type: 'confirmQuickFix' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel quick fix' ||
+      text === 'cancel the quick fix' ||
+      text === "don't apply it" ||
+      text === 'do not apply it' ||
+      text === "don't apply the quick fix" ||
+      text === 'do not apply the quick fix' ||
+      text === 'फिक्स मत लगाओ' ||
+      text === 'fix mat lagao'
+    ) {
+      return { type: 'cancelQuickFix' };
+    }
+  }
+  if (pending === 'testCommand') {
+    // An unknown-runner test command was read back ("I could not tell
+    // which runner… The command is: npm test -- './auth.test.js'.
+    // Say yes to run it") — bare yes/no, Hindi included, answers it.
+    // Nothing was typed into the terminal yet.
+    if (
+      isYes ||
+      text === 'yes run it' ||
+      text === 'yes run the tests' ||
+      text === 'yes do it' ||
+      text === 'go ahead' ||
+      text === 'confirm' ||
+      text === 'confirm test command' ||
+      text === 'run it' ||
+      text === 'हाँ टेस्ट चलाओ' ||
+      text === 'haan test chalao'
+    ) {
+      return { type: 'confirmTestCommand' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel test command' ||
+      text === "don't run it" ||
+      text === 'do not run it' ||
+      text === 'टेस्ट मत चलाओ' ||
+      text === 'test mat chalao' ||
+      text === 'रद्द करो' ||
+      text === 'radd karo'
+    ) {
+      return { type: 'cancelTestCommand' };
+    }
+  }
   if (
     text === 'confirm fix' ||
     text === 'confirm the fix' ||
@@ -2395,6 +2708,42 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     }
     return { type: 'unknown', raw };
   }
+  // Parameterized Hindi test runner: tests in a named file
+  // ("auth फ़ाइल में टेस्ट चलाओ", "file auth mein test chalao") and one
+  // test by name ("login नाम का टेस्ट चलाओ", "test chalao naam
+  // login"). Exact table entries ("इस फ़ाइल में टेस्ट चलाओ") won
+  // above; a negation inside the capture ("auth file mein test mat
+  // chalao" = do NOT run) is refused, never run.
+  const hindiSingleTestMatch =
+    text.match(/^(.+?)\s+नाम\s+का\s+टेस्ट\s+चलाओ$/) ||
+    text.match(/^टेस्ट\s+चलाओ\s+नाम\s+(.+)$/) ||
+    text.match(/^(.+?)\s+naam\s+ka\s+test\s+chalao$/) ||
+    text.match(/^test\s+chalao\s+naam\s+(.+)$/);
+  if (hindiSingleTestMatch) {
+    const name = hindiSingleTestMatch[1]
+      .replace(/^[\"']|[\"']$/g, '')
+      .trim();
+    if (name && !isPlaceholderArg(name)) {
+      return { type: 'runSingleTest', name };
+    }
+    return { type: 'unknown', raw };
+  }
+  const hindiTestsInFileMatch =
+    text.match(
+      /^(?:फ़ाइल|फाइल|file)\s+(.+?)\s+(?:में|mein)\s+(?:टेस्ट|test)\s+(?:चलाओ|chalao)$/,
+    ) ||
+    text.match(
+      /^(.+?)\s+(?:फ़ाइल|फाइल|file)\s+(?:में|mein)\s+(?:टेस्ट|test)\s+(?:चलाओ|chalao)$/,
+    );
+  if (hindiTestsInFileMatch) {
+    const file = hindiTestsInFileMatch[1]
+      .replace(/^[\"']|[\"']$/g, '')
+      .trim();
+    if (file && !isPlaceholderArg(file)) {
+      return { type: 'runTestsInFile', file };
+    }
+    return { type: 'unknown', raw };
+  }
   // Parameterized Hindi: "फ़ाइल खोलो auth" / "खोलो auth" /
   // "file kholo auth" / "kholo auth" (open by name).
   const hindiOpenMatch =
@@ -2626,6 +2975,58 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
         : { type: 'countMatches', text: query };
     }
     return { type: 'unknown', raw };
+  }
+  // Parameterized Hindi refactor. Rename: "इसका नाम signin रखो" /
+  // "login का नाम signin रखो" / "iska naam signin rakho" / "login ka
+  // naam signin rakho" — previewed first by the handler, like the
+  // English rename. The old name, when given, is checked against
+  // the cursor exactly as in English.
+  const hindiRenameSymbolMatch =
+    text.match(/^(?:इसका|इसे)\s+नाम\s+(.+?)\s+रखो$/) ||
+    text.match(/^(?:iska|ise)\s+naam\s+(.+?)\s+rakho$/);
+  if (hindiRenameSymbolMatch) {
+    const newName = hindiRenameSymbolMatch[1].replace(/^[\"']|[\"']$/g, '').trim();
+    if (newName && !isPlaceholderArg(newName)) {
+      return { type: 'renameSymbol', newName };
+    }
+    return { type: 'unknown', raw };
+  }
+  const hindiRenameOldSymbolMatch =
+    text.match(/^(.+?)\s+का\s+नाम\s+(.+?)\s+रखो$/) ||
+    text.match(/^(.+?)\s+ka\s+naam\s+(.+?)\s+rakho$/);
+  if (hindiRenameOldSymbolMatch) {
+    const expectedOldName = hindiRenameOldSymbolMatch[1].trim();
+    const newName = hindiRenameOldSymbolMatch[2]
+      .replace(/^[\"']|[\"']$/g, '')
+      .trim();
+    if (
+      expectedOldName &&
+      newName &&
+      !isPlaceholderArg(expectedOldName) &&
+      !isPlaceholderArg(newName)
+    ) {
+      return { type: 'renameSymbol', newName, expectedOldName };
+    }
+    return { type: 'unknown', raw };
+  }
+  // Quick-fix choice: "क्विक फिक्स 2 लगाओ" / "दूसरा क्विक फिक्स
+  // लगाओ" / "quick fix 2 lagao" / "dusra quick fix lagao". Choosing
+  // only previews the fix; a yes still applies it.
+  const hindiQuickFixOrdinalMatch =
+    text.match(
+      /^(पहला|पहली|दूसरा|दूसरी|तीसरा|तीसरी|चौथा|चौथी|आखिरी|pehla|pehli|dusra|dusri|doosra|teesra|teesri|chautha|chauthi|aakhiri)\s+(?:क्विक\s+फिक्स|quick\s+fix|फिक्स|fix)\s+(?:लगाओ|lagao)$/,
+    );
+  if (hindiQuickFixOrdinalMatch) {
+    return { type: 'applyQuickFix', choice: hindiQuickFixOrdinalMatch[1] };
+  }
+  const hindiQuickFixMatch =
+    text.match(/^(?:क्विक\s+फिक्स|quick\s+fix)\s+(.+?)\s+(?:लगाओ|lagao)$/);
+  if (hindiQuickFixMatch) {
+    const rawChoice = hindiQuickFixMatch[1].trim();
+    const asNumber = parseNumber(rawChoice);
+    return asNumber !== undefined
+      ? { type: 'applyQuickFix', choice: asNumber }
+      : { type: 'applyQuickFix', choice: rawChoice };
   }
   // "<from> को <to> से बदलो" / "<from> ko <to> se badlo" (replace,
   // previewed first by the handler). "…se mat badlo" (do NOT
@@ -3073,6 +3474,111 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     return name
       ? { type: 'extractFunction', name }
       : { type: 'extractFunction' };
+  }
+  // Rename preview answer in full. "confirm rename" / "cancel
+  // rename" already mean the file-operation answer when nothing is
+  // pending (above), so they only mean the symbol rename while its
+  // preview is pending — which the pending block handles first.
+  if (text === 'yes rename' || text === 'do the rename') {
+    return { type: 'confirmRename' };
+  }
+  if (text === "don't rename" || text === 'do not rename') {
+    return { type: 'cancelRename' };
+  }
+  // Format: selection wording first, so "format the selection" is
+  // never swallowed by the document phrases. Bare "format" is the
+  // document (Shift+Alt+F's meaning); a selection must be named.
+  if (
+    text === 'format selection' ||
+    text === 'format the selection' ||
+    text === 'format selected code' ||
+    text === 'format the selected code' ||
+    text === 'format this selection' ||
+    text === 'prettify the selection' ||
+    text === 'prettify selection'
+  ) {
+    return { type: 'formatSelection' };
+  }
+  if (
+    text === 'format' ||
+    text === 'format document' ||
+    text === 'format the document' ||
+    text === 'format this document' ||
+    text === 'format file' ||
+    text === 'format the file' ||
+    text === 'format this file' ||
+    text === 'format code' ||
+    text === 'format the code' ||
+    text === 'format this code' ||
+    text === 'prettify this file' ||
+    text === 'prettify the file' ||
+    text === 'fix the formatting' ||
+    text === 'fix formatting'
+  ) {
+    return { type: 'formatDocument' };
+  }
+  if (
+    text === 'organize imports' ||
+    text === 'organise imports' ||
+    text === 'organize the imports' ||
+    text === 'organise the imports' ||
+    text === 'sort imports' ||
+    text === 'sort the imports' ||
+    text === 'clean up imports' ||
+    text === 'clean up the imports' ||
+    text === 'remove unused imports' ||
+    text === 'fix imports' ||
+    text === 'fix the imports'
+  ) {
+    return { type: 'organizeImports' };
+  }
+  if (
+    text === 'list quick fixes' ||
+    text === 'show quick fixes' ||
+    text === 'quick fixes' ||
+    text === 'what quick fixes are there' ||
+    text === 'what quick fixes are available' ||
+    text === 'what fixes are available here' ||
+    text === 'list fixes for this error'
+  ) {
+    return { type: 'listQuickFixes' };
+  }
+  // "apply the first quick fix" / "apply quick fix 2" / "apply quick
+  // fix add missing import": the choice is a number when it parses
+  // as one whole, an ordinal or title words otherwise (the handler
+  // resolves it against the actual list and refuses ambiguity).
+  const applyQuickFixOrdinal = text.match(
+    /^(?:apply|use)\s+(?:the\s+)?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last)\s+quick\s+fix$/,
+  );
+  if (applyQuickFixOrdinal) {
+    return { type: 'applyQuickFix', choice: applyQuickFixOrdinal[1] };
+  }
+  const applyQuickFixMatch = text.match(
+    /^(?:apply|use)\s+(?:the\s+)?quick\s+fix(?:\s+(?:number\s+)?(.+))?$/,
+  );
+  if (applyQuickFixMatch) {
+    const rawChoice = applyQuickFixMatch[1]?.trim();
+    if (!rawChoice) {
+      return { type: 'applyQuickFix' };
+    }
+    const asNumber = parseNumber(rawChoice);
+    return asNumber !== undefined
+      ? { type: 'applyQuickFix', choice: asNumber }
+      : { type: 'applyQuickFix', choice: rawChoice };
+  }
+  if (
+    text === 'confirm quick fix' ||
+    text === 'confirm the quick fix'
+  ) {
+    return { type: 'confirmQuickFix' };
+  }
+  if (
+    text === 'cancel quick fix' ||
+    text === 'cancel the quick fix' ||
+    text === "don't apply the quick fix" ||
+    text === 'do not apply the quick fix'
+  ) {
+    return { type: 'cancelQuickFix' };
   }
   if (
     text === 'confirm replace' ||
@@ -3609,6 +4115,132 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'screen reader mode off'
   ) {
     return { type: 'screenReaderOff' };
+  }
+  // --- Settings by voice ---------------------------------------------------
+  // Verbosity, speech rate, theme, absolute font size, Hindi/English
+  // language, and reading the current settings back. Exact phrases and
+  // anchored number forms only, so dictation ("type set font size to
+  // 18") and code generation never land here. Hindi exact phrases are
+  // in the tables above; the parameterized Hindi number forms
+  // ("फ़ॉन्ट साइज़ अठारह करो", "font size atharah karo") are here.
+  if (
+    text === 'read my settings' ||
+    text === 'read current settings' ||
+    text === 'read the current settings' ||
+    text === 'what are my settings' ||
+    text === 'what are the current settings' ||
+    text === 'current settings' ||
+    text === 'my settings' ||
+    text === 'settings'
+  ) {
+    return { type: 'readSettings' };
+  }
+  if (
+    text === 'verbosity brief' ||
+    text === 'set verbosity to brief' ||
+    text === 'set verbosity brief' ||
+    text === 'brief verbosity' ||
+    text === 'be brief' ||
+    text === 'talk less' ||
+    text === 'shorter confirmations' ||
+    text === 'short confirmations'
+  ) {
+    return { type: 'setVerbosity', verbosity: 'brief' };
+  }
+  if (
+    text === 'verbosity normal' ||
+    text === 'set verbosity to normal' ||
+    text === 'set verbosity normal' ||
+    text === 'normal verbosity' ||
+    text === 'talk normally' ||
+    text === 'normal confirmations'
+  ) {
+    return { type: 'setVerbosity', verbosity: 'normal' };
+  }
+  if (
+    text === 'speak faster' ||
+    text === 'talk faster' ||
+    text === 'faster speech' ||
+    text === 'increase speech rate' ||
+    text === 'speech rate faster'
+  ) {
+    return { type: 'speechRateFaster' };
+  }
+  if (
+    text === 'speak slower' ||
+    text === 'talk slower' ||
+    text === 'slower speech' ||
+    text === 'decrease speech rate' ||
+    text === 'speech rate slower'
+  ) {
+    return { type: 'speechRateSlower' };
+  }
+  const speechRateMatch =
+    text.match(/^(?:बोलने की गति|आवाज़ की गति|आवाज की गति) (.+?) करो$/) ||
+    text.match(/^(?:bolne ki gati|awaaz ki gati|speech rate) (.+?) karo$/) ||
+    text.match(
+      /^(?:set )?(?:speech|speaking|voice) rate (?:to )?(.+?)(?: words per minute| wpm)?$/,
+    );
+  if (speechRateMatch) {
+    const rate = parseNumber(speechRateMatch[1].trim());
+    if (rate !== undefined && rate >= 1) {
+      return { type: 'setSpeechRate', rate };
+    }
+    return { type: 'unknown', raw };
+  }
+  if (
+    text === 'dark theme' ||
+    text === 'switch to dark theme' ||
+    text === 'use dark theme' ||
+    text === 'use dark mode' ||
+    text === 'dark mode'
+  ) {
+    return { type: 'setTheme', theme: 'dark' };
+  }
+  if (
+    text === 'light theme' ||
+    text === 'switch to light theme' ||
+    text === 'use light theme' ||
+    text === 'use light mode' ||
+    text === 'light mode'
+  ) {
+    return { type: 'setTheme', theme: 'light' };
+  }
+  if (
+    text === 'high contrast theme' ||
+    text === 'switch to high contrast theme' ||
+    text === 'use high contrast theme'
+  ) {
+    return { type: 'setTheme', theme: 'highContrast' };
+  }
+  const fontSizeMatch =
+    text.match(/^(?:फ़ॉन्ट साइज़|फॉन्ट साइज़|फ़ॉन्ट आकार|टेक्स्ट साइज़) (.+?) करो$/) ||
+    text.match(/^(?:font size|text size) (.+?) karo$/) ||
+    text.match(/^(?:set )?(?:font|text) size (?:to )?(.+)$/);
+  if (fontSizeMatch) {
+    const size = parseNumber(fontSizeMatch[1].trim());
+    if (size !== undefined && size >= 1) {
+      return { type: 'setFontSize', size };
+    }
+    return { type: 'unknown', raw };
+  }
+  if (
+    text === 'set language to hindi' ||
+    text === 'switch language to hindi' ||
+    text === 'language hindi' ||
+    text === 'speak hindi' ||
+    text === 'hindi language'
+  ) {
+    return { type: 'setLanguage', language: 'hi' };
+  }
+  if (
+    text === 'set language to english' ||
+    text === 'switch language to english' ||
+    text === 'language english' ||
+    text === 'speak english' ||
+    text === 'english language'
+  ) {
+    return { type: 'setLanguage', language: 'en' };
   }
   if (
     text === 'read for braille' ||
@@ -4161,6 +4793,101 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'read images missing alt text'
   ) {
     return { type: 'readPageMissingAlt' };
+  }
+  // --- Test runner: scoped runs, rerun failed, summary history --------
+  // "Run tests in this file", "run the test named …", "rerun the
+  // failed tests", "test summary history". A known runner's command
+  // runs at once; a command whose runner could not be identified is
+  // only proposed by the handler and waits for a spoken yes (bare
+  // yes/no route through the pending block above).
+  if (
+    text === 'test summary history' ||
+    text === 'test history' ||
+    text === 'show test history' ||
+    text === 'show the test history' ||
+    text === 'previous test results' ||
+    text === 'past test results' ||
+    text === 'test run history'
+  ) {
+    return { type: 'testSummaryHistory' };
+  }
+  if (
+    text === 'rerun failed tests' ||
+    text === 'rerun the failed tests' ||
+    text === 're-run failed tests' ||
+    text === 're-run the failed tests' ||
+    text === 'run failed tests again' ||
+    text === 'run the failed tests again' ||
+    text === 'rerun the failures' ||
+    text === 'rerun failures'
+  ) {
+    return { type: 'rerunFailedTests' };
+  }
+  if (
+    text === 'confirm test command' ||
+    text === 'confirm the test command'
+  ) {
+    return { type: 'confirmTestCommand' };
+  }
+  if (
+    text === 'cancel test command' ||
+    text === 'cancel the test command'
+  ) {
+    return { type: 'cancelTestCommand' };
+  }
+  if (
+    text === 'run tests in this file' ||
+    text === 'run the tests in this file' ||
+    text === 'run tests in the current file' ||
+    text === 'run the tests in the current file' ||
+    text === 'run tests in current file' ||
+    text === 'test this file'
+  ) {
+    return { type: 'runTestsInFile' };
+  }
+  // One test by name, optionally in a named file. "Named/called" (or
+  // "single/only") is required so "run test auth" is never guessed to
+  // be a name when it might be a file.
+  const singleTestInFileMatch = text.match(
+    /^run\s+(?:only\s+)?(?:the\s+)?(?:single\s+|one\s+)?test\s+(?:named|called)\s+(.+?)\s+in\s+(?:the\s+)?file\s+(.+)$/,
+  );
+  if (singleTestInFileMatch) {
+    const name = singleTestInFileMatch[1]
+      .replace(/^[\"']|[\"']$/g, '')
+      .trim();
+    const file = singleTestInFileMatch[2]
+      .replace(/^[\"']|[\"']$/g, '')
+      .trim();
+    if (name && file && !isPlaceholderArg(name) && !isPlaceholderArg(file)) {
+      return { type: 'runSingleTest', name, file };
+    }
+    return { type: 'unknown', raw };
+  }
+  const singleTestMatch =
+    text.match(
+      /^run\s+(?:only\s+)?(?:the\s+)?(?:single\s+|one\s+)?test\s+(?:named|called)\s+(.+)$/,
+    ) ||
+    text.match(/^run\s+(?:only\s+)?(?:the\s+)?single\s+test\s+(.+)$/);
+  if (singleTestMatch) {
+    const name = singleTestMatch[1].replace(/^[\"']|[\"']$/g, '').trim();
+    if (name && !isPlaceholderArg(name)) {
+      return { type: 'runSingleTest', name };
+    }
+    return { type: 'unknown', raw };
+  }
+  const testsInFileMatch =
+    text.match(/^run\s+(?:the\s+)?tests?\s+in\s+(?:the\s+)?file\s+(.+)$/) ||
+    text.match(/^run\s+(?:the\s+)?tests?\s+in\s+(.+)$/);
+  if (testsInFileMatch) {
+    const file = testsInFileMatch[1].replace(/^[\"']|[\"']$/g, '').trim();
+    // "Run tests in the terminal" is the plain run, not a file.
+    if (file === 'terminal' || file === 'the terminal') {
+      return { type: 'runTests' };
+    }
+    if (file && !isPlaceholderArg(file)) {
+      return { type: 'runTestsInFile', file };
+    }
+    return { type: 'unknown', raw };
   }
   if (
     text === 'run tests' ||

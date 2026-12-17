@@ -53,6 +53,9 @@ import * as symbolHandlers from './symbolHandlers';
 import * as bookmarkHandlers from './bookmarkHandlers';
 import * as fileExplorerHandlers from './fileExplorerHandlers';
 import * as terminalVoiceHandlers from './terminalVoiceHandlers';
+import * as refactorHandlers from './refactorHandlers';
+import * as testRunnerHandlers from './testRunnerHandlers';
+import * as settingsVoiceHandlers from './settingsVoiceHandlers';
 import { parseVoiceCommand } from './parser';
 import { sessionTracker } from './sessionRecap';
 import { formatHelp } from './help';
@@ -259,7 +262,12 @@ async function speakUtterance(
     }
     if (offlineFallbackEnabled() && offline) {
       const voiceName = resolveTtsVoice(readVoiceSettings().sourceLanguage);
-      const result = await offline.speak(chunk, voiceName, signal);
+      const result = await offline.speak(
+        chunk,
+        voiceName,
+        signal,
+        settingsVoiceHandlers.currentSpeechRate(),
+      );
       if (result === 'cancelled' || signal.aborted) {
         return;
       }
@@ -370,6 +378,7 @@ async function dispatchVoiceCommand(transcript: string): Promise<void> {
     onPlaySonify: (pcm) => audioPlayer?.play(pcm),
     offlineStatus: async () => offlineStatusLine(),
     bookmarkStore,
+    testHistoryStore: bookmarkStore,
   });
   sidebar?.addCommand(transcript, lastSpoken || intent.type);
 }
@@ -1230,7 +1239,56 @@ export function activate(context: vscode.ExtensionContext): void {
   register('cancelKillTerminal', () =>
     void terminalVoiceHandlers.cancelKillTerminal(speak),
   );
-  register('readTestResults', () => void cmd.readTestResults(speak, terminalReader));
+  register('readTestResults', () =>
+    void cmd.readTestResults(speak, terminalReader, bookmarkStore),
+  );
+  register('runTestsInFile', async () => {
+    const file = await vscode.window.showInputBox({
+      prompt:
+        'Test file to run (partial name is fine; leave empty for the current file. An unrecognised runner asks for a spoken yes first)',
+      placeHolder: 'auth.test.js',
+    });
+    if (file !== undefined) {
+      await testRunnerHandlers.runTestsInFile(file.trim() || undefined, speak, {
+        store: bookmarkStore,
+        reader: terminalReader,
+      });
+    }
+  });
+  register('runSingleTest', async () => {
+    const name = await vscode.window.showInputBox({
+      prompt:
+        'Test name to run (an unrecognised runner asks for a spoken yes first)',
+      placeHolder: 'login rejects a bad password',
+    });
+    if (name?.trim()) {
+      await testRunnerHandlers.runSingleTest(name.trim(), undefined, speak, {
+        store: bookmarkStore,
+        reader: terminalReader,
+      });
+    }
+  });
+  register('rerunFailedTests', () =>
+    void testRunnerHandlers.rerunFailedTests(speak, {
+      store: bookmarkStore,
+      reader: terminalReader,
+    }),
+  );
+  register('testSummaryHistory', () =>
+    void testRunnerHandlers.testSummaryHistory(speak, {
+      store: bookmarkStore,
+      reader: terminalReader,
+    }),
+  );
+  register('confirmTestCommand', () =>
+    void testRunnerHandlers.confirmTestCommand(speak, {
+      store: bookmarkStore,
+      reader: terminalReader,
+    }),
+  );
+  register('cancelTestCommand', () =>
+    void testRunnerHandlers.cancelTestCommand(speak),
+  );
   register('readPage', async () => {
     const url = await vscode.window.showInputBox({
       prompt: 'Page to read aloud (leave empty to use blindCoders.previewUrl)',
@@ -1393,14 +1451,39 @@ export function activate(context: vscode.ExtensionContext): void {
   register('describeLastBuild', () => void appBuilder.describeLastBuild(speak));
   register('renameSymbol', async () => {
     const name = await vscode.window.showInputBox({
-      prompt: 'New name for the symbol under the cursor',
+      prompt: 'New name for the symbol under the cursor (previewed first, nothing renames until you confirm)',
       placeHolder: 'signIn',
     });
     if (name?.trim()) {
-      await edit.renameSymbol(name, speak);
+      await refactorHandlers.renameSymbol(name, speak);
     }
   });
   register('extractFunction', () => void edit.extractFunction(speak));
+  register('confirmRename', () => void refactorHandlers.confirmRename(speak));
+  register('cancelRename', () => void refactorHandlers.cancelRename(speak));
+  register('formatDocument', () => void refactorHandlers.formatDocument(speak));
+  register('formatSelection', () => void refactorHandlers.formatSelection(speak));
+  register('organizeImports', () => void refactorHandlers.organizeImports(speak));
+  register('listQuickFixes', () => void refactorHandlers.listQuickFixes(speak));
+  register('applyQuickFix', async () => {
+    const choice = await vscode.window.showInputBox({
+      prompt:
+        'Quick fix number or words from its title (previewed first, nothing applies until you confirm)',
+      placeHolder: '1',
+    });
+    if (choice?.trim()) {
+      const trimmed = choice.trim();
+      const asNumber = Number(trimmed);
+      await refactorHandlers.applyQuickFix(
+        Number.isInteger(asNumber) && String(asNumber) === trimmed
+          ? asNumber
+          : trimmed,
+        speak,
+      );
+    }
+  });
+  register('confirmQuickFix', () => void refactorHandlers.confirmQuickFix(speak));
+  register('cancelQuickFix', () => void refactorHandlers.cancelQuickFix(speak));
   register('findAll', async () => {
     const text = await vscode.window.showInputBox({
       prompt: 'Text to find in the workspace',
@@ -1543,6 +1626,37 @@ export function activate(context: vscode.ExtensionContext): void {
   register('wordWrapOff', () => void display.setWordWrap(false, speak));
   register('screenReaderOn', () => void display.setScreenReaderMode(true, speak));
   register('screenReaderOff', () => void display.setScreenReaderMode(false, speak));
+  register('verbosityBrief', () => void settingsVoiceHandlers.setVerbosity('brief', speak));
+  register('verbosityNormal', () => void settingsVoiceHandlers.setVerbosity('normal', speak));
+  register('speechRateFaster', () => void settingsVoiceHandlers.adjustSpeechRate('faster', speak));
+  register('speechRateSlower', () => void settingsVoiceHandlers.adjustSpeechRate('slower', speak));
+  register('setSpeechRate', async (...args: unknown[]) => {
+    const n = typeof args[0] === 'number' ? args[0] : Number(
+      await vscode.window.showInputBox({
+        prompt: 'Speech rate in words per minute (80-400, on-device voice)',
+        placeHolder: '200',
+      }),
+    );
+    if (Number.isFinite(n) && n >= 1) {
+      await settingsVoiceHandlers.setSpeechRate(n, speak);
+    }
+  });
+  register('themeDark', () => void settingsVoiceHandlers.setTheme('dark', speak));
+  register('themeLight', () => void settingsVoiceHandlers.setTheme('light', speak));
+  register('setFontSize', async (...args: unknown[]) => {
+    const n = typeof args[0] === 'number' ? args[0] : Number(
+      await vscode.window.showInputBox({
+        prompt: 'Font size (6-72)',
+        placeHolder: '18',
+      }),
+    );
+    if (Number.isFinite(n) && n >= 1) {
+      await settingsVoiceHandlers.setFontSize(n, speak);
+    }
+  });
+  register('languageHindi', () => void settingsVoiceHandlers.setLanguage('hi', speak));
+  register('languageEnglish', () => void settingsVoiceHandlers.setLanguage('en', speak));
+  register('readSettings', () => void settingsVoiceHandlers.readSettings(speak));
   register('readForBraille', () => void braille.readForBraille(speak));
   register('showBraille', () => void braille.showBraille(speak));
   register('braillePanForward', () => void braille.panBraille('forward', speak));
@@ -1786,6 +1900,7 @@ export function deactivate(): void {
   terminalReader?.dispose();
   terminalReader = undefined;
   terminalVoiceHandlers.clearPendingTerminalVoice();
+  testRunnerHandlers.clearPendingTestCommand();
   micHandle?.stop();
   sttSession?.stop();
   s2sSession?.stop();

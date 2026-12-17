@@ -14,7 +14,6 @@
 
 import * as vscode from 'vscode';
 import type { SpeakFn } from './commands';
-import { toCamelCase, toSnakeCase } from './codegen';
 import {
   describeMatchLines,
   findOccurrencesInLines,
@@ -51,88 +50,6 @@ function activeEditorOrSpeak(
     return Promise.resolve(undefined);
   }
   return Promise.resolve(editor);
-}
-
-/** The identifier under the cursor, if the cursor is on one. */
-function wordAtCursor(
-  editor: vscode.TextEditor,
-): string | undefined {
-  const range = editor.document.getWordRangeAtPosition(
-    editor.selection.active,
-  );
-  return range ? editor.document.getText(range) : undefined;
-}
-
-// --- Rename ---------------------------------------------------------------
-
-/**
-  * Rename the symbol under the cursor via the language server's rename
-  * provider. When `expectedOldName` is given ("rename login to signin")
-  * the cursor must actually be on that symbol, so a stray cursor never
-  * renames the wrong thing. Success is only reported when the returned
-  * edit applied.
-  */
-export async function renameSymbol(
-  newName: string,
-  speak: SpeakFn,
-  expectedOldName?: string,
-): Promise<void> {
-  const editor = await activeEditorOrSpeak(speak);
-  if (!editor) {
-    return;
-  }
-  const trimmed = newName.trim();
-  if (!trimmed) {
-    await speak('Rename to what? Say a new name.');
-    return;
-  }
-  // Spoken names arrive as words ("sign in") — turn them into a real
-  // identifier in the file's convention before asking the provider.
-  const languageId = (editor.document as { languageId?: string }).languageId;
-  const identifier =
-    languageId === 'python' ? toSnakeCase(trimmed) : toCamelCase(trimmed);
-  if (!identifier) {
-    await speak(`I could not turn ${trimmed} into a name.`);
-    return;
-  }
-  const oldName = wordAtCursor(editor);
-  if (!oldName) {
-    await speak('Put the cursor on the name to rename first.');
-    return;
-  }
-  if (
-    expectedOldName &&
-    oldName.toLowerCase() !== expectedOldName.toLowerCase()
-  ) {
-    await speak(
-      `The cursor is on ${oldName}, not ${expectedOldName}. Move the cursor to ${expectedOldName} first.`,
-    );
-    return;
-  }
-  if (oldName === identifier) {
-    await speak(`That is already called ${identifier}.`);
-    return;
-  }
-  const edit = await vscode.commands.executeCommand<
-    vscode.WorkspaceEdit | undefined
-  >(
-    'vscode.executeDocumentRenameProvider',
-    editor.document.uri,
-    editor.selection.active,
-    identifier,
-  );
-  if (!edit || edit.size === 0) {
-    await speak(
-      `Could not rename ${oldName} — the language server does not offer rename here.`,
-    );
-    return;
-  }
-  const applied = await vscode.workspace.applyEdit(edit);
-  if (applied) {
-    await speak(`Renamed ${oldName} to ${identifier}.`);
-  } else {
-    await speak(`Rename failed — the edit could not be applied.`);
-  }
 }
 
 // --- Extract function -----------------------------------------------------

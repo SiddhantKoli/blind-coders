@@ -47,6 +47,9 @@ import * as symbolHandlers from './symbolHandlers';
 import * as bookmarkHandlers from './bookmarkHandlers';
 import * as fileExplorerHandlers from './fileExplorerHandlers';
 import * as terminalVoiceHandlers from './terminalVoiceHandlers';
+import * as refactorHandlers from './refactorHandlers';
+import * as testRunnerHandlers from './testRunnerHandlers';
+import * as settingsVoiceHandlers from './settingsVoiceHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
 import {
@@ -134,6 +137,8 @@ export interface IntentHooks {
   offlineStatus?: () => Promise<string>;
   /** Bookmark persistence (context.workspaceState, owned by extension.ts). */
   bookmarkStore?: BookmarkStore;
+  /** Test-history persistence (context.workspaceState, owned by extension.ts). */
+  testHistoryStore?: testRunnerHandlers.TestHistoryStore;
   /** Macro store overrides; when absent the blindCoders.macros setting is used. */
   getMacros?: () => Macro[];
   saveMacros?: (macros: Macro[]) => Promise<void>;
@@ -527,6 +532,7 @@ export async function readTerminalAll(
 export async function readTestResults(
   speak: SpeakFn,
   reader?: TerminalReaderLike,
+  store?: testRunnerHandlers.TestHistoryStore,
 ): Promise<void> {
   if (!reader) {
     await speak(
@@ -542,8 +548,13 @@ export async function readTestResults(
     );
     return;
   }
-  const summary = formatTestSummary(parseTestOutput(lines));
+  const parsed = parseTestOutput(lines);
+  const summary = formatTestSummary(parsed);
   reader.markAllRead();
+  // The summary the user just heard is also the newest history entry,
+  // so "test summary history" and "rerun the failed tests" agree
+  // with it even when the run was started by hand in the terminal.
+  await testRunnerHandlers.recordCapturedSummary(parsed, { store, reader });
   await speak(summary);
 }
 
@@ -1203,6 +1214,7 @@ export function readVoiceSettingsForExport(): VoiceSettings {
       DEFAULT_VOICE_SETTINGS.pushToTalkKey,
     ),
     verbosity: resolveVerbosity(cfg.get('verbosity')),
+    speechRate: settingsVoiceHandlers.currentSpeechRate(),
   };
 }
 
@@ -1687,7 +1699,11 @@ const TEST_INTENTS = new Set(['tddTestFunction', 'tddRunAndFix']);
 const EDITING_INTENTS = new Set([
   'dictate',
   'generateCode',
-  'renameSymbol',
+  'confirmRename',
+  'formatDocument',
+  'formatSelection',
+  'organizeImports',
+  'confirmQuickFix',
   'extractFunction',
   'replace',
   'confirmReplace',
@@ -1845,7 +1861,40 @@ async function executeIntentInner(
       await terminalVoiceHandlers.cancelKillTerminal(speak);
       return;
     case 'readTestResults':
-      await readTestResults(speak, hooks.terminalReader);
+      await readTestResults(speak, hooks.terminalReader, hooks.testHistoryStore);
+      return;
+    case 'runTestsInFile':
+      await testRunnerHandlers.runTestsInFile(intent.file, speak, {
+        store: hooks.testHistoryStore,
+        reader: hooks.terminalReader,
+      });
+      return;
+    case 'runSingleTest':
+      await testRunnerHandlers.runSingleTest(intent.name, intent.file, speak, {
+        store: hooks.testHistoryStore,
+        reader: hooks.terminalReader,
+      });
+      return;
+    case 'rerunFailedTests':
+      await testRunnerHandlers.rerunFailedTests(speak, {
+        store: hooks.testHistoryStore,
+        reader: hooks.terminalReader,
+      });
+      return;
+    case 'testSummaryHistory':
+      await testRunnerHandlers.testSummaryHistory(speak, {
+        store: hooks.testHistoryStore,
+        reader: hooks.terminalReader,
+      });
+      return;
+    case 'confirmTestCommand':
+      await testRunnerHandlers.confirmTestCommand(speak, {
+        store: hooks.testHistoryStore,
+        reader: hooks.terminalReader,
+      });
+      return;
+    case 'cancelTestCommand':
+      await testRunnerHandlers.cancelTestCommand(speak);
       return;
     case 'readPage':
       await readPage(intent.url, speak);
@@ -1926,7 +1975,38 @@ async function executeIntentInner(
       await generateCodeAtCursor(intent.request, speak);
       return;
     case 'renameSymbol':
-      await edit.renameSymbol(intent.newName, speak, intent.expectedOldName);
+      await refactorHandlers.renameSymbol(
+        intent.newName,
+        speak,
+        intent.expectedOldName,
+      );
+      return;
+    case 'confirmRename':
+      await refactorHandlers.confirmRename(speak);
+      return;
+    case 'cancelRename':
+      await refactorHandlers.cancelRename(speak);
+      return;
+    case 'formatDocument':
+      await refactorHandlers.formatDocument(speak);
+      return;
+    case 'formatSelection':
+      await refactorHandlers.formatSelection(speak);
+      return;
+    case 'organizeImports':
+      await refactorHandlers.organizeImports(speak);
+      return;
+    case 'listQuickFixes':
+      await refactorHandlers.listQuickFixes(speak);
+      return;
+    case 'applyQuickFix':
+      await refactorHandlers.applyQuickFix(intent.choice, speak);
+      return;
+    case 'confirmQuickFix':
+      await refactorHandlers.confirmQuickFix(speak);
+      return;
+    case 'cancelQuickFix':
+      await refactorHandlers.cancelQuickFix(speak);
       return;
     case 'extractFunction':
       await edit.extractFunction(speak, intent.name);
@@ -2278,6 +2358,30 @@ async function executeIntentInner(
       return;
     case 'screenReaderOff':
       await display.setScreenReaderMode(false, speak);
+      return;
+    case 'setVerbosity':
+      await settingsVoiceHandlers.setVerbosity(intent.verbosity, speak);
+      return;
+    case 'speechRateFaster':
+      await settingsVoiceHandlers.adjustSpeechRate('faster', speak);
+      return;
+    case 'speechRateSlower':
+      await settingsVoiceHandlers.adjustSpeechRate('slower', speak);
+      return;
+    case 'setSpeechRate':
+      await settingsVoiceHandlers.setSpeechRate(intent.rate, speak);
+      return;
+    case 'setTheme':
+      await settingsVoiceHandlers.setTheme(intent.theme, speak);
+      return;
+    case 'setFontSize':
+      await settingsVoiceHandlers.setFontSize(intent.size, speak);
+      return;
+    case 'setLanguage':
+      await settingsVoiceHandlers.setLanguage(intent.language, speak);
+      return;
+    case 'readSettings':
+      await settingsVoiceHandlers.readSettings(speak);
       return;
     case 'readForBraille':
       await braille.readForBraille(speak);

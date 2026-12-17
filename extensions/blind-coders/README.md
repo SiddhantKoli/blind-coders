@@ -8,7 +8,7 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 185 commands in the Command
+Welcome / Getting Started**. There are 211 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
@@ -127,6 +127,31 @@ cut off by a text-to-speech time limit.
    `cargo test`. Run `go test -v` for full pass counts — without `-v`,
    go prints no per-test PASS lines, so passing tests are invisible to
    the parser and the spoken count only covers reported tests.
+- **Test runner by voice** — "run tests in this file", "run tests in
+   auth.test.js" (a partial name prefers the test file over the source
+   file; an ambiguous or missing name runs nothing and says so), "run
+   the test named login rejects a bad password" (optionally "…in file
+   src/auth.test.js"), "rerun the failed tests" (the failures from the
+   last captured run, up to five), and "test summary history" (the
+   last ten runs with pass/fail counts and failing names, remembered
+   across reloads). Hindi works too: "इस फ़ाइल में टेस्ट चलाओ" / "is
+   file mein test chalao", "auth फ़ाइल में टेस्ट चलाओ", "login नाम का
+   टेस्ट चलाओ" / "login naam ka test chalao", "फेल हुए टेस्ट फिर
+   चलाओ" / "fail hue test phir chalao", "टेस्ट इतिहास बताओ" / "test
+   history batao". The runner is identified from the project itself —
+   a jest/vitest/mocha/`node --test` script or dependency, pytest /
+   `go.mod` / `Cargo.toml` markers, or the file's own language — and
+   a known runner's scoped command runs at once, spoken back exactly.
+   Safety: when the runner cannot be identified (an opaque `npm test`
+   script that may ignore a file/name filter, no pytest configuration,
+   go/cargo that cannot scope to one file), the command is only a
+   proposal — the exact command and the reason are read back, nothing
+   is typed into the terminal, and it runs only after you say yes
+   ("हाँ टेस्ट चलाओ" / "haan test chalao"; the proposal expires after
+   two minutes, and denylisted commands are refused outright). Spoken
+   names and failure names read back from terminal output are always
+   shell-quoted, never interpolated raw. The same six commands are in
+   the Command Palette, and "help with running" lists the phrases.
 - **Chunked long-file reading** — "read file" reads from the top in
    ~40-line chunks; "continue reading" / "keep reading" speaks the next
    chunk, and the end of the file is announced before restarting.
@@ -293,6 +318,36 @@ wire in your real server request where the code says so.
    with no symbol provider falls back to a small declaration scan, so
    navigation still works offline.
 
+- **Refactor by voice** — "rename this to sign in" (or "rename login
+   to signin", which refuses if the cursor is not on `login`) asks the
+   language server first and reads the preview back: "Rename login to
+   signIn: 4 places in 2 files: src/auth.js lines 1, 3; src/index.ts
+   line 2. Nothing is renamed yet." Only "confirm rename" or a bare
+   "yes" renames everywhere; "no" / "cancel rename" leaves it, the
+   preview expires after two minutes, and confirming re-checks the
+   server's answer — if the code changed since the preview, nothing
+   is renamed. "Format document" / "format this file" and "format
+   selection" run the file type's real formatter and speak the change
+   count, or say plainly that it is already formatted / has no
+   formatter. "Organize imports" (also "sort imports", "remove unused
+   imports") runs the language server's source action and reports
+   what changed, or that the imports are already organized. "List
+   quick fixes" numbers the fixes for the selection or the problem
+   under the cursor (refactors are never offered as fixes); "apply
+   quick fix 2", "apply the first quick fix", a bare "two" after the
+   list, or title words ("apply quick fix add missing import") choose
+   one and read it back — choosing is not applying — and only
+   "confirm quick fix" or "yes" applies it, with the same expiry and
+   changed-since-preview refusal as rename. Ambiguous title words are
+   refused with the matching numbers, never guessed. Hindi too:
+   "इसका नाम signin रखो" / "iska naam signin rakho", "हाँ नाम बदलो",
+   "फाइल फॉर्मेट करो" / "file format karo", "चयन फॉर्मेट करो",
+   "इंपोर्ट ठीक करो" / "import theek karo", "क्विक फिक्स बताओ" /
+   "quick fix batao", "दूसरा क्विक फिक्स लगाओ" / "dusra quick fix
+   lagao", "हाँ फिक्स लगाओ". The same nine commands are in the
+   Command Palette (211 commands in total), and "help with
+   refactoring" lists the phrases.
+
 - **Sonified code map** — hear a file's structure before reading it.
    "What does this file look like" speaks the summary ("2 functions,
    deepest nesting 2 levels, 50 lines"). "Play the structure of this
@@ -393,9 +448,27 @@ messages lose their original capitalisation.
    readback uses your own voice from then on.
 - **Voice display control** — "turn on high contrast" (built-in
    high-contrast theme; turning it off restores your previous theme),
-   "make the text bigger/smaller" (font size ±2, clamped 6–72), "turn on
+   "dark theme" / "light theme", "make the text bigger/smaller"
+   (font size ±2, clamped 6–72) or "set font size to 18", "turn on
    word wrap", "turn on screen reader mode". Every change is confirmed
    aloud with the new value.
+- **Settings by voice** — no need to open settings.json: "be brief" /
+   "verbosity normal" (`blindCoders.verbosity`), "speak faster" /
+   "speak slower" / "set speech rate to 200"
+   (`blindCoders.speechRate`, 80–400 words per minute — this drives
+   the on-device OS voice; the Gradium voice has no rate setting),
+   "set language to Hindi" / "set language to English"
+   (`blindCoders.sourceLanguage`, which also picks the on-device
+   readback voice), and "read my settings" to hear verbosity, speech
+   rate, language, theme and high contrast, text size, word wrap,
+   screen reader mode, sound cues and offline fallback spoken back
+   with their current values. Hindi too: "मेरी सेटिंग्स पढ़ो" /
+   "meri settings padho", "कम बोलो" / "kam bolo", "तेज़ बोलो" /
+   "tez bolo", "धीरे बोलो" / "dheere bolo", "भाषा हिंदी करो" /
+   "bhasha hindi karo", "फ़ॉन्ट साइज़ अठारह करो" / "font size atharah
+   karo". The same eleven commands are in the Command Palette
+   (**Blind Coders: Read My Settings Aloud** and friends). Speech
+   rate also travels in "export my settings" files.
 - **Audio cues (earcons)** — short tones generated locally, no key or
    network: an ascending chime when a build task passes, a descending
    tone when a test task fails, a double beep when new errors appear in
@@ -409,7 +482,9 @@ messages lose their original capitalisation.
    "सहेजो" / "save karo", "चलाओ", "रुको", "अगली गलती" / "agli
    galti", "टेस्ट चलाओ", "लिखो …" / "likho …" to dictate, "मैं कहाँ
    हूँ" / "main kahan hoon" (where am I), plus git,
-   debugging, diff review, test results, the file explorer
+   debugging, diff review, test results, refactoring (rename,
+   format, organize imports, quick fixes), the test runner
+   ("इस फ़ाइल में टेस्ट चलाओ", "फेल हुए टेस्ट फिर चलाओ"), the file explorer
    ("फ़ाइलें दिखाओ", "फ़ाइल हटाओ" — see below), and the display commands
    ("हाई कंट्रास्ट चालू करो", "टेक्स्ट बड़ा करो"). Devanagari digits
    and Hindi number words (बयालीस = 42) work for line numbers, and so
@@ -748,7 +823,8 @@ is ever committed to the repo.
 | `blindCoders.apiKey` | `""` | Deprecated: Gradium key now lives in SecretStorage (**Blind Coders: Set Gradium API Key**); a value here is migrated once on startup and cleared |
 | `blindCoders.aiProvider` | `"auto"` | Which AI brain answers: `auto` (Gemini when a Gemini key is set, else Muse), `gemini`, `muse`, or `off` (disables AI answers) |
 | `blindCoders.geminiModel` | `"gemini-flash-lite-latest"` | Gemini model for spoken AI explanations (free tier covers Flash; Flash-Lite default, set `gemini-flash-latest` for deeper Flash; key via `Blind Coders: Set Gemini API Key`, SecretStorage only; one fallback try on the other Flash model, 18s cap) |
-| `blindCoders.verbosity` | `"normal"` | `"brief"` shortens routine spoken prompts; help and errors unchanged |
+| `blindCoders.verbosity` | `"normal"` | `"brief"` shortens routine spoken prompts; help and errors unchanged. Say "be brief" / "verbosity normal" |
+| `blindCoders.speechRate` | `150` | On-device voice speed in words per minute (80–400). Say "speak faster", "speak slower" or "set speech rate to 200". The Gradium voice has no rate setting |
 | `blindCoders.brailleDisplayWidth` | `40` | Cells per row on a refreshable braille display (10–80) |
 | `blindCoders.brailleGrade` | `"computer"` | Braille code for the live view: `computer` or `grade1` (UEB) |
 | `blindCoders.museModel` | `"muse-spark-1.3"` | Meta Muse model for spoken AI explanations, reviews, and fix suggestions |

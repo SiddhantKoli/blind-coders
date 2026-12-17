@@ -1260,6 +1260,153 @@ test('extract function intents', () => {
   });
 });
 
+test('refactor intents: format, organize imports, quick fixes', () => {
+  assert.deepEqual(parseVoiceCommand('format document'), { type: 'formatDocument' });
+  assert.deepEqual(parseVoiceCommand('format this file'), { type: 'formatDocument' });
+  assert.deepEqual(parseVoiceCommand('format'), { type: 'formatDocument' });
+  assert.deepEqual(parseVoiceCommand('fix the formatting'), { type: 'formatDocument' });
+  assert.deepEqual(parseVoiceCommand('format selection'), { type: 'formatSelection' });
+  assert.deepEqual(parseVoiceCommand('format the selected code'), {
+    type: 'formatSelection',
+  });
+  assert.deepEqual(parseVoiceCommand('organize imports'), { type: 'organizeImports' });
+  assert.deepEqual(parseVoiceCommand('organise imports'), { type: 'organizeImports' });
+  assert.deepEqual(parseVoiceCommand('sort imports'), { type: 'organizeImports' });
+  assert.deepEqual(parseVoiceCommand('remove unused imports'), {
+    type: 'organizeImports',
+  });
+  assert.deepEqual(parseVoiceCommand('list quick fixes'), { type: 'listQuickFixes' });
+  assert.deepEqual(parseVoiceCommand('what quick fixes are there'), {
+    type: 'listQuickFixes',
+  });
+  assert.deepEqual(parseVoiceCommand('apply quick fix 2'), {
+    type: 'applyQuickFix',
+    choice: 2,
+  });
+  assert.deepEqual(parseVoiceCommand('apply quick fix number two'), {
+    type: 'applyQuickFix',
+    choice: 2,
+  });
+  assert.deepEqual(parseVoiceCommand('apply the first quick fix'), {
+    type: 'applyQuickFix',
+    choice: 'first',
+  });
+  assert.deepEqual(parseVoiceCommand('apply quick fix add missing import'), {
+    type: 'applyQuickFix',
+    choice: 'add missing import',
+  });
+  assert.deepEqual(parseVoiceCommand('apply quick fix'), { type: 'applyQuickFix' });
+  assert.deepEqual(parseVoiceCommand('confirm quick fix'), { type: 'confirmQuickFix' });
+  assert.deepEqual(parseVoiceCommand('cancel quick fix'), { type: 'cancelQuickFix' });
+  assert.deepEqual(parseVoiceCommand('yes rename'), { type: 'confirmRename' });
+  assert.deepEqual(parseVoiceCommand("don't rename"), { type: 'cancelRename' });
+  // With nothing pending, "confirm rename" keeps its long-standing
+  // file-operation meaning; a pending symbol preview claims it first
+  // (see the pending test below).
+  assert.deepEqual(parseVoiceCommand('confirm rename'), {
+    type: 'confirmFileOperation',
+  });
+  // Renaming a file is still a file operation, never a symbol rename.
+  assert.deepEqual(parseVoiceCommand('rename this file to login'), {
+    type: 'renameFile',
+    newName: 'login',
+  });
+});
+
+test('bare yes/no answer a pending rename and quick-fix preview', () => {
+  try {
+    setPendingConfirm('renameSymbol');
+    assert.deepEqual(parseVoiceCommand('yes'), { type: 'confirmRename' });
+    assert.deepEqual(parseVoiceCommand('rename it'), { type: 'confirmRename' });
+    assert.deepEqual(parseVoiceCommand('no'), { type: 'cancelRename' });
+    assert.deepEqual(parseVoiceCommand("don't rename it"), { type: 'cancelRename' });
+    setPendingConfirm('quickFixChoice');
+    // Choosing from the list is a number or ordinal, not a yes.
+    assert.deepEqual(parseVoiceCommand('two'), { type: 'applyQuickFix', choice: 2 });
+    assert.deepEqual(parseVoiceCommand('second'), {
+      type: 'applyQuickFix',
+      choice: 'second',
+    });
+    assert.deepEqual(parseVoiceCommand('no'), { type: 'cancelQuickFix' });
+    setPendingConfirm('quickFix');
+    assert.deepEqual(parseVoiceCommand('yes'), { type: 'confirmQuickFix' });
+    assert.deepEqual(parseVoiceCommand('apply it'), { type: 'confirmQuickFix' });
+    assert.deepEqual(parseVoiceCommand('no'), { type: 'cancelQuickFix' });
+  } finally {
+    clearAllPendingConfirms();
+  }
+});
+
+test('refactor voice commands work in hindi and hinglish', () => {
+  assert.deepEqual(parseVoiceCommand('फाइल फॉर्मेट करो'), { type: 'formatDocument' });
+  assert.deepEqual(parseVoiceCommand('file format karo'), { type: 'formatDocument' });
+  assert.deepEqual(parseVoiceCommand('चयन फॉर्मेट करो'), { type: 'formatSelection' });
+  assert.deepEqual(parseVoiceCommand('selection format karo'), {
+    type: 'formatSelection',
+  });
+  assert.deepEqual(parseVoiceCommand('इंपोर्ट ठीक करो'), { type: 'organizeImports' });
+  assert.deepEqual(parseVoiceCommand('import theek karo'), { type: 'organizeImports' });
+  assert.deepEqual(parseVoiceCommand('unused imports hatao'), {
+    type: 'organizeImports',
+  });
+  assert.deepEqual(parseVoiceCommand('क्विक फिक्स बताओ'), { type: 'listQuickFixes' });
+  assert.deepEqual(parseVoiceCommand('quick fix batao'), { type: 'listQuickFixes' });
+  assert.deepEqual(parseVoiceCommand('इसका नाम signin रखो'), {
+    type: 'renameSymbol',
+    newName: 'signin',
+  });
+  assert.deepEqual(parseVoiceCommand('login का नाम signin रखो'), {
+    type: 'renameSymbol',
+    newName: 'signin',
+    expectedOldName: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('iska naam sign in rakho'), {
+    type: 'renameSymbol',
+    newName: 'sign in',
+  });
+  assert.deepEqual(parseVoiceCommand('login ka naam signin rakho'), {
+    type: 'renameSymbol',
+    newName: 'signin',
+    expectedOldName: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('क्विक फिक्स 2 लगाओ'), {
+    type: 'applyQuickFix',
+    choice: 2,
+  });
+  assert.deepEqual(parseVoiceCommand('दूसरा क्विक फिक्स लगाओ'), {
+    type: 'applyQuickFix',
+    choice: 'दूसरा',
+  });
+  assert.deepEqual(parseVoiceCommand('dusra quick fix lagao'), {
+    type: 'applyQuickFix',
+    choice: 'dusra',
+  });
+  assert.deepEqual(parseVoiceCommand('quick fix do lagao'), {
+    type: 'applyQuickFix',
+    choice: 2,
+  });
+  assert.deepEqual(parseVoiceCommand('हाँ नाम बदलो'), { type: 'confirmRename' });
+  assert.deepEqual(parseVoiceCommand('naam mat badlo'), { type: 'cancelRename' });
+  assert.deepEqual(parseVoiceCommand('हाँ फिक्स लगाओ'), { type: 'confirmQuickFix' });
+  assert.deepEqual(parseVoiceCommand('fix mat lagao'), { type: 'cancelQuickFix' });
+  try {
+    setPendingConfirm('renameSymbol');
+    assert.deepEqual(parseVoiceCommand('हाँ'), { type: 'confirmRename' });
+    assert.deepEqual(parseVoiceCommand('नहीं'), { type: 'cancelRename' });
+    setPendingConfirm('quickFixChoice');
+    assert.deepEqual(parseVoiceCommand('दो'), { type: 'applyQuickFix', choice: 2 });
+    assert.deepEqual(parseVoiceCommand('pehla'), {
+      type: 'applyQuickFix',
+      choice: 'pehla',
+    });
+    setPendingConfirm('quickFix');
+    assert.deepEqual(parseVoiceCommand('हाँ'), { type: 'confirmQuickFix' });
+    assert.deepEqual(parseVoiceCommand('नहीं'), { type: 'cancelQuickFix' });
+  } finally {
+    clearAllPendingConfirms();
+  }
+});
+
 test('find and replace intents', () => {
   assert.deepEqual(parseVoiceCommand('find all login'), {
     type: 'findAll',
@@ -2739,6 +2886,145 @@ test('terminal voice: Hindi and Hinglish run/list/kill parse', () => {
     type: 'killTerminal',
     index: 2,
   });
+});
+
+test('test runner: scoped runs, rerun and history parse in English', () => {
+  clearAllPendingConfirms();
+  assert.deepEqual(parseVoiceCommand('run tests in this file'), {
+    type: 'runTestsInFile',
+  });
+  assert.deepEqual(parseVoiceCommand('run the tests in the current file'), {
+    type: 'runTestsInFile',
+  });
+  assert.deepEqual(parseVoiceCommand('run tests in src/auth.test.js'), {
+    type: 'runTestsInFile',
+    file: 'src/auth.test.js',
+  });
+  assert.deepEqual(parseVoiceCommand('run tests in file auth'), {
+    type: 'runTestsInFile',
+    file: 'auth',
+  });
+  // "In the terminal" is the plain whole-suite run, not a file.
+  assert.deepEqual(parseVoiceCommand('run tests in the terminal'), {
+    type: 'runTests',
+  });
+  assert.deepEqual(
+    parseVoiceCommand('run the test named login rejects a bad password'),
+    { type: 'runSingleTest', name: 'login rejects a bad password' },
+  );
+  assert.deepEqual(parseVoiceCommand('run single test adds numbers'), {
+    type: 'runSingleTest',
+    name: 'adds numbers',
+  });
+  assert.deepEqual(
+    parseVoiceCommand(
+      'run test named rejects a bad password in file src/auth.test.js',
+    ),
+    {
+      type: 'runSingleTest',
+      name: 'rejects a bad password',
+      file: 'src/auth.test.js',
+    },
+  );
+  assert.deepEqual(parseVoiceCommand('rerun the failed tests'), {
+    type: 'rerunFailedTests',
+  });
+  assert.deepEqual(parseVoiceCommand('run failed tests again'), {
+    type: 'rerunFailedTests',
+  });
+  assert.deepEqual(parseVoiceCommand('test summary history'), {
+    type: 'testSummaryHistory',
+  });
+  assert.deepEqual(parseVoiceCommand('previous test results'), {
+    type: 'testSummaryHistory',
+  });
+  assert.deepEqual(parseVoiceCommand('confirm test command'), {
+    type: 'confirmTestCommand',
+  });
+  assert.deepEqual(parseVoiceCommand('cancel test command'), {
+    type: 'cancelTestCommand',
+  });
+  // Plain phrases keep their old meanings.
+  assert.deepEqual(parseVoiceCommand('run tests'), { type: 'runTests' });
+  assert.deepEqual(parseVoiceCommand('test this function'), {
+    type: 'tddTestFunction',
+  });
+  assert.deepEqual(parseVoiceCommand('which tests failed'), {
+    type: 'readTestResults',
+  });
+});
+
+test('test runner: Hindi and Hinglish scoped runs parse', () => {
+  clearAllPendingConfirms();
+  assert.deepEqual(parseVoiceCommand('इस फ़ाइल में टेस्ट चलाओ'), {
+    type: 'runTestsInFile',
+  });
+  assert.deepEqual(parseVoiceCommand('is file mein test chalao'), {
+    type: 'runTestsInFile',
+  });
+  assert.deepEqual(parseVoiceCommand('auth फ़ाइल में टेस्ट चलाओ'), {
+    type: 'runTestsInFile',
+    file: 'auth',
+  });
+  assert.deepEqual(parseVoiceCommand('file auth mein test chalao'), {
+    type: 'runTestsInFile',
+    file: 'auth',
+  });
+  assert.deepEqual(parseVoiceCommand('login नाम का टेस्ट चलाओ'), {
+    type: 'runSingleTest',
+    name: 'login',
+  });
+  assert.deepEqual(parseVoiceCommand('test chalao naam login rejects'), {
+    type: 'runSingleTest',
+    name: 'login rejects',
+  });
+  assert.deepEqual(parseVoiceCommand('फेल हुए टेस्ट फिर चलाओ'), {
+    type: 'rerunFailedTests',
+  });
+  assert.deepEqual(parseVoiceCommand('fail hue test phir chalao'), {
+    type: 'rerunFailedTests',
+  });
+  assert.deepEqual(parseVoiceCommand('टेस्ट इतिहास बताओ'), {
+    type: 'testSummaryHistory',
+  });
+  assert.deepEqual(parseVoiceCommand('test history batao'), {
+    type: 'testSummaryHistory',
+  });
+  assert.deepEqual(parseVoiceCommand('हाँ टेस्ट चलाओ'), {
+    type: 'confirmTestCommand',
+  });
+  assert.deepEqual(parseVoiceCommand('test mat chalao'), {
+    type: 'cancelTestCommand',
+  });
+  // A negation must never parse as a run.
+  assert.notEqual(
+    parseVoiceCommand('auth file mein test mat chalao').type,
+    'runTestsInFile',
+  );
+});
+
+test('test runner: bare yes/no answers an unknown-command proposal', () => {
+  clearAllPendingConfirms();
+  setPendingConfirm('testCommand');
+  assert.deepEqual(parseVoiceCommand('yes'), {
+    type: 'confirmTestCommand',
+  });
+  assert.deepEqual(parseVoiceCommand('हाँ'), {
+    type: 'confirmTestCommand',
+  });
+  assert.deepEqual(parseVoiceCommand('haan test chalao'), {
+    type: 'confirmTestCommand',
+  });
+  assert.deepEqual(parseVoiceCommand('no'), {
+    type: 'cancelTestCommand',
+  });
+  assert.deepEqual(parseVoiceCommand('nahi'), {
+    type: 'cancelTestCommand',
+  });
+  assert.deepEqual(parseVoiceCommand('test mat chalao'), {
+    type: 'cancelTestCommand',
+  });
+  clearAllPendingConfirms();
 });
 
 test('terminal voice: bare yes/no answers the pending proposal', () => {

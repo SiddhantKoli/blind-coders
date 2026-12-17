@@ -134,6 +134,18 @@ test('buildTtsCommand picks the OS TTS per platform', () => {
   assert.equal(buildTtsCommand('freebsd', 'en', 'hello', '/tmp/out.wav'), undefined);
 });
 
+test('buildTtsCommand applies the speech rate per platform', () => {
+  const linux = buildTtsCommand('linux', 'en', 'hello', '/tmp/out.wav', 200);
+  assert.deepEqual(linux?.args.slice(0, 4), ['-v', 'en', '-s', '200']);
+  // Default and junk rates fall back to 150 wpm; extremes clamp.
+  assert.ok(buildTtsCommand('linux', 'en', 'hello', '/tmp/out.wav')?.args.includes('150'));
+  assert.ok(buildTtsCommand('linux', 'en', 'hello', '/tmp/out.wav', 9999)?.args.includes('400'));
+  const win = buildTtsCommand('win32', 'en', 'hello', '/tmp/out.wav', 200);
+  assert.match(win?.args.join(' ') ?? '', /\$s\.Rate = 2;/);
+  const mac = buildTtsCommand('darwin', 'en', 'hello', '/tmp/out.wav', 200);
+  assert.deepEqual(mac?.args, ['-r', '200', 'hello']);
+});
+
 test('escapePowerShellString doubles quotes and flattens newlines', () => {
   assert.equal(escapePowerShellString("it's"), "it''s");
   assert.equal(escapePowerShellString('line one\nline two'), 'line one line two');
@@ -623,7 +635,7 @@ test('buildTtsCommand never lets readback text become an espeak option', () => {
   const junk = buildTtsCommand('linux', '../../evil', 'hello', '/tmp/out.wav');
   assert.equal(junk?.args[1], 'en');
   const mac = buildTtsCommand('darwin', 'en', '-v Alex hello', '/tmp/out.wav');
-  assert.ok(mac?.args[0].startsWith(' '));
+  assert.ok(mac?.args.at(-1)?.startsWith(' '));
   const win = buildTtsCommand('win32', 'hi', 'namaste', "C:\\Users\\o'brien\\out.wav");
   assert.match(win?.args.join(' ') ?? '', /hi-IN/);
   assert.match(win?.args.join(' ') ?? '', /o''brien/);
