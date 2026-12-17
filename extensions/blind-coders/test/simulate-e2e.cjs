@@ -174,7 +174,12 @@ const CANNED_DIFF = [
   '+  clearSession("user");',
   '',
 ].join('\n');
-const gitCliCalls = { diff: 0, apply: [], add: [], blame: [] };
+const gitCliCalls = { diff: 0, apply: [], add: [], blame: [], checkIgnore: [], lsFiles: [] };
+// Gitignore checker stub: a tiny fake repo whose .gitignore is
+// node_modules/ (1), *.log (2), !keep.log (3), .env (4), /dist (5).
+// `mode: 'norepo'` makes check-ignore/ls-files fail like git
+// outside a repository, exercising the estimate fallback.
+const gitignoreStub = { mode: 'repo', tracked: ['src/auth.js'] };
 /** Files `git diff --name-only --diff-filter=U` reports; set by the GitHub checks. */
 const conflictedFiles = [];
 function fakeExecFile(file, args, options, callback) {
@@ -278,6 +283,46 @@ function fakeExecFile(file, args, options, callback) {
     }
     return process.nextTick(() =>
       callback(null, { stdout: out.join('\n') + '\n', stderr: '' }),
+    );
+  }
+  if (args[0] === 'check-ignore') {
+    gitCliCalls.checkIgnore.push(args);
+    if (gitignoreStub.mode === 'norepo') {
+      const err = new Error('fatal: not a git repository');
+      err.stderr = 'fatal: not a git repository (or any of the parent directories): .git\n';
+      return process.nextTick(() => callback(err));
+    }
+    const query = args[args.length - 1];
+    const name = query.replace(/\/$/, '');
+    const base = name.split('/').pop();
+    let line;
+    if (name === '.env') line = `.gitignore:4:.env\t${query}`;
+    else if (name === 'node_modules' || name.startsWith('node_modules/')) line = `.gitignore:1:node_modules/\t${query}`;
+    else if (base === 'keep.log') line = `.gitignore:3:!keep.log\t${query}`;
+    else if (base.endsWith('.log')) line = `.gitignore:2:*.log\t${query}`;
+    else if (name === 'dist' || name.startsWith('dist/')) line = `.gitignore:5:/dist\t${query}`;
+    if (line) {
+      return process.nextTick(() => callback(null, { stdout: line + '\n', stderr: '' }));
+    }
+    // Not ignored: git exits 1 but --non-matching still prints.
+    const err = new Error('exit 1');
+    err.stdout = `::\t${query}\n`;
+    err.stderr = '';
+    return process.nextTick(() => callback(err));
+  }
+  if (args[0] === 'ls-files') {
+    gitCliCalls.lsFiles.push(args);
+    if (gitignoreStub.mode === 'norepo') {
+      const err = new Error('fatal: not a git repository');
+      err.stderr = 'fatal: not a git repository (or any of the parent directories): .git\n';
+      return process.nextTick(() => callback(err));
+    }
+    const target = args[1] === '--' ? args[2] : undefined;
+    const listed = target
+      ? gitignoreStub.tracked.filter((f) => f === target || f.startsWith(target + '/'))
+      : gitignoreStub.tracked;
+    return process.nextTick(() =>
+      callback(null, { stdout: listed.length ? listed.join('\n') + '\n' : '', stderr: '' }),
     );
   }
   if (args[0] === 'log') {
@@ -7956,6 +8001,80 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/coverage/coverage-summary.json'];
       delete FAKE_FILES['/workspace/coverage/lcov.info'];
       delete FAKE_FILES['/workspace/src/auth.js'];
+    }
+  });
+
+  await check('gitignore checker: ignored, summary, tracked secrets, estimate fallback (english + hindi)', async () => {
+    FAKE_FILES['/workspace/.gitignore'] = [
+      'node_modules/', '*.log', '!keep.log', '.env', '/dist',
+    ];
+    try {
+      gitignoreStub.mode = 'repo';
+      // Tracked .env: pattern matches, but tracked wins the warning.
+      gitignoreStub.tracked = ['src/auth.js', '.env'];
+      await dispatch('is .env ignored');
+      assert.match(spoken.at(-1), /^Careful: \.env is already tracked by git/);
+      assert.match(spoken.at(-1), /pattern "\.env" in \.gitignore line 4 matches/);
+      // Untracked .env: plain yes, with pattern, source and line.
+      gitignoreStub.tracked = ['src/auth.js'];
+      await dispatch('is .env ignored');
+      assert.match(spoken.at(-1), /^Yes, \.env is ignored\. Pattern "\.env" in \.gitignore line 4/);
+      await dispatch('would node modules be committed');
+      assert.match(spoken.at(-1), /^Yes, node_modules is ignored\. Pattern "node_modules\/" in \.gitignore line 1/);
+      // Negation: explicitly un-ignored.
+      await dispatch('is keep dot log ignored');
+      assert.match(spoken.at(-1), /^No, keep\.log is not ignored\. Pattern "!keep\.log" in \.gitignore line 3 explicitly un-ignores/);
+      // This file, no pattern matches.
+      await dispatch('open file scratch.js');
+      await dispatch('is this file ignored');
+      assert.match(spoken.at(-1), /^No, src\/scratch\.js is not ignored\. No gitignore pattern matches/);
+      // Grouped summary, capped, exceptions counted.
+      await dispatch('what does gitignore cover');
+      assert.match(spoken.at(-1), /^Gitignore covers 5 patterns: dependencies 1 \(node_modules\/\)/);
+      assert.match(spoken.at(-1), /env and secrets 1 \(\.env\)/);
+      assert.match(spoken.at(-1), /build output 1 \(\/dist\)/);
+      assert.match(spoken.at(-1), /logs 1 \(\*\.log\)/);
+      assert.match(spoken.at(-1), /Plus 1 exception pattern starting with !\./);
+      // Tracked secrets: names only, .env.example spared.
+      gitignoreStub.tracked = ['src/auth.js', '.env', 'keys/id_rsa', '.env.example'];
+      await dispatch('is anything secret tracked');
+      assert.match(spoken.at(-1), /^Warning: 2 secret-looking files are tracked by git: \.env, keys\/id_rsa\./);
+      assert.match(spoken.at(-1), /checked names only, never contents/);
+      gitignoreStub.tracked = ['src/auth.js'];
+      await dispatch('is anything secret tracked');
+      assert.match(spoken.at(-1), /^Good news: no secret-looking files are tracked/);
+      // Hindi ask, Hindi answer.
+      await dispatch('kya .env ignored hai');
+      assert.match(spoken.at(-1), /^Haan, \.env ignored hai\. Pattern "\.env" \.gitignore ki line 4 par/);
+      await dispatch('gitignore mein kya hai');
+      assert.match(spoken.at(-1), /kul 5 patterns cover karta hai/);
+      await dispatch('kya koi secret tracked hai');
+      assert.match(spoken.at(-1), /^Achhi khabar: koi secret jaisi file git mein tracked nahi hai/);
+      // The git calls were argument arrays with -- and --no-index.
+      const checkArgs = gitCliCalls.checkIgnore.at(-1);
+      assert.ok(checkArgs.includes('--no-index') && checkArgs.includes('--'));
+      assert.ok(gitCliCalls.lsFiles.length > 0);
+      // No repository: labelled estimate from the pure matcher.
+      gitignoreStub.mode = 'norepo';
+      await dispatch('is dist ignored');
+      assert.match(spoken.at(-1), /^This is only an estimate, because this folder is not a git repository\. Yes, dist is ignored\. Pattern "\/dist" in \.gitignore line 5/);
+      await dispatch('is anything secret tracked');
+      assert.match(spoken.at(-1), /^I could not check tracked secrets/);
+      gitignoreStub.mode = 'repo';
+      // Negation reads nothing; neighbours keep their intents.
+      await dispatch('do not check gitignore');
+      assert.doesNotMatch(spoken.at(-1), /^Gitignore covers/);
+      await dispatch('list env files');
+      assert.doesNotMatch(spoken.at(-1), /^Gitignore covers/);
+      await dispatch('git status');
+      assert.doesNotMatch(spoken.at(-1), /is ignored|Gitignore covers/);
+      await dispatch('help with gitignore');
+      assert.match(spoken.at(-1), /is this file ignored/);
+      assert.match(spoken.at(-1), /is anything secret tracked/);
+    } finally {
+      delete FAKE_FILES['/workspace/.gitignore'];
+      gitignoreStub.mode = 'repo';
+      gitignoreStub.tracked = ['src/auth.js'];
     }
   });
 
