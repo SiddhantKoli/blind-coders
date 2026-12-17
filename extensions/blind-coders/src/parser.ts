@@ -50,6 +50,7 @@ import { parseCMakePhrase } from './cmakePhrase';
 import { parseGitlabCiPhrase } from './gitlabCiPhrase';
 import { parseAnsiblePhrase } from './ansiblePhrase';
 import { parseAzurePhrase } from './azurePhrase';
+import { parseJenkinsPhrase } from './jenkinsPhrase';
 import { parseGradlePhrase } from './gradlePhrase';
 import { parseEditorconfigPhrase } from './editorconfigPhrase';
 import { parsePyprojectPhrase } from './pyprojectPhrase';
@@ -298,6 +299,9 @@ export type Intent =
   | { type: 'explainAnsiblePlaybook'; language?: 'hi' | 'en' }
   | { type: 'listAnsibleTasks'; language?: 'hi' | 'en' }
   | { type: 'listAnsibleRoles'; language?: 'hi' | 'en' }
+  | { type: 'explainJenkinsfile'; language?: 'hi' | 'en' }
+  | { type: 'listJenkinsStages'; language?: 'hi' | 'en' }
+  | { type: 'explainJenkinsStage'; stage?: string; language?: 'hi' | 'en' }
   | { type: 'explainAzurePipeline'; language?: 'hi' | 'en' }
   | { type: 'listAzureJobs'; language?: 'hi' | 'en' }
   | { type: 'explainAzureJob'; job?: string; language?: 'hi' | 'en' }
@@ -3242,6 +3246,21 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   // job do" stay GitLab's, and neighbours ("explain this
   // workflow", "list gitlab jobs", "explain this file",
   // "what keys are here") match nothing there.
+  // Jenkinsfile reader (explain this jenkinsfile / list
+  // jenkins stages / what does the build stage do) — static
+  // parsing, Jenkins is never run, phrases in
+  // jenkinsPhrase.ts. Before the Azure and GitLab phrases
+  // and the ask-codebase catch-all, which would otherwise
+  // swallow the stage question; explain/list phrases name
+  // jenkins, and the bare stage question is Jenkins's
+  // because no other reader owns "stage", so neighbours
+  // ("explain this pipeline", "what does the build job do",
+  // "list azure stages", "explain this workflow", "explain
+  // this file") keep their intents.
+  const jenkinsIntent = parseJenkinsPhrase(text, raw);
+  if (jenkinsIntent) {
+    return jenkinsIntent;
+  }
   const azureIntent = parseAzurePhrase(text, raw);
   if (azureIntent) {
     return azureIntent;
