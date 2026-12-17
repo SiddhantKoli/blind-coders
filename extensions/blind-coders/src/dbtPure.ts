@@ -482,8 +482,10 @@ export function formatDbtExplain(
       : `Model paths: ${cappedList(info.modelPaths, DBT_NAME_CAP, language)}${info.modelPathsWritten ? '' : ' (the default, not written)'}.`,
   );
   if (info.materializations.length > 0) {
-    const defaults = info.materializations.map(
-      (entry) => `${entry.scope} is ${entry.materialized}`,
+    const defaults = info.materializations.map((entry) =>
+      hi
+        ? `${entry.scope}: ${entry.materialized}`
+        : `${entry.scope} is ${entry.materialized}`,
     );
     parts.push(
       hi
