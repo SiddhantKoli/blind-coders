@@ -29,6 +29,7 @@ import { parseA11yPhrase } from './a11yPhrase';
 import { parseKeysPhrase } from './keysPhrase';
 import { parseDockerPhrase } from './dockerPhrase';
 import { parseActionsPhrase } from './actionsPhrase';
+import { parseCoveragePhrase } from './coveragePhrase';
 import type { NumberBase } from './convertPure';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
@@ -273,6 +274,9 @@ export type Intent =
   | { type: 'explainWorkflow'; language?: 'hi' | 'en' }
   | { type: 'workflowJobs'; language?: 'hi' | 'en' }
   | { type: 'workflowTriggers'; language?: 'hi' | 'en' }
+  | { type: 'coverageSummary'; language?: 'hi' | 'en' }
+  | { type: 'coverageThisFile'; language?: 'hi' | 'en' }
+  | { type: 'coverageNoFiles'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -2663,6 +2667,16 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const keysIntent = parseKeysPhrase(text, raw);
   if (keysIntent) {
     return keysIntent;
+  }
+
+  // Test coverage reader (what is the test coverage / coverage of
+  // this file / which files have no coverage) — every phrase
+  // carries "coverage", so "run tests" and "test summary history"
+  // stay with the test runner; phrases in coveragePhrase.ts,
+  // parsers in coveragePure.ts. It only reads an existing report.
+  const coverageIntent = parseCoveragePhrase(text, raw);
+  if (coverageIntent) {
+    return coverageIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------

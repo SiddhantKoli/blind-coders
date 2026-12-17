@@ -7902,6 +7902,62 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/docker-compose.yml'];
     }
   });
+  await check('test coverage reader: summary, this file, zero files, no report (english + hindi)', async () => {
+    const m = (total, covered) => ({ total, covered, skipped: 0, pct: (covered / total) * 100 });
+    try {
+      // No report anywhere: honest, and it never runs tests.
+      await dispatch('what is the test coverage');
+      assert.match(spoken.at(-1), /no coverage report in the workspace/);
+      assert.match(spoken.at(-1), /I never run tests or generate coverage/);
+      // A malformed report is named as unreadable, not guessed at.
+      FAKE_FILES['/workspace/coverage/coverage-summary.json'] = ['{not json'];
+      await dispatch('read coverage');
+      assert.match(spoken.at(-1), /coverage-summary\.json, but I could not read it/);
+      // A valid lcov beside it is used instead.
+      FAKE_FILES['/workspace/coverage/lcov.info'] = [
+        'SF:src/auth.js', 'LF:10', 'LH:8', 'FNF:2', 'FNH:1', 'end_of_record',
+        'SF:src/legacy.js', 'LF:20', 'LH:0', 'end_of_record',
+      ];
+      await dispatch('what is the test coverage');
+      assert.match(spoken.at(-1), /^Test coverage: lines 26\.7 percent, functions 50 percent\./);
+      assert.match(spoken.at(-1), /Worst covered: legacy\.js 0 percent/);
+      // A valid istanbul summary outranks the lcov.
+      FAKE_FILES['/workspace/coverage/coverage-summary.json'] = [JSON.stringify({
+        total: { lines: m(200, 165), statements: m(220, 176), functions: m(40, 34), branches: m(60, 39) },
+        '/workspace/src/auth.js': { lines: m(100, 90), statements: m(110, 99), functions: m(20, 18), branches: m(30, 21) },
+        '/workspace/src/legacy.js': { lines: m(50, 0), statements: m(55, 0), functions: m(10, 0), branches: m(10, 0) },
+        '/workspace/src/util.js': { lines: m(50, 50), statements: m(55, 55), functions: m(10, 10), branches: m(20, 18) },
+      })];
+      FAKE_FILES['/workspace/src/auth.js'] = ['function login() {}'];
+      await dispatch('open file auth.js');
+      await dispatch('what is the test coverage');
+      assert.match(spoken.at(-1), /^Test coverage: lines 82\.5 percent, statements 80 percent, functions 85 percent, branches 65 percent\./);
+      assert.match(spoken.at(-1), /3 files in the report, 1 at 100 percent/);
+      await dispatch('coverage of this file');
+      assert.match(spoken.at(-1), /^Coverage of auth\.js: lines 90 percent/);
+      assert.match(spoken.at(-1), /90 of 100 lines covered/);
+      await dispatch('which files have no coverage');
+      assert.match(spoken.at(-1), /^1 file has no coverage: legacy\.js\./);
+      // Hindi ask, Hindi answer.
+      await dispatch('coverage kitna hai');
+      assert.match(spoken.at(-1), /Kul 3 files/);
+      await dispatch('is file ka coverage batao');
+      assert.match(spoken.at(-1), /^auth\.js ka coverage: lines 90 percent/);
+      await dispatch('kaunsi files ka coverage nahi hai');
+      assert.match(spoken.at(-1), /coverage bilkul nahi hai: legacy\.js/);
+      // Negation reads nothing; neighbours keep their intents.
+      await dispatch('do not read coverage');
+      assert.doesNotMatch(spoken.at(-1), /^Test coverage:/);
+      await dispatch('test summary history');
+      assert.doesNotMatch(spoken.at(-1), /^Test coverage:/);
+      await dispatch('help with coverage');
+      assert.match(spoken.at(-1), /what is the test coverage/);
+    } finally {
+      delete FAKE_FILES['/workspace/coverage/coverage-summary.json'];
+      delete FAKE_FILES['/workspace/coverage/lcov.info'];
+      delete FAKE_FILES['/workspace/src/auth.js'];
+    }
+  });
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);

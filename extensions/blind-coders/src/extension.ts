@@ -199,6 +199,9 @@ const dockerHandlers = lazyNamespace<typeof import('./dockerHandlers')>(() =>
 const actionsHandlers = lazyNamespace<
   typeof import('./actionsHandlers')
 >(() => require('./actionsHandlers'));
+const coverageHandlers = lazyNamespace<
+  typeof import('./coverageHandlers')
+>(() => require('./coverageHandlers'));
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2567,6 +2570,15 @@ export function activate(context: vscode.ExtensionContext): void {
   register('dockerPorts', () => void dockerHandlers.dockerPorts(speak));
   register('checkDockerfile', () =>
     void dockerHandlers.checkDockerfile(speak),
+  );
+  register('readCoverageAloud', () =>
+    void coverageHandlers.readCoverageSummary(speak),
+  );
+  register('coverageOfThisFileAloud', () =>
+    void coverageHandlers.readCoverageThisFile(speak),
+  );
+  register('filesWithNoCoverageAloud', () =>
+    void coverageHandlers.readCoverageNoFiles(speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));

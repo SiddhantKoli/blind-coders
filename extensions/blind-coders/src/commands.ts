@@ -184,6 +184,9 @@ const dockerHandlers = lazyNamespace<typeof import('./dockerHandlers')>(() =>
 const actionsHandlers = lazyNamespace<
   typeof import('./actionsHandlers')
 >(() => require('./actionsHandlers'));
+const coverageHandlers = lazyNamespace<
+  typeof import('./coverageHandlers')
+>(() => require('./coverageHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2883,6 +2886,24 @@ async function executeIntentInner(
       return;
     case 'checkDockerfile':
       await dockerHandlers.checkDockerfile(speak, intent.language ?? 'en');
+      return;
+    case 'coverageSummary':
+      await coverageHandlers.readCoverageSummary(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'coverageThisFile':
+      await coverageHandlers.readCoverageThisFile(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'coverageNoFiles':
+      await coverageHandlers.readCoverageNoFiles(
+        speak,
+        intent.language ?? 'en',
+      );
       return;
     case 'documentStats':
       await docReadHandlers.documentStats(speak, intent.language ?? 'en');
