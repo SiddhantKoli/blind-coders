@@ -808,7 +808,7 @@ export function formatAnsibleExplain(
   } else {
     parts.push(
       hi
-        ? `${fileName} एक Ansible playbook है, जिसमें ${info.plays.length} plays हैं।`
+        ? `${fileName} एक Ansible playbook है, जिसमें ${info.plays.length} ${info.plays.length === 1 ? 'play' : 'plays'} हैं।`
         : `${fileName} is an Ansible playbook with ${info.plays.length} ${info.plays.length === 1 ? 'play' : 'plays'}.`,
     );
     info.plays.forEach((play, index) => {
