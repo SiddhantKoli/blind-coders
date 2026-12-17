@@ -441,10 +441,12 @@ export const HELP_TOPICS: HelpTopic[] = [
       'semver',
       'range',
       'ranges',
+      'python',
+      'pyproject',
+      'requirements',
     ],
     examples: [
       'list dependencies',
-      'list dev dependencies',
       'list scripts',
       'install package lodash',
       'explain this version range',
@@ -458,6 +460,8 @@ export const HELP_TOPICS: HelpTopic[] = [
       'what ports does this expose',
       'check this dockerfile',
       'explain this license',
+      'explain this pyproject',
+      'list python dependencies',
     ],
   },
   {
