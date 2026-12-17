@@ -1231,6 +1231,11 @@ export function activate(context: vscode.ExtensionContext): void {
   });
   register('gitStatus', () => void git.gitStatus(speak));
   register('gitBranch', () => void git.gitBranch(speak));
+  register('gitStatusDetailed', () => void git.gitStatusDetailed(speak));
+  register('gitDiffSummary', () => void git.gitDiffSummary(speak));
+  register('gitLastCommits', () => void git.gitLastCommits(undefined, speak));
+  register('gitListBranches', () => void git.gitListBranches(speak));
+  register('gitStashList', () => void git.gitStashList(speak));
   register('gitPush', () => void git.gitPush(speak));
   register('gitCommit', async () => {
     const message = await vscode.window.showInputBox({

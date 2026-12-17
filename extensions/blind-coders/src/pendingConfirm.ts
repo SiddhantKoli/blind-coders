@@ -27,7 +27,8 @@ export type PendingConfirmKind =
   | 'museFix'
   | 'pairTarget'
   | 'pasteClipboard'
-  | 'replace';
+  | 'replace'
+  | 'branchSwitch';
 
 let current: PendingConfirmKind | undefined;
 

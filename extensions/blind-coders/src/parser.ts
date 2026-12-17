@@ -76,6 +76,13 @@ export type Intent =
   | { type: 'gitPush' }
   | { type: 'gitCheckout'; branch: string }
   | { type: 'gitBranch' }
+  | { type: 'gitStatusDetailed' }
+  | { type: 'gitDiffSummary' }
+  | { type: 'gitLastCommits'; count?: number }
+  | { type: 'gitListBranches' }
+  | { type: 'gitStashList' }
+  | { type: 'gitConfirmCheckout' }
+  | { type: 'gitCancelCheckout' }
   | { type: 'fileOutline' }
   | { type: 'listFunctions' }
   | { type: 'listClasses' }
@@ -418,6 +425,20 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'करंट ब्रांच क्या है': { type: 'gitBranch' },
   'पुश करो': { type: 'gitPush' },
   'गिट पुश करो': { type: 'gitPush' },
+  'गिट स्टेटस विस्तार से': { type: 'gitStatusDetailed' },
+  'विस्तृत गिट स्टेटस': { type: 'gitStatusDetailed' },
+  'बदलाव विस्तार से बताओ': { type: 'gitStatusDetailed' },
+  'डिफ़ का सारांश': { type: 'gitDiffSummary' },
+  'डिफ का सारांश': { type: 'gitDiffSummary' },
+  'कितनी लाइनें बदलीं': { type: 'gitDiffSummary' },
+  'ब्रांच की सूची': { type: 'gitListBranches' },
+  'ब्रांचेस दिखाओ': { type: 'gitListBranches' },
+  'सारी ब्रांच दिखाओ': { type: 'gitListBranches' },
+  'स्टैश की सूची': { type: 'gitStashList' },
+  'स्टैश दिखाओ': { type: 'gitStashList' },
+  'क्या स्टैश है': { type: 'gitStashList' },
+  'पिछले कमिट दिखाओ': { type: 'gitLastCommits' },
+  'आखिरी कमिट दिखाओ': { type: 'gitLastCommits' },
   // Diff review
   'बदलाव देखो': { type: 'reviewDiff' },
   'डिफ़ देखो': { type: 'reviewDiff' },
@@ -876,6 +897,20 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'current branch kya hai': { type: 'gitBranch' },
   'push karo': { type: 'gitPush' },
   'git push karo': { type: 'gitPush' },
+  'git status vistaar se': { type: 'gitStatusDetailed' },
+  'vistaarit git status': { type: 'gitStatusDetailed' },
+  'badlav vistaar se batao': { type: 'gitStatusDetailed' },
+  'diff ka saaraansh': { type: 'gitDiffSummary' },
+  'diff ka saransh': { type: 'gitDiffSummary' },
+  'kitni linein badleen': { type: 'gitDiffSummary' },
+  'branch ki soochi': { type: 'gitListBranches' },
+  'branches dikhao': { type: 'gitListBranches' },
+  'saari branch dikhao': { type: 'gitListBranches' },
+  'stash ki soochi': { type: 'gitStashList' },
+  'stash dikhao': { type: 'gitStashList' },
+  'kya stash hai': { type: 'gitStashList' },
+  'pichhle commit dikhao': { type: 'gitLastCommits' },
+  'aakhiri commit dikhao': { type: 'gitLastCommits' },
   // Diff review
   'badlav dekho': { type: 'reviewDiff' },
   'diff dekho': { type: 'reviewDiff' },
@@ -1739,6 +1774,42 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'cancelFileOperation' };
     }
   }
+  if (pending === 'branchSwitch') {
+    // A dirty-tree branch switch ("3 uncommitted changes. Switch to
+    // feature-x anyway?") claims bare yes/no while pending — Hindi
+    // too. Nothing switches until this yes arrives.
+    if (
+      isYes ||
+      text === 'yes switch' ||
+      text === 'yes switch branch' ||
+      text === 'switch anyway' ||
+      text === 'go ahead' ||
+      text === 'confirm' ||
+      text === 'confirm switch' ||
+      text === 'हाँ बदलो' ||
+      text === 'haan badlo'
+    ) {
+      return { type: 'gitConfirmCheckout' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel switch' ||
+      text === 'stay here' ||
+      text === 'no stay here' ||
+      text === 'no, stay here' ||
+      text === 'do not switch' ||
+      text === "don't switch" ||
+      text === 'मत बदलो' ||
+      text === 'mat badlo' ||
+      text === 'यहीं रहो' ||
+      text === 'yaheen raho'
+    ) {
+      return { type: 'gitCancelCheckout' };
+    }
+  }
   if (
     text === 'confirm fix' ||
     text === 'confirm the fix' ||
@@ -2359,6 +2430,17 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     const branch = hindiCheckoutMatch[1].replace(/^["']|["']$/g, '').trim();
     if (branch && !isPlaceholderArg(branch)) {
       return { type: 'gitCheckout', branch };
+    }
+  }
+  // Parameterized Hindi: "पिछले ३ कमिट दिखाओ" / "aakhiri teen commit
+  // dikhao" (last N commits; parseNumber handles Hindi digits/words).
+  const hindiCommitsMatch =
+    text.match(/^(?:पिछले|आखिरी|अंतिम)\s+(.+?)\s+कमिट(?:\s+(?:दिखाओ|बताओ|सुनाओ))?$/) ||
+    text.match(/^(?:pichhle|aakhiri|antim)\s+(.+?)\s+commits?(?:\s+(?:dikhao|batao|sunao))?$/);
+  if (hindiCommitsMatch) {
+    const count = parseNumber(hindiCommitsMatch[1]);
+    if (count !== undefined && count >= 1) {
+      return { type: 'gitLastCommits', count };
     }
   }
   // Parameterized Hindi: "count की वैल्यू क्या है" / "count ki value
@@ -3866,6 +3948,76 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   }
 
   // --- Git ---------------------------------------------------------------
+  // Detailed, read-only git detail. These exact phrases come before
+  // the generic status/commit/checkout patterns below so "detailed
+  // git status" can never be read as a commit message or a branch.
+  if (
+    text === 'detailed git status' ||
+    text === 'git status in detail' ||
+    text === 'full git status' ||
+    text === 'git status details' ||
+    text === 'detailed status' ||
+    text === 'what changed in detail'
+  ) {
+    return { type: 'gitStatusDetailed' };
+  }
+  if (
+    text === 'diff summary' ||
+    text === 'summarize the diff' ||
+    text === 'summarise the diff' ||
+    text === 'summarize changes' ||
+    text === 'summarise changes' ||
+    text === 'how many lines changed' ||
+    text === 'lines changed per file' ||
+    text === 'diff summary per file'
+  ) {
+    return { type: 'gitDiffSummary' };
+  }
+  if (
+    text === 'list branches' ||
+    text === 'show branches' ||
+    text === 'what branches are there' ||
+    text === 'which branches are there' ||
+    text === 'list all branches' ||
+    text === 'show all branches' ||
+    text === 'branch list'
+  ) {
+    return { type: 'gitListBranches' };
+  }
+  if (
+    text === 'list stashes' ||
+    text === 'show stashes' ||
+    text === 'stash list' ||
+    text === 'show stash' ||
+    text === 'list stash' ||
+    text === 'what is stashed' ||
+    text === "what's stashed"
+  ) {
+    return { type: 'gitStashList' };
+  }
+  // "last commits" / "last 3 commits" / "show the last five commits".
+  // The count goes through parseNumber (digits, English and Hindi
+  // number words); the handler clamps it to a speakable range.
+  const lastCommitsMatch = text.match(
+    /^(?:show |read |list )?(?:the )?(?:last|recent)(?: (.+?))? commits?$/,
+  );
+  if (lastCommitsMatch) {
+    const countText = lastCommitsMatch[1]?.trim();
+    if (!countText) {
+      return { type: 'gitLastCommits' };
+    }
+    const count = parseNumber(countText);
+    if (count !== undefined && count >= 1) {
+      return { type: 'gitLastCommits', count };
+    }
+  }
+  if (
+    text === 'commit history' ||
+    text === 'show commit history' ||
+    text === 'recent commit history'
+  ) {
+    return { type: 'gitLastCommits' };
+  }
   if (
     text === 'git status' ||
     text === 'what changed' ||
