@@ -11806,29 +11806,30 @@ let stopSpeakingCancelled = 0;
 
 
   await check('error memory: seen before, fix note, recurring, forget, hindi, negation, neighbours', async () => {
-    // Clean slate, then the current diagnostic in auth.js
+    // Clean slate, then the current diagnostic in math.js
     // (nearest to the cursor) is new the first time and
     // recognised the second.
     await dispatch('forget remembered errors');
-    await dispatch('open file auth');
+    await dispatch('open file math.js');
+    assert.equal(currentEditor.document.uri.fsPath, '/workspace/src/math.js', spoken.at(-1));
     currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
     await dispatch('have i seen this error before');
-    assert.match(spoken.at(-1), /^No, this error is new to me: Missing semicolon\./);
+    assert.match(spoken.at(-1), /^No, this error is new to me: Division by zero\./);
     assert.match(spoken.at(-1), /resets when the editor reloads/);
     await dispatch('have i seen this error before');
-    assert.match(spoken.at(-1), /^Yes, you have seen this error 1 time before, last just now: Missing semicolon\./);
+    assert.match(spoken.at(-1), /^Yes, you have seen this error 1 time before, last just now: Division by zero\./);
     // Fix note recorded, then spoken back on the next sighting.
-    await dispatch('remember the fix was add the missing semicolon');
-    assert.match(spoken.at(-1), /Fix note remembered for this error: Missing semicolon/);
+    await dispatch('remember the fix was guard the divisor');
+    assert.match(spoken.at(-1), /Fix note remembered for this error: Division by zero/);
     await dispatch('have i seen this error before');
     assert.match(spoken.at(-1), /seen this error 2 times before/);
-    assert.match(spoken.at(-1), /the fix was: add the missing semicolon/);
+    assert.match(spoken.at(-1), /the fix was: guard the divisor/);
     // Spoken-text recording; secrets redacted before storing.
-    await dispatch('remember this error division by zero password=hunter2secret');
-    assert.match(spoken.at(-1), /^Remembered: division by zero password=\[redacted\]\./);
+    await dispatch('remember this error missing semicolon password=hunter2secret');
+    assert.match(spoken.at(-1), /^Remembered: missing semicolon password=\[redacted\]\./);
     assert.doesNotMatch(spoken.at(-1), /hunter2secret/);
     await dispatch('what errors keep coming back');
-    assert.match(spoken.at(-1), /^Errors that keep coming back: 1: Missing semicolon, 3 times, last just now\. 2: division by zero/);
+    assert.match(spoken.at(-1), /^Errors that keep coming back: 1: Division by zero, 3 times, last just now\. 2: missing semicolon/);
     assert.doesNotMatch(spoken.at(-1), /hunter2secret/);
     // Hindi ask, Devanagari answer.
     await dispatch('kya ye error pehle dekha hai');
@@ -11837,10 +11838,10 @@ let stopSpeakingCancelled = 0;
     await dispatch('do not forget remembered errors');
     assert.doesNotMatch(spoken.at(-1), /I forgot/);
     await dispatch('what errors keep coming back');
-    assert.match(spoken.at(-1), /Missing semicolon/);
+    assert.match(spoken.at(-1), /Division by zero/);
     // Neighbours keep their intents.
     await dispatch('list errors');
-    assert.match(spoken.at(-1), /Problem 1 of 3/);
+    assert.match(spoken.at(-1), /Problem 1 of 1/);
     await dispatch('explain this error');
     assert.doesNotMatch(spoken.at(-1), /seen this error .* before/);
     // Exact-phrase forget clears and confirms.
