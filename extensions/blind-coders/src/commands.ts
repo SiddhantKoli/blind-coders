@@ -253,6 +253,9 @@ const bazelHandlers = lazyNamespace<typeof import('./bazelHandlers')>(() =>
 const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
   require('./cmakeHandlers'),
 );
+const conanHandlers = lazyNamespace<typeof import('./conanHandlers')>(() =>
+  require('./conanHandlers'),
+);
 const gitlabCiHandlers = lazyNamespace<
   typeof import('./gitlabCiHandlers')
 >(() => require('./gitlabCiHandlers'));
@@ -2991,6 +2994,21 @@ async function executeIntentInner(
       await cmakeHandlers.cmakeTargetLinks(
         speak,
         intent.target,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'explainConanfile':
+      await conanHandlers.explainConanfile(speak, intent.language ?? 'en');
+      return;
+    case 'listConanDependencies':
+      await conanHandlers.listConanDependencies(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'explainVcpkgManifest':
+      await conanHandlers.explainVcpkgManifest(
+        speak,
         intent.language ?? 'en',
       );
       return;
