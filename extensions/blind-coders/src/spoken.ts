@@ -32,12 +32,18 @@ function splitLongUnit(unit: string, maxChars: number): string[] {
       window.lastIndexOf('? '),
     );
     const wordAt = window.lastIndexOf(' ');
-    const cut =
+    let cut =
       sentenceAt > maxChars * 0.5
         ? sentenceAt + 1
         : wordAt > 0
           ? wordAt
           : maxChars;
+    // Never hard-split inside a surrogate pair (emoji in readback):
+    // a lone surrogate chunk is garbled or dropped by TTS.
+    const lastCode = rest.charCodeAt(cut - 1);
+    if (cut > 1 && lastCode >= 0xd800 && lastCode <= 0xdbff) {
+      cut -= 1;
+    }
     pieces.push(rest.slice(0, cut).trim());
     rest = rest.slice(cut).trim();
   }
@@ -57,6 +63,12 @@ export function splitSpokenText(
   text: string,
   maxChars: number = MAX_SPOKEN_CHARS,
 ): string[] {
+  // A non-positive or NaN cap used to loop forever in splitLongUnit
+  // (cut at 0, rest never shrinks) — speech must never hang the host.
+  if (!Number.isFinite(maxChars) || maxChars < 1) {
+    maxChars = MAX_SPOKEN_CHARS;
+  }
+  maxChars = Math.floor(maxChars);
   const trimmed = text.trim();
   if (!trimmed) {
     return [];
