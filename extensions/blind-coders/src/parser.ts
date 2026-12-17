@@ -1,6 +1,7 @@
 import { resolveSpokenTemplateName } from './appTemplates';
 import { pendingConfirmKind } from './pendingConfirm';
 import { isUsableBookmarkName } from './bookmarks';
+import { isUsableNoteText } from './notes';
 import { normalizeSpokenFileName } from './fileExplorer';
 import { parseHindiTaskPhrase, parseTaskPhrase } from './taskPhrase';
 import type { AppTemplateId } from './appTemplates';
@@ -293,6 +294,22 @@ export type Intent =
   | { type: 'pasteClipboard' }
   | { type: 'confirmPaste' }
   | { type: 'cancelPaste' }
+  | { type: 'addNote'; text?: string }
+  | { type: 'listNotes'; scope?: 'all' | 'file' | 'line' }
+  | {
+      type: 'readNote';
+      number?: number;
+      latest?: boolean;
+      keyword?: string;
+      thisLine?: boolean;
+    }
+  | {
+      type: 'deleteNote';
+      number?: number;
+      latest?: boolean;
+      keyword?: string;
+      thisLine?: boolean;
+    }
   | { type: 'sessionRecap' }
   | { type: 'undoHistory' }
   | { type: 'undoEdit' }
@@ -838,6 +855,21 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'हाँ पेस्ट करो': { type: 'confirmPaste' },
   'पेस्ट मत करो': { type: 'cancelPaste' },
   'पेस्ट रद्द करो': { type: 'cancelPaste' },
+  // Voice notes / journal (parameterized forms are regexes below)
+  'नोट जोड़ो': { type: 'addNote' },
+  'नोट लिखो': { type: 'addNote' },
+  'मेरे नोट': { type: 'listNotes' },
+  'नोट दिखाओ': { type: 'listNotes' },
+  'नोट की सूची': { type: 'listNotes' },
+  'जर्नल दिखाओ': { type: 'listNotes' },
+  'इस फ़ाइल के नोट': { type: 'listNotes', scope: 'file' },
+  'इस फाइल के नोट': { type: 'listNotes', scope: 'file' },
+  'इस लाइन के नोट': { type: 'listNotes', scope: 'line' },
+  'नोट पढ़ो': { type: 'readNote', latest: true },
+  'आखिरी नोट पढ़ो': { type: 'readNote', latest: true },
+  'इस लाइन का नोट पढ़ो': { type: 'readNote', thisLine: true },
+  'आखिरी नोट हटाओ': { type: 'deleteNote', latest: true },
+  'इस लाइन का नोट हटाओ': { type: 'deleteNote', thisLine: true },
   // File explorer: list / recent / delete-this / confirm-cancel.
   // Parameterized forms (create, rename, delete by name, list in a
   // folder) are regexes in parseVoiceCommand, like open-by-name.
@@ -1241,6 +1273,20 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   'haan paste karo': { type: 'confirmPaste' },
   'paste mat karo': { type: 'cancelPaste' },
   'paste radd karo': { type: 'cancelPaste' },
+  // Voice notes / journal (parameterized forms are regexes below)
+  'note jodo': { type: 'addNote' },
+  'note likho': { type: 'addNote' },
+  'mere notes': { type: 'listNotes' },
+  'notes dikhao': { type: 'listNotes' },
+  'notes ki soochi': { type: 'listNotes' },
+  'journal dikhao': { type: 'listNotes' },
+  'is file ke notes': { type: 'listNotes', scope: 'file' },
+  'is line ke notes': { type: 'listNotes', scope: 'line' },
+  'note padho': { type: 'readNote', latest: true },
+  'aakhri note padho': { type: 'readNote', latest: true },
+  'is line ka note padho': { type: 'readNote', thisLine: true },
+  'aakhri note hatao': { type: 'deleteNote', latest: true },
+  'is line ka note hatao': { type: 'deleteNote', thisLine: true },
   // File explorer (parameterized forms are regexes below)
   'files dikhao': { type: 'listFiles' },
   'filein dikhao': { type: 'listFiles' },
@@ -1762,6 +1808,20 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'haan paste karo': { type: 'confirmPaste' },
   'paste mat karo': { type: 'cancelPaste' },
   'paste radd karo': { type: 'cancelPaste' },
+  // Voice notes / journal (parameterized forms are regexes below)
+  'note jodo': { type: 'addNote' },
+  'note likho': { type: 'addNote' },
+  'mere notes': { type: 'listNotes' },
+  'notes dikhao': { type: 'listNotes' },
+  'notes ki soochi': { type: 'listNotes' },
+  'journal dikhao': { type: 'listNotes' },
+  'is file ke notes': { type: 'listNotes', scope: 'file' },
+  'is line ke notes': { type: 'listNotes', scope: 'line' },
+  'note padho': { type: 'readNote', latest: true },
+  'aakhri note padho': { type: 'readNote', latest: true },
+  'is line ka note padho': { type: 'readNote', thisLine: true },
+  'aakhri note hatao': { type: 'deleteNote', latest: true },
+  'is line ka note hatao': { type: 'deleteNote', thisLine: true },
   // File explorer (parameterized forms are regexes below)
   'files dikhao': { type: 'listFiles' },
   'filein dikhao': { type: 'listFiles' },
@@ -2313,6 +2373,222 @@ function normalizedMacroPhrase(macro: MacroLike): string {
     macroPhraseCache.set(macro, cached);
   }
   return cached.normalized;
+}
+
+/**
+ * Parameterized Hindi notes, split out of parseVoiceCommand: that
+ * function is near TypeScript's control-flow size limit, so new
+ * command families land in helpers like this one and the big
+ * function only calls them. Returns undefined when the transcript
+ * is not a Hindi notes command.
+ */
+function parseHindiNotesCommand(
+  text: string,
+  raw: string,
+): Intent | undefined {
+  // Parameterized Hindi notes: "नोट जोड़ो <thought>" / "note jodo
+  // <thought>" journals the rest verbatim (the thought itself may be
+  // in either language); "नोट तीन पढ़ो" / "note teen padho" reads by
+  // number and "नोट token पढ़ो" by keyword, same for हटाओ / hatao.
+  // Exact table entries above ("नोट पढ़ो", "is line ka note hatao")
+  // still win, and a negated delete ("note mat hatao" = do NOT
+  // delete) is refused outright instead of deleting by keyword.
+  const hindiAddNoteMatch =
+    text.match(/^(?:इस लाइन पर|इस फ़ाइल में|इस फाइल में)?\s*नोट (?:जोड़ो|लिखो) (.+)$/) ||
+    text.match(/^(?:is line par|is file mein)?\s*note (?:jodo|likho) (.+)$/);
+  if (hindiAddNoteMatch) {
+    const body = hindiAddNoteMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (isUsableNoteText(body)) {
+      return { type: 'addNote', text: body };
+    }
+    return { type: 'addNote' };
+  }
+  const hindiReadNoteMatch =
+    text.match(/^नोट (.+?) पढ़ो$/) || text.match(/^note (.+?) padho$/);
+  if (hindiReadNoteMatch) {
+    const arg = hindiReadNoteMatch[1].trim();
+    const number = parseNumber(arg);
+    if (number !== undefined && number >= 1) {
+      return { type: 'readNote', number };
+    }
+    if (arg && !isPlaceholderArg(arg)) {
+      return { type: 'readNote', keyword: arg };
+    }
+    return { type: 'unknown', raw };
+  }
+  const hindiDeleteNoteMatch =
+    text.match(/^नोट (.+?) हटाओ$/) || text.match(/^note (.+?) hatao$/);
+  if (hindiDeleteNoteMatch) {
+    const arg = hindiDeleteNoteMatch[1].trim();
+    if (['मत', 'नहीं', 'mat', 'nahin', 'nahi'].includes(arg)) {
+      return { type: 'unknown', raw };
+    }
+    const number = parseNumber(arg);
+    if (number !== undefined && number >= 1) {
+      return { type: 'deleteNote', number };
+    }
+    if (arg && !isPlaceholderArg(arg)) {
+      return { type: 'deleteNote', keyword: arg };
+    }
+    return { type: 'unknown', raw };
+  }
+  return undefined;
+}
+
+/**
+ * English voice-notes / journal commands, split out of
+ * parseVoiceCommand for the same size reason as the Hindi helper
+ * above. Called at the bookmarks/clipboard point in the big
+ * function, before "open file", so ordering against the other
+ * families is unchanged. Returns undefined when the transcript is
+ * not a notes command.
+ */
+function parseEnglishNotesCommand(
+  text: string,
+  raw: string,
+): Intent | undefined {
+  // --- Voice notes / journal ---------------------------------------------
+  // Spoken thoughts journaled with the cursor's file and line ("add
+  // note check the token expiry", later "notes for this file" /
+  // "read note 3"). List/read/delete are checked before add so a
+  // thought that merely starts with those words is never journaled
+  // by mistake, and the whole block sits before "open file" so
+  // "read note about login" is never a file or symbol. A bare "add
+  // a note" reaches the handler with no text, which teaches the
+  // form instead of journaling the scaffolding.
+  if (
+    text === 'list notes' ||
+    text === 'list my notes' ||
+    text === 'show notes' ||
+    text === 'show my notes' ||
+    text === 'my notes' ||
+    text === 'read notes' ||
+    text === 'read my notes' ||
+    text === 'what notes do i have' ||
+    text === 'list journal' ||
+    text === 'read journal' ||
+    text === 'read my journal' ||
+    text === 'my journal' ||
+    text === 'journal entries'
+  ) {
+    return { type: 'listNotes' };
+  }
+  if (
+    text === 'notes for this file' ||
+    text === 'notes in this file' ||
+    text === 'list notes for this file' ||
+    text === 'read notes for this file' ||
+    text === 'show notes for this file'
+  ) {
+    return { type: 'listNotes', scope: 'file' };
+  }
+  if (
+    text === 'notes on this line' ||
+    text === 'notes for this line' ||
+    text === 'list notes on this line' ||
+    text === 'read notes on this line' ||
+    text === 'show notes on this line'
+  ) {
+    return { type: 'listNotes', scope: 'line' };
+  }
+  if (
+    text === 'read note' ||
+    text === 'read latest note' ||
+    text === 'read the latest note' ||
+    text === 'read last note' ||
+    text === 'read the last note'
+  ) {
+    return { type: 'readNote', latest: true };
+  }
+  if (
+    text === 'read note on this line' ||
+    text === 'read the note on this line' ||
+    text === 'read this note'
+  ) {
+    return { type: 'readNote', thisLine: true };
+  }
+  const readNoteAboutMatch = text.match(
+    /^read (?:the )?note (?:about|mentioning|containing) (.+)$/,
+  );
+  if (readNoteAboutMatch) {
+    const keyword = readNoteAboutMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (keyword && !isPlaceholderArg(keyword)) {
+      return { type: 'readNote', keyword };
+    }
+    return { type: 'unknown', raw };
+  }
+  const readNoteMatch = text.match(/^read (?:the )?note (.+)$/);
+  if (readNoteMatch) {
+    const number = parseNumber(readNoteMatch[1].trim());
+    if (number !== undefined && number >= 1) {
+      return { type: 'readNote', number };
+    }
+    return { type: 'unknown', raw };
+  }
+  if (
+    text === 'delete latest note' ||
+    text === 'delete the latest note' ||
+    text === 'delete last note' ||
+    text === 'remove latest note' ||
+    text === 'remove last note'
+  ) {
+    return { type: 'deleteNote', latest: true };
+  }
+  if (
+    text === 'delete note on this line' ||
+    text === 'delete the note on this line' ||
+    text === 'remove note on this line' ||
+    text === 'delete this note'
+  ) {
+    return { type: 'deleteNote', thisLine: true };
+  }
+  const deleteNoteAboutMatch = text.match(
+    /^(?:delete|remove) (?:the )?note (?:about|mentioning|containing) (.+)$/,
+  );
+  if (deleteNoteAboutMatch) {
+    const keyword = deleteNoteAboutMatch[1]
+      .replace(/^["']|["']$/g, '')
+      .trim();
+    if (keyword && !isPlaceholderArg(keyword)) {
+      return { type: 'deleteNote', keyword };
+    }
+    return { type: 'unknown', raw };
+  }
+  const deleteNoteMatch = text.match(
+    /^(?:delete|remove) (?:the )?note (.+)$/,
+  );
+  if (deleteNoteMatch) {
+    const number = parseNumber(deleteNoteMatch[1].trim());
+    if (number !== undefined && number >= 1) {
+      return { type: 'deleteNote', number };
+    }
+    return { type: 'unknown', raw };
+  }
+  if (
+    text === 'add a note' ||
+    text === 'add note' ||
+    text === 'take a note' ||
+    text === 'make a note' ||
+    text === 'new note' ||
+    text === 'add journal entry' ||
+    text === 'add a journal entry'
+  ) {
+    return { type: 'addNote' };
+  }
+  const addNoteMatch =
+    text.match(
+      /^(?:add|take|make|write|create) (?:a )?(?:note|journal entry)(?: for this (?:line|file)| on this line)?[:\s]+(?:saying\s+)?(.+)$/,
+    ) ||
+    text.match(/^note that (.+)$/) ||
+    text.match(/^note:\s*(.+)$/);
+  if (addNoteMatch) {
+    const body = addNoteMatch[1].replace(/^["']|["']$/g, '').trim();
+    if (isUsableNoteText(body)) {
+      return { type: 'addNote', text: body };
+    }
+    return { type: 'addNote' };
+  }
+  return undefined;
 }
 
 export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Intent {
@@ -3623,6 +3899,10 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     if (isUsableBookmarkName(name)) {
       return { type: 'deleteBookmark', name };
     }
+  }
+  const hindiNoteIntent = parseHindiNotesCommand(text, raw);
+  if (hindiNoteIntent) {
+    return hindiNoteIntent;
   }
   // Parameterized Hindi file explorer: list in a folder, create,
   // rename, delete by name (Devanagari and Roman). These run before
@@ -6117,6 +6397,11 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'paste that here'
   ) {
     return { type: 'pasteClipboard' };
+  }
+
+  const noteIntent = parseEnglishNotesCommand(text, raw);
+  if (noteIntent) {
+    return noteIntent;
   }
 
   // --- Open a file ------------------------------------------------------

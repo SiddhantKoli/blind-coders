@@ -124,7 +124,7 @@ test('normalizeActionArgs handles shorthand, objects and rejects junk', () => {
 
 test('findMacroCollision refuses phrases that already mean something', () => {
   assert.equal(findMacroCollision('ship it'), undefined);
-  assert.equal(findMacroCollision('show my notes'), undefined);
+  assert.equal(findMacroCollision('show my doodles'), undefined);
   // "open my notes" already means openFile — it cannot be taught.
   assert.ok(findMacroCollision('open my notes'));
   const save = findMacroCollision('save');
