@@ -7559,6 +7559,77 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('sql query reader: explain, tables, destructive (english + hindi)', async () => {
+    FAKE_FILES['/workspace/queries.sql'] = [
+      'SELECT u.id, u.name FROM users u',
+      '  LEFT JOIN orders o ON o.user_id = u.id',
+      "  WHERE u.city = 'secret-city'",
+      '  ORDER BY u.name LIMIT 10;',
+      'DELETE FROM sessions;',
+      'UPDATE users SET name = ? WHERE id = 1;',
+    ];
+    FAKE_FILES['/workspace/db.js'] = [
+      'const q = `SELECT id FROM payments WHERE user_id = ${userId}`;',
+      'const label = "not sql";',
+    ];
+    try {
+      await dispatch('open file queries.sql');
+      currentEditor.selection = new Selection(new Position(0, 8), new Position(0, 8));
+      await dispatch('explain this query');
+      assert.match(spoken.at(-1), /^This is a SELECT query\./);
+      assert.match(spoken.at(-1), /reads u\.id and u\.name from tables users and orders/);
+      assert.match(spoken.at(-1), /left join on o\.user_id equals u\.id/);
+      assert.match(spoken.at(-1), /limits the result to 10 rows/);
+      assert.doesNotMatch(spoken.at(-1), /secret-city/);
+      await dispatch('what tables does this query use');
+      assert.match(spoken.at(-1), /^This query uses 2 tables: users and orders\./);
+      await dispatch('is this query destructive');
+      assert.match(spoken.at(-1), /^No\. This is a SELECT query/);
+      // Destructive statement at the cursor is flagged first.
+      currentEditor.selection = new Selection(new Position(4, 3), new Position(4, 3));
+      await dispatch('explain this query');
+      assert.match(spoken.at(-1), /^Warning: this is a destructive DELETE query/);
+      assert.match(spoken.at(-1), /deletes every row in sessions/);
+      await dispatch('is this query destructive');
+      assert.match(spoken.at(-1), /^Yes\./);
+      // Limited update is cautioned, not condemned.
+      currentEditor.selection = new Selection(new Position(5, 3), new Position(5, 3));
+      await dispatch('is this query destructive');
+      assert.match(spoken.at(-1), /Not outright destructive/);
+      // Hindi ask, Hindi answer.
+      currentEditor.selection = new Selection(new Position(4, 3), new Position(4, 3));
+      await dispatch('query samjhao');
+      assert.match(spoken.at(-1), /चेतावनी: यह एक खतरनाक DELETE query है/);
+      await dispatch('kya yeh query destructive hai');
+      assert.match(spoken.at(-1), /^हाँ।/);
+      // SQL inside a template literal in code, interpolation as parameter.
+      await dispatch('open file db.js');
+      const paymentsAt = FAKE_FILES['/workspace/db.js'][0].indexOf('payments');
+      currentEditor.selection = new Selection(
+        new Position(0, paymentsAt + 2),
+        new Position(0, paymentsAt + 2),
+      );
+      await dispatch('explain this query');
+      assert.match(spoken.at(-1), /reads id from table payments/);
+      assert.match(spoken.at(-1), /where user_id equals a parameter/);
+      // No SQL near the cursor says so; negation explains nothing.
+      currentEditor.selection = new Selection(new Position(1, 16), new Position(1, 16));
+      await dispatch('explain this query');
+      assert.match(spoken.at(-1), /^I found no SQL query near the cursor\./);
+      await dispatch('do not explain this query');
+      assert.doesNotMatch(spoken.at(-1), /SELECT query|payments/);
+      // Neighbours and help.
+      await dispatch('explain this function');
+      assert.doesNotMatch(spoken.at(-1), /SQL query|SELECT query/);
+      await dispatch('help with sql');
+      assert.match(spoken.at(-1), /explain this query/);
+      assert.match(spoken.at(-1), /is this query destructive/);
+    } finally {
+      delete FAKE_FILES['/workspace/queries.sql'];
+      delete FAKE_FILES['/workspace/db.js'];
+    }
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {
