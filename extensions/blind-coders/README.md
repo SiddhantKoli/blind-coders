@@ -531,5 +531,5 @@ To build an installable VSIX (compiles first via `vscode:prepublish`):
 
 ```bash
 npm run package
-code --install-extension blind-coders-0.1.0.vsix
+code --install-extension blind-coders-0.2.0.vsix
 ```
