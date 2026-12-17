@@ -44,7 +44,11 @@ import * as braille from './braille';
 import * as sonify from './sonifyHandlers';
 import { parseVoiceCommand } from './parser';
 import { formatHelp } from './help';
-import { splitSpokenText } from './spoken';
+import {
+  listeningPrompt,
+  resolveVerbosity,
+  splitSpokenText,
+} from './spoken';
 import { TeachSession } from './macros';
 import { TerminalReader } from './terminalReader';
 import { CueTracker, taskEndCue } from './cues';
@@ -376,7 +380,14 @@ async function startGradiumListening(): Promise<void> {
     listening = true;
     updateStatus();
     playCue('listeningStarted');
-    await speak('Listening. Say a command — for example, open file, go to line, or read selection.');
+    await speak(
+      listeningPrompt(
+        resolveVerbosity(
+          vscode.workspace.getConfiguration('blindCoders').get('verbosity'),
+        ),
+        false,
+      ),
+    );
   } catch (err) {
     if (err instanceof NoApiKeyError) {
       void vscode.window.showWarningMessage(
@@ -442,7 +453,14 @@ async function startOfflineListening(): Promise<void> {
   offlineListening = true;
   listening = true;
   updateStatus();
-  await speak('Listening offline. Say a command, then press Ctrl Alt Space again to stop.');
+  await speak(
+    listeningPrompt(
+      resolveVerbosity(
+        vscode.workspace.getConfiguration('blindCoders').get('verbosity'),
+      ),
+      true,
+    ),
+  );
 }
 
 function stopListening(message = 'Stopped listening.'): void {

@@ -571,6 +571,12 @@
           "description": "Play short tones (earcons) for a passed build, a failed test run, new errors, an accepted command and listening start. The tones are generated locally; turning this off silences all of them.",
           "type": "boolean"
         },
+        "blindCoders.verbosity": {
+          "default": "normal",
+          "description": "How chatty routine spoken confirmations are. 'brief' shortens the listening prompt, the unknown-command reply and the read-file footer for experienced users; 'normal' keeps the examples and hints. Help and error explanations are unaffected.",
+          "enum": ["brief", "normal"],
+          "type": "string"
+        },
         "blindCoders.macros": {
           "default": [],
           "scope": "application",

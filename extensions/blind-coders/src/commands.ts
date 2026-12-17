@@ -45,6 +45,11 @@ import * as sonify from './sonifyHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
 import { formatHelp } from './help';
 import {
+  readChunkFooter,
+  resolveVerbosity,
+  unknownCommandMessage,
+} from './spoken';
+import {
   describeMacro,
   findMacro,
   findMacroCollision,
@@ -250,9 +255,13 @@ async function readFileChunk(speak: SpeakFn): Promise<void> {
   } else {
     readingPositions.set(key, end);
   }
-  const footer = done
-    ? ' End of file.'
-    : ` Line ${end} of ${total} — say continue reading for more.`;
+  const footer = readChunkFooter(
+    end,
+    total,
+    resolveVerbosity(
+      vscode.workspace.getConfiguration('blindCoders').get('verbosity'),
+    ),
+  );
   await speak(
     `Reading ${name}, lines ${start + 1} to ${end} of ${total}. ${lines.join('\n')}${footer}`,
   );
@@ -981,6 +990,7 @@ export function readVoiceSettingsForExport(): VoiceSettings {
       'pushToTalkKey',
       DEFAULT_VOICE_SETTINGS.pushToTalkKey,
     ),
+    verbosity: resolveVerbosity(cfg.get('verbosity')),
   };
 }
 
@@ -1809,7 +1819,12 @@ export async function executeIntent(
       return;
     case 'unknown':
       await speak(
-        `I heard "${intent.raw}" but I don't know that command yet. Say help for what I can do.`,
+        unknownCommandMessage(
+          intent.raw,
+          resolveVerbosity(
+            vscode.workspace.getConfiguration('blindCoders').get('verbosity'),
+          ),
+        ),
       );
       return;
   }

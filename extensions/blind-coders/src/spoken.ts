@@ -88,3 +88,49 @@ export function splitSpokenText(
   flush();
   return chunks.filter((chunk) => chunk.trim().length > 0);
 }
+
+/** How chatty routine confirmations are (`blindCoders.verbosity`). */
+export type Verbosity = 'brief' | 'normal';
+
+/** Anything that is not exactly "brief" is normal — never silent. */
+export function resolveVerbosity(value: unknown): Verbosity {
+  return value === 'brief' ? 'brief' : 'normal';
+}
+
+/**
+ * The prompt spoken every time listening starts. It is the most-heard
+ * sentence in the product, so brief mode drops the examples; offline
+ * keeps the stop instruction, because there is no silence auto-stop
+ * and forgetting how to stop is a real trap.
+ */
+export function listeningPrompt(verbosity: Verbosity, offline: boolean): string {
+  if (offline) {
+    return verbosity === 'brief'
+      ? 'Listening offline. Press Ctrl Alt Space again to stop.'
+      : 'Listening offline. Say a command, then press Ctrl Alt Space again to stop.';
+  }
+  return verbosity === 'brief'
+    ? 'Listening.'
+    : 'Listening. Say a command — for example, open file, go to line, or read selection. Say help for more.';
+}
+
+/** What an unrecognised command gets back. Brief keeps the help hint. */
+export function unknownCommandMessage(raw: string, verbosity: Verbosity): string {
+  return verbosity === 'brief'
+    ? "Didn't catch that. Say help."
+    : `I heard "${raw}" but I don't know that command yet. Say help for what I can do.`;
+}
+
+/** Footer after one read-file chunk: position, and how to continue. */
+export function readChunkFooter(
+  end: number,
+  total: number,
+  verbosity: Verbosity,
+): string {
+  if (end >= total) {
+    return ' End of file.';
+  }
+  return verbosity === 'brief'
+    ? ` Line ${end} of ${total}.`
+    : ` Line ${end} of ${total} — say continue reading for more.`;
+}

@@ -39,6 +39,7 @@ export interface VoiceSettings {
   earconsEnabled: boolean;
   offlineFallback: boolean;
   pushToTalkKey: string;
+  verbosity: 'brief' | 'normal';
 }
 
 /** Defaults for the exported voice settings (match package.json). */
@@ -51,6 +52,7 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   earconsEnabled: true,
   offlineFallback: true,
   pushToTalkKey: 'ctrl+alt+space',
+  verbosity: 'normal',
 };
 
 /** The keys a settings file may carry, in a fixed order. */
@@ -63,6 +65,7 @@ export const VOICE_SETTING_KEYS: (keyof VoiceSettings)[] = [
   'earconsEnabled',
   'offlineFallback',
   'pushToTalkKey',
+  'verbosity',
 ];
 
 /** One exported settings file: versioned, dated, macros + settings. */
@@ -183,6 +186,15 @@ export function validateVoiceSettings(
       return { ok: false, error: `the setting "${key}" must be on or off` };
     }
     (settings as unknown as Record<string, unknown>)[key] = raw[key];
+  }
+  if (raw.verbosity !== undefined) {
+    if (raw.verbosity !== 'brief' && raw.verbosity !== 'normal') {
+      return {
+        ok: false,
+        error: 'the setting "verbosity" must be "brief" or "normal"',
+      };
+    }
+    settings.verbosity = raw.verbosity;
   }
   if (raw.silenceTimeoutMs !== undefined) {
     if (
