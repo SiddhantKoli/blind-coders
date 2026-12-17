@@ -262,6 +262,9 @@ const errorMemoryHandlers = lazyNamespace<
 const diffRiskHandlers = lazyNamespace<
   typeof import('./diffRiskHandlers')
 >(() => require('./diffRiskHandlers'));
+const whereWasIHandlers = lazyNamespace<
+  typeof import('./whereWasIHandlers')
+>(() => require('./whereWasIHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -2072,6 +2075,11 @@ const UNTRACKED_INTENTS = new Set([
   'sessionRecap',
   'undoHistory',
   'repeatAnnouncement',
+  // The briefing reports the last command, so it must not
+  // record itself as that command.
+  'whereWasI',
+  'openRightNow',
+  'needsAttention',
 ]);
 
 /** Intents that start a test run (for the recap's test count). */
@@ -3718,6 +3726,21 @@ async function executeIntentInner(
       return;
     case 'diffRiskBiggest':
       await diffRiskHandlers.biggestChangedFilesAloud(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'whereWasI':
+      await whereWasIHandlers.whereWasIAloud(speak, intent.language ?? 'en');
+      return;
+    case 'openRightNow':
+      await whereWasIHandlers.openRightNowAloud(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'needsAttention':
+      await whereWasIHandlers.needsAttentionAloud(
         speak,
         intent.language ?? 'en',
       );

@@ -277,6 +277,9 @@ const errorMemoryHandlers = lazyNamespace<
 const diffRiskHandlers = lazyNamespace<
   typeof import('./diffRiskHandlers')
 >(() => require('./diffRiskHandlers'));
+const whereWasIHandlers = lazyNamespace<
+  typeof import('./whereWasIHandlers')
+>(() => require('./whereWasIHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3221,6 +3224,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('biggestChangedFilesAloud', () =>
     void diffRiskHandlers.biggestChangedFilesAloud(speak),
+  );
+  register('whereWasIAloud', () =>
+    void whereWasIHandlers.whereWasIAloud(speak),
+  );
+  register('openRightNowAloud', () =>
+    void whereWasIHandlers.openRightNowAloud(speak),
+  );
+  register('needsAttentionAloud', () =>
+    void whereWasIHandlers.needsAttentionAloud(speak),
   );
   register('explainNixFlakeAloud', () =>
     void nixHandlers.explainNixFlake(speak),
