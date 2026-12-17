@@ -5285,6 +5285,114 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /TODOs? in script\.py/);
   });
 
+  await check('selection and line editing by voice (english + hindi)', async () => {
+    await dispatch('open file auth');
+    const resetAuth = () => {
+      currentEditor.document._lines.splice(
+        0,
+        currentEditor.document._lines.length,
+        'function login(user) {',
+        '  const token = authenticate(user);',
+        '  if (!token) {',
+        '    throw new Error("no token");',
+        '  }',
+        '  return token;',
+        '}',
+      );
+      currentEditor.document.lineCount = 7;
+    };
+    resetAuth();
+    // Select line / function (symbol provider) / block (brace scan).
+    currentEditor.selection = new Selection(new Position(1, 2), new Position(1, 2));
+    await dispatch('select this line');
+    assert.match(spoken.at(-1), /Selected line 2: const token/);
+    assert.equal(currentEditor.selection.start.line, 1);
+    assert.equal(currentEditor.selection.end.line, 1);
+    await dispatch('select this function');
+    assert.match(spoken.at(-1), /Selected function login, lines 1 to 7, 7 lines/);
+    currentEditor.selection = new Selection(new Position(3, 4), new Position(3, 4));
+    await dispatch('select this block');
+    assert.match(spoken.at(-1), /Selected the block, lines 3 to 5, 3 lines/);
+    // Duplicate selects the copy; delete reads it back and waits.
+    currentEditor.selection = new Selection(new Position(1, 2), new Position(1, 2));
+    await dispatch('duplicate this line');
+    assert.match(spoken.at(-1), /Duplicated line 2\. The copy is on line 3 and is selected/);
+    // The fake editor keeps an inserted newline inside one _lines
+    // entry; flatten it the way the real editor stores the lines.
+    const flatDup = currentEditor.document._lines.join('\n').split('\n');
+    currentEditor.document._lines.splice(0, currentEditor.document._lines.length, ...flatDup);
+    currentEditor.document.lineCount = flatDup.length;
+    assert.equal(currentEditor.document._lines[2], '  const token = authenticate(user);');
+    assert.equal(currentEditor.document.lineCount, 8);
+    await dispatch('delete this line');
+    assert.match(spoken.at(-1), /Delete line 3: const token = authenticate\(user\);.*Say yes/);
+    assert.equal(currentEditor.document.lineCount, 8, 'nothing deleted before yes');
+    await dispatch('no');
+    assert.match(spoken.at(-1), /Kept line 3\. Nothing was deleted/);
+    assert.equal(currentEditor.document.lineCount, 8);
+    await dispatch('delete this line');
+    await dispatch('yes');
+    assert.match(spoken.at(-1), /Deleted line 3: const token/);
+    assert.equal(currentEditor.document.lineCount, 7);
+    // Move down, then back up; selection follows the line.
+    currentEditor.selection = new Selection(new Position(1, 2), new Position(1, 2));
+    await dispatch('move this line down');
+    assert.match(spoken.at(-1), /Moved line 2 down\. Now on line 3/);
+    assert.equal(currentEditor.document._lines[2], '  const token = authenticate(user);');
+    await dispatch('move this line up');
+    assert.match(spoken.at(-1), /Moved line 3 up\. Now on line 2/);
+    assert.equal(currentEditor.document._lines[1], '  const token = authenticate(user);');
+    // Edge of file: nowhere to move.
+    currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
+    await dispatch('move this line up');
+    assert.match(spoken.at(-1), /Already at the top of the file/);
+    // Comment toggle in JS syntax, Hindi toggles it back.
+    currentEditor.selection = new Selection(new Position(1, 2), new Position(1, 2));
+    await dispatch('toggle comment');
+    assert.match(spoken.at(-1), /Commented out line 2/);
+    assert.equal(currentEditor.document._lines[1], '  // const token = authenticate(user);');
+    await dispatch('कमेंट टॉगल करो');
+    assert.match(spoken.at(-1), /Uncommented line 2/);
+    assert.equal(currentEditor.document._lines[1], '  const token = authenticate(user);');
+    // Indent / outdent in Hindi.
+    await dispatch('इंडेंट करो');
+    assert.match(spoken.at(-1), /Indented line 2 by one level/);
+    assert.equal(currentEditor.document._lines[1], '    const token = authenticate(user);');
+    await dispatch('इंडेंट घटाओ');
+    assert.match(spoken.at(-1), /Outdented line 2 by one level/);
+    assert.equal(currentEditor.document._lines[1], '  const token = authenticate(user);');
+    // Hindi select + delete, confirmed with a bare Hindi yes.
+    currentEditor.selection = new Selection(new Position(5, 2), new Position(5, 2));
+    await dispatch('यह लाइन चुनो');
+    assert.match(spoken.at(-1), /Selected line 6: return token;/);
+    await dispatch('यह लाइन हटाओ');
+    assert.match(spoken.at(-1), /Delete line 6: return token;/);
+    await dispatch('हाँ');
+    assert.match(spoken.at(-1), /Deleted line 6: return token;/);
+    assert.equal(currentEditor.document.lineCount, 6);
+    // Python: indentation block, and function fallback (no symbols).
+    await dispatch('open file script');
+    currentEditor.document._lines.splice(
+      0,
+      currentEditor.document._lines.length,
+      'def login(user):',
+      '    token = authenticate(user)',
+      '    if not token:',
+      '        raise ValueError("no token")',
+      '    return token',
+    );
+    currentEditor.document.lineCount = 5;
+    currentEditor.selection = new Selection(new Position(3, 8), new Position(3, 8));
+    await dispatch('yeh block chuno');
+    assert.match(spoken.at(-1), /Selected the block, lines 3 to 4, 2 lines/);
+    await dispatch('select this function');
+    assert.match(spoken.at(-1), /Selected function login, lines 1 to 5, 5 lines/);
+    // Comment toggle uses # in Python.
+    currentEditor.selection = new Selection(new Position(1, 4), new Position(1, 4));
+    await dispatch('comment out this line');
+    assert.equal(currentEditor.document._lines[1], '    # token = authenticate(user)');
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {

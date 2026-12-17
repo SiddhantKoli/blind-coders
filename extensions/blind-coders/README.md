@@ -8,7 +8,7 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 237 commands in the Command
+Welcome / Getting Started**. There are 249 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
@@ -345,7 +345,7 @@ wire in your real server request where the code says so.
    "इंपोर्ट ठीक करो" / "import theek karo", "क्विक फिक्स बताओ" /
    "quick fix batao", "दूसरा क्विक फिक्स लगाओ" / "dusra quick fix
    lagao", "हाँ फिक्स लगाओ". The same nine commands are in the
-   Command Palette (237 commands in total), and "help with
+   Command Palette (249 commands in total), and "help with
    refactoring" lists the phrases.
 
 - **Sonified code map** — hear a file's structure before reading it.
@@ -530,7 +530,7 @@ messages lose their original capitalisation.
    seven commands are in the Command Palette (**Blind Coders: List
    Dependencies Aloud**, **Install Package (Reads the Command Back
    First)**, **Check for Outdated Packages Aloud** and friends;
-   237 commands in total), and "help with packages" speaks the
+   249 commands in total), and "help with packages" speaks the
    phrases.
 - **Comments, TODOs and docstrings by voice** — "add a comment above
    this line saying fix this later" inserts the comment on its own
@@ -560,6 +560,37 @@ messages lose their original capitalisation.
    Line**, **List TODOs in This File Aloud**, **List TODOs in the
    Workspace Aloud**, **Add a Docstring Skeleton for This
    Function**), and "help with comments" lists the phrases.
+- **Selecting and editing lines by voice** — "select this line",
+   "select this function" and "select this block" select whole lines
+   and speak the exact span ("Selected function login, lines 1 to
+   7"), so what is selected is never a guess. Function selection
+   uses the language's symbol provider when it has one, and falls
+   back to a signature + brace/indentation scan; a block is the
+   innermost `{ … }` around the cursor, or the indentation block in
+   Python. Line editing acts on the selected lines, or the cursor
+   line when nothing is selected: "duplicate this line" copies it
+   below and selects the copy, "move this line up/down" swaps it
+   with its neighbour (and says so at the top/bottom of the file),
+   "toggle comment" comments or uncomments in the file's own syntax
+   (`//`, `#`, …), and "indent/outdent this line" moves one level.
+   Delete is destructive, so it never happens on the first ask:
+   "delete this line" reads the line back ("Delete line 5: return
+   token;? Say yes to delete it, or no to keep it") and only a yes
+   deletes — if the lines changed while waiting, confirming refuses
+   instead of deleting something you did not hear. Hindi too: "यह
+   लाइन चुनो" / "yeh line chuno", "यह फ़ंक्शन चुनो" / "yeh function
+   chuno", "यह ब्लॉक चुनो" / "yeh block chuno", "यह लाइन हटाओ" /
+   "line hatao" then "हाँ" / "haan" (or "लाइन मत हटाओ" / "line mat
+   hatao" to keep it), "यह लाइन दोहराओ" / "line dohrao", "लाइन ऊपर
+   ले जाओ" / "line upar le jao", "लाइन नीचे ले जाओ" / "line neeche
+   le jao", "कमेंट टॉगल करो" / "comment toggle karo", "इंडेंट करो" /
+   "indent karo", "इंडेंट घटाओ" / "indent ghatao". The same twelve
+   commands are in the Command Palette (**Blind Coders: Select This
+   Line**, **Select This Function**, **Select This Block**, **Delete
+   This Line (Reads It Back, Asks First)**, **Duplicate This Line**,
+   **Move This Line Up/Down**, **Toggle Comment on This Line**,
+   **Indent/Outdent This Line** and the confirm/cancel pair), and
+   "help with editing" (or "help with selection") lists the phrases.
 - **Audio cues (earcons)** — short tones generated locally, no key or
    network: an ascending chime when a build task passes, a descending
    tone when a test task fails, a double beep when new errors appear in

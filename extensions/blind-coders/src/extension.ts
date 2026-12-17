@@ -58,6 +58,7 @@ import * as testRunnerHandlers from './testRunnerHandlers';
 import * as settingsVoiceHandlers from './settingsVoiceHandlers';
 import * as packageVoiceHandlers from './packageVoiceHandlers';
 import * as docsVoiceHandlers from './docsVoiceHandlers';
+import * as selectEditHandlers from './selectEditHandlers';
 import { parseVoiceCommand } from './parser';
 import { sessionTracker } from './sessionRecap';
 import { formatHelp } from './help';
@@ -1787,6 +1788,42 @@ export function activate(context: vscode.ExtensionContext): void {
     void docsVoiceHandlers.listTodos('workspace', speak),
   );
   register('addDocstring', () => void docsVoiceHandlers.addDocstring(speak));
+  register('selectThisLine', () =>
+    void selectEditHandlers.selectThisLine(speak),
+  );
+  register('selectThisFunction', () =>
+    void selectEditHandlers.selectThisFunction(speak),
+  );
+  register('selectThisBlock', () =>
+    void selectEditHandlers.selectThisBlock(speak),
+  );
+  register('deleteLine', () =>
+    void selectEditHandlers.proposeDeleteLine(speak),
+  );
+  register('confirmDeleteLine', () =>
+    void selectEditHandlers.confirmDeleteLine(speak),
+  );
+  register('cancelDeleteLine', () =>
+    void selectEditHandlers.cancelDeleteLine(speak),
+  );
+  register('duplicateLine', () =>
+    void selectEditHandlers.duplicateLine(speak),
+  );
+  register('moveLineUp', () =>
+    void selectEditHandlers.moveLine('up', speak),
+  );
+  register('moveLineDown', () =>
+    void selectEditHandlers.moveLine('down', speak),
+  );
+  register('toggleComment', () =>
+    void selectEditHandlers.toggleComment(speak),
+  );
+  register('indentLines', () =>
+    void selectEditHandlers.indentOrOutdent('indent', speak),
+  );
+  register('outdentLines', () =>
+    void selectEditHandlers.indentOrOutdent('outdent', speak),
+  );
   register('readForBraille', () => void braille.readForBraille(speak));
   register('showBraille', () => void braille.showBraille(speak));
   register('braillePanForward', () => void braille.panBraille('forward', speak));
