@@ -255,8 +255,8 @@ function toBreadcrumbSymbol(
       children: symbol.children.map(toBreadcrumbSymbol),
     };
   }
-  // Flat SymbolInformation (some language servers): no nesting, so the
-  // container name is the only breadcrumb above the symbol itself.
+  // Flat SymbolInformation (some language servers): no nesting, so
+  // only the symbol itself can appear in the breadcrumb.
   const range = symbol.location.range;
   return {
     name: symbol.name,
