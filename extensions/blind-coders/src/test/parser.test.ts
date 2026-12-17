@@ -2619,3 +2619,155 @@ test('git spoken detail intents (English, Hindi, Hinglish)', () => {
   });
   clearAllPendingConfirms();
 });
+
+test('terminal voice: run, list, last output and kill parse in English', () => {
+  clearAllPendingConfirms();
+  assert.deepEqual(parseVoiceCommand('run command npm test'), {
+    type: 'runTerminalCommand',
+    command: 'npm test',
+  });
+  assert.deepEqual(parseVoiceCommand('run in the terminal git status'), {
+    type: 'runTerminalCommand',
+    command: 'git status',
+  });
+  assert.deepEqual(parseVoiceCommand('run npm run dev in terminal'), {
+    type: 'runTerminalCommand',
+    command: 'npm run dev',
+  });
+  assert.deepEqual(parseVoiceCommand('execute command ls -la'), {
+    type: 'runTerminalCommand',
+    command: 'ls -la',
+  });
+  assert.deepEqual(parseVoiceCommand('run command'), {
+    type: 'runTerminalCommand',
+    command: '',
+  });
+  // Reserved objects stay with the existing run/test intents.
+  assert.deepEqual(parseVoiceCommand('run tests'), { type: 'runTests' });
+  assert.deepEqual(parseVoiceCommand('run this file'), { type: 'run' });
+  assert.notEqual(
+    parseVoiceCommand('run tests in the terminal').type,
+    'runTerminalCommand',
+  );
+  assert.deepEqual(parseVoiceCommand('list terminals'), {
+    type: 'listTerminals',
+  });
+  assert.deepEqual(parseVoiceCommand('what terminals are open'), {
+    type: 'listTerminals',
+  });
+  assert.deepEqual(parseVoiceCommand('read last terminal output'), {
+    type: 'readLastTerminalOutput',
+  });
+  assert.deepEqual(parseVoiceCommand('what was the last output'), {
+    type: 'readLastTerminalOutput',
+  });
+  assert.deepEqual(parseVoiceCommand('kill terminal'), {
+    type: 'killTerminal',
+  });
+  assert.deepEqual(parseVoiceCommand('kill terminal 2'), {
+    type: 'killTerminal',
+    index: 2,
+  });
+  assert.deepEqual(parseVoiceCommand('kill terminal two'), {
+    type: 'killTerminal',
+    index: 2,
+  });
+  assert.deepEqual(parseVoiceCommand('close the powershell terminal'), {
+    type: 'killTerminal',
+    name: 'powershell',
+  });
+  assert.deepEqual(parseVoiceCommand('kill terminal named bash'), {
+    type: 'killTerminal',
+    name: 'bash',
+  });
+});
+
+test('terminal voice: Hindi and Hinglish run/list/kill parse', () => {
+  clearAllPendingConfirms();
+  assert.deepEqual(parseVoiceCommand('टर्मिनल में npm test चलाओ'), {
+    type: 'runTerminalCommand',
+    command: 'npm test',
+  });
+  assert.deepEqual(parseVoiceCommand('git status टर्मिनल में चलाओ'), {
+    type: 'runTerminalCommand',
+    command: 'git status',
+  });
+  assert.deepEqual(parseVoiceCommand('कमांड चलाओ ls'), {
+    type: 'runTerminalCommand',
+    command: 'ls',
+  });
+  assert.deepEqual(parseVoiceCommand('terminal mein npm test chalao'), {
+    type: 'runTerminalCommand',
+    command: 'npm test',
+  });
+  assert.deepEqual(parseVoiceCommand('npm test terminal mein chalao'), {
+    type: 'runTerminalCommand',
+    command: 'npm test',
+  });
+  assert.deepEqual(parseVoiceCommand('command chalao git status'), {
+    type: 'runTerminalCommand',
+    command: 'git status',
+  });
+  // A negation must never parse as a run.
+  assert.notEqual(
+    parseVoiceCommand('npm test mat chalao').type,
+    'runTerminalCommand',
+  );
+  assert.deepEqual(parseVoiceCommand('टर्मिनलों की सूची'), {
+    type: 'listTerminals',
+  });
+  assert.deepEqual(parseVoiceCommand('terminalon ki soochi'), {
+    type: 'listTerminals',
+  });
+  assert.deepEqual(parseVoiceCommand('आखिरी आउटपुट क्या था'), {
+    type: 'readLastTerminalOutput',
+  });
+  assert.deepEqual(parseVoiceCommand('aakhiri output kya tha'), {
+    type: 'readLastTerminalOutput',
+  });
+  assert.deepEqual(parseVoiceCommand('टर्मिनल बंद करो'), {
+    type: 'killTerminal',
+  });
+  assert.deepEqual(parseVoiceCommand('टर्मिनल 2 बंद करो'), {
+    type: 'killTerminal',
+    index: 2,
+  });
+  assert.deepEqual(parseVoiceCommand('terminal band karo'), {
+    type: 'killTerminal',
+  });
+  assert.deepEqual(parseVoiceCommand('terminal do band karo'), {
+    type: 'killTerminal',
+    index: 2,
+  });
+});
+
+test('terminal voice: bare yes/no answers the pending proposal', () => {
+  clearAllPendingConfirms();
+  setPendingConfirm('terminalCommand');
+  assert.deepEqual(parseVoiceCommand('yes'), {
+    type: 'confirmTerminalCommand',
+  });
+  assert.deepEqual(parseVoiceCommand('हाँ'), {
+    type: 'confirmTerminalCommand',
+  });
+  assert.deepEqual(parseVoiceCommand('no'), {
+    type: 'cancelTerminalCommand',
+  });
+  assert.deepEqual(parseVoiceCommand('mat chalao'), {
+    type: 'cancelTerminalCommand',
+  });
+  setPendingConfirm('killTerminal');
+  assert.deepEqual(parseVoiceCommand('yes'), {
+    type: 'confirmKillTerminal',
+  });
+  assert.deepEqual(parseVoiceCommand('haan'), {
+    type: 'confirmKillTerminal',
+  });
+  assert.deepEqual(parseVoiceCommand('nahi'), {
+    type: 'cancelKillTerminal',
+  });
+  assert.deepEqual(parseVoiceCommand('band mat karo'), {
+    type: 'cancelKillTerminal',
+  });
+  clearAllPendingConfirms();
+});

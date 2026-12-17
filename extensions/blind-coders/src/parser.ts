@@ -37,6 +37,14 @@ export type Intent =
   | { type: 'continueReading' }
   | { type: 'readTerminal' }
   | { type: 'readTerminalAll' }
+  | { type: 'runTerminalCommand'; command: string }
+  | { type: 'confirmTerminalCommand' }
+  | { type: 'cancelTerminalCommand' }
+  | { type: 'listTerminals' }
+  | { type: 'readLastTerminalOutput' }
+  | { type: 'killTerminal'; name?: string; index?: number }
+  | { type: 'confirmKillTerminal' }
+  | { type: 'cancelKillTerminal' }
   | { type: 'readProblems' }
   | { type: 'listErrors'; scope: 'file' | 'workspace' }
   | { type: 'nextError' }
@@ -407,6 +415,18 @@ export const HINDI_COMMANDS: Record<string, Intent> = {
   'सारा टर्मिनल पढ़ो': { type: 'readTerminalAll' },
   'टर्मिनल खोलो': { type: 'showTerminal' },
   'टर्मिनल दिखाओ': { type: 'showTerminal' },
+  'टर्मिनलों की सूची': { type: 'listTerminals' },
+  'कौन से टर्मिनल खुले हैं': { type: 'listTerminals' },
+  'कितने टर्मिनल खुले हैं': { type: 'listTerminals' },
+  'आखिरी टर्मिनल आउटपुट पढ़ो': { type: 'readLastTerminalOutput' },
+  'पिछला आउटपुट पढ़ो': { type: 'readLastTerminalOutput' },
+  'आखिरी आउटपुट क्या था': { type: 'readLastTerminalOutput' },
+  'टर्मिनल बंद करो': { type: 'killTerminal' },
+  'टर्मिनल मारो': { type: 'killTerminal' },
+  'हाँ चलाओ': { type: 'confirmTerminalCommand' },
+  'मत चलाओ': { type: 'cancelTerminalCommand' },
+  'हाँ बंद करो': { type: 'confirmKillTerminal' },
+  'बंद मत करो': { type: 'cancelKillTerminal' },
   'साइडबार दिखाओ': { type: 'toggleSidebar' },
   'साइडबार छिपाओ': { type: 'toggleSidebar' },
   'फ़ाइल एक्सप्लोरर दिखाओ': { type: 'toggleSidebar' },
@@ -677,6 +697,18 @@ export const ROMAN_HINDI_COMMANDS: Record<string, Intent> = {
   // Terminal
   'terminal padho': { type: 'readTerminal' },
   'terminal kholo': { type: 'showTerminal' },
+  'terminalon ki soochi': { type: 'listTerminals' },
+  'kaun se terminal khule hain': { type: 'listTerminals' },
+  'kitne terminal khule hain': { type: 'listTerminals' },
+  'aakhiri terminal output padho': { type: 'readLastTerminalOutput' },
+  'pichla output padho': { type: 'readLastTerminalOutput' },
+  'aakhiri output kya tha': { type: 'readLastTerminalOutput' },
+  'terminal band karo': { type: 'killTerminal' },
+  'terminal kill karo': { type: 'killTerminal' },
+  'haan chalao': { type: 'confirmTerminalCommand' },
+  'mat chalao': { type: 'cancelTerminalCommand' },
+  'haan band karo': { type: 'confirmKillTerminal' },
+  'band mat karo': { type: 'cancelKillTerminal' },
   // Display / accessibility
   'high contrast chalu karo': { type: 'highContrastOn' },
   'high contrast band karo': { type: 'highContrastOff' },
@@ -880,6 +912,18 @@ export const HINGLISH_COMMANDS: Record<string, Intent> = {
   'saara terminal padho': { type: 'readTerminalAll' },
   'terminal kholo': { type: 'showTerminal' },
   'terminal dikhao': { type: 'showTerminal' },
+  'terminalon ki soochi': { type: 'listTerminals' },
+  'kaun se terminal khule hain': { type: 'listTerminals' },
+  'kitne terminal khule hain': { type: 'listTerminals' },
+  'aakhiri terminal output padho': { type: 'readLastTerminalOutput' },
+  'pichla output padho': { type: 'readLastTerminalOutput' },
+  'aakhiri output kya tha': { type: 'readLastTerminalOutput' },
+  'terminal band karo': { type: 'killTerminal' },
+  'terminal kill karo': { type: 'killTerminal' },
+  'haan chalao': { type: 'confirmTerminalCommand' },
+  'mat chalao': { type: 'cancelTerminalCommand' },
+  'haan band karo': { type: 'confirmKillTerminal' },
+  'band mat karo': { type: 'cancelKillTerminal' },
   'sidebar dikhao': { type: 'toggleSidebar' },
   'sidebar chhipao': { type: 'toggleSidebar' },
   'file explorer dikhao': { type: 'toggleSidebar' },
@@ -1810,6 +1854,70 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
       return { type: 'gitCancelCheckout' };
     }
   }
+  if (pending === 'terminalCommand') {
+    // A destructive terminal command was read back ("That deletes
+    // files. Say yes to run it") — bare yes/no, Hindi included,
+    // answers it. Nothing was typed into the terminal yet.
+    if (
+      isYes ||
+      text === 'yes run it' ||
+      text === 'yes do it' ||
+      text === 'go ahead' ||
+      text === 'confirm' ||
+      text === 'confirm terminal command' ||
+      text === 'run it' ||
+      text === 'हाँ चलाओ' ||
+      text === 'haan chalao'
+    ) {
+      return { type: 'confirmTerminalCommand' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel terminal command' ||
+      text === "don't run it" ||
+      text === 'do not run it' ||
+      text === 'मत चलाओ' ||
+      text === 'mat chalao' ||
+      text === 'रद्द करो' ||
+      text === 'radd karo'
+    ) {
+      return { type: 'cancelTerminalCommand' };
+    }
+  }
+  if (pending === 'killTerminal') {
+    // Killing a terminal always asks first; bare yes/no answers it.
+    if (
+      isYes ||
+      text === 'yes kill it' ||
+      text === 'yes close it' ||
+      text === 'go ahead' ||
+      text === 'confirm' ||
+      text === 'confirm kill terminal' ||
+      text === 'kill it' ||
+      text === 'हाँ बंद करो' ||
+      text === 'haan band karo'
+    ) {
+      return { type: 'confirmKillTerminal' };
+    }
+    if (
+      isNo ||
+      text === 'never mind' ||
+      text === 'nevermind' ||
+      text === 'cancel' ||
+      text === 'cancel kill terminal' ||
+      text === "don't kill it" ||
+      text === 'do not kill it' ||
+      text === 'बंद मत करो' ||
+      text === 'band mat karo' ||
+      text === 'रद्द करो' ||
+      text === 'radd karo'
+    ) {
+      return { type: 'cancelKillTerminal' };
+    }
+  }
   if (
     text === 'confirm fix' ||
     text === 'confirm the fix' ||
@@ -2253,6 +2361,37 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     const name = hindiDeleteMatch[1].trim();
     if (name && !isPlaceholderArg(name)) {
       return { type: 'deleteFile', name };
+    }
+    return { type: 'unknown', raw };
+  }
+  // Parameterized Hindi terminal voice: run a command in the terminal
+  // ("टर्मिनल में npm test चलाओ", "npm test terminal mein chalao",
+  // "कमांड चलाओ git status") and kill a numbered/named terminal
+  // ("टर्मिनल 2 बंद करो", "terminal do band karo"). The command itself
+  // is kept verbatim; the handler classifies it before typing anything,
+  // and a negation in the capture ("npm test mat chalao") is refused.
+  const hindiRunTerminalMatch =
+    text.match(/^(?:टर्मिनल\s+में|terminal\s+mein)\s+(.+?)\s+(?:चलाओ|chalao)$/) ||
+    text.match(/^(.+?)\s+(?:टर्मिनल\s+में|terminal\s+mein)\s+(?:चलाओ|chalao)$/) ||
+    text.match(/^(?:कमांड|command)\s+(?:चलाओ|chalao)\s+(.+)$/) ||
+    text.match(/^(?:कमांड|command)\s+(.+?)\s+(?:चलाओ|chalao)$/);
+  if (hindiRunTerminalMatch) {
+    const command = hindiRunTerminalMatch[1].trim();
+    if (command && !isPlaceholderArg(command)) {
+      return { type: 'runTerminalCommand', command };
+    }
+    return { type: 'unknown', raw };
+  }
+  const hindiKillTerminalMatch =
+    text.match(/^(?:टर्मिनल|terminal)\s+(.+?)\s+(?:बंद\s+करो|band\s+karo|मारो|kill\s+karo)$/);
+  if (hindiKillTerminalMatch) {
+    const target = hindiKillTerminalMatch[1].trim();
+    const index = parseNumber(target);
+    if (index !== undefined && index >= 1) {
+      return { type: 'killTerminal', index };
+    }
+    if (target && !isPlaceholderArg(target)) {
+      return { type: 'killTerminal', name: target };
     }
     return { type: 'unknown', raw };
   }
@@ -3281,6 +3420,114 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
     text === 'toggle terminal'
   ) {
     return { type: 'showTerminal' };
+  }
+  // Terminal by voice: list, last output, kill (always confirmed by
+  // the handler), and run a spoken command. "Run command …" keeps the
+  // rest verbatim — the handler classifies it (denylist / destructive
+  // confirm / safe) before typing anything into a shell. Reserved
+  // objects ("run tests in the terminal") stay with the run/test
+  // intents below instead of becoming a shell command called "tests".
+  if (
+    text === 'list terminals' ||
+    text === 'show terminals' ||
+    text === 'what terminals are open' ||
+    text === 'which terminals are open' ||
+    text === 'how many terminals are open' ||
+    text === 'how many terminals'
+  ) {
+    return { type: 'listTerminals' };
+  }
+  if (
+    text === 'read last terminal output' ||
+    text === 'read the last terminal output' ||
+    text === 'read last output' ||
+    text === 'read the last output' ||
+    text === 'last terminal output' ||
+    text === 'what was the last output' ||
+    text === 'what was the last terminal output'
+  ) {
+    return { type: 'readLastTerminalOutput' };
+  }
+  if (
+    text === 'confirm terminal command' ||
+    text === 'yes run it'
+  ) {
+    return { type: 'confirmTerminalCommand' };
+  }
+  if (
+    text === 'cancel terminal command' ||
+    text === "don't run it" ||
+    text === 'do not run it'
+  ) {
+    return { type: 'cancelTerminalCommand' };
+  }
+  if (text === 'confirm kill terminal' || text === 'yes kill it') {
+    return { type: 'confirmKillTerminal' };
+  }
+  if (
+    text === 'cancel kill terminal' ||
+    text === "don't kill it" ||
+    text === 'do not kill it'
+  ) {
+    return { type: 'cancelKillTerminal' };
+  }
+  if (
+    text === 'kill terminal' ||
+    text === 'kill the terminal' ||
+    text === 'close terminal' ||
+    text === 'close the terminal'
+  ) {
+    return { type: 'killTerminal' };
+  }
+  const killNamedTerminalMatch =
+    text.match(/^(?:kill|close)\s+(?:the\s+)?terminal\s+(?:named\s+|called\s+)?(.+)$/) ||
+    text.match(/^(?:kill|close)\s+(?:the\s+)?(.+?)\s+terminal$/);
+  if (killNamedTerminalMatch) {
+    const target = killNamedTerminalMatch[1].trim();
+    const index = parseNumber(target);
+    if (index !== undefined && index >= 1) {
+      return { type: 'killTerminal', index };
+    }
+    if (target && !isPlaceholderArg(target)) {
+      return { type: 'killTerminal', name: target };
+    }
+    return { type: 'unknown', raw };
+  }
+  if (
+    text === 'run command' ||
+    text === 'run a command' ||
+    text === 'run in terminal' ||
+    text === 'run in the terminal'
+  ) {
+    return { type: 'runTerminalCommand', command: '' };
+  }
+  const runTerminalMatch =
+    text.match(
+      /^(?:run|execute)\s+(?:the\s+)?command\s+(.+)$/,
+    ) ||
+    text.match(/^run\s+(?:in\s+)?(?:the\s+)?terminal\s+(.+)$/) ||
+    text.match(/^terminal\s+command\s+(.+)$/) ||
+    text.match(/^run\s+(.+?)\s+in\s+(?:the\s+)?terminal$/);
+  if (runTerminalMatch) {
+    const command = runTerminalMatch[1].trim();
+    const reserved = [
+      'tests',
+      'the tests',
+      'test',
+      'this',
+      'it',
+      'this file',
+      'the file',
+      'build',
+    ];
+    if (command && !reserved.includes(command) && !isPlaceholderArg(command)) {
+      return { type: 'runTerminalCommand', command };
+    }
+    if (reserved.includes(command)) {
+      // "run tests in the terminal" — fall through to run/test below.
+    } else {
+      return { type: 'unknown', raw };
+    }
   }
   if (
     text === 'toggle sidebar' ||
