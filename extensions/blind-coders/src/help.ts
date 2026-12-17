@@ -262,8 +262,8 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'git',
     label: 'git and GitHub',
-    aliases: ['git', 'github', 'pull requests', 'commits'],
-    examples: ['what changed', 'detailed git status', 'diff summary', 'last commits', 'list branches', 'list stashes', 'create a pull request'],
+    aliases: ['git', 'github', 'pull requests', 'commits', 'blame'],
+    examples: ['what changed', 'detailed git status', 'diff summary', 'last commits', 'who wrote this line', 'who wrote this function', 'list branches', 'list stashes', 'create a pull request'],
   },
   {
     id: 'debugging',
