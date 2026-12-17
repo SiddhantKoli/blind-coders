@@ -15,6 +15,8 @@ import { parseDocReadPhrase } from './docReadPhrase';
 import type { DocDirection } from './docReadPure';
 import { parseBlamePhrase } from './blamePhrase';
 import { parseImportPhrase } from './importPhrase';
+import { parseFileFormatPhrase } from './fileFormatPhrase';
+import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
 import { parsePackagePhrase } from './packagePhrase';
 import {
@@ -178,6 +180,16 @@ export type Intent =
   | { type: 'listImports'; language?: 'hi' | 'en' }
   | { type: 'goToImport'; name?: string; language?: 'hi' | 'en' }
   | { type: 'checkUnusedImports'; language?: 'hi' | 'en' }
+  | { type: 'fileIndentationInfo'; language?: 'hi' | 'en' }
+  | { type: 'fileLineEndingsInfo'; language?: 'hi' | 'en' }
+  | { type: 'fileInfo'; language?: 'hi' | 'en' }
+  | {
+      type: 'convertFileFormat';
+      conversion: FileFormatConversionKind;
+      language?: 'hi' | 'en';
+    }
+  | { type: 'confirmFileFormatConversion' }
+  | { type: 'cancelFileFormatConversion' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -2932,6 +2944,16 @@ export function parseVoiceCommand(input: string, macros: MacroLike[] = []): Inte
   const importIntent = parseImportPhrase(text, raw);
   if (importIntent) {
     return importIntent;
+  }
+  // File format info + safe conversion (indentation / line endings /
+  // file info; conversions only preview) — exact phrases in
+  // fileFormatPhrase.ts. Before the Hindi tables, "go to symbol"
+  // and voice search; neighbours ("format document", "indent this
+  // line", "set font size to 18", "next tab") match nothing there
+  // and keep their intents.
+  const fileFormatIntent = parseFileFormatPhrase(text, raw);
+  if (fileFormatIntent) {
+    return fileFormatIntent;
   }
   // Workspace-wide search and result navigation — phrases in
   // workspaceSearchPhrase.ts. Before the Hindi tables, the repo
