@@ -2419,3 +2419,100 @@ test('file explorer works in hindi and hinglish', () => {
     name: 'auth',
   });
 });
+
+test('git spoken detail intents (English, Hindi, Hinglish)', () => {
+  assert.deepEqual(parseVoiceCommand('detailed git status'), {
+    type: 'gitStatusDetailed',
+  });
+  assert.deepEqual(parseVoiceCommand('git status in detail'), {
+    type: 'gitStatusDetailed',
+  });
+  assert.deepEqual(parseVoiceCommand('diff summary'), {
+    type: 'gitDiffSummary',
+  });
+  assert.deepEqual(parseVoiceCommand('how many lines changed'), {
+    type: 'gitDiffSummary',
+  });
+  assert.deepEqual(parseVoiceCommand('list branches'), {
+    type: 'gitListBranches',
+  });
+  assert.deepEqual(parseVoiceCommand('what branches are there'), {
+    type: 'gitListBranches',
+  });
+  assert.deepEqual(parseVoiceCommand('list stashes'), {
+    type: 'gitStashList',
+  });
+  assert.deepEqual(parseVoiceCommand('what is stashed'), {
+    type: 'gitStashList',
+  });
+  assert.deepEqual(parseVoiceCommand('last commits'), {
+    type: 'gitLastCommits',
+  });
+  assert.deepEqual(parseVoiceCommand('last 3 commits'), {
+    type: 'gitLastCommits',
+    count: 3,
+  });
+  assert.deepEqual(parseVoiceCommand('show the last five commits'), {
+    type: 'gitLastCommits',
+    count: 5,
+  });
+  assert.deepEqual(parseVoiceCommand('commit history'), {
+    type: 'gitLastCommits',
+  });
+  // Hindi (Devanagari) and Hinglish.
+  assert.deepEqual(parseVoiceCommand('गिट स्टेटस विस्तार से'), {
+    type: 'gitStatusDetailed',
+  });
+  assert.deepEqual(parseVoiceCommand('git status vistaar se'), {
+    type: 'gitStatusDetailed',
+  });
+  assert.deepEqual(parseVoiceCommand('डिफ का सारांश'), {
+    type: 'gitDiffSummary',
+  });
+  assert.deepEqual(parseVoiceCommand('diff ka saransh'), {
+    type: 'gitDiffSummary',
+  });
+  assert.deepEqual(parseVoiceCommand('ब्रांच की सूची'), {
+    type: 'gitListBranches',
+  });
+  assert.deepEqual(parseVoiceCommand('branches dikhao'), {
+    type: 'gitListBranches',
+  });
+  assert.deepEqual(parseVoiceCommand('स्टैश दिखाओ'), {
+    type: 'gitStashList',
+  });
+  assert.deepEqual(parseVoiceCommand('stash ki soochi'), {
+    type: 'gitStashList',
+  });
+  assert.deepEqual(parseVoiceCommand('पिछले कमिट दिखाओ'), {
+    type: 'gitLastCommits',
+  });
+  assert.deepEqual(parseVoiceCommand('पिछले ३ कमिट दिखाओ'), {
+    type: 'gitLastCommits',
+    count: 3,
+  });
+  assert.deepEqual(parseVoiceCommand('aakhiri teen commit dikhao'), {
+    type: 'gitLastCommits',
+    count: 3,
+  });
+  // Safety: stash mutation and branch deletion are never parsed.
+  assert.notEqual(parseVoiceCommand('pop the stash').type, 'gitStashList');
+  assert.notEqual(parseVoiceCommand('drop the stash').type, 'gitStashList');
+  assert.notEqual(parseVoiceCommand('delete branch main').type, 'gitListBranches');
+  // A dirty-tree switch offer claims bare yes/no, Hindi included.
+  clearAllPendingConfirms();
+  setPendingConfirm('branchSwitch');
+  assert.deepEqual(parseVoiceCommand('yes'), { type: 'gitConfirmCheckout' });
+  assert.deepEqual(parseVoiceCommand('yes switch'), {
+    type: 'gitConfirmCheckout',
+  });
+  assert.deepEqual(parseVoiceCommand('हाँ'), { type: 'gitConfirmCheckout' });
+  assert.deepEqual(parseVoiceCommand('no'), { type: 'gitCancelCheckout' });
+  assert.deepEqual(parseVoiceCommand('stay here'), {
+    type: 'gitCancelCheckout',
+  });
+  assert.deepEqual(parseVoiceCommand('मत बदलो'), {
+    type: 'gitCancelCheckout',
+  });
+  clearAllPendingConfirms();
+});
