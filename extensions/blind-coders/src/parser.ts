@@ -36,6 +36,7 @@ import { parseLicensePhrase } from './licensePhrase';
 import { parseGitignorePhrase } from './gitignorePhrase';
 import { parseMdLinksPhrase } from './mdLinksPhrase';
 import { parseSemverPhrase } from './semverPhrase';
+import { parseTsconfigPhrase } from './tsconfigPhrase';
 import { parseTokenPhrase } from './tokenPhrase';
 import type { NumberBase } from './convertPure';
 import type { FileFormatConversionKind } from './fileFormatPure';
@@ -259,6 +260,9 @@ export type Intent =
       language?: 'hi' | 'en';
     }
   | { type: 'latestAllowedVersion'; range?: string; language?: 'hi' | 'en' }
+  | { type: 'explainTsconfig'; language?: 'hi' | 'en' }
+  | { type: 'tsconfigStrict'; language?: 'hi' | 'en' }
+  | { type: 'tsconfigTarget'; language?: 'hi' | 'en' }
   | { type: 'explainCron'; expression?: string; language?: 'hi' | 'en' }
   | { type: 'cronNextRuns'; expression?: string; language?: 'hi' | 'en' }
   | { type: 'explainSql'; language?: 'hi' | 'en' }
@@ -3206,6 +3210,16 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const semverIntent = parseSemverPhrase(text, raw);
   if (semverIntent) {
     return semverIntent;
+  }
+  // tsconfig reader (explain this tsconfig / is strict mode on /
+  // what target does this compile to) — deterministic, phrases in
+  // tsconfigPhrase.ts. Before the Hindi tables and the AI explain
+  // phrases; neighbours ("what keys are here", "file info",
+  // "read my settings", "explain this file", "explain this
+  // tsconfig with ai") match nothing there.
+  const tsconfigIntent = parseTsconfigPhrase(text, raw);
+  if (tsconfigIntent) {
+    return tsconfigIntent;
   }
   // SQL query reader (explain this query / what tables does this
   // query use / is this query destructive) — deterministic, no AI,
