@@ -1492,6 +1492,18 @@
       {
         "command": "blindCoders.whatIsThisTimestamp",
         "title": "Blind Coders: What Is This Timestamp Aloud (at Cursor)"
+      },
+      {
+        "command": "blindCoders.checkAccessibility",
+        "title": "Blind Coders: Check Accessibility of This File Aloud"
+      },
+      {
+        "command": "blindCoders.nextAccessibilityIssue",
+        "title": "Blind Coders: Next Accessibility Issue Aloud"
+      },
+      {
+        "command": "blindCoders.listHeadingsAndLandmarks",
+        "title": "Blind Coders: List Headings and Landmarks Aloud"
       }
     ],
     "configuration": {
