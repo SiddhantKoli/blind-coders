@@ -522,6 +522,10 @@ export const HELP_TOPICS: HelpTopic[] = [
       'kustomize',
       'kustomization',
       'overlay',
+      // Tiltfile reader aliases (same: no example, aliases
+      // only; this topic stays at 479 spoken chars).
+      'tilt',
+      'tiltfile',
     ],
     examples: [
       'list dependencies',
