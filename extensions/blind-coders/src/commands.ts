@@ -703,6 +703,9 @@ function shellTask(name: string, command: string): vscode.Task {
 
 /** Run / test / build the workspace, announcing what started. */
 export async function runTask(kind: TaskKind, speak: SpeakFn): Promise<void> {
+  if (kind === 'test') {
+    sessionTracker.recordTestRun();
+  }
   const label = kind === 'run' ? 'run' : kind === 'test' ? 'test' : 'build';
   const existing = await findTask(kind);
   if (existing) {
@@ -1418,6 +1421,11 @@ async function undoRedoEdit(
   }
   const name = baseName(editor.document.fileName);
   const before = editor.document.version;
+  // Voice focus may be in the terminal/sidebar, where undo is a no-op;
+  // bring the editor forward first so undo acts on the file.
+  await vscode.commands.executeCommand(
+    'workbench.action.focusActiveEditorGroup',
+  );
   await vscode.commands.executeCommand(kind);
   const after = editor.document.version;
   if (typeof before === 'number' && typeof after === 'number' && before === after) {
@@ -1459,7 +1467,7 @@ const UNTRACKED_INTENTS = new Set([
 ]);
 
 /** Intents that start a test run (for the recap's test count). */
-const TEST_INTENTS = new Set(['runTests', 'tddTestFunction', 'tddRunAndFix']);
+const TEST_INTENTS = new Set(['tddTestFunction', 'tddRunAndFix']);
 
 /** Intents that edit the active file (for the recap's edited list). */
 const EDITING_INTENTS = new Set([
