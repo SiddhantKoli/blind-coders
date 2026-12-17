@@ -34,6 +34,7 @@ import { parseStashPhrase } from './stashPhrase';
 import type { StashMutation } from './stashPure';
 import { parseLicensePhrase } from './licensePhrase';
 import { parseGitignorePhrase } from './gitignorePhrase';
+import { parseMdLinksPhrase } from './mdLinksPhrase';
 import type { NumberBase } from './convertPure';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
@@ -288,6 +289,8 @@ export type Intent =
   | { type: 'gitignoreCheck'; target?: string; language?: 'hi' | 'en' }
   | { type: 'gitignoreSummary'; language?: 'hi' | 'en' }
   | { type: 'gitignoreTrackedSecrets'; language?: 'hi' | 'en' }
+  | { type: 'mdCheckLinks'; language?: 'hi' | 'en' }
+  | { type: 'mdNextBrokenLink'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -2719,6 +2722,17 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const gitignoreIntent = parseGitignorePhrase(text, raw);
   if (gitignoreIntent) {
     return gitignoreIntent;
+  }
+  // Markdown link checker (check links in this file / are there
+  // broken links / next broken link) — every phrase carries
+  // "link" plus a checking or broken word, so "list links" and
+  // "read the links" (the page preview), "list headings" and
+  // workspace search keep their intents; phrases in
+  // mdLinksPhrase.ts, checker in mdLinksPure.ts. Offline only:
+  // external links are counted, never fetched.
+  const mdLinksIntent = parseMdLinksPhrase(text, raw);
+  if (mdLinksIntent) {
+    return mdLinksIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------
