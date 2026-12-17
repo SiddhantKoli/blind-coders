@@ -247,6 +247,9 @@ const kustomizeHandlers = lazyNamespace<
 const skaffoldHandlers = lazyNamespace<
   typeof import('./skaffoldHandlers')
 >(() => require('./skaffoldHandlers'));
+const tiltHandlers = lazyNamespace<typeof import('./tiltHandlers')>(() =>
+  require('./tiltHandlers'),
+);
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3103,6 +3106,13 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('skaffoldProfilesAloud', () =>
     void skaffoldHandlers.skaffoldProfiles(speak),
+  );
+  register('explainTiltfileAloud', () =>
+    void tiltHandlers.explainTiltfile(speak),
+  );
+  register('tiltImagesAloud', () => void tiltHandlers.tiltImages(speak));
+  register('tiltLocalResourcesAloud', () =>
+    void tiltHandlers.tiltLocalResources(speak),
   );
   register('explainNixFlakeAloud', () =>
     void nixHandlers.explainNixFlake(speak),
