@@ -204,27 +204,36 @@ const DESTRUCTURE = new RegExp(
  * length and newlines, so dotted forms inside them match
  * nothing. Quotes themselves stay, so statement shapes hold.
  */
+function blankCommentLines(text: string): string {
+  return text
+    .split('\n')
+    .map((line) => {
+      const trimmed = line.trimStart();
+      if (
+        trimmed.startsWith('//') ||
+        trimmed.startsWith('#') ||
+        trimmed.startsWith('*') ||
+        trimmed.startsWith('/*')
+      ) {
+        return ' '.repeat(line.length);
+      }
+      return line;
+    })
+    .join('\n');
+}
+
 function blankCommentsAndStrings(text: string): string {
-  const lines = text.split('\n').map((line) => {
-    const trimmed = line.trimStart();
-    if (
-      trimmed.startsWith('//') ||
-      trimmed.startsWith('#') ||
-      trimmed.startsWith('*') ||
-      trimmed.startsWith('/*')
-    ) {
-      return ' '.repeat(line.length);
-    }
-    return line;
-  });
-  return lines
-    .join('\n')
+  return blankCommentLines(text)
     .replace(/'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`/g, (s) =>
       s.length <= 2 ? s : s[0] + ' '.repeat(s.length - 2) + s[s.length - 1],
     );
 }
 
-function collectMatches(text: string): RawMatch[] {
+function collectMatches(rawText: string): RawMatch[] {
+  // Full-line comments are blanked for every form, so a
+  // commented-out reference counts for nothing; quoted
+  // names still read from the (comment-blanked) original.
+  const text = blankCommentLines(rawText);
   const matches: RawMatch[] = [];
   for (const pattern of QUOTED_PATTERNS) {
     pattern.lastIndex = 0;
