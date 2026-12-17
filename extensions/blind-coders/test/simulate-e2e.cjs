@@ -12526,6 +12526,37 @@ let stopSpeakingCancelled = 0;
   });
 
 
+  await check("what's new discoverability: tour, area, surprise, hindi, negation, neighbours", async () => {
+    await dispatch("what's new");
+    assert.match(spoken.at(-1), /^There are 19 new capabilities across 6 areas\. For testing: /);
+    assert.match(spoken.at(-1), /Try saying: "what tests are in this file"\./);
+    assert.match(spoken.at(-1), /And 7 more in config files, planning\. Say "what's new for config" to hear those\.$/);
+    await dispatch('what can you do that is new for testing');
+    assert.match(spoken.at(-1), /^There are 3 new capabilities for testing: /);
+    assert.match(spoken.at(-1), /"which files have no tests"/);
+    await dispatch("what's new for cooking");
+    assert.match(spoken.at(-1), /^I don't have a "cooking" area\. The areas are: testing, git, reading, errors, config, planning\./);
+    await dispatch('surprise me with a command');
+    assert.match(spoken.at(-1), /^Today's surprise command, from (testing|git|reading code|errors|config files|planning): /);
+    assert.match(spoken.at(-1), /Try saying: "/);
+    // Hindi ask, Devanagari answer, example verbatim.
+    await dispatch('kya naya hai');
+    assert.match(spoken.at(-1), /^कुल 19 नई क्षमताएँ हैं/);
+    assert.match(spoken.at(-1), /"what tests are in this file"/);
+    await dispatch('testing ke liye kya naya hai');
+    assert.match(spoken.at(-1), /testing में 3 नई क्षमताएँ हैं/);
+    // Negation refused; neighbours keep their intents.
+    await dispatch('do not tell me what is new');
+    assert.doesNotMatch(spoken.at(-1), /^There are 19 new capabilities/);
+    await dispatch("what's new in the latest version");
+    assert.doesNotMatch(spoken.at(-1), /^There are 19 new capabilities/);
+    await dispatch('what can you do');
+    assert.match(spoken.at(-1), /^I can help with:/);
+    await dispatch('help with whats new');
+    assert.match(spoken.at(-1), /Help with voice and your own commands/);
+  });
+
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {
