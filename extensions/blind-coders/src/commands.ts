@@ -256,6 +256,9 @@ const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
 const conanHandlers = lazyNamespace<typeof import('./conanHandlers')>(() =>
   require('./conanHandlers'),
 );
+const airflowHandlers = lazyNamespace<
+  typeof import('./airflowHandlers')
+>(() => require('./airflowHandlers'));
 const gitlabCiHandlers = lazyNamespace<
   typeof import('./gitlabCiHandlers')
 >(() => require('./gitlabCiHandlers'));
@@ -3010,6 +3013,26 @@ async function executeIntentInner(
       await conanHandlers.explainVcpkgManifest(
         speak,
         intent.language ?? 'en',
+      );
+      return;
+    case 'explainAirflowDag':
+      await airflowHandlers.explainAirflowDag(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'listAirflowDagTasks':
+      await airflowHandlers.listAirflowDagTasks(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'airflowTaskDependencies':
+      await airflowHandlers.airflowTaskDependencies(
+        speak,
+        intent.task,
+        intent.language ?? 'en',
+        intent.direction ?? 'both',
       );
       return;
     case 'explainGitlabCi':

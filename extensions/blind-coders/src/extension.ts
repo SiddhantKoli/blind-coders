@@ -271,6 +271,9 @@ const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
 const conanHandlers = lazyNamespace<typeof import('./conanHandlers')>(() =>
   require('./conanHandlers'),
 );
+const airflowHandlers = lazyNamespace<
+  typeof import('./airflowHandlers')
+>(() => require('./airflowHandlers'));
 const gitlabCiHandlers = lazyNamespace<
   typeof import('./gitlabCiHandlers')
 >(() => require('./gitlabCiHandlers'));
@@ -2680,6 +2683,27 @@ export function activate(context: vscode.ExtensionContext): void {
   register('explainVcpkgManifest', () =>
     void conanHandlers.explainVcpkgManifest(speak),
   );
+  register('explainAirflowDag', () =>
+    void airflowHandlers.explainAirflowDag(speak),
+  );
+  register('listAirflowDagTasks', () =>
+    void airflowHandlers.listAirflowDagTasks(speak),
+  );
+  register('airflowTaskDependencies', async () => {
+    const task = await vscode.window.showInputBox({
+      prompt:
+        'Airflow task whose dependencies to read aloud (Airflow is not run)',
+      placeHolder: 'extract',
+    });
+    if (task?.trim()) {
+      await airflowHandlers.airflowTaskDependencies(
+        speak,
+        task.trim(),
+      );
+    } else {
+      await speak('Type a task name, like extract.');
+    }
+  });
   register('explainGitlabCi', () =>
     void gitlabCiHandlers.explainGitlabCi(speak),
   );

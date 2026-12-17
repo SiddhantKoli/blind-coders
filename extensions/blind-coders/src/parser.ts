@@ -52,6 +52,7 @@ import { parseMakefilePhrase } from './makefilePhrase';
 import { parseBazelPhrase } from './bazelPhrase';
 import { parseCMakePhrase } from './cmakePhrase';
 import { parseConanPhrase } from './conanPhrase';
+import { parseAirflowPhrase } from './airflowPhrase';
 import { parseGitlabCiPhrase } from './gitlabCiPhrase';
 import { parsePrecommitPhrase } from './precommitPhrase';
 import { parseCircleCiPhrase } from './circleCiPhrase';
@@ -307,6 +308,14 @@ export type Intent =
   | { type: 'explainConanfile'; language?: 'hi' | 'en' }
   | { type: 'listConanDependencies'; language?: 'hi' | 'en' }
   | { type: 'explainVcpkgManifest'; language?: 'hi' | 'en' }
+  | { type: 'explainAirflowDag'; language?: 'hi' | 'en' }
+  | { type: 'listAirflowDagTasks'; language?: 'hi' | 'en' }
+  | {
+      type: 'airflowTaskDependencies';
+      task?: string;
+      direction?: 'after' | 'before' | 'both';
+      language?: 'hi' | 'en';
+    }
   | { type: 'explainGitlabCi'; language?: 'hi' | 'en' }
   | { type: 'listGitlabJobs'; language?: 'hi' | 'en' }
   | { type: 'explainGitlabJob'; job?: string; language?: 'hi' | 'en' }
@@ -3431,6 +3440,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const conanIntent = parseConanPhrase(text, raw);
   if (conanIntent) {
     return conanIntent;
+  }
+  // Airflow DAG reader (explain this dag / list dag tasks /
+  // what runs after the extract task) — static parsing,
+  // Airflow and Python are never run and the file is never
+  // imported, phrases in airflowPhrase.ts. After the
+  // ansible, dbt, bazel, cmake and conan phrases and before
+  // the ask-codebase catch-all below, which would otherwise
+  // swallow "what does this dag do"; neighbours ("list
+  // tasks", "list ansible tasks", "explain this file",
+  // "what does the app target depend on") keep theirs.
+  const airflowIntent = parseAirflowPhrase(text, raw);
+  if (airflowIntent) {
+    return airflowIntent;
   }
   const editorconfigIntent = parseEditorconfigPhrase(text, raw);
   if (editorconfigIntent) {
