@@ -29,8 +29,10 @@ Palette, but you do not need to memorise them:
 3. Try **"read this line"**, **"open file"** plus a name, or
    **"what changed"**.
 4. New to voice coding? Say **"start tutorial"** for the guided
-   tutorial: five short spoken lessons — getting help, where am i,
-   bookmarks, errors, and git — each ending in a practice prompt, one
+   tutorial: nine short spoken lessons — talking (hold Space,
+   double-tap Space for where am i), light mode/large text, getting
+   help, where am i, open/read/edit, bookmarks, errors, git, and
+   Hindi/stopping — each ending in a practice prompt, one
    real phrase to say out loud. Saying that phrase (in English or
    Hindi) marks the practice done; **"next lesson"** and **"previous
    lesson"** move at your pace, **"repeat lesson"** replays the

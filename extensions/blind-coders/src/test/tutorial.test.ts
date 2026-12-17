@@ -52,10 +52,10 @@ function collector(): { spoken: string[]; speak: (t: string) => Promise<void> } 
   };
 }
 
-test('five lessons in order: help, where am i, bookmarks, errors, git', () => {
+test('nine lessons in order: talking, seeing, help, where, edit, bookmarks, errors, git, hindi', () => {
   assert.deepEqual(
     TUTORIAL_LESSONS.map((lesson) => lesson.id),
-    ['help', 'where-am-i', 'bookmarks', 'errors', 'git'],
+    ['talking', 'seeing', 'help', 'where-am-i', 'open-read-edit', 'bookmarks', 'errors', 'git', 'hindi-and-stop'],
   );
 });
 
@@ -81,7 +81,7 @@ test('every spoken lesson fits one utterance and names its practice', () => {
       spoken.length <= MAX_SPOKEN_CHARS,
       `${lesson.id} lesson is ${spoken.length} chars`,
     );
-    assert.match(spoken, new RegExp(`Lesson ${index + 1} of 5`));
+    assert.match(spoken, new RegExp(`Lesson ${index + 1} of 9`));
     assert.ok(spoken.includes(`"${lesson.practicePhrase}"`));
     assert.match(spoken, /next lesson/);
   });
@@ -147,13 +147,13 @@ test('next/previous walk the lessons and respect both ends', () => {
   assert.equal(advanced.moved, 'advanced');
   progress = advanced.progress;
   assert.equal(progress.currentIndex, 1);
-  assert.deepEqual(progress.completed, ['help']);
+  assert.deepEqual(progress.completed, ['talking']);
 
   const back = previousLesson(progress);
   assert.equal(back.moved, 'back');
   assert.equal(back.progress.currentIndex, 0);
   // Going back does not un-earn the completed mark.
-  assert.deepEqual(back.progress.completed, ['help']);
+  assert.deepEqual(back.progress.completed, ['talking']);
 
   progress = back.progress;
   for (let i = 0; i < TUTORIAL_LESSONS.length - 1; i += 1) {
@@ -172,7 +172,7 @@ test('next/previous walk the lessons and respect both ends', () => {
 test('practice marking matches by intent, once, only on its lesson', () => {
   const progress = startTutorial(emptyTutorialProgress());
   const done = markPracticeDone(progress, 'help');
-  assert.deepEqual(done?.practiced, ['help']);
+  assert.deepEqual(done?.practiced, ['talking']);
   assert.equal(markPracticeDone(done!, 'help'), undefined, 'already done');
   assert.equal(markPracticeDone(progress, 'gitStatus'), undefined, 'wrong lesson');
   assert.equal(
@@ -192,8 +192,8 @@ test('progress summary speaks position, counts, and the restart hint', () => {
     finished: false,
   };
   const spoken = formatTutorialProgress(midway);
-  assert.match(spoken, /lesson 3 of 5, bookmarks/);
-  assert.match(spoken, /2 of 5 lessons completed/);
+  assert.match(spoken, /lesson 3 of 9, getting help/);
+  assert.match(spoken, /2 of 9 lessons completed/);
   assert.match(spoken, /1 practice prompt done/);
   const finished: TutorialProgress = {
     ...midway,
@@ -201,7 +201,7 @@ test('progress summary speaks position, counts, and the restart hint', () => {
     completed: TUTORIAL_LESSONS.map((lesson) => lesson.id),
     finished: true,
   };
-  assert.match(formatTutorialProgress(finished), /finished all 5/);
+  assert.match(formatTutorialProgress(finished), /finished all 9/);
   assert.match(formatTutorialProgress(finished), /restart tutorial/);
 });
 
@@ -284,22 +284,22 @@ test('handlers persist progress across a simulated restart', async () => {
 
   await tutorialHandlers.startTutorialLesson(speak, store);
   assert.match(spoken.at(-1)!, /Starting the guided tutorial/);
-  assert.match(spoken.at(-1)!, /Lesson 1 of 5: getting help/);
+  assert.match(spoken.at(-1)!, /Lesson 1 of 9: talking to Blind Coders/);
   assert.match(spoken.at(-1)!, /Practice: say "help"/);
 
   await tutorialHandlers.nextTutorialLesson(speak, store);
-  assert.match(spoken.at(-1)!, /Lesson 2 of 5: where am i/);
+  assert.match(spoken.at(-1)!, /Lesson 2 of 9: light mode and large text/);
   const saved = state.get(TUTORIAL_STATE_KEY) as TutorialProgress;
   assert.equal(saved.currentIndex, 1);
-  assert.deepEqual(saved.completed, ['help']);
+  assert.deepEqual(saved.completed, ['talking']);
 
   // "Restart" the editor: a fresh start call resumes lesson 2.
   await tutorialHandlers.startTutorialLesson(speak, store);
   assert.match(spoken.at(-1)!, /Resuming the guided tutorial/);
-  assert.match(spoken.at(-1)!, /Lesson 2 of 5/);
+  assert.match(spoken.at(-1)!, /Lesson 2 of 9/);
 
   await tutorialHandlers.previousTutorialLesson(speak, store);
-  assert.match(spoken.at(-1)!, /Lesson 1 of 5/);
+  assert.match(spoken.at(-1)!, /Lesson 1 of 9/);
   await tutorialHandlers.previousTutorialLesson(speak, store);
   assert.match(spoken.at(-1)!, /first lesson already/);
 
@@ -307,8 +307,8 @@ test('handlers persist progress across a simulated restart', async () => {
   assert.match(spoken.at(-1)!, /^Practice: say "help"\./);
 
   await tutorialHandlers.tutorialProgress(speak, store);
-  assert.match(spoken.at(-1)!, /lesson 1 of 5/);
-  assert.match(spoken.at(-1)!, /1 of 5 lessons completed/);
+  assert.match(spoken.at(-1)!, /lesson 1 of 9/);
+  assert.match(spoken.at(-1)!, /1 of 9 lessons completed/);
 });
 
 test('handlers finish, refuse to wipe, and restart on request', async () => {
@@ -319,18 +319,18 @@ test('handlers finish, refuse to wipe, and restart on request', async () => {
     await tutorialHandlers.nextTutorialLesson(speak, store);
   }
   assert.match(spoken.at(-1)!, /Tutorial finished/);
-  assert.match(spoken.at(-1)!, /help, where am i, bookmarks, errors, git/);
+  assert.match(spoken.at(-1)!, /talking to Blind Coders, light mode and large text/);
 
   await tutorialHandlers.startTutorialLesson(speak, store);
-  assert.match(spoken.at(-1)!, /finished all 5 tutorial lessons/);
+  assert.match(spoken.at(-1)!, /finished all 9 tutorial lessons/);
   await tutorialHandlers.nextTutorialLesson(speak, store);
-  assert.match(spoken.at(-1)!, /finished all 5/);
+  assert.match(spoken.at(-1)!, /finished all 9/);
 
   await tutorialHandlers.restartTutorialLesson(speak, store);
   assert.match(spoken.at(-1)!, /Restarting the guided tutorial/);
-  assert.match(spoken.at(-1)!, /Lesson 1 of 5/);
+  assert.match(spoken.at(-1)!, /Lesson 1 of 9/);
   await tutorialHandlers.tutorialProgress(speak, store);
-  assert.match(spoken.at(-1)!, /0 of 5 lessons completed/);
+  assert.match(spoken.at(-1)!, /0 of 9 lessons completed/);
 });
 
 test('practice detection persists once and stays silent otherwise', async () => {
@@ -343,26 +343,24 @@ test('practice detection persists once and stays silent otherwise', async () => 
   assert.equal(spoken.length, 0, 'wrong lesson practice is silent');
 
   await tutorialHandlers.noteTutorialPractice('help', speak, store);
-  assert.match(spoken.at(-1)!, /Practice done for lesson 1, getting help/);
+  assert.match(spoken.at(-1)!, /Practice done for lesson 1, talking to Blind Coders/);
   const saved = state.get(TUTORIAL_STATE_KEY) as TutorialProgress;
-  assert.deepEqual(saved.practiced, ['help']);
+  assert.deepEqual(saved.practiced, ['talking']);
 
   await tutorialHandlers.noteTutorialPractice('help', speak, store);
   assert.equal(spoken.length, 1, 'second time is silent');
 
-  // Hindi practice counts too: lesson 2's phrase in Hindi parses to
-  // the same intent the detection matches on.
   await tutorialHandlers.nextTutorialLesson(speak, store);
-  const hindiIntent = parseVoiceCommand('मैं कहाँ हूँ');
-  assert.equal(hindiIntent.type, 'whereAmI');
-  await tutorialHandlers.noteTutorialPractice(hindiIntent.type, speak, store);
-  assert.match(spoken.at(-1)!, /Practice done for lesson 2, where am i/);
+  const lightIntent = parseVoiceCommand('light mode');
+  assert.equal(lightIntent.type, 'setTheme');
+  await tutorialHandlers.noteTutorialPractice(lightIntent.type, speak, store);
+  assert.match(spoken.at(-1)!, /Practice done for lesson 2, light mode and large text/);
 });
 
 test('handlers still teach with no store, and say progress is unsaved', async () => {
   const { spoken, speak } = collector();
   await tutorialHandlers.startTutorialLesson(speak, undefined);
-  assert.match(spoken.at(-1)!, /Lesson 1 of 5/);
+  assert.match(spoken.at(-1)!, /Lesson 1 of 9/);
   assert.match(spoken.at(-1)!, /cannot be saved in this window/);
   await tutorialHandlers.noteTutorialPractice('help', speak, undefined);
   assert.equal(spoken.length, 1, 'no store, no practice bookkeeping');
