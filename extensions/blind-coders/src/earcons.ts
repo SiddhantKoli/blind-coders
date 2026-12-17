@@ -64,7 +64,17 @@ export function earconDurationMs(kind: EarconKind): number {
   * Each note is a sine at 50% amplitude with a 5 ms attack and 10 ms
   * release ramp, so tones start and stop cleanly instead of clicking.
   */
+const earconCache = new Map<EarconKind, Uint8Array>();
+
 export function earconPcm(kind: EarconKind): Uint8Array {
+  // Cues are a fixed set of patterns, synthesized with a sine per
+  // sample; the command-accepted blip plays on every understood
+  // command. Synthesize each kind once and hand out copies, so a
+  // caller mutating its buffer cannot corrupt the cached cue.
+  const cached = earconCache.get(kind);
+  if (cached) {
+    return cached.slice();
+  }
   const notes = EARCON_PATTERNS[kind];
   // Size from the per-note sample counts actually written, so a
   // fractional duration can never overflow the buffer by rounding.
@@ -95,5 +105,6 @@ export function earconPcm(kind: EarconKind): Uint8Array {
       offset++;
     }
   });
-  return pcm;
+  earconCache.set(kind, pcm);
+  return pcm.slice();
 }
