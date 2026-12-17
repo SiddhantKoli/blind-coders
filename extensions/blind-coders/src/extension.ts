@@ -250,6 +250,9 @@ const makefileHandlers = lazyNamespace<
 const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
   require('./cmakeHandlers'),
 );
+const gradleHandlers = lazyNamespace<typeof import('./gradleHandlers')>(() =>
+  require('./gradleHandlers'),
+);
 const editorconfigHandlers = lazyNamespace<
   typeof import('./editorconfigHandlers')
 >(() => require('./editorconfigHandlers'));
@@ -2611,6 +2614,13 @@ export function activate(context: vscode.ExtensionContext): void {
       await speak('Type a target name, like app.');
     }
   });
+  register('explainGradle', () => void gradleHandlers.explainGradle(speak));
+  register('listGradleDependencies', () =>
+    void gradleHandlers.listGradleDependencies(speak),
+  );
+  register('listGradleTasks', () =>
+    void gradleHandlers.listGradleTasks(speak),
+  );
   register('explainPyproject', () =>
     void pyprojectHandlers.explainPyproject(speak),
   );
