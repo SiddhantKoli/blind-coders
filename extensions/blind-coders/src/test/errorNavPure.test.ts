@@ -9,6 +9,7 @@ import {
   formatErrorStep,
   nearestError,
   pickCurrentError,
+  severityFromVscode,
   sortErrors,
   stepError,
 } from '../errorNavPure';
@@ -182,4 +183,12 @@ test('nearestError prefers the diagnostic below on a tie', () => {
   assert.equal(nearestError(FILE, { line: 7, character: 0 })?.line, 4);
   assert.equal(nearestError(FILE, { line: 8, character: 0 })?.line, 11);
   assert.equal(nearestError([], { line: 0, character: 0 }), undefined);
+});
+
+test('severityFromVscode maps VS Code severities, unknown is information', () => {
+  assert.equal(severityFromVscode(0), 'error');
+  assert.equal(severityFromVscode(1), 'warning');
+  assert.equal(severityFromVscode(2), 'information');
+  assert.equal(severityFromVscode(3), 'hint');
+  assert.equal(severityFromVscode(99), 'information');
 });

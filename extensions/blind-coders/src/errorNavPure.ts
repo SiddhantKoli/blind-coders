@@ -36,6 +36,20 @@ const SEVERITY_RANK: Record<ErrorSeverity, number> = {
   hint: 3,
 };
 
+/** VS Code DiagnosticSeverity values (Error=0 … Hint=3) to our names. */
+export function severityFromVscode(value: number): ErrorSeverity {
+  switch (value) {
+    case 0:
+      return 'error';
+    case 1:
+      return 'warning';
+    case 3:
+      return 'hint';
+    default:
+      return 'information';
+  }
+}
+
 export function severityLabel(severity: ErrorSeverity): string {
   switch (severity) {
     case 'error':
