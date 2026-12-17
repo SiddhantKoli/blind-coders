@@ -211,6 +211,9 @@ const licenseHandlers = lazyNamespace<
 const gitignoreHandlers = lazyNamespace<
   typeof import('./gitignoreHandlers')
 >(() => require('./gitignoreHandlers'));
+const gitattributesHandlers = lazyNamespace<
+  typeof import('./gitattributesHandlers')
+>(() => require('./gitattributesHandlers'));
 const codeownersHandlers = lazyNamespace<
   typeof import('./codeownersHandlers')
 >(() => require('./codeownersHandlers'));
@@ -2771,6 +2774,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('checkTrackedSecretsAloud', () =>
     void gitignoreHandlers.checkTrackedSecrets(speak),
+  );
+  register('howDoesGitTreatThisFileAloud', () =>
+    void gitattributesHandlers.readFileAttributes(speak),
+  );
+  register('explainGitattributesAloud', () =>
+    void gitattributesHandlers.explainGitattributes(speak),
+  );
+  register('whichFilesUseGitLfsAloud', () =>
+    void gitattributesHandlers.readLfsPatterns(speak),
   );
   register('whoOwnsThisFileAloud', () =>
     void codeownersHandlers.whoOwnsThisFile(speak),
