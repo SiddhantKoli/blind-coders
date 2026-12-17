@@ -2725,7 +2725,7 @@ const translateTargets = [];
     gitCliCalls.add.length = 0;
     FAKE_FILES['/workspace/src/conflicted.ts'] = [...CONFLICTED_LINES];
     await dispatch('resolve the conflict keep ours', githubHooks);
-    assert.deepEqual(gitCliCalls.add.at(-1), ['src/conflicted.ts']);
+    assert.deepEqual(gitCliCalls.add.at(-1), ['--', 'src/conflicted.ts']);
     const text = FAKE_FILES['/workspace/src/conflicted.ts'].join('\n');
     assert.doesNotMatch(text, /<<<<<<<|=======|>>>>>>>/);
     assert.match(text, /const b = 2;/);
@@ -2758,7 +2758,7 @@ const translateTargets = [];
     assert.doesNotMatch(text, /<<<<<<<|=======|>>>>>>>/);
     assert.match(text, /const b = 2;/);
     assert.match(text, /return a;\nreturn b;/);
-    assert.deepEqual(gitCliCalls.add.at(-1), ['src/conflicted.ts']);
+    assert.deepEqual(gitCliCalls.add.at(-1), ['--', 'src/conflicted.ts']);
   });
 
   globalThis.fetch = realFetchForGitHub;

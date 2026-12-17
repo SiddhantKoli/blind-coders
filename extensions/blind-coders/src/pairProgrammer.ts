@@ -31,6 +31,7 @@ import {
   formatFileDescription,
   formatRetrievalAnswer,
   isIndexablePath,
+  MAX_FILE_CHARS,
   searchIndex,
   summarizeWorkspace,
 } from './codebase';
@@ -112,7 +113,9 @@ async function buildIndex(): Promise<{ entries: CodebaseEntry[]; files: Codebase
     }
     try {
       const content = await readDocumentText(uri);
-      files.push({ path, content });
+      // Cap what is kept: the indexer only reads this much anyway,
+      // and a huge file must not sit in memory whole.
+      files.push({ path, content: content.slice(0, MAX_FILE_CHARS) });
     } catch {
       // An unreadable file (binary, locked) is skipped, not fatal.
       continue;
@@ -180,7 +183,14 @@ export async function askCodebase(
     await speak('Open a folder first, then ask the codebase.');
     return;
   }
-  const { entries, files } = await buildIndex();
+  let entries: CodebaseEntry[];
+  let files: CodebaseFile[];
+  try {
+    ({ entries, files } = await buildIndex());
+  } catch {
+    await speak('I could not read this workspace to search it. Try again in a moment.');
+    return;
+  }
   if (entries.length === 0) {
     await speak('This workspace has no files I can search yet.');
     return;
@@ -205,11 +215,19 @@ export async function askCodebase(
     .join('\n\n')
     .slice(0, CONTEXT_CHAR_LIMIT);
   const config = vscode.workspace.getConfiguration('blindCoders');
-  const answer = await requestMuseExplanation({
-    apiKey,
-    model: config.get<string>('museModel'),
-    baseUrl: config.get<string>('museBaseUrl'),
-  }, { code: context, question: trimmed });
+  let answer: string;
+  try {
+    answer = await requestMuseExplanation({
+      apiKey,
+      model: config.get<string>('museModel'),
+      baseUrl: config.get<string>('museBaseUrl'),
+    }, { code: context, question: trimmed });
+  } catch {
+    await speak(
+      `${formatRetrievalAnswer(trimmed, hits)} Muse could not answer just now, so that is from the code on your machine.`,
+    );
+    return;
+  }
   await speak(`${answer} Found in ${describeHit(hits[0])} — want me to go there?`);
 }
 
@@ -219,8 +237,12 @@ export async function walkRepo(speak: SpeakFn): Promise<void> {
     await speak('Open a folder first, then ask for a tour of the repo.');
     return;
   }
-  const { entries } = await buildIndex();
-  await speak(summarizeWorkspace(entries));
+  try {
+    const { entries } = await buildIndex();
+    await speak(summarizeWorkspace(entries));
+  } catch {
+    await speak('I could not read this workspace for a tour. Try again in a moment.');
+  }
 }
 
 /**
@@ -237,7 +259,13 @@ export async function describeFile(
     return;
   }
   const path = relativePath(editor.document.uri);
-  const { entries } = await buildIndex();
+  let entries: CodebaseEntry[];
+  try {
+    ({ entries } = await buildIndex());
+  } catch {
+    await speak('I could not read this workspace. Try again in a moment.');
+    return;
+  }
   const { fileEntry, symbols } = entriesForFile(entries, path);
   if (!fileEntry) {
     await speak(
@@ -256,19 +284,28 @@ export async function describeFile(
   }
   const doc = editor.document;
   const lines: string[] = [];
-  for (let i = 0; i < doc.lineCount && lines.join('\n').length < CONTEXT_CHAR_LIMIT; i++) {
-    lines.push(doc.lineAt(i).text);
+  let chars = 0;
+  for (let i = 0; i < doc.lineCount && chars < CONTEXT_CHAR_LIMIT; i++) {
+    const text = doc.lineAt(i).text;
+    lines.push(text);
+    chars += text.length + 1;
   }
   const config = vscode.workspace.getConfiguration('blindCoders');
-  const answer = await requestMuseExplanation({
-    apiKey,
-    model: config.get<string>('museModel'),
-    baseUrl: config.get<string>('museBaseUrl'),
-  }, {
-    code: lines.join('\n'),
-    question: `What does the file ${baseName(editor.document.fileName)} do?`,
-  });
-  await speak(answer);
+  try {
+    const answer = await requestMuseExplanation({
+      apiKey,
+      model: config.get<string>('museModel'),
+      baseUrl: config.get<string>('museBaseUrl'),
+    }, {
+      code: lines.join('\n'),
+      question: `What does the file ${baseName(editor.document.fileName)} do?`,
+    });
+    await speak(answer);
+  } catch {
+    await speak(
+      `${formatFileDescription(fileEntry, symbols)} Muse could not answer just now, so that is from the code on your machine.`,
+    );
+  }
 }
 
 /**
@@ -286,7 +323,13 @@ export async function goToPendingTarget(speak: SpeakFn): Promise<void> {
   const { uri, line, label } = pendingTarget;
   pendingTarget = undefined;
   clearPendingConfirm('pairTarget');
-  const doc = await vscode.workspace.openTextDocument(uri);
+  let doc: vscode.TextDocument;
+  try {
+    doc = await vscode.workspace.openTextDocument(uri);
+  } catch {
+    await speak('That file could not be opened — it may have moved.');
+    return;
+  }
   await vscode.window.showTextDocument(doc);
   const editor = vscode.window.activeTextEditor;
   if (!editor) {
