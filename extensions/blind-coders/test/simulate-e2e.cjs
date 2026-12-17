@@ -450,7 +450,37 @@ const fakeDebugSession = {
   name: 'test',
   customRequest: async (command, args) => {
     if (command === 'evaluate') {
+      if (args.expression === 'boom') {
+        throw new Error('not in scope');
+      }
       return { result: args.expression === 'count' ? '42' : 'undefined' };
+    }
+    if (command === 'threads') {
+      return { threads: [{ id: 1, name: 'main' }] };
+    }
+    if (command === 'stackTrace') {
+      return {
+        stackFrames: [
+          { id: 11, name: 'login', line: 42, source: { path: '/workspace/src/auth.js' } },
+          { id: 12, name: 'main', line: 7, source: { path: '/workspace/src/app.js' } },
+        ],
+      };
+    }
+    if (command === 'scopes') {
+      return {
+        scopes: [
+          { name: 'Global', variablesReference: 2, expensive: true },
+          { name: 'Locals', variablesReference: 1, expensive: false },
+        ],
+      };
+    }
+    if (command === 'variables') {
+      return {
+        variables: [
+          { name: 'count', value: '42', type: 'number' },
+          { name: 'user', value: 'siddhant', type: 'string' },
+        ],
+      };
     }
     return {};
   },
@@ -3220,6 +3250,72 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /Debugging stopped/);
     await dispatch('step over');
     assert.match(spoken.at(-1), /Not debugging/);
+  });
+
+  await check('voice debugging expanded: line breakpoints, toggle, enable/disable, remove all', async () => {
+    debugBreakpoints.length = 0;
+    await dispatch('set breakpoint on line 12');
+    assert.equal(debugBreakpoints.length, 1);
+    assert.equal(debugBreakpoints[0].location.range.start.line, 11);
+    assert.match(spoken.at(-1), /Breakpoint set on line 12/);
+    await dispatch('set breakpoint on line 9999');
+    assert.equal(debugBreakpoints.length, 1);
+    assert.match(spoken.at(-1), /does not exist/);
+    await dispatch('लाइन 3 पर ब्रेकपॉइंट लगाओ');
+    assert.equal(debugBreakpoints.length, 2);
+    currentEditor.selection = new Selection(new Position(11, 0), new Position(11, 0));
+    await dispatch('disable breakpoint');
+    assert.equal(debugBreakpoints.find((bp) => bp.location.range.start.line === 11).enabled, false);
+    assert.match(spoken.at(-1), /disabled/);
+    await dispatch('enable breakpoint');
+    assert.equal(debugBreakpoints.find((bp) => bp.location.range.start.line === 11).enabled, true);
+    await dispatch('toggle breakpoint');
+    assert.equal(debugBreakpoints.length, 1);
+    await dispatch('toggle breakpoint');
+    assert.equal(debugBreakpoints.length, 2);
+    await dispatch('remove breakpoint on line 3');
+    assert.equal(debugBreakpoints.length, 1);
+    // Remove-all needs the phrase twice; the first only warns.
+    await dispatch('remove all breakpoints');
+    assert.equal(debugBreakpoints.length, 1);
+    assert.match(spoken.at(-1), /again within 30 seconds/);
+    await dispatch('सारे ब्रेकपॉइंट हटाओ');
+    assert.equal(debugBreakpoints.length, 0);
+    assert.match(spoken.at(-1), /Removed all 1 breakpoint/);
+  });
+
+  await check('voice debugging expanded: pause, restart, call stack, variables, watch', async () => {
+    await dispatch('call stack');
+    assert.match(spoken.at(-1), /Not debugging/);
+    await dispatch('watch count');
+    assert.match(spoken.at(-1), /Watching count/);
+    await dispatch('watch count');
+    assert.match(spoken.at(-1), /already on your watch list/);
+    await dispatch('watch boom');
+    await dispatch('read my watch list');
+    assert.match(spoken.at(-1), /1\. count/);
+    assert.match(spoken.at(-1), /Not debugging, so there are no values/);
+    await dispatch('start debugging');
+    await dispatch('pause debugging');
+    assert.ok(calls.executeCommand.includes('workbench.action.debug.pause'));
+    assert.match(spoken.at(-1), /Paused/);
+    await dispatch('कॉल स्टैक दिखाओ');
+    assert.match(spoken.at(-1), /Call stack, 2 frames/);
+    assert.match(spoken.at(-1), /1\. login in auth\.js line 42/);
+    await dispatch('list variables');
+    assert.match(spoken.at(-1), /Locals, 2 variables/);
+    assert.match(spoken.at(-1), /count is 42/);
+    await dispatch('वॉच लिस्ट दिखाओ');
+    assert.match(spoken.at(-1), /1\. count is 42/);
+    assert.match(spoken.at(-1), /2\. boom: could not be read/);
+    await dispatch('remove watch 2');
+    assert.match(spoken.at(-1), /Stopped watching boom/);
+    await dispatch('restart debugging');
+    assert.ok(calls.executeCommand.includes('workbench.action.debug.restart'));
+    assert.match(spoken.at(-1), /restarted/);
+    await dispatch('clear watch list');
+    assert.match(spoken.at(-1), /Cleared 1 watch expression/);
+    await dispatch('stop debugging');
   });
 
   await check('git by voice: status, branch, checkout, commit, push', async () => {
