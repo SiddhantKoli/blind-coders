@@ -3055,6 +3055,17 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
       return { type: 'findUsages', name };
     }
   }
+  // Makefile reader (explain this makefile / what targets does
+  // this makefile have / what does the build target do) — static
+  // parsing, make is never run, phrases in makefilePhrase.ts.
+  // Before the ask-codebase "what does … do" catch-all below,
+  // the Hindi tables, task phrases and the AI explain phrases; every phrase names the makefile or a target, so
+  // neighbours ("run the build task", "list tasks", "explain
+  // this file", "what does this function do") keep their intents.
+  const makefileIntent = parseMakefilePhrase(text, raw);
+  if (makefileIntent) {
+    return makefileIntent;
+  }
   // --- Ask the codebase (pair programmer) --------------------------------
   // These sit before "explain this function" below: "what does this file
   // do" is a file question, not a function explanation, and "where do we
@@ -3236,17 +3247,6 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const manifestIntent = parseManifestPhrase(text, raw);
   if (manifestIntent) {
     return manifestIntent;
-  }
-  // Makefile reader (explain this makefile / what targets does
-  // this makefile have / what does the build target do) — static
-  // parsing, make is never run, phrases in makefilePhrase.ts.
-  // Before the Hindi tables, task phrases and the AI explain
-  // phrases; every phrase names the makefile or a target, so
-  // neighbours ("run the build task", "list tasks", "explain
-  // this file", "what does this function do") keep their intents.
-  const makefileIntent = parseMakefilePhrase(text, raw);
-  if (makefileIntent) {
-    return makefileIntent;
   }
   // Pyproject reader (explain this pyproject / what python
   // version does this need / list python dependencies) —
