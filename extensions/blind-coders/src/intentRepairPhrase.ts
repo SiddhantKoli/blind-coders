@@ -93,7 +93,10 @@ const REPAIR_BARE_HI = new Set([
   'command ठीक करो',
 ]);
 
-const KEYWORD = /repair|mishearing|theek karo|ठीक करो/;
+// सुनाइयाँ must be here too: MISHEARINGS_HI advertises the
+// Devanagari asks, which the narrower gate made dead
+// phrases (audit36 cross-feature check).
+const KEYWORD = /repair|mishearing|theek karo|ठीक करो|सुनाइयाँ/;
 
 export function parseIntentRepairPhrase(
   text: string,

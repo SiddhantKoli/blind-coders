@@ -319,6 +319,29 @@ test('phrases: budgets in English, Hinglish and Devanagari', () => {
     parseVoiceCommand('इस फ़ाइल को सुनने में कितना समय लगेगा'),
     { type: 'listenBudgetTime', scope: 'file', language: 'hi' },
   );
+  // These two TIME_FILE_EN phrases were dead: the keyword
+  // gate matched neither "read aloud" nor "reading"
+  // (audit36). Their negations stay refused, and plain
+  // "read this file aloud" is not stolen.
+  for (const phrase of [
+    'how long will this file take to read aloud',
+    'how long will reading this file take',
+  ]) {
+    assert.deepEqual(
+      parseVoiceCommand(phrase),
+      { type: 'listenBudgetTime', scope: 'file', language: 'en' },
+      phrase,
+    );
+    assert.equal(
+      parseVoiceCommand(`do not ${phrase}`).type,
+      'unknown',
+      `negated: ${phrase}`,
+    );
+  }
+  assert.notEqual(
+    parseVoiceCommand('read this file aloud').type,
+    'listenBudgetTime',
+  );
 });
 
 test('phrases: negations refused as unknown', () => {

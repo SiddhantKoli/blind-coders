@@ -87,7 +87,10 @@ const LIST_HI = new Set([
   'कौन से functions complex हैं',
 ]);
 
-const KEYWORD = /complex|जटिल/;
+// 'complicated' must be here too: LIST_EN advertises "list
+// complicated functions", which the narrower gate made a
+// dead phrase (audit36 cross-feature check).
+const KEYWORD = /complex|complicated|जटिल/;
 
 function matchSet(text: string): Intent | undefined {
   if (FILE_EN.has(text)) {

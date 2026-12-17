@@ -318,7 +318,14 @@ test('phrases parse: english', () => {
       phrase,
     );
   }
-  for (const phrase of ['list complex functions', 'which functions are complex']) {
+  // 'list complicated functions' is in LIST_EN but the keyword
+  // gate only matched /complex/, so it was a dead phrase
+  // (audit36); pin it and its negation.
+  for (const phrase of [
+    'list complex functions',
+    'which functions are complex',
+    'list complicated functions',
+  ]) {
     assert.deepEqual(
       parseVoiceCommand(phrase),
       { type: 'complexityList', language: 'en' },
