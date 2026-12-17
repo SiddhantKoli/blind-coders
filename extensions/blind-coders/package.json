@@ -1564,6 +1564,14 @@
       {
         "command": "blindCoders.filesWithNoCoverageAloud",
         "title": "Blind Coders: Files With No Coverage Aloud"
+      },
+      {
+        "command": "blindCoders.stashCountAloud",
+        "title": "Blind Coders: How Many Stashes Aloud (Read-Only)"
+      },
+      {
+        "command": "blindCoders.showStashAloud",
+        "title": "Blind Coders: Show a Stash Aloud (Read-Only)"
       }
     ],
     "configuration": {

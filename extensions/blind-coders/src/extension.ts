@@ -202,6 +202,9 @@ const actionsHandlers = lazyNamespace<
 const coverageHandlers = lazyNamespace<
   typeof import('./coverageHandlers')
 >(() => require('./coverageHandlers'));
+const stashHandlers = lazyNamespace<typeof import('./stashHandlers')>(() =>
+  require('./stashHandlers'),
+);
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -1589,7 +1592,7 @@ export function activate(context: vscode.ExtensionContext): void {
   register('gitDiffSummary', () => void git.gitDiffSummary(speak));
   register('gitLastCommits', () => void git.gitLastCommits(undefined, speak));
   register('gitListBranches', () => void git.gitListBranches(speak));
-  register('gitStashList', () => void git.gitStashList(speak));
+  register('gitStashList', () => void stashHandlers.listStashes(speak));
   register('gitPush', () => void git.gitPush(speak));
   register('gitCommit', async () => {
     const message = await vscode.window.showInputBox({
@@ -2580,6 +2583,26 @@ export function activate(context: vscode.ExtensionContext): void {
   register('filesWithNoCoverageAloud', () =>
     void coverageHandlers.readCoverageNoFiles(speak),
   );
+  register('stashCountAloud', () =>
+    void stashHandlers.listStashes(speak, 'en', true),
+  );
+  register('showStashAloud', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Stash number to read aloud (0 is the newest; read-only)',
+      placeHolder: '0',
+    });
+    if (text === undefined) {
+      return;
+    }
+    const index = text.trim() === '' ? 0 : Number(text.trim());
+    if (!Number.isInteger(index) || index < 0) {
+      await speak(
+        'That is not a stash number. Say a whole number, like 0 for the newest stash.',
+      );
+      return;
+    }
+    await stashHandlers.showStash(speak, index);
+  });
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
   register('forgetCommand', async () => {
