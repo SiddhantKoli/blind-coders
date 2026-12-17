@@ -83,3 +83,27 @@ test('verbosity defaults to normal and only brief shortens prompts', () => {
   assert.match(readChunkFooter(40, 200, 'normal'), /continue reading/);
   assert.equal(readChunkFooter(200, 200, 'brief'), ' End of file.');
 });
+
+test('an invalid cap falls back to the default instead of hanging', () => {
+  // Regression: splitSpokenText(text, 0) looped forever (cut at 0,
+  // rest never shrinks), freezing the extension host mid-speech.
+  const text = 'word '.repeat(300).trim();
+  for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, 0.5]) {
+    const chunks = splitSpokenText(text, bad);
+    assert.ok(chunks.length > 1, `cap ${bad} still splits`);
+    for (const chunk of chunks) {
+      assert.ok(chunk.length <= MAX_SPOKEN_CHARS);
+    }
+  }
+  assert.deepEqual(splitSpokenText('Saved.', 0), ['Saved.']);
+});
+
+test('hard splits never break a surrogate pair', () => {
+  const chunks = splitSpokenText('a' + '😀'.repeat(400));
+  assert.ok(chunks.length > 1);
+  for (const chunk of chunks) {
+    assert.doesNotMatch(chunk, /[\ud800-\udbff]$|^[\udc00-\udfff]/, 'no lone surrogate reaches TTS');
+    assert.ok(chunk.length <= MAX_SPOKEN_CHARS);
+  }
+  assert.equal(chunks.join(''), 'a' + '😀'.repeat(400));
+});

@@ -346,7 +346,11 @@ function decodeEntities(text: string): string {
           ? String.fromCodePoint(code)
           : whole;
       }
-      return named[body.toLowerCase()] ?? whole;
+      // Own-key only: &constructor; is not an entity.
+      const key = body.toLowerCase();
+      return Object.prototype.hasOwnProperty.call(named, key)
+        ? named[key]
+        : whole;
     },
   );
 }
@@ -491,14 +495,21 @@ export function parsePageAccessibility(html: string, url: string): PageSummary {
 
     // Landmarks: native elements first, then explicit roles.
     const role = getAttr(attrs, 'role');
-    if (role && LANDMARK_ROLES[role.toLowerCase()]) {
-      const name = LANDMARK_ROLES[role.toLowerCase()];
+    // Own-key only: role="constructor" / a <constructor> tag must not
+    // resolve through Object.prototype to a spoken "function Object()…".
+    const roleName = role
+      ? Object.prototype.hasOwnProperty.call(LANDMARK_ROLES, role.toLowerCase())
+        ? LANDMARK_ROLES[role.toLowerCase()]
+        : undefined
+      : undefined;
+    if (roleName) {
+      const name = roleName;
       addLandmark(
         name === 'region'
           ? labelledRegion(attrs) ?? 'region'
           : name,
       );
-    } else if (LANDMARK_ELEMENTS[tag]) {
+    } else if (Object.prototype.hasOwnProperty.call(LANDMARK_ELEMENTS, tag)) {
       addLandmark(LANDMARK_ELEMENTS[tag]);
     }
 

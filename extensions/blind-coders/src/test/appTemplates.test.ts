@@ -118,3 +118,11 @@ test('validateScaffoldFile rejects an oversized scaffold file', () => {
   const huge = `<!DOCTYPE html><html>${'x'.repeat(200_001)}</html>`;
   assert.match(validateScaffoldFile('login.html', huge) ?? '', /too large/);
 });
+
+test('prototype keys are not spoken template names', () => {
+  // Regression: "build me a constructor" resolved through
+  // Object.prototype and handed the builder a function as template id.
+  assert.equal(resolveSpokenTemplateName('constructor'), undefined);
+  assert.equal(resolveSpokenTemplateName('__proto__'), undefined);
+  assert.equal(resolveSpokenTemplateName('login page'), 'login');
+});
