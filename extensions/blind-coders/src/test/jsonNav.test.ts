@@ -452,3 +452,49 @@ test('phrases: negations are refused, neighbours are not hijacked', () => {
   assert.equal(parseVoiceCommand('next error').type, 'nextError');
   assert.equal(parseVoiceCommand('go to definition').type, 'goToDefinition');
 });
+
+test('deeply nested documents are refused, never a stack-overflow crash', () => {
+  // Regression: 5000-deep nesting threw an uncaught RangeError out
+  // of parseDataDocument (whose contract is ok:false on malformed
+  // input), crashing the handler instead of refusing honestly.
+  const cases: [string, 'json' | 'yaml'][] = [
+    ['{"a":'.repeat(5000) + '1' + '}'.repeat(5000), 'json'],
+    ['['.repeat(5000) + '1' + ']'.repeat(5000), 'json'],
+    ['a: ' + '['.repeat(5000) + '1' + ']'.repeat(5000), 'yaml'],
+    [
+      Array.from({ length: 2000 }, (_, i) => `${' '.repeat(i * 2)}k${i}:`).join(
+        '\n',
+      ) +
+        '\n' +
+        ' '.repeat(4000) +
+        'v: 1',
+      'yaml',
+    ],
+  ];
+  for (const [text, kind] of cases) {
+    const parsed = parseDataDocument(text, kind);
+    assert.equal(parsed.ok, false, `${kind} deep nesting refused`);
+    if (!parsed.ok) {
+      assert.match(parsed.error, /nested more than/);
+    }
+  }
+  // Ordinary nesting still parses.
+  const shallow = parseDataDocument('{"a":{"b":{"c":[1,{"d":2}]}}}', 'json');
+  assert.equal(shallow.ok, true);
+});
+
+test('large flat JSON with many numbers parses fast and correctly', () => {
+  // Regression guard for the per-number file slice: 20000 keys with
+  // numbers used to copy the remaining file for every number token.
+  const obj: Record<string, { a: number }> = {};
+  for (let i = 0; i < 20000; i++) {
+    obj[`key${i}`] = { a: i };
+  }
+  const started = Date.now();
+  const parsed = parseDataDocument(JSON.stringify(obj), 'json');
+  assert.equal(parsed.ok, true);
+  if (parsed.ok) {
+    assert.equal(parsed.root.children.length, 20000);
+  }
+  assert.ok(Date.now() - started < 5000, 'large JSON parse stays fast');
+});
