@@ -211,6 +211,9 @@ const tokenHandlers = lazyNamespace<typeof import('./tokenHandlers')>(() =>
 const manifestHandlers = lazyNamespace<
   typeof import('./manifestHandlers')
 >(() => require('./manifestHandlers'));
+const makefileHandlers = lazyNamespace<
+  typeof import('./makefileHandlers')
+>(() => require('./makefileHandlers'));
 const pyprojectHandlers = lazyNamespace<
   typeof import('./pyprojectHandlers')
 >(() => require('./pyprojectHandlers'));
@@ -2870,6 +2873,22 @@ async function executeIntentInner(
       return;
     case 'listRustDependencies':
       await manifestHandlers.listRustDependencies(speak, intent.language ?? 'en');
+      return;
+    case 'explainMakefile':
+      await makefileHandlers.explainMakefile(speak, intent.language ?? 'en');
+      return;
+    case 'listMakefileTargets':
+      await makefileHandlers.listMakefileTargets(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'explainMakefileTarget':
+      await makefileHandlers.explainMakefileTarget(
+        speak,
+        intent.target,
+        intent.language ?? 'en',
+      );
       return;
     case 'listPythonDependencies':
       await pyprojectHandlers.listPythonDependencies(speak, intent.language ?? 'en');

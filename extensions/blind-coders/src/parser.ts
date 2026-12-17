@@ -37,6 +37,7 @@ import { parseGitignorePhrase } from './gitignorePhrase';
 import { parseMdLinksPhrase } from './mdLinksPhrase';
 import { parseSemverPhrase } from './semverPhrase';
 import { parseManifestPhrase } from './manifestPhrase';
+import { parseMakefilePhrase } from './makefilePhrase';
 import { parsePyprojectPhrase } from './pyprojectPhrase';
 import { parseTsconfigPhrase } from './tsconfigPhrase';
 import { parseTokenPhrase } from './tokenPhrase';
@@ -268,6 +269,9 @@ export type Intent =
   | { type: 'explainCargoFile'; language?: 'hi' | 'en' }
   | { type: 'cargoVersionNeeded'; language?: 'hi' | 'en' }
   | { type: 'listRustDependencies'; language?: 'hi' | 'en' }
+  | { type: 'explainMakefile'; language?: 'hi' | 'en' }
+  | { type: 'listMakefileTargets'; language?: 'hi' | 'en' }
+  | { type: 'explainMakefileTarget'; target?: string; language?: 'hi' | 'en' }
   | { type: 'explainPyproject'; language?: 'hi' | 'en' }
   | { type: 'pythonVersionNeeded'; language?: 'hi' | 'en' }
   | { type: 'listPythonDependencies'; language?: 'hi' | 'en' }
@@ -3050,6 +3054,17 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
     if (name) {
       return { type: 'findUsages', name };
     }
+  }
+  // Makefile reader (explain this makefile / what targets does
+  // this makefile have / what does the build target do) — static
+  // parsing, make is never run, phrases in makefilePhrase.ts.
+  // Before the ask-codebase "what does … do" catch-all below,
+  // the Hindi tables, task phrases and the AI explain phrases; every phrase names the makefile or a target, so
+  // neighbours ("run the build task", "list tasks", "explain
+  // this file", "what does this function do") keep their intents.
+  const makefileIntent = parseMakefilePhrase(text, raw);
+  if (makefileIntent) {
+    return makefileIntent;
   }
   // --- Ask the codebase (pair programmer) --------------------------------
   // These sit before "explain this function" below: "what does this file
