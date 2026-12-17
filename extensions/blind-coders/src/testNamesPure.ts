@@ -112,14 +112,34 @@ export function speakableTestName(raw: string): string {
   return name || '(unnamed test)';
 }
 
-function lineAt(text: string, index: number): number {
-  let line = 1;
-  for (let i = 0; i < index && i < text.length; i += 1) {
+/**
+ * Line-start offsets, built once per scan. Counting
+ * newlines from the top for every event was quadratic: a
+ * 200k-char file of small tests took seconds (audit40).
+ */
+function lineStarts(text: string): number[] {
+  const starts = [0];
+  for (let i = 0; i < text.length; i += 1) {
     if (text[i] === '\n') {
-      line += 1;
+      starts.push(i + 1);
     }
   }
-  return line;
+  return starts;
+}
+
+/** 1-based line containing offset, by binary search. */
+function lineAt(starts: number[], index: number): number {
+  let low = 0;
+  let high = starts.length - 1;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (starts[mid] <= index) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return low + 1;
 }
 
 /**
@@ -214,6 +234,7 @@ const JS_CASES = new Set([
 ]);
 
 function jsEvents(text: string): RawEvent[] {
+  const starts = lineStarts(text);
   const masked = maskCommentsAndStrings(text);
   const depths = braceDepths(masked);
   const events: RawEvent[] = [];
@@ -258,7 +279,7 @@ function jsEvents(text: string): RawEvent[] {
       kind: JS_SUITES.has(keyword) ? 'suite' : 'case',
       name: match[4].replace(/\\(.)/g, '$1'),
       flag,
-      line: lineAt(text, match.index),
+      line: lineAt(starts, match.index),
       depth: depths[match.index] ?? 0,
       index: match.index,
     });
@@ -316,18 +337,17 @@ function pythonEvents(text: string): RawEvent[] {
 }
 
 function goEvents(text: string): RawEvent[] {
+  const starts = lineStarts(text);
   const masked = maskCommentsAndStrings(text);
   const depths = braceDepths(masked);
   const events: RawEvent[] = [];
   const fnPattern =
     /(?<![\w$.])func\s+(?:\([^)]*\)\s*)?(Test\w+)\s*\(/g;
   let match: RegExpExecArray | null;
-  const starts: number[] = [];
   while ((match = fnPattern.exec(text)) !== null) {
     if (masked[match.index] !== 'f') {
       continue;
     }
-    starts.push(match.index);
     // t.Skip inside this function (before the next one)
     // marks the whole test skipped.
     const rest = text.slice(match.index, match.index + 4000);
@@ -337,7 +357,7 @@ function goEvents(text: string): RawEvent[] {
       kind: 'case',
       name: match[1],
       flag: /\bt\.Skip(?:Now)?\s*\(/.test(body) ? 'skip' : undefined,
-      line: lineAt(text, match.index),
+      line: lineAt(starts, match.index),
       depth: depths[match.index] ?? 0,
       index: match.index,
     });
@@ -350,7 +370,7 @@ function goEvents(text: string): RawEvent[] {
     events.push({
       kind: 'case',
       name: match[1].replace(/\\(.)/g, '$1'),
-      line: lineAt(text, match.index),
+      line: lineAt(starts, match.index),
       depth: depths[match.index] ?? 0,
       index: match.index,
     });

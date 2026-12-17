@@ -314,3 +314,22 @@ test('audit40: deeply nested suites do not overflow the stack', () => {
   assert.match(formatTestCount(report, 'deep.test.ts'), /8000 suites/);
   assert.match(formatSkippedFocused(report, 'deep.test.ts'), /Focused/);
 });
+
+test('audit40: many small tests scan in bounded time with true lines', () => {
+  const js = "it('a',()=>{});\n".repeat(5_000);
+  let start = Date.now();
+  const jsReport = analyseTestNames(js, 'many.test.ts');
+  assert.ok(Date.now() - start < 3_000, 'js scan bounded');
+  assert.equal(jsReport.caseCount, 5_000);
+  assert.equal(jsReport.roots[4_999].line, 5_000);
+
+  let go = '';
+  for (let i = 0; i < 5_000; i += 1) {
+    go += `func TestA${i}(t *testing.T) {}\n`;
+  }
+  start = Date.now();
+  const goReport = analyseTestNames(go, 'many_test.go');
+  assert.ok(Date.now() - start < 3_000, 'go scan bounded');
+  assert.equal(goReport.caseCount, 5_000);
+  assert.equal(goReport.roots[4_999].line, 5_000);
+});
