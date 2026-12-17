@@ -34,6 +34,7 @@ import { parseStashPhrase } from './stashPhrase';
 import type { StashMutation } from './stashPure';
 import { parseLicensePhrase } from './licensePhrase';
 import { parseGitignorePhrase } from './gitignorePhrase';
+import { parseTokenPhrase } from './tokenPhrase';
 import type { NumberBase } from './convertPure';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
@@ -288,6 +289,7 @@ export type Intent =
   | { type: 'gitignoreCheck'; target?: string; language?: 'hi' | 'en' }
   | { type: 'gitignoreSummary'; language?: 'hi' | 'en' }
   | { type: 'gitignoreTrackedSecrets'; language?: 'hi' | 'en' }
+  | { type: 'identifyToken'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -3213,6 +3215,17 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const convertIntent = parseConvertPhrase(text, raw);
   if (convertIntent) {
     return convertIntent;
+  }
+  // Token and hash identifier (what is this token / identify this
+  // string / decode this jwt / is this token expired) — exact
+  // phrases in tokenPhrase.ts. After the env phrases, so asking
+  // for an env value stays refused there and never becomes a way
+  // to have a secret spoken, and after colour/convert, so "what
+  // is this number/colour/timestamp" keep their readers. The
+  // handler describes the token; it never speaks it in full.
+  const tokenIntent = parseTokenPhrase(text, raw);
+  if (tokenIntent) {
+    return tokenIntent;
   }
   // Accessibility audit (check accessibility of this file / next
   // accessibility issue / list headings and landmarks in this
