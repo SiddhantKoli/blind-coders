@@ -48,6 +48,7 @@ import { parseKustomizePhrase } from './kustomizePhrase';
 import { parseSkaffoldPhrase } from './skaffoldPhrase';
 import { parseTiltPhrase } from './tiltPhrase';
 import { parseDaggerPhrase } from './daggerPhrase';
+import { parseListenBudgetPhrase } from './listenBudgetPhrase';
 import { parseNixPhrase } from './nixPhrase';
 import { parseVagrantPhrase } from './vagrantPhrase';
 import { parseDenoPhrase } from './denoPhrase';
@@ -444,6 +445,18 @@ export type Intent =
   | { type: 'daggerExplain'; language?: 'hi' | 'en' }
   | { type: 'daggerFunctions'; language?: 'hi' | 'en' }
   | { type: 'daggerDependencies'; language?: 'hi' | 'en' }
+  | {
+      type: 'listenBudgetSummary';
+      budgetSeconds: number;
+      defaulted?: boolean;
+      language?: 'hi' | 'en';
+    }
+  | { type: 'listenBudgetContinue'; language?: 'hi' | 'en' }
+  | {
+      type: 'listenBudgetTime';
+      scope: 'file' | 'selection' | 'auto';
+      language?: 'hi' | 'en';
+    }
   | { type: 'nixExplain'; language?: 'hi' | 'en' }
   | { type: 'nixShellPackages'; language?: 'hi' | 'en' }
   | { type: 'nixFlakeInputs'; language?: 'hi' | 'en' }
@@ -3055,6 +3068,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const daggerIntent = parseDaggerPhrase(text, raw);
   if (daggerIntent) {
     return daggerIntent;
+  }
+  // Listening-budget summariser (summarise this file in 30
+  // seconds / continue the summary / how long will this take
+  // to hear) — exact phrases in listenBudgetPhrase.ts,
+  // extractive ranking in listenBudgetPure.ts. Before the
+  // ask-codebase catch-all and the AI explain phrases, so a
+  // timed summary is never a codebase question, while
+  // "summarize this file", "explain this file", "project
+  // summary" and "read file" keep their intents. Read-only
+  // and offline: no AI is called.
+  const listenBudgetIntent = parseListenBudgetPhrase(text, raw);
+  if (listenBudgetIntent) {
+    return listenBudgetIntent;
   }
   // Nix flake / shell reader (explain this flake / what packages
   // does this shell provide / list flake inputs) — exact phrases

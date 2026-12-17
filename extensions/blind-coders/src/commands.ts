@@ -238,6 +238,9 @@ const tiltHandlers = lazyNamespace<typeof import('./tiltHandlers')>(() =>
 const daggerHandlers = lazyNamespace<
   typeof import('./daggerHandlers')
 >(() => require('./daggerHandlers'));
+const listenBudgetHandlers = lazyNamespace<
+  typeof import('./listenBudgetHandlers')
+>(() => require('./listenBudgetHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3537,6 +3540,27 @@ async function executeIntentInner(
     case 'daggerDependencies':
       await daggerHandlers.daggerModuleDependencies(
         speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'listenBudgetSummary':
+      await listenBudgetHandlers.summariseFileWithinBudget(
+        speak,
+        intent.budgetSeconds,
+        intent.language ?? 'en',
+        intent.defaulted ?? false,
+      );
+      return;
+    case 'listenBudgetContinue':
+      await listenBudgetHandlers.continueListenSummary(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'listenBudgetTime':
+      await listenBudgetHandlers.listeningTimeAloud(
+        speak,
+        intent.scope,
         intent.language ?? 'en',
       );
       return;
