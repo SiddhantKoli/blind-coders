@@ -21,6 +21,8 @@ import { parseFileFormatPhrase } from './fileFormatPhrase';
 import { parseComparePhrase } from './comparePhrase';
 import { parseRegexPhrase } from './regexPhrase';
 import { parseColourPhrase } from './colourPhrase';
+import { parseConvertPhrase } from './convertPhrase';
+import type { NumberBase } from './convertPure';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
 import { parsePackagePhrase } from './packagePhrase';
@@ -232,6 +234,16 @@ export type Intent =
       language?: 'hi' | 'en';
     }
   | { type: 'listColoursInFile'; language?: 'hi' | 'en' }
+  | { type: 'numberAtCursor'; to?: NumberBase; language?: 'hi' | 'en' }
+  | {
+      type: 'convertValue';
+      value: string;
+      from?: string;
+      to: string;
+      language?: 'hi' | 'en';
+    }
+  | { type: 'howManyBytes'; to?: string; language?: 'hi' | 'en' }
+  | { type: 'timestampAtCursor'; value?: string; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -3039,6 +3051,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const colourIntent = parseColourPhrase(text, raw);
   if (colourIntent) {
     return colourIntent;
+  }
+  // Number/unit converter (what is this number in hex / convert
+  // 255 to hex / convert 1024 bytes to kilobytes / convert 90
+  // minutes to hours / what is this timestamp) — anchored,
+  // validated captures in convertPhrase.ts. After the file-format
+  // phrases, so "convert indentation to spaces", "convert tabs to
+  // spaces" and "convert line endings to lf" keep their intents;
+  // "convert this file to pdf", "convert to camel case" and
+  // "confirm conversion" match nothing there either.
+  const convertIntent = parseConvertPhrase(text, raw);
+  if (convertIntent) {
+    return convertIntent;
   }
   // Workspace-wide search and result navigation — phrases in
   // workspaceSearchPhrase.ts. Before the Hindi tables, the repo
