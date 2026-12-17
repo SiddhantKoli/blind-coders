@@ -119,6 +119,7 @@ import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
 import { formatOfflineMatrix } from './offlineMatrix';
+import { expandDictation } from './dictatePure';
 import {
   displayPath,
   enclosingSymbols,
@@ -1021,22 +1022,62 @@ export async function runTask(kind: TaskKind, speak: SpeakFn): Promise<void> {
 }
 
 /**
-  * Insert dictated text at the cursor.
+  * Persistent dictation spell mode ("spell mode on"): while it is on,
+  * every dictation is interpreted letter-by-letter until "spell mode
+  * off". One-shot spelled dictation ("dictate spell a u t h") does not
+  * touch this state.
   */
-export async function dictateText(text: string, speak: SpeakFn): Promise<void> {
+let dictationSpellMode = false;
+
+export function isDictationSpellMode(): boolean {
+  return dictationSpellMode;
+}
+
+export async function setDictationSpellMode(
+  enabled: boolean,
+  speak: SpeakFn,
+): Promise<void> {
+  dictationSpellMode = enabled;
+  await speak(
+    enabled
+      ? 'Spell mode on. Dictation will be inserted letter by letter. Say spell mode off to stop.'
+      : 'Spell mode off. Dictation is back to whole words.',
+  );
+}
+
+export async function toggleDictationSpellMode(
+  speak: SpeakFn,
+): Promise<void> {
+  await setDictationSpellMode(!dictationSpellMode, speak);
+}
+
+/**
+  * Insert dictated text at the cursor. Spoken punctuation and symbol
+  * names expand into the characters themselves and case phrases
+  * ("camel case user name") convert, via dictatePure.ts; in spell
+  * mode the text is joined letter by letter. The expanded text is
+  * read back so the user hears exactly what landed.
+  */
+export async function dictateText(
+  text: string,
+  speak: SpeakFn,
+  options: { spell?: boolean } = {},
+): Promise<void> {
   const editor = vscode.window.activeTextEditor;
   if (!editor) {
     await speak('No file is open.');
     return;
   }
-  const trimmed = text.trim();
-  if (!trimmed) {
+  const expanded = expandDictation(text, {
+    spellMode: options.spell === true || dictationSpellMode,
+  });
+  if (!expanded) {
     return;
   }
   await editor.edit((edit) => {
-    edit.insert(editor.selection.active, trimmed);
+    edit.insert(editor.selection.active, expanded);
   });
-  await speak(`Inserted: ${trimmed}`);
+  await speak(`Inserted: ${expanded}`);
 }
 
 /** Leading whitespace of a line (the base indent generated code aligns to). */
@@ -2148,7 +2189,10 @@ async function executeIntentInner(
       await togglePanel(speak);
       return;
     case 'dictate':
-      await dictateText(intent.text, speak);
+      await dictateText(intent.text, speak, { spell: intent.spell });
+      return;
+    case 'setDictationSpellMode':
+      await setDictationSpellMode(intent.enabled, speak);
       return;
     case 'generateCode':
       await generateCodeAtCursor(intent.request, speak);
