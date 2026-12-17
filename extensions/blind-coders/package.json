@@ -49,6 +49,30 @@
         "title": "Blind Coders: Read Problems Aloud"
       },
       {
+        "command": "blindCoders.listErrorsInFile",
+        "title": "Blind Coders: List Errors in This File"
+      },
+      {
+        "command": "blindCoders.listErrorsInWorkspace",
+        "title": "Blind Coders: List Errors in Workspace"
+      },
+      {
+        "command": "blindCoders.nextError",
+        "title": "Blind Coders: Go to Next Error"
+      },
+      {
+        "command": "blindCoders.prevError",
+        "title": "Blind Coders: Go to Previous Error"
+      },
+      {
+        "command": "blindCoders.firstError",
+        "title": "Blind Coders: Go to First Error"
+      },
+      {
+        "command": "blindCoders.lastError",
+        "title": "Blind Coders: Go to Last Error"
+      },
+      {
         "command": "blindCoders.fileOutline",
         "title": "Blind Coders: What's in This File (Outline)"
       },

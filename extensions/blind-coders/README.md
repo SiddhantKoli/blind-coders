@@ -8,7 +8,7 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 144 commands in the Command
+Welcome / Getting Started**. There are 150 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
@@ -48,6 +48,31 @@ cut off by a text-to-speech time limit.
    speech off first (barge-in), so you never talk over a readback.
 - **Voice commands** — open a file by name, go to a line, read the current
    line / selection / problems aloud.
+- **Error navigation** — "list errors" reads this file's problems in
+   line order with honest severity counts (information notes and hints
+   are never called warnings), capped at ten with the remainder
+   counted; "list errors in the workspace" does the same across every
+   file VS Code has diagnostics for, naming each file. "Next error" /
+   "previous error" jump from where the cursor actually is — move by
+   hand first and they still mean the next one after you — wrapping
+   around with the wrap announced, and "first error" / "last error"
+   jump to the ends. Each landing speaks "Problem 2 of 5", severity,
+   line and column, and the source/code when the language server gave
+   one. "Explain this error" explains the diagnostic at the cursor
+   deterministically and offline; if the cursor is not on one, the
+   nearest is explained and labelled as nearest, never passed off as
+   the current one, and when the built-in guide has no entry it offers
+   the opt-in AI version, "explain this error with AI" (needs a Gemini
+   or Muse key; without one it falls back to the offline explanation).
+   Hindi too: "गलतियों की सूची" / "galtiyon ki soochi", "पूरे
+   प्रोजेक्ट की गलतियाँ बताओ" / "poore project ki galtiyan batao",
+   "अगली गलती" / "agli galti", "पिछली गलती" / "pichli galti",
+   "पहली गलती" / "pehli galti", "आखिरी गलती" / "aakhiri galti",
+   "वर्तमान गलती समझाओ" / "vartaman galti samjhao", "एआई से इस एरर
+   को समझाओ" / "ai se is error ko samjhao". Also in the Command
+   Palette as **Blind Coders: List Errors in This File**, **List
+   Errors in Workspace**, **Go to Next/Previous/First/Last Error**,
+   and under "help with errors".
 - **Where am I + spell-check** — "where am I" speaks the breadcrumb a
    sighted user glances at: file (workspace-relative), the enclosing
    class/function chain, line and column, indent level, unsaved-changes

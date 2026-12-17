@@ -1035,6 +1035,12 @@ export function activate(context: vscode.ExtensionContext): void {
   register('readCharacters', () => void cmd.readCharacters(speak));
   register('whatIsSelected', () => void cmd.whatIsSelected(speak));
   register('readErrors', () => void cmd.readProblems(speak));
+  register('listErrorsInFile', () => void cmd.listErrors('file', speak));
+  register('listErrorsInWorkspace', () => void cmd.listErrors('workspace', speak));
+  register('nextError', () => void cmd.nextError(speak));
+  register('prevError', () => void cmd.prevError(speak));
+  register('firstError', () => void cmd.firstError(speak));
+  register('lastError', () => void cmd.lastError(speak));
   register('fileOutline', () => void understand.fileOutline(speak));
   register('explainFunction', () => void understand.explainFunction(speak));
   register('generateTests', () =>
