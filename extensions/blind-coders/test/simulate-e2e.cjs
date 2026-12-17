@@ -8781,6 +8781,81 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('changelog reader: discovery walk-up, version lookup, hindi, neighbours (english + hindi)', async () => {
+    FAKE_FILES['/workspace/CHANGELOG.md'] = [
+      '# Changelog',
+      '',
+      '## [Unreleased]',
+      '### Added',
+      '- Work in progress thing',
+      '',
+      '## [1.2.0] - 2026-01-01',
+      '### Added',
+      '- [Voice search](https://example.com/search) for files',
+      '### Fixed',
+      '- Crash on save',
+      '',
+      '## v1.1.0',
+      '- First public release',
+    ];
+    try {
+      // Discovery walk-up: scratch.js lives in src/, the
+      // changelog is in the workspace root above it.
+      await dispatch('open file scratch.js');
+      assert.equal(currentEditor.document.fileName, '/workspace/src/scratch.js');
+      await dispatch('read the changelog');
+      assert.match(spoken.at(-1), /Unreleased section with 1 entry; that is not a release/);
+      assert.match(spoken.at(-1), /latest release in CHANGELOG\.md is version 1\.2\.0, dated 2026-01-01/);
+      assert.match(spoken.at(-1), /Added: 1 entry: Voice search for files\./);
+      assert.doesNotMatch(spoken.at(-1), /example\.com/);
+      await dispatch('what changed in the latest version');
+      assert.match(spoken.at(-1), /version 1\.2\.0/);
+      // Version lookup, padded and missing.
+      await dispatch('what changed in version 1.1');
+      assert.match(spoken.at(-1), /^Version 1\.1\.0 in CHANGELOG\.md, with no date listed\./);
+      await dispatch('what changed in version 9.9.9');
+      assert.match(spoken.at(-1), /^Version 9\.9\.9 is not in CHANGELOG\.md\. Versions available: Unreleased, 1\.2\.0, 1\.1\.0\./);
+      await dispatch('list versions in the changelog');
+      assert.match(spoken.at(-1), /CHANGELOG\.md has 3 version headings: Unreleased \(not a release\), 1\.2\.0 \(2026-01-01\), 1\.1\.0\./);
+      // A changelog beside the active file wins over the root one.
+      FAKE_FILES['/workspace/src/CHANGES.md'] = [
+        '## [3.0.0] - 2026-03-03',
+        '### Changed',
+        '- Beside-the-file release',
+      ];
+      await dispatch('read the changelog');
+      assert.match(spoken.at(-1), /latest release in CHANGES\.md is version 3\.0\.0/);
+      delete FAKE_FILES['/workspace/src/CHANGES.md'];
+      // The open file itself, when it is the changelog.
+      await dispatch('open file CHANGELOG.md');
+      assert.equal(currentEditor.document.fileName, '/workspace/CHANGELOG.md');
+      await dispatch('read the changelog');
+      assert.match(spoken.at(-1), /version 1\.2\.0/);
+      // Hindi ask, Hindi (Devanagari) answer.
+      await dispatch('changelog padho');
+      assert.match(spoken.at(-1), /सबसे नया जारी संस्करण 1\.2\.0 है, तारीख़ 2026-01-01।/);
+      await dispatch('latest version mein kya badla');
+      assert.match(spoken.at(-1), /जोड़ा गया: 1 प्रविष्टि: Voice search for files।/);
+      // Negation reads nothing; neighbours keep their intents.
+      await dispatch('do not read the changelog');
+      assert.doesNotMatch(spoken.at(-1), /latest release in CHANGELOG/);
+      await dispatch('changelog mat padho');
+      assert.doesNotMatch(spoken.at(-1), /सबसे नया जारी संस्करण/);
+      await dispatch('what changed');
+      assert.doesNotMatch(spoken.at(-1), /latest release in CHANGELOG/);
+      await dispatch('recent commits');
+      assert.doesNotMatch(spoken.at(-1), /latest release in CHANGELOG/);
+      await dispatch('read the changelog with ai');
+      assert.doesNotMatch(spoken.at(-1), /latest release in CHANGELOG/);
+      await dispatch('help with changelog');
+      assert.match(spoken.at(-1), /read the changelog/);
+      assert.match(spoken.at(-1), /list versions in the changelog/);
+    } finally {
+      delete FAKE_FILES['/workspace/CHANGELOG.md'];
+      delete FAKE_FILES['/workspace/src/CHANGES.md'];
+    }
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {
