@@ -94,6 +94,10 @@ interface RawEvent {
  */
 export function speakableTestName(raw: string): string {
   let name = redactSecrets(raw, []);
+  name = name
+    .replace(/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, '[redacted]')
+    .replace(/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, '[redacted]')
+    .replace(/[\0-\x1f\x7f]/g, ' ');
   name = name.replace(
     /\b(api[_-]?key|secret|token|password|passwd|credential)s?\b\s*[:=]\s*\S+/gi,
     '$1 [redacted]',
@@ -110,6 +114,41 @@ export function speakableTestName(raw: string): string {
     name = `${name.slice(0, TEST_NAMES_NAME_CAP - 1).trimEnd()}…`;
   }
   return name || '(unnamed test)';
+}
+
+/**
+ * A file name safe to speak alongside the outline: the
+ * same credential redaction as test names, control
+ * characters removed, length capped. A token pasted into
+ * a file name must not be read back (audit40 fuzz: the
+ * format functions interpolated the name verbatim).
+ */
+export function speakableTestFileName(raw: string): string {
+  let name = redactSecrets(raw, []);
+  name = name
+    .replace(/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, '[redacted]')
+    .replace(/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, '[redacted]')
+    .replace(
+      /\b(api[_-]?key|secret|token|password|passwd|credential)s?\b\s*[:=]\s*\S+/gi,
+      '$1 [redacted]',
+    )
+    .replace(/[\0-\x1f\x7f]/g, '');
+  const dot = name.indexOf('.');
+  const stem = dot >= 0 ? name.slice(0, dot) : name;
+  const rest = dot >= 0 ? name.slice(dot) : '';
+  if (
+    stem.length >= 24 &&
+    /^[A-Za-z0-9+/=_-]+$/.test(stem) &&
+    /[0-9]/.test(stem) &&
+    /[a-z]/.test(stem) &&
+    /[A-Z]/.test(stem)
+  ) {
+    name = `[redacted]${rest}`;
+  }
+  if (name.length > TEST_NAMES_NAME_CAP) {
+    name = `${name.slice(0, TEST_NAMES_NAME_CAP - 1)}…`;
+  }
+  return name || '(unnamed file)';
 }
 
 /**
@@ -667,8 +706,8 @@ function noTests(
 ): string {
   const base =
     language === 'hi'
-      ? `${fileName} में कोई test नहीं मिला। मैं describe/it, Python के test_ functions, Go के Test functions और Rust के #[test] नाम पढ़ता हूँ; runtime पर बने नाम मुझे नहीं दिखते।`
-      : `No tests found in ${fileName}. I read describe and it names, Python test_ functions, Go Test functions and Rust #[test] names; names generated at runtime are invisible to me.`;
+      ? `${speakableTestFileName(fileName)} में कोई test नहीं मिला। मैं describe/it, Python के test_ functions, Go के Test functions और Rust के #[test] नाम पढ़ता हूँ; runtime पर बने नाम मुझे नहीं दिखते।`
+      : `No tests found in ${speakableTestFileName(fileName)}. I read describe and it names, Python test_ functions, Go Test functions and Rust #[test] names; names generated at runtime are invisible to me.`;
   return base + partialNote(report, language);
 }
 
@@ -777,8 +816,8 @@ export function formatTestOutline(
   const counts = countsPhrase(report, language);
   const head =
     language === 'hi'
-      ? `${fileName} में ${report.caseCount} tests हैं, ${report.suiteCount} suites में${counts ? ` (${counts})` : ''}। Outline: ${outline}.`
-      : `${fileName} has ${report.caseCount} ${report.caseCount === 1 ? 'test' : 'tests'} in ${report.suiteCount} ${report.suiteCount === 1 ? 'suite' : 'suites'}${counts ? ` (${counts})` : ''}. Outline: ${outline}.`;
+      ? `${speakableTestFileName(fileName)} में ${report.caseCount} tests हैं, ${report.suiteCount} suites में${counts ? ` (${counts})` : ''}। Outline: ${outline}.`
+      : `${speakableTestFileName(fileName)} has ${report.caseCount} ${report.caseCount === 1 ? 'test' : 'tests'} in ${report.suiteCount} ${report.suiteCount === 1 ? 'suite' : 'suites'}${counts ? ` (${counts})` : ''}. Outline: ${outline}.`;
   let remainder = '';
   if (budget.casesHidden > 0 || budget.suitesHidden > 0) {
     const bits: string[] = [];
@@ -822,8 +861,8 @@ export function formatTestCount(
   const counts = countsPhrase(report, language);
   const base =
     language === 'hi'
-      ? `${fileName} में कुल ${report.caseCount} tests हैं, ${report.suiteCount} suites में${counts ? `: ${counts}` : ', कोई skipped या focused नहीं'}।`
-      : `${fileName} has ${report.caseCount} ${report.caseCount === 1 ? 'test' : 'tests'} in ${report.suiteCount} ${report.suiteCount === 1 ? 'suite' : 'suites'}${counts ? `: ${counts}` : ', none skipped or focused'}.`;
+      ? `${speakableTestFileName(fileName)} में कुल ${report.caseCount} tests हैं, ${report.suiteCount} suites में${counts ? `: ${counts}` : ', कोई skipped या focused नहीं'}।`
+      : `${speakableTestFileName(fileName)} has ${report.caseCount} ${report.caseCount === 1 ? 'test' : 'tests'} in ${report.suiteCount} ${report.suiteCount === 1 ? 'suite' : 'suites'}${counts ? `: ${counts}` : ', none skipped or focused'}.`;
   return (
     base +
     duplicateNote(report, language) +
@@ -899,14 +938,14 @@ export function formatSkippedFocused(
   if (lists.length === 0) {
     const base =
       language === 'hi'
-        ? `${fileName} के ${report.caseCount} tests में कोई skipped, focused या todo test नहीं है।`
-        : `None of the ${report.caseCount} tests in ${fileName} is skipped, focused or todo.`;
+        ? `${speakableTestFileName(fileName)} के ${report.caseCount} tests में कोई skipped, focused या todo test नहीं है।`
+        : `None of the ${report.caseCount} tests in ${speakableTestFileName(fileName)} is skipped, focused or todo.`;
     return base + partialNote(report, language);
   }
   const head =
     language === 'hi'
-      ? `${fileName} में flagged tests हैं। `
-      : `${fileName} has flagged tests. `;
+      ? `${speakableTestFileName(fileName)} में flagged tests हैं। `
+      : `${speakableTestFileName(fileName)} has flagged tests. `;
   return (
     head +
     lists.join(' ') +
