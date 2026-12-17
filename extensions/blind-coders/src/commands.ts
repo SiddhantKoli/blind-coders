@@ -229,6 +229,9 @@ const helmHandlers = lazyNamespace<typeof import('./helmHandlers')>(() =>
 const kustomizeHandlers = lazyNamespace<
   typeof import('./kustomizeHandlers')
 >(() => require('./kustomizeHandlers'));
+const tiltHandlers = lazyNamespace<typeof import('./tiltHandlers')>(() =>
+  require('./tiltHandlers'),
+);
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3491,6 +3494,18 @@ async function executeIntentInner(
       return;
     case 'kustomizePatches':
       await kustomizeHandlers.kustomizationPatches(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'tiltExplain':
+      await tiltHandlers.explainTiltfile(speak, intent.language ?? 'en');
+      return;
+    case 'tiltImages':
+      await tiltHandlers.tiltImages(speak, intent.language ?? 'en');
+      return;
+    case 'tiltLocalResources':
+      await tiltHandlers.tiltLocalResources(
         speak,
         intent.language ?? 'en',
       );

@@ -244,6 +244,9 @@ const helmHandlers = lazyNamespace<typeof import('./helmHandlers')>(() =>
 const kustomizeHandlers = lazyNamespace<
   typeof import('./kustomizeHandlers')
 >(() => require('./kustomizeHandlers'));
+const tiltHandlers = lazyNamespace<typeof import('./tiltHandlers')>(() =>
+  require('./tiltHandlers'),
+);
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3091,6 +3094,13 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('kustomizationPatchesAloud', () =>
     void kustomizeHandlers.kustomizationPatches(speak),
+  );
+  register('explainTiltfileAloud', () =>
+    void tiltHandlers.explainTiltfile(speak),
+  );
+  register('tiltImagesAloud', () => void tiltHandlers.tiltImages(speak));
+  register('tiltLocalResourcesAloud', () =>
+    void tiltHandlers.tiltLocalResources(speak),
   );
   register('explainNixFlakeAloud', () =>
     void nixHandlers.explainNixFlake(speak),
