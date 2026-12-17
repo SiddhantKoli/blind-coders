@@ -87,7 +87,10 @@ export function parseKeyConflictsPhrase(
   text: string,
   raw: string,
 ): Intent | undefined {
-  if (!KEYWORD.test(text)) {
+  // The "what does <key> do" form carries no keyword, so it
+  // is gated by its anchored shape plus key validation
+  // below instead.
+  if (!KEYWORD.test(text) && !/^what does .+ do$/.test(text)) {
     return undefined;
   }
   if (/^help\b/.test(text)) {
