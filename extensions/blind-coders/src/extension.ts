@@ -53,6 +53,7 @@ import * as symbolHandlers from './symbolHandlers';
 import * as bookmarkHandlers from './bookmarkHandlers';
 import * as fileExplorerHandlers from './fileExplorerHandlers';
 import * as terminalVoiceHandlers from './terminalVoiceHandlers';
+import * as refactorHandlers from './refactorHandlers';
 import { parseVoiceCommand } from './parser';
 import { sessionTracker } from './sessionRecap';
 import { formatHelp } from './help';
@@ -1393,11 +1394,11 @@ export function activate(context: vscode.ExtensionContext): void {
   register('describeLastBuild', () => void appBuilder.describeLastBuild(speak));
   register('renameSymbol', async () => {
     const name = await vscode.window.showInputBox({
-      prompt: 'New name for the symbol under the cursor',
+      prompt: 'New name for the symbol under the cursor (previewed first, nothing renames until you confirm)',
       placeHolder: 'signIn',
     });
     if (name?.trim()) {
-      await edit.renameSymbol(name, speak);
+      await refactorHandlers.renameSymbol(name, speak);
     }
   });
   register('extractFunction', () => void edit.extractFunction(speak));
