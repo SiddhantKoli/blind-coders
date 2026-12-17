@@ -75,6 +75,21 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: 'search',
+    label: 'finding and replacing text',
+    aliases: ['search', 'find', 'finding', 'replace', 'replacing', 'matches'],
+    examples: [
+      'find login in this file',
+      'find all login in the workspace',
+      'next match',
+      'previous match',
+      'how many matches for login',
+      'replace token with auth token',
+      'confirm replace',
+      'cancel replace',
+    ],
+  },
+  {
     id: 'files',
     label: 'files and folders',
     aliases: ['files', 'file', 'folders', 'folder', 'file explorer', 'recent files'],
