@@ -403,7 +403,7 @@ export function formatFoldAllResult(
   if (language === 'hi') {
     return action === 'fold'
       ? `${fileName} में सब फोल्ड किया: ${count} ${count === 1 ? 'हिस्सा' : 'हिस्से'}। "क्या फोल्ड है" कहकर सूची सुनो।`
-      : `${fileName} में सब खोला: ${count} ${count === 1 ? 'हिस्सा' : 'हिस्से'} खुले।`;
+      : `${fileName} में सब खोला: ${count} ${count === 1 ? 'हिस्सा खुला' : 'हिस्से खुले'}।`;
   }
   return action === 'fold'
     ? `Folded all ${count} ${count === 1 ? 'region' : 'regions'} in ${fileName}. Say "what is folded" to hear them.`
