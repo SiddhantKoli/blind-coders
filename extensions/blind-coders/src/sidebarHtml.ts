@@ -76,7 +76,7 @@ export function voiceSidebarHtml(): string {
   <h1>Voice status</h1>
   <div class="status" id="status" data-status="idle" role="status" aria-live="polite" aria-atomic="true">${VOICE_STATUS_TEXT.idle}</div>
   <p class="pair" id="pair" hidden></p>
-  <p class="hint">Hold <strong>Space</strong> in this view to talk, release to stop. Press <strong>F9</strong> any time to hear where you are.</p>
+  <p class="hint">Hold <strong>Space</strong> in this view to talk, release to stop. Double-tap <strong>Space</strong> to hear where you are.</p>
   <h2 id="transcript-heading">Transcript</h2>
   <div class="transcript" id="transcript" role="region" aria-labelledby="transcript-heading">Nothing heard yet.</div>
   <div class="visually-hidden" id="announcer" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -84,7 +84,7 @@ export function voiceSidebarHtml(): string {
     <button type="button" id="btn-listen" aria-pressed="false" aria-label="Start listening for voice commands">Start listening</button>
     <button type="button" id="btn-translate" aria-pressed="false" aria-label="Start translating speech">Translate</button>
     <button type="button" id="btn-clone" aria-label="Clone my voice from a recording sample">Clone my voice</button>
-    <button type="button" id="btn-where" aria-label="Where am I: speak file, line and function breadcrumb">Where am I</button>
+    <button type="button" id="btn-where" aria-label="Where am I: speak file, line and function breadcrumb. Or double-tap Space in this view">Where am I</button>
   </div>
   <h2 id="history-heading">Recent commands</h2>
   <ul id="history" aria-labelledby="history-heading"><li class="empty">No commands yet.</li></ul>
@@ -113,35 +113,77 @@ export function voiceSidebarHtml(): string {
     document.getElementById('btn-where').addEventListener('click', () => {
       vscode.postMessage({ command: 'whereAmI' });
     });
-    // Hold Space in this view = push-to-talk: keydown starts,
-    // keyup (or losing focus) stops. Scoped to this webview only,
-    // so Space still types normally in the editor. Buttons keep
-    // Enter activation; Space is reserved for talking here.
-    let spaceHeld = false;
+    // One big blind-friendly key in this view: HOLD Space to talk
+    // (release stops), DOUBLE-TAP Space to hear where you are.
+    // A press only becomes push-to-talk after HOLD_MS, so a quick
+    // tap never opens the mic; a second quick tap inside
+    // DOUBLE_TAP_MS of the first tap's release speaks the
+    // breadcrumb instead. Scoped to this webview only, so Space
+    // still types normally in the editor. Buttons keep Enter
+    // activation; Space is reserved for these two gestures here.
+    const HOLD_MS = 250;
+    const DOUBLE_TAP_MS = 450;
+    let spaceDown = false;
+    let spaceListening = false;
+    let spaceTimer = null;
+    let lastTapAt = 0;
+    let pressIsSecondTap = false;
     function isTextEntry(target) {
       return !!target && (target.tagName === 'INPUT' ||
         target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' ||
         target.isContentEditable);
     }
     window.addEventListener('keydown', (event) => {
-      if (event.code !== 'Space' || event.repeat || spaceHeld ||
+      if (event.code !== 'Space' || event.repeat || spaceDown ||
           event.ctrlKey || event.altKey || event.metaKey ||
           isTextEntry(event.target)) { return; }
       event.preventDefault();
-      spaceHeld = true;
-      vscode.postMessage({ command: 'startListening' });
+      spaceDown = true;
+      pressIsSecondTap = lastTapAt > 0 &&
+        Date.now() - lastTapAt <= DOUBLE_TAP_MS;
+      spaceTimer = setTimeout(() => {
+        spaceTimer = null;
+        if (!spaceDown) { return; }
+        // Held long enough: this is talking, not a tap.
+        lastTapAt = 0;
+        pressIsSecondTap = false;
+        spaceListening = true;
+        vscode.postMessage({ command: 'startListening' });
+      }, HOLD_MS);
     });
     function releaseSpace() {
-      if (!spaceHeld) { return; }
-      spaceHeld = false;
-      vscode.postMessage({ command: 'stopListening' });
+      if (!spaceDown) { return; }
+      spaceDown = false;
+      if (spaceTimer !== null) {
+        clearTimeout(spaceTimer);
+        spaceTimer = null;
+      }
+      if (spaceListening) {
+        spaceListening = false;
+        lastTapAt = 0;
+        pressIsSecondTap = false;
+        vscode.postMessage({ command: 'stopListening' });
+        return;
+      }
+      // Quick tap: second one in the window = where am I.
+      if (pressIsSecondTap) {
+        pressIsSecondTap = false;
+        lastTapAt = 0;
+        vscode.postMessage({ command: 'whereAmI' });
+      } else {
+        lastTapAt = Date.now();
+      }
     }
     window.addEventListener('keyup', (event) => {
       if (event.code !== 'Space') { return; }
       event.preventDefault();
       releaseSpace();
     });
-    window.addEventListener('blur', releaseSpace);
+    window.addEventListener('blur', () => {
+      lastTapAt = 0;
+      pressIsSecondTap = false;
+      releaseSpace();
+    });
     listenBtn.addEventListener('click', () => {
       vscode.postMessage({ command: state && (state.status === 'listening' || state.status === 'hearing') ? 'stopListening' : 'startListening' });
     });

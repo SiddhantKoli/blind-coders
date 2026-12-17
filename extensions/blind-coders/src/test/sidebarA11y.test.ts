@@ -142,10 +142,11 @@ test('push-to-talk works while the sidebar has focus, not only editor', () => {
 test('hold Space in the sidebar is push-to-talk, release stops', () => {
   assert.match(html, /event\.code !== 'Space'/);
   assert.match(html, /event\.repeat/);
-  assert.match(html, /spaceHeld = true;[\s\S]*command: 'startListening'/);
+  assert.match(html, /spaceListening = true;[\s\S]*command: 'startListening'/);
+  assert.match(html, /const HOLD_MS = 250;/);
   assert.match(html, /addEventListener\('keyup'/);
-  assert.match(html, /spaceHeld = false;[\s\S]*command: 'stopListening'/);
-  assert.match(html, /addEventListener\('blur', releaseSpace\)/);
+  assert.match(html, /spaceListening = false;[\s\S]*command: 'stopListening'/);
+  assert.match(html, /addEventListener\('blur'/);
   assert.match(html, /isTextEntry\(event\.target\)/);
   assert.match(html, /Hold <strong>Space<\/strong> in this view to talk, release to stop/);
   const pkg = JSON.parse(read('package.json'));
@@ -161,10 +162,13 @@ test('hold Space in the sidebar is push-to-talk, release stops', () => {
   );
 });
 
-test('Where am I button and F9 speak the breadcrumb', () => {
-  assert.match(html, /id="btn-where"[^>]*aria-label="Where am I: speak file, line and function breadcrumb"/);
+test('Where am I button and double-tap Space speak the breadcrumb', () => {
+  assert.match(html, /id="btn-where"[^>]*aria-label="Where am I: speak file, line and function breadcrumb[^"]*"/);
   assert.match(html, /btn-where[\s\S]*command: 'whereAmI'/);
-  assert.match(html, /F9/);
+  assert.match(html, /Double-tap <strong>Space<\/strong> to hear where you are/);
+  assert.match(html, /const DOUBLE_TAP_MS = 450;/);
+  assert.match(html, /pressIsSecondTap[\s\S]*command: 'whereAmI'/);
+  assert.doesNotMatch(html, /F9/, 'no small function key to hunt for');
   const sidebar = read('src/sidebar.ts');
   assert.match(sidebar, /'whereAmI'/);
   const extension = read('src/extension.ts');
