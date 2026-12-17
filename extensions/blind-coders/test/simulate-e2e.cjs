@@ -8564,6 +8564,81 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/gradle.properties'];
     }
   });
+  await check('sbt reader: explain, dependencies, scala version (english + hindi)', async () => {
+    FAKE_FILES['/workspace/build.sbt'] = [
+      'ThisBuild / scalaVersion := "2.13.12"',
+      'ThisBuild / organization := "com.example"',
+      'name := "demo"',
+      'version := "0.1.0"',
+      'crossScalaVersions := Seq("2.13.12", "3.3.1")',
+      'libraryDependencies ++= Seq(',
+      '  "org.typelevel" %% "cats-core" % "2.10.0",',
+      '  "org.scalatest" %% "scalatest" % "3.2.17" % Test,',
+      '  "com.google.guava" % "guava" % "32.1" exclude("com.google.code.findbugs", "jsr305")',
+      ')',
+      'lazy val core = (project in file("core"))',
+      'lazy val root = (project in file(".")).aggregate(core)',
+      'resolvers += "Sonatype" at "https://user:pass@oss.sonatype.org/content?token=abc"',
+      'sonatypePassword := "e2e-secret-value"',
+    ];
+    FAKE_FILES['/workspace/project/plugins.sbt'] = [
+      'addSbtPlugin("org.scalameta" % "sbt-scalafmt" % "2.5.2")',
+    ];
+    FAKE_FILES['/workspace/project/build.properties'] = [
+      'sbt.version=1.9.8',
+    ];
+    try {
+      // Found from a file in the workspace root; sbt not run,
+      // secret values never spoken, resolver host only,
+      // plugins and sbt version included.
+      await dispatch('open file script.py');
+      await dispatch('explain this sbt build');
+      assert.match(spoken.at(-1), /did not run sbt or download anything; this is read-only/);
+      assert.match(spoken.at(-1), /name demo, organization com\.example, version 0\.1\.0/);
+      assert.match(spoken.at(-1), /Scala version is 2\.13\.12/);
+      assert.match(spoken.at(-1), /sbt version is 1\.9\.8/);
+      assert.match(spoken.at(-1), /2 projects are defined: core \(in core\), root \(aggregates core\)/);
+      assert.match(spoken.at(-1), /1 sbt plugin \(from project\/plugins\.sbt\): org\.scalameta % sbt-scalafmt % 2\.5\.2/);
+      assert.match(spoken.at(-1), /Resolvers \(host only\): Sonatype at oss\.sonatype\.org/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value|user:pass|token=abc/);
+      await dispatch('list sbt dependencies');
+      assert.match(spoken.at(-1), /declares 3 library dependencies:/);
+      assert.match(spoken.at(-1), /org\.typelevel %% cats-core % 2\.10\.0 \(cross-versioned, %%\)/);
+      assert.match(spoken.at(-1), /Test scope/);
+      assert.match(spoken.at(-1), /plain %, not cross-versioned; 1 exclusion/);
+      await dispatch('what scala version does this use');
+      assert.match(spoken.at(-1), /This uses Scala 2\.13\.12/);
+      assert.match(spoken.at(-1), /Cross Scala versions: 2\.13\.12, 3\.3\.1/);
+      // The open build file itself is read too.
+      await dispatch('open file build.sbt');
+      await dispatch('explain this sbt');
+      assert.match(spoken.at(-1), /This is build\.sbt/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('sbt build samjhao');
+      assert.match(spoken.at(-1), /यह build\.sbt है। मैंने sbt नहीं चलाया/);
+      await dispatch('sbt dependencies batao');
+      assert.match(spoken.at(-1), /library dependencies हैं/);
+      await dispatch('do not explain this sbt build');
+      assert.doesNotMatch(spoken.at(-1), /Scala version is 2\.13\.12/);
+      await dispatch('sbt build mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /Scala version is 2\.13\.12/);
+      // Neighbours keep their intents.
+      await dispatch('list dependencies');
+      assert.doesNotMatch(spoken.at(-1), /declares 3 library dependencies/);
+      await dispatch('explain this gradle build');
+      assert.doesNotMatch(spoken.at(-1), /This is build\.sbt/);
+      await dispatch('explain this maven build');
+      assert.doesNotMatch(spoken.at(-1), /This is build\.sbt/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /Scala version is 2\.13\.12/);
+      await dispatch('help with sbt');
+      assert.match(spoken.at(-1), /explain this makefile/);
+    } finally {
+      delete FAKE_FILES['/workspace/build.sbt'];
+      delete FAKE_FILES['/workspace/project/plugins.sbt'];
+      delete FAKE_FILES['/workspace/project/build.properties'];
+    }
+  });
   await check('tsconfig reader: explain, strict, target (english + hindi)', async () => {
     FAKE_FILES['/workspace/tsconfig.base.json'] = [
       '{',
