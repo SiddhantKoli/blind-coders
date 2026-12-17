@@ -55,8 +55,17 @@ export function isFileOperationExpired(
 
 /** Base name of a forward-slash relative path. */
 export function baseNameOf(relativePath: string): string {
-  const parts = relativePath.split('/').filter(Boolean);
-  return parts[parts.length - 1] ?? relativePath;
+  // Last non-empty '/'-separated segment, without splitting the path
+  // (this runs once per candidate when ranking thousands of paths).
+  let end = relativePath.length;
+  while (end > 0 && relativePath[end - 1] === '/') {
+    end--;
+  }
+  if (end === 0) {
+    return relativePath;
+  }
+  const slash = relativePath.lastIndexOf('/', end - 1);
+  return relativePath.slice(slash + 1, end);
 }
 
 /** Parent folder of a relative path ('' for a root-level file). */
@@ -152,33 +161,61 @@ function stemOf(base: string): string {
   return dot > 0 ? base.slice(0, dot) : base;
 }
 
-/** Classic Levenshtein distance, capped early for long strings. */
-function editDistance(a: string, b: string): number {
-  if (Math.abs(a.length - b.length) > 3) {
+/** Classic Levenshtein distance, capped: > `cap` may return 99. */
+function editDistance(a: string, b: string, cap = 3): number {
+  if (Math.abs(a.length - b.length) > cap) {
     return 99;
   }
   // A swapped pair of letters ("auht" for "auth") is one typo, not
   // two — plain Levenshtein would charge it double.
   if (a.length === b.length) {
-    const diffs = [...a].flatMap((ch, i) => (ch === b[i] ? [] : [i]));
+    let first = -1;
+    let second = -1;
+    let diffs = 0;
+    for (let i = 0; i < a.length && diffs <= 2; i++) {
+      if (a[i] !== b[i]) {
+        if (diffs === 0) first = i;
+        else if (diffs === 1) second = i;
+        diffs++;
+      }
+    }
     if (
-      diffs.length === 2 &&
-      diffs[1] === diffs[0] + 1 &&
-      a[diffs[0]] === b[diffs[1]] &&
-      a[diffs[1]] === b[diffs[0]]
+      diffs === 2 &&
+      second === first + 1 &&
+      a[first] === b[second] &&
+      a[second] === b[first]
     ) {
       return 1;
     }
   }
-  let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
+  // Banded DP: cells further than `cap` from the diagonal cannot be
+  // part of an alignment within the cap, so they stay Infinity and
+  // are never computed. Ranking thousands of paths runs this per
+  // candidate; the full matrix was the typo path's main cost.
+  const INF = 99;
+  let previous = new Array<number>(b.length + 1).fill(INF);
+  for (let j = 0; j <= Math.min(b.length, cap); j++) {
+    previous[j] = j;
+  }
   for (let i = 1; i <= a.length; i++) {
-    const current = [i];
-    for (let j = 1; j <= b.length; j++) {
-      current[j] = Math.min(
-        previous[j] + 1,
-        current[j - 1] + 1,
-        previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
-      );
+    const current = new Array<number>(b.length + 1).fill(INF);
+    const jFrom = Math.max(0, i - cap);
+    const jTo = Math.min(b.length, i + cap);
+    let rowMin = INF;
+    for (let j = jFrom; j <= jTo; j++) {
+      if (j === 0) {
+        current[j] = i;
+      } else {
+        current[j] = Math.min(
+          previous[j] + 1,
+          current[j - 1] + 1,
+          previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+        );
+      }
+      if (current[j] < rowMin) rowMin = current[j];
+    }
+    if (rowMin > cap) {
+      return 99; // every completion from here only gets worse
     }
     previous = current;
   }
@@ -200,16 +237,23 @@ function isSubsequence(needle: string, haystack: string): boolean {
 }
 
 /** Longest run of query characters that appear consecutively. */
-function longestConsecutiveRun(needle: string, haystack: string): number {
+function longestConsecutiveRun(needle: string, haystack: string, cap = Infinity): number {
+  // Longest common substring, one DP row. The previous version sliced
+  // every needle substring and re-scanned the haystack for each.
   let best = 0;
-  for (let start = 0; start < needle.length; start++) {
-    for (let end = start + best + 1; end <= needle.length; end++) {
-      if (haystack.includes(needle.slice(start, end))) {
-        best = end - start;
-      } else {
-        break;
+  let previous = new Array<number>(haystack.length + 1).fill(0);
+  for (let i = 1; i <= needle.length; i++) {
+    const current = new Array<number>(haystack.length + 1).fill(0);
+    for (let j = 1; j <= haystack.length; j++) {
+      if (needle[i - 1] === haystack[j - 1]) {
+        current[j] = previous[j - 1] + 1;
+        if (current[j] > best) {
+          best = current[j];
+          if (best >= cap) return best; // caller caps the contribution
+        }
       }
     }
+    previous = current;
   }
   return best;
 }
@@ -222,17 +266,51 @@ function longestConsecutiveRun(needle: string, haystack: string): number {
  * small-edit-distance matches cover partial names and typos.
  */
 export function scoreFileMatch(query: string, relativePath: string): number {
+  return scorePreparedFileMatch(prepareFileQuery(query), relativePath);
+}
+
+/**
+ * Query-derived values computed once per ranking, not once per path.
+ * Ranking 5,000 workspace paths used to re-normalize the spoken query
+ * (eight regex passes) and re-compact every candidate name several
+ * times over for every single path.
+ */
+interface PreparedFileQuery {
+  q: string;
+  qCompact: string;
+  qSlash: string;
+  tokens: string[];
+}
+
+function prepareFileQuery(query: string): PreparedFileQuery {
   const q = normalizeFileQuery(query);
+  return {
+    q,
+    qCompact: compact(q),
+    qSlash: q.replace(/\s+/g, '/'),
+    tokens: q.split(/[\s/]+/).filter(Boolean),
+  };
+}
+
+function scorePreparedFileMatch(
+  prepared: PreparedFileQuery,
+  relativePath: string,
+): number {
+  const { q, qCompact, qSlash, tokens } = prepared;
   if (!q) {
     return 0;
   }
-  const rel = relativePath.replace(/\\/g, '/').toLowerCase();
+  const rel = (relativePath.includes('\\')
+    ? relativePath.replace(/\\/g, '/')
+    : relativePath
+  ).toLowerCase();
   const base = baseNameOf(rel);
   const stem = stemOf(base);
-  const qCompact = compact(q);
+  const baseCompact = compact(base);
+  const stemCompact = compact(stem);
   let score = 0;
   const consider = (value: number) => {
-    score = Math.max(score, value);
+    if (value > score) score = value;
   };
   if (rel === q) {
     consider(1000);
@@ -243,10 +321,10 @@ export function scoreFileMatch(query: string, relativePath: string): number {
   if (stem === q) {
     consider(920);
   }
-  if (compact(base) === qCompact) {
+  if (baseCompact === qCompact) {
     consider(910);
   }
-  if (compact(stem) === qCompact) {
+  if (stemCompact === qCompact) {
     consider(900);
   }
   if (base.startsWith(q)) {
@@ -255,8 +333,8 @@ export function scoreFileMatch(query: string, relativePath: string): number {
   if (stem.startsWith(q)) {
     consider(800 - Math.min(120, (stem.length - q.length) * 10));
   }
-  if (compact(stem).startsWith(qCompact)) {
-    consider(790 - Math.min(120, (compact(stem).length - qCompact.length) * 10));
+  if (stemCompact.startsWith(qCompact)) {
+    consider(790 - Math.min(120, (stemCompact.length - qCompact.length) * 10));
   }
   if (base.includes(q)) {
     consider(720);
@@ -264,13 +342,12 @@ export function scoreFileMatch(query: string, relativePath: string): number {
   if (stem.includes(q)) {
     consider(700);
   }
-  if (rel.includes(q.replace(/\s+/g, '/'))) {
+  if (rel.includes(qSlash)) {
     consider(660);
   }
   if (rel.includes(q)) {
     consider(640);
   }
-  const tokens = q.split(/[\s/]+/).filter(Boolean);
   if (tokens.length > 1 && tokens.every((token) => rel.includes(token))) {
     consider(620);
     // "src auth": the last word is the file, the rest its folder —
@@ -279,7 +356,7 @@ export function scoreFileMatch(query: string, relativePath: string): number {
     const folders = rel.split('/').slice(0, -1);
     if (
       tokens.slice(0, -1).every((token) => folders.includes(token)) &&
-      (last === stem || compact(last) === compact(stem))
+      (last === stem || compact(last) === stemCompact)
     ) {
       consider(880);
     }
@@ -290,22 +367,27 @@ export function scoreFileMatch(query: string, relativePath: string): number {
       consider(940);
     }
   }
-  // Typo tolerance: a small edit distance from the stem or base name.
-  for (const candidate of [compact(stem), compact(base)]) {
-    const distance = editDistance(qCompact, candidate);
+  // The two fuzzy passes below can award at most 580 (typo) and 660
+  // (subsequence); skip whichever cannot beat the score already held.
+  if (score < 580) {
+    // Typo tolerance: a small edit distance from the stem or base name.
     const allowed = qCompact.length >= 7 ? 3 : 2;
-    if (distance >= 1 && distance <= allowed) {
-      consider(
-        640 - 90 * distance + (candidate[0] === qCompact[0] ? 30 : 0),
-      );
+    for (const candidate of [stemCompact, baseCompact]) {
+      const distance = editDistance(qCompact, candidate, allowed);
+      if (distance >= 1 && distance <= allowed) {
+        consider(
+          640 - 90 * distance + (candidate[0] === qCompact[0] ? 30 : 0),
+        );
+      }
     }
   }
-  // Partial-name subsequence ("ucard" in "usercard").
-  const baseCompact = compact(base);
-  if (qCompact.length >= 3 && isSubsequence(qCompact, baseCompact)) {
-    const ratio = qCompact.length / Math.max(1, baseCompact.length);
-    const run = longestConsecutiveRun(qCompact, baseCompact);
-    consider(420 + Math.round(180 * ratio) + Math.min(60, run * 10));
+  if (score < 660) {
+    // Partial-name subsequence ("ucard" in "usercard").
+    if (qCompact.length >= 3 && isSubsequence(qCompact, baseCompact)) {
+      const ratio = qCompact.length / Math.max(1, baseCompact.length);
+      const run = longestConsecutiveRun(qCompact, baseCompact, 6);
+      consider(420 + Math.round(180 * ratio) + Math.min(60, run * 10));
+    }
   }
   return score;
 }
@@ -320,8 +402,9 @@ export function rankFileMatches(
   query: string,
   relativePaths: string[],
 ): RankedFileMatch[] {
+  const prepared = prepareFileQuery(query);
   return relativePaths
-    .map((path) => ({ path, score: scoreFileMatch(query, path) }))
+    .map((path) => ({ path, score: scorePreparedFileMatch(prepared, path) }))
     .filter((match) => match.score > 0)
     .sort(
       (a, b) =>
@@ -350,7 +433,17 @@ export function resolveFileMatch(
   query: string,
   relativePaths: string[],
 ): FileMatchResolution {
-  const ranked = rankFileMatches(query, relativePaths);
+  return resolveRankedFileMatch(rankFileMatches(query, relativePaths));
+}
+
+/**
+ * Resolve from an already-ranked list, for callers that ranked once
+ * to peek at the top score — ranking the same paths twice per spoken
+ * command was pure waste.
+ */
+export function resolveRankedFileMatch(
+  ranked: RankedFileMatch[],
+): FileMatchResolution {
   const top = ranked[0];
   if (!top || top.score < MIN_FILE_MATCH_SCORE) {
     return top && top.score >= 300

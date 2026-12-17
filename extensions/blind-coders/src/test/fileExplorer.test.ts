@@ -19,6 +19,7 @@ import {
   removeRecentFile,
   renameTargetPath,
   resolveFileMatch,
+  resolveRankedFileMatch,
   sanitizeRecentFiles,
   scoreFileMatch,
   upsertRecentFile,
@@ -274,4 +275,17 @@ test('formatRecentFiles numbers the list, most recent first', () => {
 test('file operation proposals expire', () => {
   assert.equal(isFileOperationExpired(1_000, 1_000 + 60_000), false);
   assert.equal(isFileOperationExpired(1_000, 1_000 + 121_000), true);
+});
+
+test('resolveRankedFileMatch matches resolveFileMatch on the same paths', () => {
+  const paths = ['src/auth.ts', 'lib/auth.ts', 'src/login.ts'];
+  assert.deepEqual(
+    resolveRankedFileMatch(rankFileMatches('auth', paths)),
+    resolveFileMatch('auth', paths),
+  );
+  assert.deepEqual(
+    resolveRankedFileMatch(rankFileMatches('login', paths)),
+    resolveFileMatch('login', paths),
+  );
+  assert.deepEqual(resolveRankedFileMatch([]), { kind: 'missing' });
 });
