@@ -217,6 +217,9 @@ const terraformHandlers = lazyNamespace<
 const k8sHandlers = lazyNamespace<typeof import('./k8sHandlers')>(() =>
   require('./k8sHandlers'),
 );
+const helmHandlers = lazyNamespace<typeof import('./helmHandlers')>(() =>
+  require('./helmHandlers'),
+);
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -3258,6 +3261,15 @@ async function executeIntentInner(
         speak,
         intent.language ?? 'en',
       );
+      return;
+    case 'helmExplain':
+      await helmHandlers.explainHelmChart(speak, intent.language ?? 'en');
+      return;
+    case 'helmValues':
+      await helmHandlers.helmChartValues(speak, intent.language ?? 'en');
+      return;
+    case 'helmTemplates':
+      await helmHandlers.listHelmTemplates(speak, intent.language ?? 'en');
       return;
     case 'mdCheckLinks':
       await mdLinksHandlers.checkLinksInThisFile(speak, intent.language ?? 'en');

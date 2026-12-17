@@ -41,6 +41,7 @@ import { parseMdLinksPhrase } from './mdLinksPhrase';
 import { parseChangelogPhrase } from './changelogPhrase';
 import { parseTerraformPhrase } from './terraformPhrase';
 import { parseK8sPhrase } from './k8sPhrase';
+import { parseHelmPhrase } from './helmPhrase';
 import { parseSemverPhrase } from './semverPhrase';
 import { parseManifestPhrase } from './manifestPhrase';
 import { parseRuntimePhrase } from './runtimePhrase';
@@ -368,6 +369,9 @@ export type Intent =
   | { type: 'k8sExplain'; language?: 'hi' | 'en' }
   | { type: 'k8sContainers'; language?: 'hi' | 'en' }
   | { type: 'k8sListResources'; language?: 'hi' | 'en' }
+  | { type: 'helmExplain'; language?: 'hi' | 'en' }
+  | { type: 'helmValues'; language?: 'hi' | 'en' }
+  | { type: 'helmTemplates'; language?: 'hi' | 'en' }
   | { type: 'identifyToken'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
@@ -2886,6 +2890,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const k8sIntent = parseK8sPhrase(text, raw);
   if (k8sIntent) {
     return k8sIntent;
+  }
+  // Helm chart reader (explain this helm chart / what values
+  // does this chart take / what templates does this chart
+  // have) — exact phrases in helmPhrase.ts, scanner in
+  // helmPure.ts. After the Kubernetes phrases, so "explain
+  // this manifest" stays Kubernetes, and before the
+  // ask-codebase catch-all and the AI explain phrases, so
+  // "explain this file" and "what keys are here" (JSON/YAML
+  // navigation) keep their intents. Read-only: helm is never
+  // run and templates are never rendered.
+  const helmIntent = parseHelmPhrase(text, raw);
+  if (helmIntent) {
+    return helmIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------
