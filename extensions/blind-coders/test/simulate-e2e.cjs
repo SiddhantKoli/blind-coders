@@ -1011,7 +1011,7 @@ const vscodeStub = {
           diagnostics,
         ]);
       }
-      return byFile[uri.fsPath] ?? [];
+      return byFile[uri.fsPath] ?? globalThis.__extraDiagnostics?.[uri.fsPath] ?? [];
     },
   },
   commands: {
@@ -6832,6 +6832,80 @@ let stopSpeakingCancelled = 0;
       FAKE_FILES['/workspace/package.json'] = ['{ "name": "demo" }'];
       delete FAKE_FILES['/workspace/ci.yaml'];
       delete FAKE_FILES['/workspace/bad.json'];
+    }
+  });
+  await check('imports by voice: list grouped, go to one, unused (diagnostics + scan, english + hindi)', async () => {
+    FAKE_FILES['/workspace/src/imports.js'] = [
+      "import React, { useState } from 'react';",
+      "import * as fs from 'node:fs';",
+      "import _ from 'lodash';",
+      "import { login } from './auth';",
+      "import './setup';",
+      'export function App() { return login(useState, fs); }',
+    ];
+    try {
+      await dispatch('open file imports.js');
+      // Grouped: built-in, external packages, local files.
+      await dispatch('list imports');
+      assert.match(spoken.at(-1), /^imports\.js imports 5 things\./);
+      assert.match(spoken.at(-1), /Built-in: node:fs \(fs; line 2\)/);
+      assert.match(spoken.at(-1), /External packages: react \(React, useState; line 1\), lodash \(_; line 3\)/);
+      assert.match(spoken.at(-1), /Local files: \.\/auth \(login; line 4\), \.\/setup \(line 5\)/);
+      await dispatch('what does this file import');
+      assert.match(spoken.at(-1), /^imports\.js imports 5 things\./);
+      // Jump by name and by the fs wording; the line is read aloud.
+      await dispatch('go to import react');
+      assert.match(spoken.at(-1), /^Import react, line 1: import React, \{ useState \} from 'react';$/);
+      assert.equal(currentEditor.selection.active.line, 0);
+      await dispatch('go to the fs import');
+      assert.match(spoken.at(-1), /^Import node:fs, line 2:/);
+      assert.equal(currentEditor.selection.active.line, 1);
+      // A missing import moves nothing and lists what there is.
+      await dispatch('go to import vue');
+      assert.match(spoken.at(-1), /No import matches vue/);
+      assert.equal(currentEditor.selection.active.line, 1);
+      // No diagnostics yet: the labelled name scan answers.
+      await dispatch('any unused imports');
+      assert.match(spoken.at(-1), /editor flagged no unused imports, so I scanned/);
+      assert.match(spoken.at(-1), /React \(from react\), line 1/);
+      assert.match(spoken.at(-1), /_ \(lodash\), line 3/);
+      assert.match(spoken.at(-1), /I have not removed anything\. Say organize imports/);
+      // With an editor hint, diagnostics lead and the scan's extra
+      // suspicion is labelled unconfirmed. Nothing is deleted.
+      globalThis.__extraDiagnostics = {
+        '/workspace/src/imports.js': [
+          {
+            range: new Range(new Position(2, 7), new Position(2, 8)),
+            message: "'_' is declared but its value is never read.",
+            severity: DiagnosticSeverity.Hint,
+            tags: [1],
+            code: 6133,
+          },
+        ],
+      };
+      const linesBefore = [...FAKE_FILES['/workspace/src/imports.js']];
+      await dispatch('any unused imports');
+      assert.match(spoken.at(-1), /editor's diagnostics flag 1 unused import in imports\.js: _ \(lodash\), line 3/);
+      assert.match(spoken.at(-1), /name scan also suspects 1 more, unconfirmed: React/);
+      assert.deepEqual(currentEditor.document._lines, linesBefore);
+      // Hindi asks get Hindi answers.
+      await dispatch('imports batao');
+      assert.match(spoken.at(-1), /^imports\.js में 5 imports हैं।/);
+      await dispatch('react import par jao');
+      assert.match(spoken.at(-1), /^react import, लाइन 1:/);
+      assert.equal(currentEditor.selection.active.line, 0);
+      await dispatch('koi unused import hai');
+      assert.match(spoken.at(-1), /diagnostics के अनुसार/);
+      assert.match(spoken.at(-1), /मैंने कुछ हटाया नहीं है/);
+      // Negation never lists; help teaches the phrases.
+      await dispatch('do not list imports');
+      assert.doesNotMatch(spoken.at(-1), /imports 5 things/);
+      await dispatch('help with imports');
+      assert.match(spoken.at(-1), /list imports/);
+      assert.match(spoken.at(-1), /any unused imports/);
+    } finally {
+      delete globalThis.__extraDiagnostics;
+      delete FAKE_FILES['/workspace/src/imports.js'];
     }
   });
 

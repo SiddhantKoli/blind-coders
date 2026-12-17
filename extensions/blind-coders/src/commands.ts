@@ -142,6 +142,9 @@ const workspaceSearchHandlers = lazyNamespace<
 const jsonNavHandlers = lazyNamespace<
   typeof import('./jsonNavHandlers')
 >(() => require('./jsonNavHandlers'));
+const importVoiceHandlers = lazyNamespace<
+  typeof import('./importVoiceHandlers')
+>(() => require('./importVoiceHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2633,6 +2636,22 @@ async function executeIntentInner(
     case 'readSentence':
       await docReadHandlers.readSentence(
         intent.direction,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'listImports':
+      await importVoiceHandlers.listImports(speak, intent.language ?? 'en');
+      return;
+    case 'goToImport':
+      await importVoiceHandlers.goToImport(
+        intent.name,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'checkUnusedImports':
+      await importVoiceHandlers.checkUnusedImports(
         speak,
         intent.language ?? 'en',
       );
