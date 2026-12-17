@@ -22,6 +22,8 @@
  * partially. Malformed or unknown shapes say so plainly.
  */
 
+import { redactSecrets } from './redact';
+
 export type LockLanguage = 'en' | 'hi';
 export type LockKind = 'npm' | 'yarn' | 'pnpm';
 
@@ -147,7 +149,7 @@ function cleanDeprecated(value: unknown): string | undefined {
     .replace(/[\u0000-\u001f\u007f]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  return cleaned ? cleaned.slice(0, 100) : undefined;
+  return cleaned ? redactSecrets(cleaned, []).slice(0, 100) : undefined;
 }
 
 function summarise(
@@ -171,14 +173,19 @@ function summarise(
   const duplicates = [...byName.entries()]
     .filter(([, versions]) => versions.size > 1)
     .map(([name, versions]) => ({
-      name,
-      versions: [...versions].sort().slice(0, VERSION_CAP),
+      name: redactSecrets(name, []),
+      versions: [...versions]
+        .sort()
+        .slice(0, VERSION_CAP)
+        .map((v) => redactSecrets(v, [])),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const installScripts = [
     ...new Set(
-      entries.filter((e) => e.installScript).map((e) => e.name),
+      entries
+        .filter((e) => e.installScript)
+        .map((e) => redactSecrets(e.name, [])),
     ),
   ].sort();
 
@@ -187,7 +194,10 @@ function summarise(
   for (const entry of entries) {
     if (entry.deprecated !== undefined && !seenDeprecated.has(entry.name)) {
       seenDeprecated.add(entry.name);
-      deprecated.push({ name: entry.name, message: entry.deprecated });
+      deprecated.push({
+        name: redactSecrets(entry.name, []),
+        message: entry.deprecated,
+      });
     }
   }
   deprecated.sort((a, b) => a.name.localeCompare(b.name));
@@ -209,7 +219,7 @@ function summarise(
   }
   const hosts = [...hostCounts.entries()]
     .map(([host, count]) => ({
-      host,
+      host: redactSecrets(host, []),
       count,
       registry: REGISTRY_HOSTS.has(host),
     }))

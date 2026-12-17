@@ -210,6 +210,10 @@ const whereWasIStub = { enabled: false, status: '' };
 // `git log` returns unit/record-separated fixture commits.
 // Disabled, rev-parse fails like git outside a repository.
 const releaseNotesStub = { enabled: false, tag: 'v0.2.0', log: '' };
+// Hot-files stub: when enabled, rev-parse succeeds and
+// `git log --numstat` returns the fixture; disabled,
+// rev-parse fails like git outside a repository.
+const hotFilesStub = { enabled: false, log: '' };
 /** Files `git diff --name-only --diff-filter=U` reports; set by the GitHub checks. */
 const conflictedFiles = [];
 function fakeExecFile(file, args, options, callback) {
@@ -257,6 +261,16 @@ function fakeExecFile(file, args, options, callback) {
   if (releaseNotesStub.enabled && args[0] === 'log') {
     return process.nextTick(() =>
       callback(null, { stdout: releaseNotesStub.log, stderr: '' }),
+    );
+  }
+  if (hotFilesStub.enabled && args[0] === 'rev-parse') {
+    return process.nextTick(() =>
+      callback(null, { stdout: 'true\n', stderr: '' }),
+    );
+  }
+  if (hotFilesStub.enabled && args[0] === 'log') {
+    return process.nextTick(() =>
+      callback(null, { stdout: hotFilesStub.log, stderr: '' }),
     );
   }
   if (diffRiskStub.enabled && args[0] === 'rev-parse') {
@@ -12428,6 +12442,86 @@ let stopSpeakingCancelled = 0;
       } else {
         FAKE_FILES['/workspace/package.json'] = savedPackage;
       }
+    }
+  });
+
+
+  await check('hot files churn: ranking, folders, together, hindi, negation, neighbours, no-repo, secrets never spoken', async () => {
+    const spokenFrom = spoken.length;
+    // Stub off: rev-parse fails, honest not-a-repo answer.
+    hotFilesStub.enabled = false;
+    await dispatch('which files change the most');
+    assert.match(spoken.at(-1), /not a git repository/);
+    hotFilesStub.enabled = true;
+    hotFilesStub.log = [
+      '\x01aaa', '10\t2\tsrc/auth.ts', '5\t0\tsrc/auth.test.ts',
+      '100\t50\tpackage-lock.json', '3\t0\t.env',
+      '\x01bbb', '4\t4\tsrc/auth.ts', '2\t1\tsrc/auth.test.ts', '1\t1\tREADME.md',
+      '\x01ccc', '1\t1\tsrc/auth.ts', '30\t0\tsrc/ui.ts', '-\t-\tassets/logo.png',
+    ].join('\n');
+    await dispatch('which files change the most');
+    assert.match(spoken.at(-1), /^Hot files \(3 commits examined; churn is lines changed plus 20 per commit\): 1\. src\/auth\.ts: 3 commits/);
+    assert.match(spoken.at(-1), /set aside from the ranking \(1\): package-lock\.json/);
+    assert.match(spoken.at(-1), /1 secret-path file touches were excluded and not named\./);
+    assert.match(spoken.at(-1), /Read-only: I changed nothing\.$/);
+    await dispatch('which folders change the most');
+    assert.match(spoken.at(-1), /^Hottest folders \(3 commits examined;/);
+    assert.match(spoken.at(-1), /1\. src: 3 files, 3 commits/);
+    await dispatch('what files change together');
+    assert.match(spoken.at(-1), /src\/auth\.test\.ts and src\/auth\.ts: together in 2 commits/);
+    // Hindi ask, Devanagari answer.
+    await dispatch('kaun si files sabse zyada badalti hain');
+    assert.match(spoken.at(-1), /commits देखे गए/);
+    assert.match(spoken.at(-1), /यह सिर्फ़ पढ़ा गया है/);
+    hotFilesStub.enabled = false;
+    // Negation refused; neighbours keep their intents.
+    await dispatch('do not tell me which files change the most');
+    assert.doesNotMatch(spoken.at(-1), /^Hot files/);
+    await dispatch('which files changed the most');
+    assert.doesNotMatch(spoken.at(-1), /^Hot files \(3 commits/);
+    await dispatch('help with hot files');
+    assert.match(spoken.at(-1), /Help with git and GitHub/);
+    const everything = spoken.slice(spokenFrom).join('\n');
+    assert.ok(!everything.includes('.env'), 'secret path never spoken');
+  });
+
+  await check('test-names outline reader: outline, count, flags, hindi, negation, neighbours, secret name redacted', async () => {
+    FAKE_FILES['/workspace/src/auth.test.ts'] = [
+      "describe('auth', () => {",
+      "  it('logs in with a good password', () => {});",
+      "  it.skip('logs in with SSO', () => {});",
+      "  describe('login form', () => {",
+      "    it.only('focuses the email field', () => {});",
+      "    it('uses api_key=e2e-secret-value-123', () => {});",
+      '  });',
+      '});',
+    ];
+    const spokenFrom = spoken.length;
+    try {
+      await dispatch('open file auth.test.ts');
+      await dispatch('what tests are in this file');
+      assert.match(spoken.at(-1), /^auth\.test\.ts has 4 tests in 2 suites \(1 skipped, 1 focused with only\)\. Outline: suite "auth": "logs in with a good password"; "logs in with SSO" \(skipped\); suite "login form": "focuses the email field" \(focused with only\);/);
+      assert.match(spoken.at(-1), /Warning: a focused only test is present/);
+      await dispatch('how many tests are in this file');
+      assert.match(spoken.at(-1), /^auth\.test\.ts has 4 tests in 2 suites: 1 skipped, 1 focused with only\./);
+      await dispatch('any skipped or focused tests here');
+      assert.match(spoken.at(-1), /Focused with only: 1: "focuses the email field"\./);
+      assert.match(spoken.at(-1), /Skipped: 1: "logs in with SSO"\./);
+      // Hindi ask, Devanagari answer.
+      await dispatch('is file mein kaun se tests hain');
+      assert.match(spoken.at(-1), /auth\.test\.ts में 4 tests हैं, 2 suites में/);
+      assert.match(spoken.at(-1), /चेतावनी: focused \(only\) test मौजूद है/);
+      // Negation refused; neighbours keep their intents.
+      await dispatch('do not outline the tests in this file');
+      assert.doesNotMatch(spoken.at(-1), /^auth\.test\.ts has 4 tests/);
+      await dispatch('which files have no tests');
+      assert.doesNotMatch(spoken.at(-1), /Outline: suite "auth"/);
+      await dispatch('help with test names');
+      assert.match(spoken.at(-1), /Help with running and testing/);
+      const everything = spoken.slice(spokenFrom).join('\n');
+      assert.ok(!everything.includes('e2e-secret-value-123'), 'secret in a test name never spoken');
+    } finally {
+      delete FAKE_FILES['/workspace/src/auth.test.ts'];
     }
   });
 

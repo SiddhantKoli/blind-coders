@@ -40,6 +40,8 @@
  * workspace are not read, and the spoken text says so.
  */
 
+import { redactSecrets } from './redact';
+
 export type KeyConflictsLanguage = 'en' | 'hi';
 
 export const KEY_CONFLICT_LIST_CAP = 5;
@@ -534,20 +536,24 @@ function entryFromRaw(
     return 'invalid';
   }
   const isRemoval = commandRaw.startsWith('-');
+  // Command ids and when-clauses are spoken back: redact a
+  // credential-shaped one before capping (audit39 fuzz).
   const command = cap(
-    isRemoval ? commandRaw.slice(1) : commandRaw,
+    redactSecrets(isRemoval ? commandRaw.slice(1) : commandRaw, []),
     COMMAND_CAP,
   );
   if (!command) {
     return 'invalid';
   }
   const when =
-    typeof record.when === 'string' ? cap(record.when, WHEN_CAP) : '';
+    typeof record.when === 'string'
+      ? cap(redactSecrets(record.when, []), WHEN_CAP)
+      : '';
   return {
     key,
     command,
     when,
-    source: cap(source, SOURCE_CAP),
+    source: cap(redactSecrets(source, []), SOURCE_CAP),
     isRemoval,
     isChord: key.includes(' '),
   };
@@ -565,6 +571,10 @@ export function analyseKeybindings(
   malformed: { source: string; detail: string }[] = [],
 ): KeybindingReport {
   const bindings: KeybindingEntry[] = [];
+  // Identity set for O(1) duplicate checks: scanning every
+  // binding per entry is quadratic (audit39 fuzz: 20k
+  // bindings on one key took 3.7s).
+  const identities = new Set<string>();
   const duplicates = new Map<string, KeyDuplicate>();
   const removals: KeyRemoval[] = [];
   let invalidCount = 0;
@@ -593,6 +603,9 @@ export function analyseKeybindings(
           existing.command === entry.command &&
           (!entry.when || existing.when === entry.when)
         ) {
+          identities.delete(
+            `${existing.key}\n${existing.command}\n${existing.when}`,
+          );
           bindings.splice(i, 1);
           removedCount += 1;
         }
@@ -606,14 +619,7 @@ export function analyseKeybindings(
       continue;
     }
     const identity = `${entry.key}\n${entry.command}\n${entry.when}`;
-    if (
-      bindings.some(
-        (existing) =>
-          existing.key === entry.key &&
-          existing.command === entry.command &&
-          existing.when === entry.when,
-      )
-    ) {
+    if (identities.has(identity)) {
       const seen = duplicates.get(identity);
       if (seen) {
         seen.extraCopies += 1;
@@ -627,6 +633,7 @@ export function analyseKeybindings(
       }
       continue;
     }
+    identities.add(identity);
     bindings.push(entry);
   }
 
@@ -639,9 +646,7 @@ export function analyseKeybindings(
       when: entry.when,
       commands: [],
     };
-    if (!group.commands.includes(entry.command)) {
-      group.commands.push(entry.command);
-    }
+    group.commands.push(entry.command);
     byKeyWhen.set(id, group);
   }
   const conflicts = [...byKeyWhen.values()].filter(
@@ -653,9 +658,7 @@ export function analyseKeybindings(
   for (const entry of bindings) {
     const variants = byKey.get(entry.key) ?? new Map<string, string[]>();
     const commands = variants.get(entry.when) ?? [];
-    if (!commands.includes(entry.command)) {
-      commands.push(entry.command);
-    }
+    commands.push(entry.command);
     variants.set(entry.when, commands);
     byKey.set(entry.key, variants);
   }

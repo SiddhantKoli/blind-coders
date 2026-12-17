@@ -265,6 +265,9 @@ const testGapHandlers = lazyNamespace<
 const envUsageHandlers = lazyNamespace<
   typeof import('./envUsageHandlers')
 >(() => require('./envUsageHandlers'));
+const testNamesHandlers = lazyNamespace<
+  typeof import('./testNamesHandlers')
+>(() => require('./testNamesHandlers'));
 const lockHealthHandlers = lazyNamespace<
   typeof import('./lockHealthHandlers')
 >(() => require('./lockHealthHandlers'));
@@ -280,6 +283,9 @@ const whereWasIHandlers = lazyNamespace<
 const releaseNotesHandlers = lazyNamespace<
   typeof import('./releaseNotesHandlers')
 >(() => require('./releaseNotesHandlers'));
+const hotFilesHandlers = lazyNamespace<
+  typeof import('./hotFilesHandlers')
+>(() => require('./hotFilesHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3719,6 +3725,33 @@ async function executeIntentInner(
       return;
     case 'envUsageUnused':
       await envUsageHandlers.documentedEnvVarsUnused(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'hotFiles':
+      await hotFilesHandlers.hotFilesAloud(speak, intent.language ?? 'en');
+      return;
+    case 'hotFolders':
+      await hotFilesHandlers.hotFoldersAloud(speak, intent.language ?? 'en');
+      return;
+    case 'coChangeFiles':
+      await hotFilesHandlers.coChangeFilesAloud(speak, intent.language ?? 'en');
+      return;
+    case 'testNamesOutline':
+      await testNamesHandlers.whatTestsAreInThisFile(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'testNamesCount':
+      await testNamesHandlers.howManyTestsInThisFile(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'testNamesFlags':
+      await testNamesHandlers.skippedOrFocusedTestsHere(
         speak,
         intent.language ?? 'en',
       );

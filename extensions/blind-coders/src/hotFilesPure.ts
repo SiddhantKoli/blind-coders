@@ -1,0 +1,565 @@
+/**
+ * Hot-files / churn reader — pure TypeScript, no VS Code
+ * dependency. The handler supplies raw `git log --numstat`
+ * output in one fixed shape (a commit marker line, then
+ * `added<TAB>deleted<TAB>path` lines; binary files report
+ * `-`/`-`); this module aggregates per file, per folder and
+ * per co-changing pair, and formats the spoken answers.
+ *
+ * Churn score, stated in every answer: lines changed
+ * (insertions + deletions) plus 20 per commit that touched
+ * the file, so a file edited in many commits outranks a
+ * one-off rewrite of the same size, and a huge rewrite
+ * still outranks a file touched often but barely changed.
+ *
+ * Secret-path files (the shared isSecretPath policy) are
+ * excluded entirely and never named — only their touch
+ * count is spoken. Generated output and lockfiles are set
+ * aside from the ranking, the folder rollup and the
+ * co-change pairs (they churn mechanically and would bury
+ * the code a developer should look at first) and are named
+ * separately, capped. Read-only: nothing here runs git.
+ */
+
+import { isGeneratedPath, isSecretPath } from './codebase';
+
+export type HotFilesLanguage = 'en' | 'hi';
+
+/** Files spoken in the hot-files ranking. */
+export const HOT_FILES_CAP = 10;
+/** Folders spoken in the folder rollup. */
+export const HOT_FOLDERS_CAP = 8;
+/** Co-change pairs spoken. */
+export const CO_CHANGE_CAP = 8;
+/** A pair must share at least this many commits to be spoken. */
+export const CO_CHANGE_MIN_SUPPORT = 2;
+/**
+ * Commits touching more eligible files than this are skipped
+ * for co-change pairs (a repo-wide rename would pair
+ * everything with everything); the skip is counted and stated.
+ */
+export const CO_CHANGE_MAX_FILES_PER_COMMIT = 30;
+/** Generated/lockfiles named in the set-aside note. */
+export const SET_ASIDE_CAP = 3;
+/** Churn points per commit touching a file (see header). */
+export const CHURN_PER_COMMIT = 20;
+
+/** Commit marker prefix the handler's log format emits. */
+export const HOT_FILES_COMMIT_MARKER = '\x01';
+
+export interface HotFileEntry {
+  path: string;
+  commits: number;
+  insertions: number;
+  deletions: number;
+  binaryTouches: number;
+  churn: number;
+}
+
+export interface HotFolderEntry {
+  folder: string;
+  files: number;
+  commits: number;
+  insertions: number;
+  deletions: number;
+  churn: number;
+}
+
+export interface CoChangePair {
+  a: string;
+  b: string;
+  together: number;
+  /** together as a percentage of the less-touched file's commits. */
+  sharePercent: number;
+}
+
+export interface HotFilesReport {
+  commitsExamined: number;
+  /** Distinct eligible (non-secret, non-generated) files touched. */
+  filesTouched: number;
+  hotFiles: HotFileEntry[];
+  hotFolders: HotFolderEntry[];
+  coChange: CoChangePair[];
+  /** Generated/lockfiles set aside, hottest first, capped. */
+  setAside: HotFileEntry[];
+  setAsideCount: number;
+  /** Secret-path touches excluded, never named. */
+  secretTouches: number;
+  binaryTouches: number;
+  /** Oversized commits skipped for co-change pairs. */
+  hugeCommitsSkipped: number;
+}
+
+export interface HotFilesMeta {
+  /** More history exists past the handler's commit cap. */
+  truncated?: boolean;
+  cap?: number;
+}
+
+const LOCKFILES = new Set([
+  'package-lock.json',
+  'yarn.lock',
+  'pnpm-lock.yaml',
+  'pnpm-lock.yml',
+  'cargo.lock',
+  'gemfile.lock',
+  'poetry.lock',
+  'composer.lock',
+  'pipfile.lock',
+  'go.sum',
+  'bun.lockb',
+  'bun.lock',
+  'flake.lock',
+  'deno.lock',
+  'pubspec.lock',
+  'mix.lock',
+  'uv.lock',
+]);
+
+/**
+ * Generated output and lockfiles: churn mechanically, so they
+ * are flagged separately instead of mixed into the ranking.
+ */
+export function isGeneratedOrLockfile(path: string): boolean {
+  const lower = path.replace(/\\/g, '/').toLowerCase();
+  const base = lower.split('/').pop() ?? lower;
+  if (LOCKFILES.has(base) || isGeneratedPath(lower)) {
+    return true;
+  }
+  return (
+    lower.includes('/vendor/') ||
+    lower.startsWith('vendor/') ||
+    lower.includes('/coverage/') ||
+    lower.startsWith('coverage/') ||
+    /\.min\.(js|css)$/.test(base) ||
+    base.endsWith('.map') ||
+    base.endsWith('.snap') ||
+    /\.generated\.[^.]+$/.test(base) ||
+    base.endsWith('_pb2.py') ||
+    base.endsWith('.pb.go')
+  );
+}
+
+/**
+ * The new path of a numstat rename: `old => new`, or the
+ * brace form `src/{old => new}/file.ts` (either side may be
+ * empty). Plain paths pass through unchanged.
+ */
+export function numstatPath(raw: string): string {
+  const path = raw.trim();
+  const brace = /^(.*)\{(.*?) => (.*?)\}(.*)$/.exec(path);
+  if (brace) {
+    return `${brace[1]}${brace[3]}${brace[4]}`.replace(/\/{2,}/g, '/');
+  }
+  const arrow = path.indexOf(' => ');
+  if (arrow >= 0) {
+    return path.slice(arrow + 4).trim();
+  }
+  return path;
+}
+
+interface MutableEntry {
+  path: string;
+  commitIds: Set<number>;
+  insertions: number;
+  deletions: number;
+  binaryTouches: number;
+}
+
+function churnOf(insertions: number, deletions: number, commits: number): number {
+  return insertions + deletions + CHURN_PER_COMMIT * commits;
+}
+
+function toEntry(entry: MutableEntry): HotFileEntry {
+  const commits = entry.commitIds.size;
+  return {
+    path: entry.path,
+    commits,
+    insertions: entry.insertions,
+    deletions: entry.deletions,
+    binaryTouches: entry.binaryTouches,
+    churn: churnOf(entry.insertions, entry.deletions, commits),
+  };
+}
+
+function rankEntries(entries: HotFileEntry[]): HotFileEntry[] {
+  return entries.sort(
+    (a, b) =>
+      b.churn - a.churn ||
+      b.commits - a.commits ||
+      b.insertions + b.deletions - (a.insertions + a.deletions) ||
+      a.path.localeCompare(b.path),
+  );
+}
+
+/**
+ * Parse the handler's numstat log and aggregate. Lines that
+ * are neither a commit marker nor a well-formed numstat row
+ * are ignored, so a stray blank line can never invent a file.
+ */
+export function analyseHotFiles(log: string): HotFilesReport {
+  const eligible = new Map<string, MutableEntry>();
+  const setAside = new Map<string, MutableEntry>();
+  const pairs = new Map<string, { a: string; b: string; together: number }>();
+  let commitsExamined = 0;
+  let secretTouches = 0;
+  let binaryTouches = 0;
+  let hugeCommitsSkipped = 0;
+  let commitId = -1;
+  let commitFiles: string[] = [];
+
+  const flushPairs = (): void => {
+    if (commitId < 0) {
+      return;
+    }
+    const files = [...new Set(commitFiles)].sort();
+    if (files.length > CO_CHANGE_MAX_FILES_PER_COMMIT) {
+      hugeCommitsSkipped += 1;
+      return;
+    }
+    for (let i = 0; i < files.length; i += 1) {
+      for (let j = i + 1; j < files.length; j += 1) {
+        const key = `${files[i]}\x1f${files[j]}`;
+        const pair = pairs.get(key) ?? { a: files[i], b: files[j], together: 0 };
+        pair.together += 1;
+        pairs.set(key, pair);
+      }
+    }
+  };
+
+  for (const line of log.split('\n')) {
+    if (line.startsWith(HOT_FILES_COMMIT_MARKER)) {
+      flushPairs();
+      commitsExamined += 1;
+      commitId += 1;
+      commitFiles = [];
+      continue;
+    }
+    const match = /^(\d+|-)\t(\d+|-)\t(.+)$/.exec(line);
+    if (!match || commitId < 0) {
+      continue;
+    }
+    const path = numstatPath(match[3]);
+    if (!path) {
+      continue;
+    }
+    if (isSecretPath(path)) {
+      secretTouches += 1;
+      continue;
+    }
+    const binary = match[1] === '-' || match[2] === '-';
+    const target = isGeneratedOrLockfile(path) ? setAside : eligible;
+    const entry =
+      target.get(path) ??
+      ({
+        path,
+        commitIds: new Set<number>(),
+        insertions: 0,
+        deletions: 0,
+        binaryTouches: 0,
+      } satisfies MutableEntry);
+    entry.commitIds.add(commitId);
+    if (binary) {
+      entry.binaryTouches += 1;
+      if (target === eligible) {
+        binaryTouches += 1;
+      }
+    } else {
+      entry.insertions += Number(match[1]);
+      entry.deletions += Number(match[2]);
+    }
+    target.set(path, entry);
+    if (target === eligible) {
+      commitFiles.push(path);
+    }
+  }
+  flushPairs();
+
+  const hotFiles = rankEntries([...eligible.values()].map(toEntry));
+
+  // Folder rollup by immediate parent folder; root files
+  // group under "(repo root)". Folder commits are distinct
+  // commits touching the folder, not a sum over files.
+  const folders = new Map<
+    string,
+    { files: Set<string>; commitIds: Set<number>; insertions: number; deletions: number }
+  >();
+  for (const entry of eligible.values()) {
+    const slash = entry.path.lastIndexOf('/');
+    const folder = slash >= 0 ? entry.path.slice(0, slash) : '(repo root)';
+    const roll =
+      folders.get(folder) ??
+      { files: new Set<string>(), commitIds: new Set<number>(), insertions: 0, deletions: 0 };
+    roll.files.add(entry.path);
+    for (const id of entry.commitIds) {
+      roll.commitIds.add(id);
+    }
+    roll.insertions += entry.insertions;
+    roll.deletions += entry.deletions;
+    folders.set(folder, roll);
+  }
+  const hotFolders: HotFolderEntry[] = [...folders.entries()]
+    .map(([folder, roll]) => ({
+      folder,
+      files: roll.files.size,
+      commits: roll.commitIds.size,
+      insertions: roll.insertions,
+      deletions: roll.deletions,
+      churn: churnOf(roll.insertions, roll.deletions, roll.commitIds.size),
+    }))
+    .sort(
+      (a, b) =>
+        b.churn - a.churn ||
+        b.commits - a.commits ||
+        a.folder.localeCompare(b.folder),
+    )
+    .slice(0, HOT_FOLDERS_CAP);
+
+  const commitsOf = new Map(hotFiles.map((entry) => [entry.path, entry.commits]));
+  const coChange: CoChangePair[] = [...pairs.values()]
+    .filter((pair) => pair.together >= CO_CHANGE_MIN_SUPPORT)
+    .map((pair) => ({
+      ...pair,
+      sharePercent: Math.round(
+        (pair.together /
+          Math.max(1, Math.min(commitsOf.get(pair.a) ?? 1, commitsOf.get(pair.b) ?? 1))) *
+          100,
+      ),
+    }))
+    .sort(
+      (a, b) =>
+        b.together - a.together ||
+        b.sharePercent - a.sharePercent ||
+        a.a.localeCompare(b.a) ||
+        a.b.localeCompare(b.b),
+    )
+    .slice(0, CO_CHANGE_CAP);
+
+  const setAsideRanked = rankEntries([...setAside.values()].map(toEntry));
+
+  return {
+    commitsExamined,
+    filesTouched: eligible.size,
+    hotFiles: hotFiles.slice(0, HOT_FILES_CAP),
+    hotFolders,
+    coChange,
+    setAside: setAsideRanked.slice(0, SET_ASIDE_CAP),
+    setAsideCount: setAside.size,
+    secretTouches,
+    binaryTouches,
+    hugeCommitsSkipped,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Spoken answers
+// ---------------------------------------------------------------------------
+
+function scopeNote(
+  report: HotFilesReport,
+  meta: HotFilesMeta,
+  language: HotFilesLanguage,
+): string {
+  const cap = meta.cap ?? report.commitsExamined;
+  if (language === 'hi') {
+    return meta.truncated
+      ? `सबसे हाल के ${cap} commits देखे गए, उससे पुरानी history नहीं देखी गई`
+      : `${report.commitsExamined} commits देखे गए`;
+  }
+  return meta.truncated
+    ? `the most recent ${cap} commits; older history was not read`
+    : `${report.commitsExamined} commits examined`;
+}
+
+function secretNote(report: HotFilesReport, language: HotFilesLanguage): string {
+  if (report.secretTouches === 0) {
+    return '';
+  }
+  return language === 'hi'
+    ? ` Secret-path files के ${report.secretTouches} touches छोड़े गए और उनके नाम नहीं बोले गए।`
+    : ` ${report.secretTouches} secret-path file touches were excluded and not named.`;
+}
+
+function setAsideNote(report: HotFilesReport, language: HotFilesLanguage): string {
+  if (report.setAsideCount === 0) {
+    return '';
+  }
+  const named = report.setAside.map((entry) => entry.path).join(', ');
+  const more = report.setAsideCount - report.setAside.length;
+  if (language === 'hi') {
+    return (
+      ` Generated और lockfiles ranking से अलग रखी गईं (${report.setAsideCount}): ${named}` +
+      `${more > 0 ? `, और ${more} और` : ''}।`
+    );
+  }
+  return (
+    ` Generated files and lockfiles were set aside from the ranking ` +
+    `(${report.setAsideCount}): ${named}${more > 0 ? `, and ${more} more` : ''}.`
+  );
+}
+
+const READ_ONLY_EN = ' Read-only: I changed nothing.';
+const READ_ONLY_HI = ' यह सिर्फ़ पढ़ा गया है; मैंने कुछ बदला नहीं।';
+
+export function formatNoFolderForHotFiles(
+  language: HotFilesLanguage = 'en',
+): string {
+  return language === 'hi'
+    ? 'कोई folder खुला नहीं है, इसलिए git history नहीं पढ़ी जा सकती। पहले project folder खोलिए।'
+    : 'No folder is open, so I cannot read git history. Open a project folder first.';
+}
+
+export function formatNotGitRepoForHotFiles(
+  language: HotFilesLanguage = 'en',
+): string {
+  return language === 'hi'
+    ? 'यह folder git repository नहीं है, इसलिए change history नहीं है। मैंने कुछ बदला नहीं।'
+    : 'This folder is not a git repository, so there is no change history to read. I changed nothing.';
+}
+
+function emptyAnswer(
+  report: HotFilesReport,
+  meta: HotFilesMeta,
+  language: HotFilesLanguage,
+): string | undefined {
+  if (report.commitsExamined === 0) {
+    return language === 'hi'
+      ? 'इस repository में अभी कोई commit नहीं है, इसलिए hot files नहीं हैं। मैंने कुछ बदला नहीं।'
+      : 'This repository has no commits yet, so there are no hot files. I changed nothing.';
+  }
+  if (report.filesTouched === 0) {
+    const base =
+      language === 'hi'
+        ? `कोई code file नहीं बदली (${scopeNote(report, meta, language)})।`
+        : `No code files changed (${scopeNote(report, meta, language)}).`;
+    return (
+      base +
+      setAsideNote(report, language) +
+      secretNote(report, language) +
+      (language === 'hi' ? READ_ONLY_HI : READ_ONLY_EN)
+    );
+  }
+  return undefined;
+}
+
+/** "Which files change the most" / "hot files in this repo". */
+export function formatHotFiles(
+  report: HotFilesReport,
+  meta: HotFilesMeta = {},
+  language: HotFilesLanguage = 'en',
+): string {
+  const empty = emptyAnswer(report, meta, language);
+  if (empty) {
+    return empty;
+  }
+  const lines = report.hotFiles.map((entry, index) => {
+    const binary =
+      entry.binaryTouches > 0
+        ? language === 'hi'
+          ? `, ${entry.binaryTouches} binary touches`
+          : `, ${entry.binaryTouches} binary touches`
+        : '';
+    return language === 'hi'
+      ? `${index + 1}. ${entry.path}: ${entry.commits} commits, +${entry.insertions} −${entry.deletions} lines${binary}, churn ${entry.churn}`
+      : `${index + 1}. ${entry.path}: ${entry.commits} commits, +${entry.insertions} −${entry.deletions} lines${binary}, churn ${entry.churn}`;
+  });
+  const more =
+    report.filesTouched > report.hotFiles.length
+      ? language === 'hi'
+        ? ` कुल ${report.filesTouched} files बदलीं; सिर्फ़ सबसे ऊपर की ${report.hotFiles.length} बोली गईं।`
+        : ` ${report.filesTouched} files changed in total; only the top ${report.hotFiles.length} are spoken.`
+      : '';
+  if (language === 'hi') {
+    return (
+      `Hot files (${scopeNote(report, meta, language)}; churn = बदली lines + ${CHURN_PER_COMMIT} प्रति commit): ` +
+      `${lines.join('; ')}।${more}` +
+      setAsideNote(report, language) +
+      secretNote(report, language) +
+      READ_ONLY_HI
+    );
+  }
+  return (
+    `Hot files (${scopeNote(report, meta, language)}; churn is lines changed plus ${CHURN_PER_COMMIT} per commit): ` +
+    `${lines.join('; ')}.${more}` +
+    setAsideNote(report, language) +
+    secretNote(report, language) +
+    READ_ONLY_EN
+  );
+}
+
+/** "Which folders change the most". */
+export function formatHotFolders(
+  report: HotFilesReport,
+  meta: HotFilesMeta = {},
+  language: HotFilesLanguage = 'en',
+): string {
+  const empty = emptyAnswer(report, meta, language);
+  if (empty) {
+    return empty;
+  }
+  const lines = report.hotFolders.map((entry, index) =>
+    language === 'hi'
+      ? `${index + 1}. ${entry.folder}: ${entry.files} files, ${entry.commits} commits, +${entry.insertions} −${entry.deletions} lines, churn ${entry.churn}`
+      : `${index + 1}. ${entry.folder}: ${entry.files} files, ${entry.commits} commits, +${entry.insertions} −${entry.deletions} lines, churn ${entry.churn}`,
+  );
+  if (language === 'hi') {
+    return (
+      `सबसे ज़्यादा बदलने वाले folders (${scopeNote(report, meta, language)}; churn = बदली lines + ${CHURN_PER_COMMIT} प्रति commit; generated और lockfiles अलग रखी गईं): ` +
+      `${lines.join('; ')}।` +
+      secretNote(report, language) +
+      READ_ONLY_HI
+    );
+  }
+  return (
+    `Hottest folders (${scopeNote(report, meta, language)}; churn is lines changed plus ${CHURN_PER_COMMIT} per commit; generated files and lockfiles set aside): ` +
+    `${lines.join('; ')}.` +
+    secretNote(report, language) +
+    READ_ONLY_EN
+  );
+}
+
+/** "What files change together". */
+export function formatCoChange(
+  report: HotFilesReport,
+  meta: HotFilesMeta = {},
+  language: HotFilesLanguage = 'en',
+): string {
+  const empty = emptyAnswer(report, meta, language);
+  if (empty) {
+    return empty;
+  }
+  const huge =
+    report.hugeCommitsSkipped > 0
+      ? language === 'hi'
+        ? ` ${report.hugeCommitsSkipped} बहुत बड़े commits (${CO_CHANGE_MAX_FILES_PER_COMMIT} से ज़्यादा files) pairs के लिए छोड़े गए।`
+        : ` ${report.hugeCommitsSkipped} very large commits (over ${CO_CHANGE_MAX_FILES_PER_COMMIT} files) were skipped for pairing.`
+      : '';
+  if (report.coChange.length === 0) {
+    return language === 'hi'
+      ? `कोई दो files कम से कम ${CO_CHANGE_MIN_SUPPORT} commits में साथ नहीं बदलीं (${scopeNote(report, meta, language)})।${huge}` +
+          secretNote(report, language) +
+          READ_ONLY_HI
+      : `No two files changed together in at least ${CO_CHANGE_MIN_SUPPORT} commits (${scopeNote(report, meta, language)}).${huge}` +
+          secretNote(report, language) +
+          READ_ONLY_EN;
+  }
+  const lines = report.coChange.map((pair, index) =>
+    language === 'hi'
+      ? `${index + 1}. ${pair.a} और ${pair.b}: ${pair.together} commits साथ (कम बदलने वाली file के ${pair.sharePercent}%)`
+      : `${index + 1}. ${pair.a} and ${pair.b}: together in ${pair.together} commits (${pair.sharePercent}% of the less-touched file)`,
+  );
+  if (language === 'hi') {
+    return (
+      `साथ बदलने वाली files (${scopeNote(report, meta, language)}; कम से कम ${CO_CHANGE_MIN_SUPPORT} साझा commits; generated और lockfiles अलग रखी गईं): ` +
+      `${lines.join('; ')}।${huge}` +
+      secretNote(report, language) +
+      READ_ONLY_HI
+    );
+  }
+  return (
+    `Files that change together (${scopeNote(report, meta, language)}; at least ${CO_CHANGE_MIN_SUPPORT} shared commits; generated files and lockfiles set aside): ` +
+    `${lines.join('; ')}.${huge}` +
+    secretNote(report, language) +
+    READ_ONLY_EN
+  );
+}

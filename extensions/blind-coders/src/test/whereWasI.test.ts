@@ -341,7 +341,7 @@ test('README: every stated command total matches package.json', () => {
     fs.readFileSync(path.join(root, 'package.json'), 'utf8'),
   );
   const count = pkg.contributes.commands.length;
-  assert.equal(count, 555);
+  assert.equal(count, 561);
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const flat = readme.replace(/\s+/g, ' ');
   const stated = [
@@ -353,4 +353,32 @@ test('README: every stated command total matches package.json', () => {
     assert.equal(total, count, 'every stated total is the real count');
   }
   assert.match(readme, /Where was I by voice/);
+});
+
+test('audit39: needs-my-attention phrase is not dead behind the keyword gate', () => {
+  assert.equal(
+    parseVoiceCommand('what needs my attention').type,
+    'needsAttention',
+  );
+  assert.notEqual(
+    parseVoiceCommand('do not what needs my attention').type,
+    'needsAttention',
+  );
+  assert.notEqual(
+    parseVoiceCommand('never what needs my attention').type,
+    'needsAttention',
+  );
+});
+
+test('audit39: credential-shaped branch, file and command are never spoken', () => {
+  const token = 'sk-live-ABCDEFGHIJKLMNOP1234567890';
+  const spoken = formatWhereWasI({
+    activeFile: `src/${token}.ts`,
+    activeLine: 1,
+    openEditors: [{ name: `src/${token}.ts` }],
+    git: { branch: token, uncommitted: 1 },
+    lastCommand: `run ${token}`,
+    hour: 10,
+  });
+  assert.ok(!spoken.includes(token), spoken);
 });

@@ -280,6 +280,9 @@ const testGapHandlers = lazyNamespace<
 const envUsageHandlers = lazyNamespace<
   typeof import('./envUsageHandlers')
 >(() => require('./envUsageHandlers'));
+const testNamesHandlers = lazyNamespace<
+  typeof import('./testNamesHandlers')
+>(() => require('./testNamesHandlers'));
 const lockHealthHandlers = lazyNamespace<
   typeof import('./lockHealthHandlers')
 >(() => require('./lockHealthHandlers'));
@@ -295,6 +298,9 @@ const whereWasIHandlers = lazyNamespace<
 const releaseNotesHandlers = lazyNamespace<
   typeof import('./releaseNotesHandlers')
 >(() => require('./releaseNotesHandlers'));
+const hotFilesHandlers = lazyNamespace<
+  typeof import('./hotFilesHandlers')
+>(() => require('./hotFilesHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3257,6 +3263,22 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('documentedEnvVarsUnusedAloud', () =>
     void envUsageHandlers.documentedEnvVarsUnused(speak),
+  );
+  register('hotFilesAloud', () => void hotFilesHandlers.hotFilesAloud(speak));
+  register('hotFoldersAloud', () =>
+    void hotFilesHandlers.hotFoldersAloud(speak),
+  );
+  register('coChangeFilesAloud', () =>
+    void hotFilesHandlers.coChangeFilesAloud(speak),
+  );
+  register('whatTestsAreInThisFileAloud', () =>
+    void testNamesHandlers.whatTestsAreInThisFile(speak),
+  );
+  register('howManyTestsInThisFileAloud', () =>
+    void testNamesHandlers.howManyTestsInThisFile(speak),
+  );
+  register('skippedOrFocusedTestsAloud', () =>
+    void testNamesHandlers.skippedOrFocusedTestsHere(speak),
   );
   register('explainLockfileHealthAloud', () =>
     void lockHealthHandlers.explainLockfileHealth(speak),

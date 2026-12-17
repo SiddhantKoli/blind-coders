@@ -156,9 +156,20 @@ export function parseGitLog(text: string): ReleaseCommit[] {
  * AWS access keys and Slack tokens.
  */
 export function redactSubject(subject: string): string {
-  let out = redactSecrets(subject, []);
+  // Spoken titles are capped at 140 chars in classifyCommit,
+  // so only the head of a subject is ever read aloud. Cap
+  // before the regexes: the credential-URL pattern backtracks
+  // quadratically on a huge single-token subject (audit39
+  // fuzz: 100k chars hung past 10s), and a commit subject is
+  // free text a repository can make arbitrarily long.
+  const bounded =
+    subject.length > 2000 ? `${subject.slice(0, 2000)}…` : subject;
+  let out = redactSecrets(bounded, []);
   out = out
-    .replace(/([a-z][a-z0-9+.-]*:\/\/)[^\s/@]+(?::[^\s/@]*)?@/gi, '$1[redacted]@')
+    .replace(
+      /([a-z][a-z0-9+.-]{0,31}:\/\/)[^\s/@]+(?::[^\s/@]*)?@/gi,
+      '$1[redacted]@',
+    )
     .replace(
       /\b(token|api[_-]?key|secret|password|passwd|auth|credential)s?\s*[:=]\s*\S+/gi,
       '$1=[redacted]',
@@ -171,7 +182,10 @@ export function redactSubject(subject: string): string {
 
 const CONVENTIONAL =
   /^([a-zA-Z]+)(?:\(([^)]{1,60})\))?(!)?:\s+(.+)$/;
-const BREAKING_FOOTER = /(^|\n)\s*BREAKING[ -]CHANGE\s*:/;
+// [ \t]*, not \s*: after a newline, \s* greedily eats every
+// following blank line and backtracks per line, which is
+// quadratic on a whitespace-heavy commit body (audit39 fuzz).
+const BREAKING_FOOTER = /(^|\n)[ \t]*BREAKING[ -]CHANGE\s*:/;
 
 /** Classify one commit: type, scope, breaking, merge, title. */
 export function classifyCommit(commit: ReleaseCommit): ClassifiedCommit {

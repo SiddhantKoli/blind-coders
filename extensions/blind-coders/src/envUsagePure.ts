@@ -33,6 +33,7 @@
  */
 
 import { isEnvFileName, parseEnvKeys } from './envPure';
+import { redactSecrets } from './redact';
 
 export type EnvUsageLanguage = 'en' | 'hi';
 
@@ -408,7 +409,7 @@ function joinCapped(
   cap: number,
   language: EnvUsageLanguage,
 ): string {
-  const shown = names.slice(0, cap);
+  const shown = names.slice(0, cap).map((n) => redactSecrets(n, []));
   const rest = names.length - shown.length;
   let joined = shown.join(', ');
   if (rest > 0) {
@@ -432,7 +433,9 @@ function describeEntry(
   language: EnvUsageLanguage,
 ): string {
   const parts: string[] = [];
-  const shownFiles = entry.files.slice(0, ENV_USAGE_FILE_CAP);
+  const shownFiles = entry.files
+    .slice(0, ENV_USAGE_FILE_CAP)
+    .map((f) => redactSecrets(f, []));
   const restFiles = entry.fileCount - shownFiles.length;
   const fileList =
     shownFiles.join(', ') +
@@ -454,7 +457,7 @@ function describeEntry(
       parts.push(`in ${fileList}`);
     }
   }
-  return `${entry.name} (${parts.join(', ')})`;
+  return `${redactSecrets(entry.name, [])} (${parts.join(', ')})`;
 }
 
 /** "What environment variables does this code use" — names only. */
@@ -463,6 +466,7 @@ export function formatEnvUsage(
   scope: string,
   language: EnvUsageLanguage = 'en',
 ): string {
+  scope = redactSecrets(scope, []);
   if (scan.entries.length === 0) {
     const base =
       language === 'hi'
@@ -499,6 +503,7 @@ export function formatEnvUsageMissing(
   exampleName: string,
   language: EnvUsageLanguage = 'en',
 ): string {
+  exampleName = redactSecrets(exampleName, []);
   const { usedUndocumented } = compareEnvUsage(scan, documented);
   if (usedUndocumented.length === 0) {
     const base =
@@ -529,6 +534,7 @@ export function formatEnvUsageUnused(
   exampleName: string,
   language: EnvUsageLanguage = 'en',
 ): string {
+  exampleName = redactSecrets(exampleName, []);
   const { documentedUnused } = compareEnvUsage(scan, documented);
   if (documentedUnused.length === 0) {
     const base =
@@ -572,6 +578,7 @@ export function formatEnvFileNotCode(
   fileName: string,
   language: EnvUsageLanguage = 'en',
 ): string {
+  fileName = redactSecrets(fileName, []);
   return language === 'hi'
     ? `${fileName} एक env file है, code नहीं, इसलिए मैं इसे code की तरह scan नहीं करूँगा। इसके key names के लिए "list env keys" कहिए।`
     : `${fileName} is an env file, not code, so I won't scan it as code. Say "list env keys" for its key names.`;

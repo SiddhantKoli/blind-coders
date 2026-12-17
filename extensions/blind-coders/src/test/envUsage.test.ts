@@ -453,7 +453,7 @@ test('README: every stated command total matches package.json', () => {
     fs.readFileSync(path.join(root, 'package.json'), 'utf8'),
   );
   const count = pkg.contributes.commands.length;
-  assert.equal(count, 555);
+  assert.equal(count, 561);
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const flat = readme.replace(/\s+/g, ' ');
   const stated = [
@@ -465,4 +465,16 @@ test('README: every stated command total matches package.json', () => {
     assert.equal(total, count, 'every stated total is the real count');
   }
   assert.match(readme, /Environment-variable usage by voice/);
+});
+
+test('audit39: credential-shaped names and paths are never spoken', () => {
+  const token = 'sk-live-ABCDEFGHIJKLMNOP1234567890';
+  const scan = scanEnvUsage([
+    { path: `src/${token}.ts`, text: 'process.env.API_KEY;' },
+    { path: 'src/b.ts', text: 'process.env.API_KEY;' },
+  ]);
+  assert.ok(!formatEnvUsage(scan, 'this code').includes(token));
+  assert.ok(
+    !formatEnvUsageMissing(scan, [], `${token}.example`).includes(token),
+  );
 });

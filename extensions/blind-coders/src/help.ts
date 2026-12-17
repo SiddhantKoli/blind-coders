@@ -307,7 +307,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     // this topic's spoken help stays unchanged).
     // Test-gap aliases only, same reason: no new label, no
     // example, overview stays 492/500.
-    aliases: ['running', 'run', 'testing', 'tests', 'tasks', 'task', 'coverage', 'test gaps', 'untested files', 'orphan tests', 'files with no tests', 'test results file', 'results file', 'junit', 'slowest tests', 'makefile', 'make', 'targets', 'cmake', 'cmakelists', 'gradle', 'android build', 'bazel', 'starlark', 'sbt', 'scala build'],
+    // Test-names outline aliases only, same reason.
+    aliases: ['running', 'run', 'testing', 'tests', 'tasks', 'task', 'coverage', 'test gaps', 'untested files', 'orphan tests', 'files with no tests', 'test results file', 'results file', 'junit', 'slowest tests', 'test names', 'test outline', 'tests in this file', 'skipped tests', 'focused tests', 'makefile', 'make', 'targets', 'cmake', 'cmakelists', 'gradle', 'android build', 'bazel', 'starlark', 'sbt', 'scala build'],
     examples: [
       'run tests',
       'run tests in this file',
@@ -344,7 +345,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'git',
     label: 'git and GitHub',
-    aliases: ['git', 'github', 'pull requests', 'commits', 'blame', 'stash', 'stashes', 'workflow', 'workflows', 'github actions', 'actions', 'ci', 'gitignore', 'ignore', 'ignored', 'tracked secrets', 'gitattributes', 'attributes', 'git lfs', 'lfs', 'codeowners', 'owners', 'ownership', 'issue template', 'issue templates', 'pull request template', 'bug report', 'gitlab', 'gitlab ci', 'pipeline', 'azure', 'azure pipelines', 'azure devops', 'jenkins', 'jenkinsfile', 'pre-commit', 'precommit', 'pre commit', 'hooks', 'circleci', 'circle ci', 'diff risk', 'risk review', 'safe to commit', 'risky changes', 'draft release notes', 'release notes draft', 'breaking changes', 'since last release'],
+    aliases: ['git', 'github', 'pull requests', 'commits', 'blame', 'stash', 'stashes', 'workflow', 'workflows', 'github actions', 'actions', 'ci', 'gitignore', 'ignore', 'ignored', 'tracked secrets', 'gitattributes', 'attributes', 'git lfs', 'lfs', 'codeowners', 'owners', 'ownership', 'issue template', 'issue templates', 'pull request template', 'bug report', 'gitlab', 'gitlab ci', 'pipeline', 'azure', 'azure pipelines', 'azure devops', 'jenkins', 'jenkinsfile', 'pre-commit', 'precommit', 'pre commit', 'hooks', 'circleci', 'circle ci', 'diff risk', 'risk review', 'safe to commit', 'risky changes', 'draft release notes', 'release notes draft', 'breaking changes', 'since last release', 'hot files', 'hot folders', 'file churn', 'churn', 'co-change', 'files change together'],
     examples: ['what changed', 'detailed git status', 'diff summary', 'last commits', 'who wrote this line', 'who wrote this function', 'list branches', 'list stashes', 'how many stashes', 'what is in stash 0', 'create a pull request', 'explain this workflow', 'what jobs are in this workflow', 'when does this workflow run', 'is this file ignored', 'what does gitignore cover', 'is anything secret tracked', 'who owns this file'],
   },
   {

@@ -22,6 +22,8 @@
  * string or fragment stripped.
  */
 
+import { redactSecrets } from './redact';
+
 export type ApiSurfaceLanguage = 'en' | 'hi';
 
 export type ApiExportKind =
@@ -98,6 +100,18 @@ function lineStarts(text: string): number[] {
     }
   }
   return starts;
+}
+
+/**
+ * Line of the declaration keyword inside a match, not of
+ * the separator before it (the separator can sit lines
+ * earlier, across blank lines).
+ */
+function matchLine(starts: number[], match: RegExpExecArray): number {
+  const keyword = match[0].search(
+    /\b(?:export|declare|abstract|async|function|class|interface|type|enum|namespace|const|let|var|module|exports)\b/,
+  );
+  return lineOf(starts, match.index + (keyword === -1 ? 0 : keyword));
 }
 
 function lineOf(starts: number[], index: number): number {
@@ -430,7 +444,7 @@ function localDeclarations(
   let match: RegExpExecArray | null;
 
   const fnRe = new RegExp(
-    `(?:^|[;\\n{}])\\s*(?:export\\s+)?(?:declare\\s+)?(async\\s+)?function\\s*\\*?\\s*(${IDENT})\\s*(?:<[^>{}]*>)?\\s*\\(`,
+    `(?:^|[;\\n{}])[ \\t]*(?:export\\s+)?(?:declare\\s+)?(async\\s+)?function\\s*\\*?\\s*(${IDENT})\\s*(?:<[^>{}]*>)?\\s*\\(`,
     'g',
   );
   while ((match = fnRe.exec(masked)) !== null) {
@@ -445,7 +459,7 @@ function localDeclarations(
   }
 
   const classRe = new RegExp(
-    `(?:^|[;\\n{}])\\s*(?:export\\s+)?(?:declare\\s+)?(?:abstract\\s+)?class\\s+(${IDENT})`,
+    `(?:^|[;\\n{}])[ \\t]*(?:export\\s+)?(?:declare\\s+)?(?:abstract\\s+)?class\\s+(${IDENT})`,
     'g',
   );
   while ((match = classRe.exec(masked)) !== null) {
@@ -457,7 +471,7 @@ function localDeclarations(
   }
 
   const typeRe = new RegExp(
-    `(?:^|[;\\n{}])\\s*(?:export\\s+)?(?:declare\\s+)?(interface|type|enum|namespace)\\s+(${IDENT})`,
+    `(?:^|[;\\n{}])[ \\t]*(?:export\\s+)?(?:declare\\s+)?(interface|type|enum|namespace)\\s+(${IDENT})`,
     'g',
   );
   while ((match = typeRe.exec(masked)) !== null) {
@@ -472,7 +486,7 @@ function localDeclarations(
   }
 
   const varRe = new RegExp(
-    `(?:^|[;\\n{}])\\s*(?:export\\s+)?(?:declare\\s+)?(const|let|var)\\s+(${IDENT})\\s*(?::[^=;\\n]+)?=`,
+    `(?:^|[;\\n{}])[ \\t]*(?:export\\s+)?(?:declare\\s+)?(const|let|var)\\s+(${IDENT})\\s*(?::[^=;\\n]+)?=`,
     'g',
   );
   while ((match = varRe.exec(masked)) !== null) {
@@ -489,13 +503,31 @@ function localDeclarations(
 }
 
 function analyseTypeScript(text: string): ApiSurface {
+  // Declaration regexes anchor on (?:^|[;\n{}])[ \t]*, never
+  // \s*: after a newline \s* eats every following blank or
+  // comment-blanked line and backtracks per line, quadratic
+  // on comment-heavy files (audit39 fuzz: 80k chars of line
+  // comments took 17s). The last newline before a declaration
+  // is itself a separator, so horizontal space is enough.
   const masked = blankNoise(text);
   const starts = lineStarts(text);
   const deprecatedEnds = jsDocInfo(text);
   const locals = localDeclarations(masked, deprecatedEnds);
   const entries: ApiExport[] = [];
   const seen = new Set<string>();
-  const push = (entry: ApiExport) => {
+  const push = (rawEntry: ApiExport) => {
+    // Export names and re-export sources are spoken: a
+    // credential-shaped one is redacted (audit39 fuzz).
+    const entry: ApiExport = {
+      ...rawEntry,
+      name: redactSecrets(rawEntry.name, []),
+      localName: rawEntry.localName
+        ? redactSecrets(rawEntry.localName, [])
+        : undefined,
+      source: rawEntry.source
+        ? redactSecrets(rawEntry.source, [])
+        : undefined,
+    };
     const key = [
       entry.name,
       entry.kind,
@@ -533,9 +565,9 @@ function analyseTypeScript(text: string): ApiSurface {
 
   // export default …
   const defaultRe =
-    /(?:^|[;\n{}])\s*export\s+default\s+(async\s+)?(function|class)?\s*\*?\s*([A-Za-z_$][\w$]*)?/g;
+    /(?:^|[;\n{}])[ \t]*export\s+default\s+(async\s+)?(function|class)?\s*\*?\s*([A-Za-z_$][\w$]*)?/g;
   while ((match = defaultRe.exec(masked)) !== null) {
-    const line = lineOf(starts, match.index);
+    const line = matchLine(starts, match);
     const deprecated = deprecatedForMatch(masked, match, deprecatedEnds);
     const after = match.index + match[0].length;
     if (match[2]) {
@@ -593,9 +625,9 @@ function analyseTypeScript(text: string): ApiSurface {
   }
 
   // export { a, b as c, type D } [from '…']
-  const listRe = /(?:^|[;\n{}])\s*export\s+(type\s+)?\{([^}]*)\}\s*(from\s*)?/g;
+  const listRe = /(?:^|[;\n{}])[ \t]*export\s+(type\s+)?\{([^}]*)\}\s*(from\s*)?/g;
   while ((match = listRe.exec(masked)) !== null) {
-    const line = lineOf(starts, match.index);
+    const line = matchLine(starts, match);
     const deprecated = deprecatedForMatch(masked, match, deprecatedEnds);
     let source: string | undefined;
     if (match[3]) {
@@ -650,7 +682,7 @@ function analyseTypeScript(text: string): ApiSurface {
 
   // export * from '…' / export * as ns from '…'
   const starRe =
-    /(?:^|[;\n{}])\s*export\s+(type\s+)?\*\s*(?:as\s+([A-Za-z_$][\w$]*)\s*)?from\s*/g;
+    /(?:^|[;\n{}])[ \t]*export\s+(type\s+)?\*\s*(?:as\s+([A-Za-z_$][\w$]*)\s*)?from\s*/g;
   while ((match = starRe.exec(masked)) !== null) {
     const quoteAt = match.index + match[0].length;
     const quote = text[quoteAt];
@@ -666,19 +698,19 @@ function analyseTypeScript(text: string): ApiSurface {
       kind: 're-export',
       isDeprecated: deprecatedForMatch(masked, match, deprecatedEnds),
       source,
-      line: lineOf(starts, match.index),
+      line: matchLine(starts, match),
     });
   }
 
   // export function/class/interface/type/enum/namespace
   const declRe = new RegExp(
-    `(?:^|[;\\n{}])\\s*export\\s+(?:declare\\s+)?(?:abstract\\s+)?(async\\s+)?(function|class|interface|type|const\\s+enum|enum|namespace)\\s*\\*?\\s*(${IDENT})`,
+    `(?:^|[;\\n{}])[ \\t]*export\\s+(?:declare\\s+)?(?:abstract\\s+)?(async\\s+)?(function|class|interface|type|const\\s+enum|enum|namespace)\\s*\\*?\\s*(${IDENT})`,
     'g',
   );
   while ((match = declRe.exec(masked)) !== null) {
     const kind = (match[2].includes('enum') ? 'enum' : match[2]) as ApiExportKind;
     const name = match[3];
-    const line = lineOf(starts, match.index);
+    const line = matchLine(starts, match);
     const deprecated = deprecatedForMatch(masked, match, deprecatedEnds);
     const after = match.index + match[0].length;
     if (kind === 'function') {
@@ -727,10 +759,10 @@ function analyseTypeScript(text: string): ApiSurface {
 
   // export const/let/var a = …, b = …;
   const varRe =
-    /(?:^|[;\n{}])\s*export\s+(?:declare\s+)?(const|let|var)\s+/g;
+    /(?:^|[;\n{}])[ \t]*export\s+(?:declare\s+)?(const|let|var)\s+/g;
   while ((match = varRe.exec(masked)) !== null) {
     const declKind = match[1];
-    const line = lineOf(starts, match.index);
+    const line = matchLine(starts, match);
     const deprecated = deprecatedForMatch(masked, match, deprecatedEnds);
     const bodyStart = match.index + match[0].length;
     if (/^enum\s/.test(masked.slice(bodyStart, bodyStart + 8))) {
@@ -797,7 +829,7 @@ function analyseTypeScript(text: string): ApiSurface {
 
   // CommonJS: exports.foo = … / module.exports = { a, b }
   const cjsRe = new RegExp(
-    `(?:^|[;\\n{}])\\s*(?:module\\.)?exports\\.(${IDENT})\\s*=`,
+    `(?:^|[;\\n{}])[ \\t]*(?:module\\.)?exports\\.(${IDENT})\\s*=`,
     'g',
   );
   while ((match = cjsRe.exec(masked)) !== null) {
@@ -809,16 +841,16 @@ function analyseTypeScript(text: string): ApiSurface {
       params: arrow?.params,
       paramCount: arrow?.params.length,
       returnType: arrow?.returnType,
-      line: lineOf(starts, match.index),
+      line: matchLine(starts, match),
     });
   }
-  const cjsObj = /(?:^|[;\n{}])\s*module\.exports\s*=\s*\{([^}]*)\}/g;
+  const cjsObj = /(?:^|[;\n{}])[ \t]*module\.exports\s*=\s*\{([^}]*)\}/g;
   while ((match = cjsObj.exec(masked)) !== null) {
     for (const part of splitTopLevel(match[1])) {
       const item = part.match(new RegExp(`^(${IDENT})(?:\\s*:\\s*(${IDENT}))?`));
       if (item) {
         push(
-          fromLocal(item[1], item[2] ?? item[1], lineOf(starts, match.index)),
+          fromLocal(item[1], item[2] ?? item[1], matchLine(starts, match)),
         );
       }
     }
@@ -968,13 +1000,15 @@ function analysePython(text: string): ApiSurface {
 
   // __all__ = ["a", "b"] (possibly +=, possibly multiline)
   const allNames: string[] = [];
+  const allSeen = new Set<string>();
   const allRe = /^__all__\s*(?::[^=\n]+)?\+?=\s*[[(]([\s\S]*?)[\])]/gm;
   let match: RegExpExecArray | null;
   while ((match = allRe.exec(text)) !== null) {
     const stringRe = /['"]([^'"]+)['"]/g;
     let item: RegExpExecArray | null;
     while ((item = stringRe.exec(match[1])) !== null) {
-      if (!allNames.includes(item[1])) {
+      if (!allSeen.has(item[1])) {
+        allSeen.add(item[1]);
         allNames.push(item[1]);
       }
     }
@@ -1009,9 +1043,14 @@ function analysePython(text: string): ApiSurface {
     entries.sort((a, b) => a.line - b.line);
   }
 
+  const safeEntries = entries.map((entry) => ({
+    ...entry,
+    name: redactSecrets(entry.name, []),
+    source: entry.source ? redactSecrets(entry.source, []) : undefined,
+  }));
   return {
-    entries,
-    total: entries.length,
+    entries: safeEntries,
+    total: safeEntries.length,
     isPython: true,
     fromAll: allNames.length > 0,
   };
@@ -1138,6 +1177,7 @@ export function formatApiSurface(
   fileName: string,
   language: ApiSurfaceLanguage = 'en',
 ): string {
+  fileName = redactSecrets(fileName, []);
   if (surface.total === 0) {
     return formatEmpty(surface, fileName, language);
   }
@@ -1179,6 +1219,7 @@ export function formatExportedFunctions(
   fileName: string,
   language: ApiSurfaceLanguage = 'en',
 ): string {
+  fileName = redactSecrets(fileName, []);
   const functions = surface.entries.filter(
     (entry) => entry.kind === 'function',
   );
@@ -1218,6 +1259,7 @@ export function formatDefaultExport(
   fileName: string,
   language: ApiSurfaceLanguage = 'en',
 ): string {
+  fileName = redactSecrets(fileName, []);
   const fallback = surface.defaultExport;
   if (!fallback) {
     if (language === 'hi') {

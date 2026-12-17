@@ -31,6 +31,7 @@
  */
 
 import { isSecretPath } from './codebase';
+import { redactSecrets } from './redact';
 
 export type TestGapLanguage = 'en' | 'hi';
 
@@ -362,9 +363,14 @@ export function analyseTestGaps(paths: string[]): TestGapReport {
     testedCount: tested.length,
     untestedCount: untested.length,
     testedPercent,
-    untested: untested.map((f) => f.path),
-    orphans: orphans.map((f) => f.path),
-    folders,
+    // Paths are spoken: a credential-shaped file name is
+    // redacted, not read aloud (audit39 fuzz).
+    untested: untested.map((f) => redactSecrets(f.path, [])),
+    orphans: orphans.map((f) => redactSecrets(f.path, [])),
+    folders: folders.map((f) => ({
+      ...f,
+      folder: redactSecrets(f.folder, []),
+    })),
   };
 }
 
