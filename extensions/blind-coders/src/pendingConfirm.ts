@@ -21,6 +21,7 @@
  */
 
 export type PendingConfirmKind =
+  | 'fileOperation'
   | 'tddFix'
   | 'museFix'
   | 'pairTarget'
