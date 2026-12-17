@@ -280,6 +280,9 @@ const azureHandlers = lazyNamespace<typeof import('./azureHandlers')>(() =>
 const gradleHandlers = lazyNamespace<typeof import('./gradleHandlers')>(() =>
   require('./gradleHandlers'),
 );
+const sbtHandlers = lazyNamespace<typeof import('./sbtHandlers')>(() =>
+  require('./sbtHandlers'),
+);
 const editorconfigHandlers = lazyNamespace<
   typeof import('./editorconfigHandlers')
 >(() => require('./editorconfigHandlers'));
@@ -3113,6 +3116,15 @@ async function executeIntentInner(
       return;
     case 'listGradleTasks':
       await gradleHandlers.listGradleTasks(speak, intent.language ?? 'en');
+      return;
+    case 'explainSbt':
+      await sbtHandlers.explainSbt(speak, intent.language ?? 'en');
+      return;
+    case 'listSbtDependencies':
+      await sbtHandlers.listSbtDependencies(speak, intent.language ?? 'en');
+      return;
+    case 'sbtScalaVersion':
+      await sbtHandlers.sbtScalaVersion(speak, intent.language ?? 'en');
       return;
     case 'listPythonDependencies':
       await pyprojectHandlers.listPythonDependencies(speak, intent.language ?? 'en');

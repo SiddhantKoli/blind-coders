@@ -295,6 +295,9 @@ const azureHandlers = lazyNamespace<typeof import('./azureHandlers')>(() =>
 const gradleHandlers = lazyNamespace<typeof import('./gradleHandlers')>(() =>
   require('./gradleHandlers'),
 );
+const sbtHandlers = lazyNamespace<typeof import('./sbtHandlers')>(() =>
+  require('./sbtHandlers'),
+);
 const editorconfigHandlers = lazyNamespace<
   typeof import('./editorconfigHandlers')
 >(() => require('./editorconfigHandlers'));
@@ -2777,6 +2780,13 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('listGradleTasks', () =>
     void gradleHandlers.listGradleTasks(speak),
+  );
+  register('explainSbt', () => void sbtHandlers.explainSbt(speak));
+  register('listSbtDependencies', () =>
+    void sbtHandlers.listSbtDependencies(speak),
+  );
+  register('sbtScalaVersion', () =>
+    void sbtHandlers.sbtScalaVersion(speak),
   );
   register('explainPyproject', () =>
     void pyprojectHandlers.explainPyproject(speak),

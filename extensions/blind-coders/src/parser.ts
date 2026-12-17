@@ -60,6 +60,7 @@ import { parseDbtPhrase } from './dbtPhrase';
 import { parseAzurePhrase } from './azurePhrase';
 import { parseJenkinsPhrase } from './jenkinsPhrase';
 import { parseGradlePhrase } from './gradlePhrase';
+import { parseSbtPhrase } from './sbtPhrase';
 import { parseEditorconfigPhrase } from './editorconfigPhrase';
 import { parsePyprojectPhrase } from './pyprojectPhrase';
 import { parseTsconfigPhrase } from './tsconfigPhrase';
@@ -331,6 +332,9 @@ export type Intent =
   | { type: 'explainGradle'; language?: 'hi' | 'en' }
   | { type: 'listGradleDependencies'; language?: 'hi' | 'en' }
   | { type: 'listGradleTasks'; language?: 'hi' | 'en' }
+  | { type: 'explainSbt'; language?: 'hi' | 'en' }
+  | { type: 'listSbtDependencies'; language?: 'hi' | 'en' }
+  | { type: 'sbtScalaVersion'; language?: 'hi' | 'en' }
   | { type: 'explainPyproject'; language?: 'hi' | 'en' }
   | { type: 'pythonVersionNeeded'; language?: 'hi' | 'en' }
   | { type: 'listPythonDependencies'; language?: 'hi' | 'en' }
@@ -3401,6 +3405,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const gradleIntent = parseGradlePhrase(text, raw);
   if (gradleIntent) {
     return gradleIntent;
+  }
+  // sbt reader (explain this sbt build / list sbt
+  // dependencies / what scala version does this use) —
+  // static parsing, sbt is never run, phrases in
+  // sbtPhrase.ts. Before the ask-codebase catch-all below,
+  // the package phrases and the AI explain phrases; every
+  // phrase names sbt or the scala version, so neighbours
+  // ("list dependencies", "explain this gradle build",
+  // "explain this maven build", "explain this file") keep
+  // their intents.
+  const sbtIntent = parseSbtPhrase(text, raw);
+  if (sbtIntent) {
+    return sbtIntent;
   }
   // Bazel reader (explain this bazel build / what targets
   // does this bazel file have / what does the app target
