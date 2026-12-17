@@ -110,6 +110,26 @@ export function parseSettingsPhrase(text: string, raw: string): Intent | undefin
   ) {
     return { type: 'setTheme', theme: 'highContrast' };
   }
+  if (
+    text === 'large text on' ||
+    text === 'turn on large text' ||
+    text === 'use large text' ||
+    text === 'big text on' ||
+    text === 'बड़ा टेक्स्ट चालू करो' ||
+    text === 'bada text chalu karo' ||
+    text === 'bada text karo'
+  ) {
+    return { type: 'setLargeText', on: true };
+  }
+  if (
+    text === 'large text off' ||
+    text === 'turn off large text' ||
+    text === 'big text off' ||
+    text === 'बड़ा टेक्स्ट बंद करो' ||
+    text === 'bada text band karo'
+  ) {
+    return { type: 'setLargeText', on: false };
+  }
   const fontSizeMatch =
     text.match(/^(?:फ़ॉन्ट साइज़|फॉन्ट साइज़|फ़ॉन्ट आकार|टेक्स्ट साइज़) (.+?) करो$/) ||
     text.match(/^(?:font size|text size) (.+?) karo$/) ||
