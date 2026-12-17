@@ -22,6 +22,7 @@ import { parseComparePhrase } from './comparePhrase';
 import { parseRegexPhrase } from './regexPhrase';
 import { parseColourPhrase } from './colourPhrase';
 import { parseCronPhrase } from './cronPhrase';
+import { parseEnvPhrase } from './envPhrase';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
 import { parsePackagePhrase } from './packagePhrase';
@@ -235,6 +236,11 @@ export type Intent =
   | { type: 'listColoursInFile'; language?: 'hi' | 'en' }
   | { type: 'explainCron'; expression?: string; language?: 'hi' | 'en' }
   | { type: 'cronNextRuns'; expression?: string; language?: 'hi' | 'en' }
+  | { type: 'listEnvKeys'; language?: 'hi' | 'en' }
+  | { type: 'checkEnvKey'; key: string; language?: 'hi' | 'en' }
+  | { type: 'compareEnvExample'; language?: 'hi' | 'en' }
+  | { type: 'listEnvFiles'; language?: 'hi' | 'en' }
+  | { type: 'envValuesRefused'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -3018,6 +3024,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   // "next diff", "diff summary", "what changed") and the clipboard
   // phrases ("read clipboard", "paste clipboard") match nothing
   // there and keep their intents.
+  // Safe env reader (list env keys / is X set in this env / compare
+  // env with env example / what env files are in this project) —
+  // phrases in envPhrase.ts. Before compare files, so "compare env
+  // with env example" is the env comparison, and before the Hindi
+  // tables and voice search; neighbours ("list keys" for JSON,
+  // "file info", "compare with auth", "list variables" for the
+  // debugger) match nothing there and keep their intents. Asks for
+  // a value are claimed only to be refused out loud.
+  const envIntent = parseEnvPhrase(text, raw);
+  if (envIntent) {
+    return envIntent;
+  }
   const compareIntent = parseComparePhrase(text, raw);
   if (compareIntent) {
     return compareIntent;
