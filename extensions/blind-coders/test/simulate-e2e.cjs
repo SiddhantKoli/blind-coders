@@ -12326,6 +12326,63 @@ let stopSpeakingCancelled = 0;
   });
 
 
+  await check('keybinding conflict reader: check, which, bound to, hindi, negation, neighbours, none-found', async () => {
+    const savedPackage = FAKE_FILES['/workspace/package.json'];
+    FAKE_FILES['/workspace/package.json'] = ['{ "name": "demo" }'];
+    FAKE_FILES['/workspace/.vscode/keybindings.json'] = [
+      '[',
+      '  // Push to talk, clashing with the terminal toggle.',
+      '  { "key": "ctrl+alt+space", "command": "blindCoders.pushToTalk" },',
+      '  { "key": "Alt+Ctrl+Space", "command": "workbench.action.terminal.toggleTerminal", "args": { "text": "e2e-key-secret" } },',
+      '  { "key": "ctrl+enter", "command": "editor.action.insertLineAfter", "when": "editorTextFocus" },',
+      '  { "key": "ctrl+enter", "command": "workbench.action.terminal.sendSequence", "when": "terminalFocus" },',
+      '  { "key": "ctrl+k ctrl+s", "command": "workbench.action.openKeyboardShortcuts" },',
+      ']',
+    ];
+    FAKE_FILES['/workspace/src/plain.ts'] = ['export const plain = 1;'];
+    try {
+      await dispatch('open file plain.ts');
+      await dispatch('check my keybindings for conflicts');
+      assert.match(spoken.at(-1), /^Checked 5 keybindings in \.vscode\/keybindings\.json\./);
+      assert.match(spoken.at(-1), /1 true conflict: Control plus Alt plus Space/);
+      assert.match(spoken.at(-1), /blindCoders\.pushToTalk/);
+      assert.match(spoken.at(-1), /1 key depends on context, which is not a conflict/);
+      assert.match(spoken.at(-1), /User-level keybindings outside the workspace were not read/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-key-secret/);
+      await dispatch('which shortcuts conflict');
+      assert.match(spoken.at(-1), /^1 shortcut conflicts: Control plus Alt plus Space/);
+      await dispatch('what is bound to ctrl alt space');
+      assert.match(spoken.at(-1), /^Control plus Alt plus Space is bound to:/);
+      assert.match(spoken.at(-1), /That is a true conflict/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('meri keybindings check karo');
+      assert.match(spoken.at(-1), /keybindings जाँची गईं/);
+      assert.match(spoken.at(-1), /सच्चे conflicts मिले/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-key-secret/);
+      // Negation refused; neighbours keep their intents.
+      await dispatch('do not check my keybindings for conflicts');
+      assert.doesNotMatch(spoken.at(-1), /^Checked 5 keybindings/);
+      await dispatch('what is the shortcut for save');
+      assert.match(spoken.at(-1), /Control plus S/);
+      await dispatch('help with keybinding conflicts');
+      assert.match(spoken.at(-1), /Help with display, braille and sound/);
+      // Honest none-found once the workspace file is gone.
+      delete FAKE_FILES['/workspace/.vscode/keybindings.json'];
+      await dispatch('check my keybindings for conflicts');
+      assert.match(spoken.at(-1), /^No keybindings found\./);
+      assert.match(spoken.at(-1), /user-level keybindings outside the workspace were not read/i);
+    } finally {
+      delete FAKE_FILES['/workspace/.vscode/keybindings.json'];
+      delete FAKE_FILES['/workspace/src/plain.ts'];
+      if (savedPackage === undefined) {
+        delete FAKE_FILES['/workspace/package.json'];
+      } else {
+        FAKE_FILES['/workspace/package.json'] = savedPackage;
+      }
+    }
+  });
+
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {

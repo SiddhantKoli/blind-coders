@@ -27,6 +27,7 @@ import { parseEnvPhrase } from './envPhrase';
 import { parseConvertPhrase } from './convertPhrase';
 import { parseA11yPhrase } from './a11yPhrase';
 import { parseKeysPhrase } from './keysPhrase';
+import { parseKeyConflictsPhrase } from './keyConflictsPhrase';
 import { parseDockerPhrase } from './dockerPhrase';
 import { parseActionsPhrase } from './actionsPhrase';
 import { parseCoveragePhrase } from './coveragePhrase';
@@ -395,6 +396,9 @@ export type Intent =
   | { type: 'a11yAudit'; language?: 'hi' | 'en' }
   | { type: 'a11yNextIssue'; language?: 'hi' | 'en' }
   | { type: 'a11yStructure'; language?: 'hi' | 'en' }
+  | { type: 'keybindingConflicts'; language?: 'hi' | 'en' }
+  | { type: 'whichShortcutsConflict'; language?: 'hi' | 'en' }
+  | { type: 'boundToKey'; key: string; language?: 'hi' | 'en' }
   | { type: 'shortcutFor'; action: string; language?: 'hi' | 'en' }
   | { type: 'listShortcuts'; category?: string; language?: 'hi' | 'en' }
   | { type: 'explainDockerfile'; language?: 'hi' | 'en' }
@@ -2903,6 +2907,20 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const helpTopicMatch = /^help (?:with|on|for) (.+)$/.exec(text);
   if (helpTopicMatch) {
     return { type: 'help', topic: helpTopicMatch[1].trim() };
+  }
+
+  // Keybinding conflict reader (check my keybindings for
+  // conflicts / which shortcuts conflict / what is bound to
+  // ctrl alt space) — right after help and before the
+  // shortcut reader, so conflict wording reaches the
+  // conflict check while "what is the shortcut for save",
+  // "list shortcuts for editing", "read my settings" and
+  // "help with shortcuts" keep their intents; phrases in
+  // keyConflictsPhrase.ts, analysis in keyConflictsPure.ts.
+  // Read-only: it never edits a keybinding.
+  const keyConflictsIntent = parseKeyConflictsPhrase(text, raw);
+  if (keyConflictsIntent) {
+    return keyConflictsIntent;
   }
 
   // Keyboard shortcut reader (what is the shortcut for save / list
