@@ -32,25 +32,27 @@ export interface WelcomeState {
  */
 export function formatWelcome(state: WelcomeState = {}): string {
   const opening =
-    'Welcome to Blind Coders. Press Control Alt Space, then say a command. ' +
-    'Say help any time to hear what I can do, or try read this line, ' +
-    'open file plus a name, and what changed.';
+    'Welcome to Blind Coders. In the sidebar, hold Space to talk, release to finish. ' +
+    'Double-tap Space for where am I. Control Alt Space works anywhere. ' +
+    'Say help, stop speaking, or start tutorial. ' +
+    'Try open file plus a name, read file, list errors, and what changed for Git. ' +
+    'Edit by voice, then save file or undo. ' +
+    'Say light mode or large text on if you see light or shapes. ' +
+    'For Hindi, say Hindi mein bolo.';
   let keyLine: string;
   if (state.hasGradiumKey) {
     keyLine =
-      'Your voice key is set, so listening is ready. ' +
-      'For AI explanations, a free Gemini key works: run Blind Coders, Set Gemini API Key.';
+      'Voice key set; listening is ready. ' +
+      'Free Gemini key for AI: Blind Coders, Set Gemini API Key.';
   } else if (state.offlineTtsAvailable) {
     keyLine =
-      'No voice key is set yet, so I read aloud with the built-in voice. ' +
-      'Run Blind Coders, Check Offline Voice once to download offline commands, ' +
-      'or set a Gradium key for live voice. ' +
-      'For AI explanations, a free Gemini key works: run Blind Coders, Set Gemini API Key.';
+      'No voice key is set yet; built-in voice reads aloud. ' +
+      'Run Blind Coders, Check Offline Voice, or set a Gradium key. ' +
+      'Free Gemini key for AI: Set Gemini API Key.';
   } else {
     keyLine =
-      'No voice key is set yet. Set a Gradium key for live voice, ' +
-      'or run Blind Coders, Check Offline Voice for on-device speech. ' +
-      'For AI explanations, a free Gemini key works: run Blind Coders, Set Gemini API Key.';
+      'No voice key is set yet. Run Blind Coders, Check Offline Voice, or set a Gradium key. ' +
+      'Free Gemini key for AI: Set Gemini API Key.';
   }
   return `${opening} ${keyLine} Say getting started to hear this again.`;
 }
