@@ -118,6 +118,9 @@ const taskVoiceHandlers = lazyNamespace<typeof import('./taskVoiceHandlers')>(()
 const workspaceSummaryHandlers = lazyNamespace<
   typeof import('./workspaceSummaryHandlers')
 >(() => require('./workspaceSummaryHandlers'));
+const hoverHandlers = lazyNamespace<typeof import('./hoverHandlers')>(() =>
+  require('./hoverHandlers'),
+);
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2447,6 +2450,30 @@ async function executeIntentInner(
       return;
     case 'findUsages':
       await understand.findUsages(intent.name, speak);
+      return;
+    case 'readHover':
+      await hoverHandlers.readHover(speak, intent.language ?? 'en');
+      return;
+    case 'goToDefinition':
+      await hoverHandlers.goToDefinition(
+        intent.name,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'peekDefinition':
+      await hoverHandlers.peekDefinition(
+        intent.name,
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'findReferences':
+      await hoverHandlers.findReferences(
+        intent.name,
+        speak,
+        intent.language ?? 'en',
+      );
       return;
     case 'explainError':
       await understand.explainError(speak);
