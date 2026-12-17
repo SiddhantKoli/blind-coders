@@ -2,6 +2,7 @@
  * Spoken help — pure TypeScript, no VS Code dependency.
  *
  * There are 383 palette commands and over a hundred voice phrases; a
+ * There are 382 palette commands and over a hundred voice phrases; a
  * blind user cannot scan a menu to discover them, so "help" must work
  * by voice and must not dump everything at once. The overview names
  * the topics only (one short utterance); "help with git" then speaks
@@ -302,8 +303,8 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'git',
     label: 'git and GitHub',
-    aliases: ['git', 'github', 'pull requests', 'commits', 'blame'],
-    examples: ['what changed', 'detailed git status', 'diff summary', 'last commits', 'who wrote this line', 'who wrote this function', 'list branches', 'list stashes', 'create a pull request'],
+    aliases: ['git', 'github', 'pull requests', 'commits', 'blame', 'workflow', 'workflows', 'github actions', 'actions', 'ci'],
+    examples: ['what changed', 'detailed git status', 'diff summary', 'last commits', 'who wrote this line', 'who wrote this function', 'list branches', 'list stashes', 'create a pull request', 'explain this workflow', 'what jobs are in this workflow', 'when does this workflow run'],
   },
   {
     id: 'debugging',

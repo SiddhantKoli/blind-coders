@@ -7823,6 +7823,85 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/Dockerfile.dev'];
     }
   });
+  await check('github actions workflow reader: explain, jobs, triggers (english + hindi)', async () => {
+    FAKE_FILES['/workspace/.github/workflows/ci.yml'] = [
+      'name: CI',
+      "'on':",
+      '  push:',
+      "    branches: [main, 'release/*']",
+      '  schedule:',
+      "    - cron: '0 9 * * 1-5'",
+      '  workflow_dispatch:',
+      'permissions:',
+      '  contents: read',
+      'env:',
+      '  NODE_ENV: production-secret-value',
+      '  TOKEN: ${{ secrets.MY_TOKEN }}',
+      'jobs:',
+      '  build:',
+      '    name: Build it',
+      '    runs-on: ubuntu-latest',
+      '    strategy:',
+      '      matrix:',
+      '        node: [18, 20]',
+      '    steps:',
+      '      - uses: actions/checkout@v4',
+      '      - name: Install',
+      '        run: npm ci --token=inline-secret',
+      '  deploy:',
+      '    needs: [build]',
+      '    uses: ./.github/workflows/reuse.yml',
+      '    secrets: inherit',
+    ];
+    FAKE_FILES['/workspace/docker-compose.yml'] = [
+      'services:',
+      '  web:',
+      '    image: nginx',
+    ];
+    try {
+      await dispatch('open file ci.yml');
+      await dispatch('explain this workflow');
+      assert.match(spoken.at(-1), /^Workflow "CI"\./);
+      assert.match(spoken.at(-1), /on push to branches main and release\/\*/);
+      assert.match(spoken.at(-1), /Cron "0 9 \* \* 1-5": runs at 9:00 AM/);
+      assert.match(spoken.at(-1), /In GitHub Actions this time is UTC/);
+      assert.match(spoken.at(-1), /manually, from workflow dispatch/);
+      assert.match(spoken.at(-1), /Job build \("Build it"\), runs on ubuntu-latest, matrix over node \(18 and 20\): 2 combinations, 2 steps/);
+      assert.match(spoken.at(-1), /Job deploy, calls the reusable workflow/);
+      assert.match(spoken.at(-1), /Permissions: contents read\./);
+      assert.match(spoken.at(-1), /Secrets referenced, names only: MY_TOKEN, and one job inherits all secrets\./);
+      // Env values and run commands are never spoken.
+      assert.doesNotMatch(spoken.at(-1), /production-secret-value|inline-secret|npm ci/);
+      await dispatch('what jobs are in this workflow');
+      assert.match(spoken.at(-1), /^This workflow has 2 jobs\./);
+      await dispatch('when does this workflow run');
+      assert.match(spoken.at(-1), /^This workflow runs on push/);
+      // Hindi ask, Hindi answer.
+      await dispatch('workflow samjhao');
+      assert.match(spoken.at(-1), /यह workflow चलता है/);
+      assert.match(spoken.at(-1), /इसमें 2 jobs हैं।/);
+      await dispatch('is workflow mein kaun se jobs hain');
+      assert.match(spoken.at(-1), /^इस workflow में 2 jobs हैं।/);
+      await dispatch('yeh workflow kab chalta hai');
+      assert.match(spoken.at(-1), /^यह workflow चलता है:/);
+      // Non-workflow YAML refused by name; negation explains nothing.
+      await dispatch('open file docker-compose.yml');
+      await dispatch('explain this workflow');
+      assert.match(spoken.at(-1), /^docker-compose\.yml does not look like a GitHub Actions workflow/);
+      await dispatch('open file ci.yml');
+      await dispatch('do not explain this workflow');
+      assert.doesNotMatch(spoken.at(-1), /^Workflow "CI"/);
+      // Neighbours and help keep their intents.
+      await dispatch('what keys are here');
+      assert.doesNotMatch(spoken.at(-1), /^Workflow "CI"/);
+      await dispatch('help with workflow');
+      assert.match(spoken.at(-1), /explain this workflow/);
+      assert.match(spoken.at(-1), /when does this workflow run/);
+    } finally {
+      delete FAKE_FILES['/workspace/.github/workflows/ci.yml'];
+      delete FAKE_FILES['/workspace/docker-compose.yml'];
+    }
+  });
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);

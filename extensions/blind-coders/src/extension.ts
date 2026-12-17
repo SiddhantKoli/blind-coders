@@ -196,6 +196,9 @@ const keysHandlers = lazyNamespace<typeof import('./keysHandlers')>(() =>
 const dockerHandlers = lazyNamespace<typeof import('./dockerHandlers')>(() =>
   require('./dockerHandlers'),
 );
+const actionsHandlers = lazyNamespace<
+  typeof import('./actionsHandlers')
+>(() => require('./actionsHandlers'));
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2480,6 +2483,13 @@ export function activate(context: vscode.ExtensionContext): void {
   register('explainSql', () => void sqlHandlers.explainSql(speak));
   register('sqlTables', () => void sqlHandlers.sqlTables(speak));
   register('sqlDestructive', () => void sqlHandlers.sqlDestructive(speak));
+  register('explainWorkflow', () =>
+    void actionsHandlers.explainWorkflow(speak),
+  );
+  register('workflowJobs', () => void actionsHandlers.workflowJobs(speak));
+  register('workflowTriggers', () =>
+    void actionsHandlers.workflowTriggers(speak),
+  );
   register('listEnvKeys', () => void envHandlers.listEnvKeys(speak));
   register('checkEnvKey', async () => {
     const key = await vscode.window.showInputBox({

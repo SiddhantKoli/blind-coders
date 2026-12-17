@@ -181,6 +181,9 @@ const keysHandlers = lazyNamespace<typeof import('./keysHandlers')>(() =>
 const dockerHandlers = lazyNamespace<typeof import('./dockerHandlers')>(() =>
   require('./dockerHandlers'),
 );
+const actionsHandlers = lazyNamespace<
+  typeof import('./actionsHandlers')
+>(() => require('./actionsHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2784,6 +2787,18 @@ async function executeIntentInner(
       return;
     case 'sqlDestructive':
       await sqlHandlers.sqlDestructive(speak, intent.language ?? 'en');
+      return;
+    case 'explainWorkflow':
+      await actionsHandlers.explainWorkflow(speak, intent.language ?? 'en');
+      return;
+    case 'workflowJobs':
+      await actionsHandlers.workflowJobs(speak, intent.language ?? 'en');
+      return;
+    case 'workflowTriggers':
+      await actionsHandlers.workflowTriggers(
+        speak,
+        intent.language ?? 'en',
+      );
       return;
     case 'listEnvKeys':
       await envHandlers.listEnvKeys(speak, intent.language ?? 'en');
