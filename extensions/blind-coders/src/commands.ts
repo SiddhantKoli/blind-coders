@@ -196,6 +196,9 @@ const licenseHandlers = lazyNamespace<
 const gitignoreHandlers = lazyNamespace<
   typeof import('./gitignoreHandlers')
 >(() => require('./gitignoreHandlers'));
+const mdLinksHandlers = lazyNamespace<
+  typeof import('./mdLinksHandlers')
+>(() => require('./mdLinksHandlers'));
 import type { TutorialStore } from './tutorialHandlers';
 import type { BookmarkStore } from './bookmarkHandlers';
 import type { NoteStore } from './noteHandlers';
@@ -2962,6 +2965,15 @@ async function executeIntentInner(
         speak,
         intent.language ?? 'en',
       );
+      return;
+    case 'mdCheckLinks':
+      await mdLinksHandlers.checkLinksInThisFile(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'mdNextBrokenLink':
+      await mdLinksHandlers.nextBrokenLink(speak, intent.language ?? 'en');
       return;
     case 'documentStats':
       await docReadHandlers.documentStats(speak, intent.language ?? 'en');
