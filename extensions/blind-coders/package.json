@@ -1785,6 +1785,18 @@
         "command": "blindCoders.workflowCapabilitiesAloud",
         "title": "Blind Coders: What Am I Missing for This Workflow Aloud"
       },
+      {
+        "command": "blindCoders.seenThisErrorBeforeAloud",
+        "title": "Blind Coders: Have I Seen This Error Before Aloud"
+      },
+      {
+        "command": "blindCoders.recurringErrorsAloud",
+        "title": "Blind Coders: What Errors Keep Coming Back Aloud"
+      },
+      {
+        "command": "blindCoders.forgetRememberedErrorsAloud",
+        "title": "Blind Coders: Forget Remembered Errors Aloud"
+      },
         {
           "command": "blindCoders.explainNixFlakeAloud",
           "title": "Blind Coders: Explain This Nix Flake Aloud"

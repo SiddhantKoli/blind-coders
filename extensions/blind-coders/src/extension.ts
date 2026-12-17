@@ -262,6 +262,9 @@ const listenBudgetHandlers = lazyNamespace<
 const workflowPlanHandlers = lazyNamespace<
   typeof import('./workflowPlanHandlers')
 >(() => require('./workflowPlanHandlers'));
+const errorMemoryHandlers = lazyNamespace<
+  typeof import('./errorMemoryHandlers')
+>(() => require('./errorMemoryHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3161,6 +3164,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('workflowCapabilitiesAloud', () =>
     void workflowPlanHandlers.workflowCapabilities(speak, undefined),
+  );
+  register('seenThisErrorBeforeAloud', () =>
+    void errorMemoryHandlers.checkSeenBefore(speak, undefined),
+  );
+  register('recurringErrorsAloud', () =>
+    void errorMemoryHandlers.recurringErrors(speak),
+  );
+  register('forgetRememberedErrorsAloud', () =>
+    void errorMemoryHandlers.forgetRememberedErrors(speak),
   );
   register('explainNixFlakeAloud', () =>
     void nixHandlers.explainNixFlake(speak),
