@@ -7839,6 +7839,89 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/lib/CMakeLists.txt'];
     }
   });
+  await check('gitlab ci reader: explain, jobs, job (english + hindi)', async () => {
+    FAKE_FILES['/workspace/.gitlab-ci.yml'] = [
+      'stages: [build, test, deploy]',
+      'image: node:20',
+      'workflow:',
+      '  rules:',
+      "    - if: $CI_PIPELINE_SOURCE == 'merge_request_event'",
+      'include:',
+      "  - local: 'ci/templates.yml'",
+      "  - template: 'Security/SAST.gitlab-ci.yml'",
+      'variables:',
+      '  GLOBAL_TOKEN: e2e-secret-value',
+      '.base:',
+      '  image: alpine:3.19',
+      'build:',
+      '  extends: .base',
+      '  stage: build',
+      '  script:',
+      '    - npm ci',
+      '    - TOKEN=e2e-script-secret npm run build',
+      '  artifacts:',
+      '    paths: [dist/]',
+      'deploy:',
+      '  stage: deploy',
+      '  when: manual',
+      '  only: [main]',
+      '  needs: [build]',
+      '  script: ./deploy.sh',
+    ];
+    FAKE_FILES['/workspace/ci/templates.yml'] = [
+      'lint:',
+      '  stage: test',
+      '  script: [npm run lint]',
+    ];
+    try {
+      // Found walking up from src/script.py; local include read
+      // one level, template include named not fetched, secrets
+      // never spoken, no pipeline triggered.
+      await dispatch('open file script.py');
+      await dispatch('explain this gitlab ci');
+      assert.match(spoken.at(-1), /3 stages, in order: build \(1 job\), test \(1 job\), deploy \(1 job\)/);
+      assert.match(spoken.at(-1), /local include ci\/templates\.yml, read, 1 job from it/);
+      assert.match(spoken.at(-1), /template include Security\/SAST\.gitlab-ci\.yml, named only, not fetched/);
+      assert.match(spoken.at(-1), /Workflow rules are present \(1 rule\)/);
+      assert.match(spoken.at(-1), /I did not trigger a pipeline; this is read-only and offline/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      await dispatch('list gitlab jobs');
+      assert.match(spoken.at(-1), /Job lint, stage test, from include ci\/templates\.yml/);
+      assert.match(spoken.at(-1), /Job deploy, stage deploy, when: manual, only on main/);
+      assert.match(spoken.at(-1), /Hidden template jobs/);
+      await dispatch('what does the build job do');
+      assert.match(spoken.at(-1), /It extends \.base; inherited keys: image/);
+      assert.match(spoken.at(-1), /script has 2 commands, starting with: npm and npm/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-script-secret/);
+      // The open .gitlab-ci.yml itself is read too, and YAML key
+      // navigation on it keeps its own intent.
+      await dispatch('open file .gitlab-ci.yml');
+      await dispatch('explain this gitlab ci');
+      assert.match(spoken.at(-1), /default image is node:20/);
+      await dispatch('what keys are here');
+      assert.match(spoken.at(-1), /keys: stages/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('gitlab ci samjhao');
+      assert.match(spoken.at(-1), /यह \.gitlab-ci\.yml है, एक GitLab CI pipeline।/);
+      assert.match(spoken.at(-1), /मैंने कोई pipeline नहीं चलाया/);
+      await dispatch('gitlab jobs batao');
+      assert.match(spoken.at(-1), /jobs हैं।/);
+      await dispatch('do not explain this gitlab ci');
+      assert.doesNotMatch(spoken.at(-1), /stages, in order/);
+      await dispatch('gitlab ci mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /stages/);
+      // Neighbours keep their intents.
+      await dispatch('explain this workflow');
+      assert.match(spoken.at(-1), /does not look like a GitHub Actions workflow/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /GitLab CI pipeline/);
+      await dispatch('help with gitlab');
+      assert.match(spoken.at(-1), /explain this workflow/);
+    } finally {
+      delete FAKE_FILES['/workspace/.gitlab-ci.yml'];
+      delete FAKE_FILES['/workspace/ci/templates.yml'];
+    }
+  });
   await check('tsconfig reader: explain, strict, target (english + hindi)', async () => {
     FAKE_FILES['/workspace/tsconfig.base.json'] = [
       '{',
