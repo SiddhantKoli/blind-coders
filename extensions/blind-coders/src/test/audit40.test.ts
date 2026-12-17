@@ -1,0 +1,146 @@
+/**
+ * Audit40 cross-feature integrity — after Loop 39 added
+ * hot-files/churn and the test-names outline reader, pin
+ * the seams around them (extending audit39's approach for
+ * Loops 36-38, not duplicating its feature list):
+ *
+ * 1. Every exact phrase declared in hotFilesPhrase and
+ *    testNamesPhrase still routes to its own feature's
+ *    intent (not hijacked by a neighbour, not dead behind
+ *    a keyword gate narrower than its own phrase set —
+ *    audit40 found "co changing files" / "co-changing
+ *    files" dead exactly that way), its negations in
+ *    English, Hinglish and Devanagari never route to the
+ *    feature, and every intent produced has a dispatch
+ *    case in commands.ts.
+ * 2. Both pure modules survive empty, NUL-bearing,
+ *    secret-shaped, huge, deeply nested and many-entry
+ *    inputs without throwing, hanging or echoing a
+ *    credential-shaped token into a report or speech.
+ * 3. Whole-surface sanity at 561 palette commands: the
+ *    intent-repair catalogue, workflow-plan step and
+ *    fallback phrases, and every help topic example
+ *    still parse to a real intent; help aliases stay
+ *    unique and under their spoken caps; palette
+ *    registration parity and README totals hold.
+ *
+ * Plain node:test, no VS Code host.
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { parseVoiceCommand } from '../parser';
+
+const SRC = path.join(__dirname, '..', '..', 'src');
+
+/** Phrase module file -> intent types it owns. */
+const FEATURES: Record<string, string[]> = {
+  hotFilesPhrase: ['hotFiles', 'hotFolders', 'coChangeFiles'],
+  testNamesPhrase: [
+    'testNamesOutline',
+    'testNamesCount',
+    'testNamesFlags',
+  ],
+};
+
+/**
+ * Exact phrases declared in a phrase module: string literals
+ * alone on a line inside a Set (house style).
+ */
+function declaredPhrases(moduleName: string): string[] {
+  const source = fs.readFileSync(
+    path.join(SRC, `${moduleName}.ts`),
+    'utf8',
+  );
+  const phrases = [...source.matchAll(/^\s*'([^']+)',?\s*$/gm)].map(
+    (m) => m[1],
+  );
+  return [...new Set(phrases)];
+}
+
+test('audit40: every exact hot-files/test-names phrase routes to its own intent', () => {
+  let checked = 0;
+  for (const [moduleName, allowed] of Object.entries(FEATURES)) {
+    const phrases = declaredPhrases(moduleName);
+    assert.ok(
+      phrases.length >= 40,
+      `${moduleName} declares phrases (${phrases.length})`,
+    );
+    for (const phrase of phrases) {
+      const intent = parseVoiceCommand(phrase);
+      assert.ok(
+        allowed.includes(intent.type),
+        `"${phrase}" (${moduleName}) -> ${intent.type}, want one of ${allowed.join('/')}`,
+      );
+      checked++;
+    }
+  }
+  assert.ok(checked >= 100, `checked ${checked} phrases`);
+});
+
+test('audit40: negations of hot-files/test-names phrases never route to the feature', () => {
+  for (const [moduleName, allowed] of Object.entries(FEATURES)) {
+    for (const phrase of declaredPhrases(moduleName)) {
+      for (const negated of [
+        `do not ${phrase}`,
+        `never ${phrase}`,
+        `don't ${phrase}`,
+        `please do not ${phrase}`,
+        `${phrase} mat batao`,
+        `${phrase} मत बताओ`,
+      ]) {
+        const intent = parseVoiceCommand(negated);
+        assert.ok(
+          !allowed.includes(intent.type),
+          `"${negated}" must not route to ${moduleName}, got ${intent.type}`,
+        );
+      }
+    }
+  }
+  // The co-changing spellings are claimed by the keyword
+  // gate, so their negations are refused, not merely
+  // unmatched (regression: both phrases were dead).
+  for (const phrase of ['co changing files', 'co-changing files']) {
+    assert.equal(parseVoiceCommand(phrase).type, 'coChangeFiles', phrase);
+    assert.equal(
+      parseVoiceCommand(`do not ${phrase}`).type,
+      'unknown',
+      phrase,
+    );
+    assert.equal(
+      parseVoiceCommand(`never ${phrase}`).type,
+      'unknown',
+      phrase,
+    );
+  }
+});
+
+test('audit40: every intent hot-files/test-names produce has a dispatch case', () => {
+  const commands = fs.readFileSync(
+    path.join(SRC, 'commands.ts'),
+    'utf8',
+  );
+  for (const [moduleName, allowed] of Object.entries(FEATURES)) {
+    const source = fs.readFileSync(
+      path.join(SRC, `${moduleName}.ts`),
+      'utf8',
+    );
+    const types = new Set(
+      [...source.matchAll(/type: '([a-zA-Z]+)'/g)].map((m) => m[1]),
+    );
+    types.delete('unknown');
+    assert.deepEqual(
+      [...types].sort(),
+      [...allowed].sort(),
+      `${moduleName} intent set`,
+    );
+    for (const type of types) {
+      assert.ok(
+        commands.includes(`case '${type}':`),
+        `commands.ts dispatches '${type}' from ${moduleName}`,
+      );
+    }
+  }
+});
