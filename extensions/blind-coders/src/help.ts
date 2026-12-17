@@ -1,0 +1,142 @@
+/**
+ * Spoken help — pure TypeScript, no VS Code dependency.
+ *
+ * There are 120+ palette commands and over a hundred voice phrases; a
+ * blind user cannot scan a menu to discover them, so "help" must work
+ * by voice and must not dump everything at once. The overview names
+ * the topics only (one short utterance); "help with git" then speaks
+ * that topic's example phrases. Every example below is a phrase the
+ * parser really understands — help.test.ts runs each one through
+ * parseVoiceCommand, so help can never advertise a dead phrase.
+ */
+
+export interface HelpTopic {
+  id: string;
+  /** Spoken topic name, e.g. "reading code". */
+  label: string;
+  /** Words a user might say after "help with …". */
+  aliases: string[];
+  /** Example phrases, verbatim as the user would say them. */
+  examples: string[];
+}
+
+export const HELP_TOPICS: HelpTopic[] = [
+  {
+    id: 'reading',
+    label: 'reading code',
+    aliases: ['reading', 'read', 'readback', 'listening to code'],
+    examples: [
+      'read this line',
+      'read selection',
+      'read file',
+      'continue reading',
+      'read problems',
+      'next error',
+      'read the terminal',
+    ],
+  },
+  {
+    id: 'editing',
+    label: 'editing and moving around',
+    aliases: ['editing', 'edit', 'moving', 'navigation', 'writing code'],
+    examples: [
+      'open file auth',
+      'go to line 42',
+      'save',
+      'make a function called login',
+      'dictate hello',
+    ],
+  },
+  {
+    id: 'running',
+    label: 'running and testing',
+    aliases: ['running', 'run', 'testing', 'tests', 'building'],
+    examples: ['run tests', 'build', 'test this function', 'generate tests for this function'],
+  },
+  {
+    id: 'git',
+    label: 'git and GitHub',
+    aliases: ['git', 'github', 'pull requests', 'commits'],
+    examples: ['what changed', 'push', 'review changes', 'create a pull request'],
+  },
+  {
+    id: 'debugging',
+    label: 'debugging',
+    aliases: ['debugging', 'debug', 'breakpoints'],
+    examples: ['start debugging', 'step over', 'list breakpoints'],
+  },
+  {
+    id: 'ai',
+    label: 'AI explanations',
+    aliases: ['ai', 'explain', 'explanations', 'gemini', 'muse', 'codebase'],
+    examples: [
+      'explain this function',
+      'explain with muse',
+      'ask the codebase where is login',
+      'walk me through this repo',
+      'what does this file do',
+      'where is this used',
+    ],
+  },
+  {
+    id: 'building',
+    label: 'building apps',
+    aliases: ['apps', 'app builder', 'scaffolding'],
+    examples: ['build me a login page', 'what did you just build'],
+  },
+  {
+    id: 'access',
+    label: 'display, braille and sound',
+    aliases: ['access', 'accessibility', 'display', 'braille', 'sound', 'sonify'],
+    examples: ['make the text bigger', 'show braille', 'sonify this file', 'read this page'],
+  },
+  {
+    id: 'voice',
+    label: 'voice and your own commands',
+    aliases: ['voice', 'custom commands', 'macros', 'translation', 'offline'],
+    examples: [
+      'teach me a command',
+      'what are my commands',
+      'translate to hindi',
+      'clone my voice',
+      'what works offline',
+      'export my settings',
+      'stop listening',
+    ],
+  },
+];
+
+/** Resolve what the user said after "help with …" to a topic, if any. */
+export function resolveHelpTopic(raw: string | undefined): HelpTopic | undefined {
+  const wanted = (raw ?? '').trim().toLowerCase().replace(/[?.!]+$/, '');
+  if (!wanted) {
+    return undefined;
+  }
+  return HELP_TOPICS.find(
+    (topic) => topic.id === wanted || topic.aliases.includes(wanted),
+  );
+}
+
+/**
+ * The spoken help text. With no topic: the topic list only, so the
+ * user picks one instead of sitting through every phrase. With a
+ * topic: its example phrases. An unknown topic says so and re-lists
+ * the topics, rather than failing silently. Every return value stays
+ * well under one TTS utterance (see spoken.ts).
+ */
+export function formatHelp(rawTopic?: string): string {
+  const topicList = HELP_TOPICS.map((topic) => topic.label).join(', ');
+  if (rawTopic?.trim()) {
+    const topic = resolveHelpTopic(rawTopic);
+    if (!topic) {
+      return `I don't have help on "${rawTopic.trim()}". Topics are: ${topicList}. Say, for example, help with git.`;
+    }
+    const examples = topic.examples.map((example) => `"${example}"`).join(', ');
+    return `Help with ${topic.label}. Try saying: ${examples}. Say help for the other topics.`;
+  }
+  return (
+    `I can help with: ${topicList}. ` +
+    'Say, for example, help with reading, or help with git. ' +
+    'To start, try "read this line", "open file" plus a name, or "what changed".'
+  );
+}
