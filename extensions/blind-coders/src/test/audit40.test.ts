@@ -44,6 +44,8 @@ import {
   formatSkippedFocused,
   formatTestCount,
   formatTestOutline,
+  speakableTestFileName,
+  speakableTestName,
 } from '../testNamesPure';
 
 const SRC = path.join(__dirname, '..', '..', 'src');
@@ -332,4 +334,31 @@ test('audit40: many small tests scan in bounded time with true lines', () => {
   assert.ok(Date.now() - start < 3_000, 'go scan bounded');
   assert.equal(goReport.caseCount, 5_000);
   assert.equal(goReport.roots[4_999].line, 5_000);
+});
+
+test('audit40: credential-shaped test file names and names never reach speech', () => {
+  const report = analyseTestNames(
+    `it('uses ${TOKEN} and AKIAIOSFODNN7EXAMPLE here',()=>{});` +
+      "it.skip('old',()=>{});",
+    `${TOKEN}.test.ts`,
+  );
+  const spoken = [
+    JSON.stringify(report),
+    formatTestOutline(report, `${TOKEN}.test.ts`),
+    formatTestCount(report, `${TOKEN}.test.ts`),
+    formatSkippedFocused(report, `${TOKEN}.test.ts`),
+    formatTestOutline(analyseTestNames('', 'x.ts'), `${TOKEN}.test.ts`),
+    speakableTestFileName(`${TOKEN}.test.ts`),
+  ];
+  for (const text of spoken) {
+    assert.ok(!text.includes(TOKEN), text.slice(0, 200));
+    assert.ok(!text.includes('AKIAIOSFODNN7EXAMPLE'), text.slice(0, 200));
+  }
+  // Control characters and huge names stay out of speech.
+  assert.ok(!/[\0-\x1f\x7f]/.test(speakableTestName('a\0b\x07c')));
+  assert.ok(
+    !/[\0-\x1f\x7f]/.test(speakableTestFileName('a\0b.test.ts')),
+  );
+  assert.ok(speakableTestFileName(`${'a'.repeat(10_000)}.test.ts`).length <= 80);
+  assert.equal(speakableTestFileName('auth.test.ts'), 'auth.test.ts');
 });
