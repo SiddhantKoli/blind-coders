@@ -895,7 +895,16 @@ messages lose their original capitalisation.
    readback uses your own voice from then on.
 - **Voice display control** — "turn on high contrast" (built-in
    high-contrast theme; turning it off restores your previous theme),
-   "dark theme" / "light theme", "make the text bigger/smaller"
+   "dark theme" / "light theme" / "light mode" (our own **Blind Coders
+   Light** theme: white base across editor, sidebar, terminal, activity
+   and status bars, with dominant saturated accents — gold selection and
+   status bar, deep-blue buttons and keywords, black text — for
+   low-vision users who can see light and shapes; also pickable in
+   **Preferences: Color Theme**), "large text on" / "large text off"
+   (`blindCoders.largeText`: editor text 22 with 1.6 line spacing and a
+   bigger Voice sidebar — 20px text, taller buttons; Hindi too:
+   "बड़ा टेक्स्ट चालू करो" / "bada text chalu karo"), "make the text
+   bigger/smaller"
    (font size ±2, clamped 6–72) or "set font size to 18", "turn on
    word wrap", "turn on screen reader mode". Every change is confirmed
    aloud with the new value.
