@@ -1165,6 +1165,45 @@ karti hai", "react import par jao", "कोई अप्रयुक्त इ�
 / "koi unused import hai". A negated ask ("do not list
 imports", "imports mat dikhao") never lists.
 
+## File format by voice
+
+The things a sighted user reads off the status bar — tabs or
+spaces, LF or CRLF, encoding — spoken, plus safe conversions that
+preview before they touch anything:
+
+| Say | Does |
+|---|---|
+| what indentation does this file use / tabs or spaces | Tab indentation, N-space indentation (width detected from the indent levels present), or mixed with per-kind line counts |
+| what line endings / lf or crlf | LF, CRLF, or mixed with counts of each |
+| file info | Language, lines, size, encoding (unknown when the editor does not report one), indentation, line endings, final newline yes/no, and how many lines have trailing whitespace |
+| convert indentation to spaces / convert tabs to spaces | **Preview only**: lines that would change and the width used (the file's detected width, else the editor tab size). Say yes to apply as one undoable edit, no to cancel |
+| convert indentation to tabs / convert spaces to tabs | The same preview-confirm flow the other way; alignment remainder under one level stays spaces |
+| convert line endings to lf / to crlf (or unix / windows) | Preview the count, confirm, and every ending becomes the target |
+| trim trailing whitespace | Preview the count, confirm; markdown hard-break lines (two or more trailing spaces) are warned about in the preview and kept |
+
+Safety rules: conversions only ever rewrite leading indentation or
+trailing whitespace — never anything inside a line — and lines
+inside a detectable multiline string (template literal, Python
+triple-quoted string) or a YAML block scalar are skipped and
+counted in the preview, because their whitespace is content. A
+preview re-checks the file on yes: if it changed since the
+preview, nothing applies. One honest limit: VS Code normalises a
+document to one line ending when it opens, so a mixed-ending file
+usually reports its majority ending. The same eight commands are
+in the Command Palette (**Blind Coders: What Indentation Does
+This File Use Aloud**, **What Line Endings Does This File Use
+Aloud**, **File Info Aloud**, **Convert Indentation to
+Spaces/Tabs**, **Convert Line Endings to LF/CRLF**, **Trim
+Trailing Whitespace**; 341 commands in total), "help with
+indentation" (or "help with settings") lists the phrases, and
+they work in Hindi too — asked in Hindi, the answer is spoken
+back in Hindi: "इंडेंटेशन बताओ" / "indentation batao", "लाइन
+एंडिंग बताओ", "फाइल की जानकारी" / "file ki jankari batao", "टैब
+को स्पेस में बदलो", "trailing whitespace hatao". A negated ask
+("do not convert indentation to spaces", "indentation mat
+batao") never converts or reports anything, and "format
+document" still means the formatter.
+
 ## Voice find and replace
 
 Search by ear, walk the matches one at a time, and replace only
