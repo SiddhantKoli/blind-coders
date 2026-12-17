@@ -11633,6 +11633,60 @@ let stopSpeakingCancelled = 0;
   });
 
 
+  await check('intent repair: misheard commands repaired by speech, never executed', async () => {
+    // Clear winner read back, nothing run.
+    await dispatch('repair this command reed this fail');
+    assert.match(spoken.at(-1), /You probably meant: "read file"/);
+    assert.match(spoken.at(-1), /I have not run anything/);
+    assert.match(spoken.at(-1), /say it yourself: "read file"/);
+    // Hinglish ask, Devanagari answer.
+    await dispatch('ye command theek karo file khol do');
+    assert.match(spoken.at(-1), /शायद आपका मतलब था: "open file"/);
+    assert.match(spoken.at(-1), /मैंने कुछ नहीं चलाया/);
+    await dispatch('यह command ठीक करो फ़ाइल खोल दो');
+    assert.match(spoken.at(-1), /शायद आपका मतलब था: "open file"/);
+    // Ambiguous garbling becomes a clarification question.
+    await dispatch('repair this command reed this');
+    assert.match(spoken.at(-1), /Did you mean 1: "/);
+    assert.match(spoken.at(-1), /or 2: "/);
+    assert.match(spoken.at(-1), /Say the command again clearly/);
+    // Nothing close: honest no-match.
+    await dispatch('repair this command banana spaceship quantum');
+    assert.match(spoken.at(-1), /I could not repair that/);
+    assert.match(spoken.at(-1), /I have not run anything/);
+    // Destructive winner: warned, never executed — the line
+    // in the editor is untouched and no deletion is claimed.
+    await dispatch('open file scratch.js');
+    const beforeRepair = currentEditor.document.getText();
+    await dispatch('repair this command delete this lion');
+    assert.match(spoken.at(-1), /Warning: that is a destructive command/);
+    assert.match(spoken.at(-1), /say the full command yourself: "delete this line"/);
+    assert.doesNotMatch(spoken.at(-1), /deleted/i);
+    assert.equal(currentEditor.document.getText(), beforeRepair);
+    // Mishearings list and explanation, English and Hindi.
+    await dispatch('list common mishearings');
+    assert.match(spoken.at(-1), /"reed" for read/);
+    assert.match(spoken.at(-1), /kholo/);
+    await dispatch('how does command repair work');
+    assert.match(spoken.at(-1), /repair never runs the command for you/);
+    await dispatch('command repair samjhao');
+    assert.match(spoken.at(-1), /repair कभी command चलाता नहीं है/);
+    // Negations repair nothing; neighbours keep their intents.
+    await dispatch('do not repair this command reed this fail');
+    assert.doesNotMatch(spoken.at(-1), /You probably meant/);
+    await dispatch('command repair mat karo');
+    assert.doesNotMatch(spoken.at(-1), /शायद आपका मतलब था/);
+    await dispatch('explain this file');
+    assert.doesNotMatch(spoken.at(-1), /You probably meant|I could not repair/);
+    await dispatch('what can you do');
+    assert.doesNotMatch(spoken.at(-1), /You probably meant|I could not repair/);
+    await dispatch('repair this code');
+    assert.doesNotMatch(spoken.at(-1), /You probably meant|I could not repair/);
+    await dispatch('help with command repair');
+    assert.match(spoken.at(-1), /Help with voice and your own commands/);
+  });
+
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((err) => {

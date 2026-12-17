@@ -253,6 +253,9 @@ const tiltHandlers = lazyNamespace<typeof import('./tiltHandlers')>(() =>
 const daggerHandlers = lazyNamespace<
   typeof import('./daggerHandlers')
 >(() => require('./daggerHandlers'));
+const intentRepairHandlers = lazyNamespace<
+  typeof import('./intentRepairHandlers')
+>(() => require('./intentRepairHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3125,6 +3128,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('daggerModuleDependenciesAloud', () =>
     void daggerHandlers.daggerModuleDependencies(speak),
+  );
+  register('repairMisheardCommandAloud', () =>
+    void intentRepairHandlers.repairMisheardCommand(speak),
+  );
+  register('listKnownMishearingsAloud', () =>
+    void intentRepairHandlers.listKnownMishearings(speak),
+  );
+  register('explainCommandRepairAloud', () =>
+    void intentRepairHandlers.explainCommandRepair(speak),
   );
   register('explainNixFlakeAloud', () =>
     void nixHandlers.explainNixFlake(speak),

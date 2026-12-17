@@ -627,7 +627,9 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'voice',
     label: 'voice and your own commands',
-    aliases: ['voice', 'custom commands', 'macros', 'translation', 'offline'],
+    // Intent-repair aliases only (no example, so this topic's
+    // spoken length is unchanged; aliases stay unique).
+    aliases: ['voice', 'custom commands', 'macros', 'translation', 'offline', 'command repair', 'misheard', 'mishearings'],
     examples: [
       'teach me a command',
       'what are my commands',
