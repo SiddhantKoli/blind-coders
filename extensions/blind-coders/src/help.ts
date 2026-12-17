@@ -682,7 +682,10 @@ export const HELP_TOPICS: HelpTopic[] = [
     // Where-was-I briefing aliases only (no example, no new
     // label, so the overview stays 492/500 and this topic's
     // spoken length is unchanged; aliases stay unique).
-    aliases: ['voice', 'custom commands', 'macros', 'translation', 'offline', 'command repair', 'misheard', 'mishearings', 'where was i', 'catch me up', 'reorientation', 'briefing', 'needs attention', 'open right now'],
+    // What's-new aliases only (no example, no new label, so
+    // the overview stays 492/500 and this topic's spoken
+    // length is unchanged; aliases stay unique).
+    aliases: ['voice', 'custom commands', 'macros', 'translation', 'offline', 'command repair', 'misheard', 'mishearings', 'where was i', 'catch me up', 'reorientation', 'briefing', 'needs attention', 'open right now', 'whats new', 'new features', 'new commands', 'surprise command', 'discoverability'],
     examples: [
       'teach me a command',
       'what are my commands',

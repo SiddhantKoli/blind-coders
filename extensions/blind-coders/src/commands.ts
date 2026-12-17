@@ -286,6 +286,9 @@ const releaseNotesHandlers = lazyNamespace<
 const hotFilesHandlers = lazyNamespace<
   typeof import('./hotFilesHandlers')
 >(() => require('./hotFilesHandlers'));
+const whatsNewHandlers = lazyNamespace<
+  typeof import('./whatsNewHandlers')
+>(() => require('./whatsNewHandlers'));
 const nixHandlers = lazyNamespace<typeof import('./nixHandlers')>(() =>
   require('./nixHandlers'),
 );
@@ -3752,6 +3755,22 @@ async function executeIntentInner(
       return;
     case 'testNamesFlags':
       await testNamesHandlers.skippedOrFocusedTestsHere(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'whatsNewTour':
+      await whatsNewHandlers.whatsNewAloud(speak, intent.language ?? 'en');
+      return;
+    case 'whatsNewArea':
+      await whatsNewHandlers.whatsNewForAreaAloud(
+        speak,
+        intent.area,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'surpriseCommand':
+      await whatsNewHandlers.surpriseCommandAloud(
         speak,
         intent.language ?? 'en',
       );
