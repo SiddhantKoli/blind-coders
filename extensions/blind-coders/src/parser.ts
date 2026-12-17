@@ -46,6 +46,7 @@ import { parseManifestPhrase } from './manifestPhrase';
 import { parseRuntimePhrase } from './runtimePhrase';
 import { parseMakefilePhrase } from './makefilePhrase';
 import { parseCMakePhrase } from './cmakePhrase';
+import { parseGitlabCiPhrase } from './gitlabCiPhrase';
 import { parseEditorconfigPhrase } from './editorconfigPhrase';
 import { parsePyprojectPhrase } from './pyprojectPhrase';
 import { parseTsconfigPhrase } from './tsconfigPhrase';
@@ -287,6 +288,9 @@ export type Intent =
   | { type: 'explainCMake'; language?: 'hi' | 'en' }
   | { type: 'listCMakeTargets'; language?: 'hi' | 'en' }
   | { type: 'cmakeTargetLinks'; target?: string; language?: 'hi' | 'en' }
+  | { type: 'explainGitlabCi'; language?: 'hi' | 'en' }
+  | { type: 'listGitlabJobs'; language?: 'hi' | 'en' }
+  | { type: 'explainGitlabJob'; job?: string; language?: 'hi' | 'en' }
   | { type: 'explainPyproject'; language?: 'hi' | 'en' }
   | { type: 'pythonVersionNeeded'; language?: 'hi' | 'en' }
   | { type: 'listPythonDependencies'; language?: 'hi' | 'en' }
@@ -3191,6 +3195,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   // so neighbours ("what targets does this makefile have",
   // "what does the build target do", "list tasks", "explain
   // this file") keep their intents.
+  // GitLab CI reader (explain this gitlab ci / list gitlab
+  // jobs / what does the build job do) — static parsing, a
+  // pipeline is never triggered, phrases in gitlabCiPhrase.ts.
+  // Before the ask-codebase "what does … do" catch-all below,
+  // which would otherwise swallow the job question; neighbours
+  // ("explain this workflow", "what jobs are in this workflow",
+  // "what does the build target do", "explain this file",
+  // "what keys are here") match nothing there.
+  const gitlabCiIntent = parseGitlabCiPhrase(text, raw);
+  if (gitlabCiIntent) {
+    return gitlabCiIntent;
+  }
   const cmakeIntent = parseCMakePhrase(text, raw);
   if (cmakeIntent) {
     return cmakeIntent;

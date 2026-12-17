@@ -310,6 +310,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'git',
     label: 'git and GitHub',
     aliases: ['git', 'github', 'pull requests', 'commits', 'blame', 'stash', 'stashes', 'workflow', 'workflows', 'github actions', 'actions', 'ci', 'gitignore', 'ignore', 'ignored', 'tracked secrets', 'gitattributes', 'attributes', 'git lfs', 'lfs', 'codeowners', 'owners', 'ownership', 'issue template', 'issue templates', 'pull request template', 'bug report'],
+    aliases: ['git', 'github', 'pull requests', 'commits', 'blame', 'stash', 'stashes', 'workflow', 'workflows', 'github actions', 'actions', 'ci', 'gitlab', 'gitlab ci', 'pipeline', 'gitignore', 'ignore', 'ignored', 'tracked secrets', 'codeowners', 'owners', 'ownership', 'issue template', 'issue templates', 'pull request template', 'bug report'],
     examples: ['what changed', 'detailed git status', 'diff summary', 'last commits', 'who wrote this line', 'who wrote this function', 'list branches', 'list stashes', 'how many stashes', 'what is in stash 0', 'create a pull request', 'explain this workflow', 'what jobs are in this workflow', 'when does this workflow run', 'is this file ignored', 'what does gitignore cover', 'is anything secret tracked', 'who owns this file'],
   },
   {

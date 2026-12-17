@@ -253,6 +253,9 @@ const makefileHandlers = lazyNamespace<
 const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
   require('./cmakeHandlers'),
 );
+const gitlabCiHandlers = lazyNamespace<
+  typeof import('./gitlabCiHandlers')
+>(() => require('./gitlabCiHandlers'));
 const editorconfigHandlers = lazyNamespace<
   typeof import('./editorconfigHandlers')
 >(() => require('./editorconfigHandlers'));
@@ -2612,6 +2615,23 @@ export function activate(context: vscode.ExtensionContext): void {
       await cmakeHandlers.cmakeTargetLinks(speak, target.trim());
     } else {
       await speak('Type a target name, like app.');
+    }
+  });
+  register('explainGitlabCi', () =>
+    void gitlabCiHandlers.explainGitlabCi(speak),
+  );
+  register('listGitlabJobs', () =>
+    void gitlabCiHandlers.listGitlabJobs(speak),
+  );
+  register('explainGitlabJob', async () => {
+    const job = await vscode.window.showInputBox({
+      prompt: 'GitLab job to explain aloud (no pipeline is triggered)',
+      placeHolder: 'build',
+    });
+    if (job?.trim()) {
+      await gitlabCiHandlers.explainGitlabJob(speak, job.trim());
+    } else {
+      await speak('Type a job name, like build.');
     }
   });
   register('explainPyproject', () =>

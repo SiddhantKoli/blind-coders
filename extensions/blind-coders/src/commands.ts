@@ -238,6 +238,9 @@ const makefileHandlers = lazyNamespace<
 const cmakeHandlers = lazyNamespace<typeof import('./cmakeHandlers')>(() =>
   require('./cmakeHandlers'),
 );
+const gitlabCiHandlers = lazyNamespace<
+  typeof import('./gitlabCiHandlers')
+>(() => require('./gitlabCiHandlers'));
 const editorconfigHandlers = lazyNamespace<
   typeof import('./editorconfigHandlers')
 >(() => require('./editorconfigHandlers'));
@@ -2939,6 +2942,19 @@ async function executeIntentInner(
       await cmakeHandlers.cmakeTargetLinks(
         speak,
         intent.target,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'explainGitlabCi':
+      await gitlabCiHandlers.explainGitlabCi(speak, intent.language ?? 'en');
+      return;
+    case 'listGitlabJobs':
+      await gitlabCiHandlers.listGitlabJobs(speak, intent.language ?? 'en');
+      return;
+    case 'explainGitlabJob':
+      await gitlabCiHandlers.explainGitlabJob(
+        speak,
+        intent.job,
         intent.language ?? 'en',
       );
       return;
