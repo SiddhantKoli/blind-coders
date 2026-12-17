@@ -211,9 +211,15 @@ const licenseHandlers = lazyNamespace<
 const gitignoreHandlers = lazyNamespace<
   typeof import('./gitignoreHandlers')
 >(() => require('./gitignoreHandlers'));
+const codeownersHandlers = lazyNamespace<
+  typeof import('./codeownersHandlers')
+>(() => require('./codeownersHandlers'));
 const mdLinksHandlers = lazyNamespace<
   typeof import('./mdLinksHandlers')
 >(() => require('./mdLinksHandlers'));
+const changelogHandlers = lazyNamespace<
+  typeof import('./changelogHandlers')
+>(() => require('./changelogHandlers'));
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -226,6 +232,9 @@ const tokenHandlers = lazyNamespace<typeof import('./tokenHandlers')>(() =>
 const manifestHandlers = lazyNamespace<
   typeof import('./manifestHandlers')
 >(() => require('./manifestHandlers'));
+const makefileHandlers = lazyNamespace<
+  typeof import('./makefileHandlers')
+>(() => require('./makefileHandlers'));
 const pyprojectHandlers = lazyNamespace<
   typeof import('./pyprojectHandlers')
 >(() => require('./pyprojectHandlers'));
@@ -2543,6 +2552,23 @@ export function activate(context: vscode.ExtensionContext): void {
   register('listRustDependencies', () =>
     void manifestHandlers.listRustDependencies(speak),
   );
+  register('explainMakefile', () =>
+    void makefileHandlers.explainMakefile(speak),
+  );
+  register('listMakefileTargets', () =>
+    void makefileHandlers.listMakefileTargets(speak),
+  );
+  register('explainMakefileTarget', async () => {
+    const target = await vscode.window.showInputBox({
+      prompt: 'Makefile target to explain aloud (make is not run)',
+      placeHolder: 'build',
+    });
+    if (target?.trim()) {
+      await makefileHandlers.explainMakefileTarget(speak, target.trim());
+    } else {
+      await speak('Type a target name, like build.');
+    }
+  });
   register('explainPyproject', () =>
     void pyprojectHandlers.explainPyproject(speak),
   );
@@ -2704,11 +2730,37 @@ export function activate(context: vscode.ExtensionContext): void {
   register('checkTrackedSecretsAloud', () =>
     void gitignoreHandlers.checkTrackedSecrets(speak),
   );
+  register('whoOwnsThisFileAloud', () =>
+    void codeownersHandlers.whoOwnsThisFile(speak),
+  );
+  register('listCodeOwnersAloud', () =>
+    void codeownersHandlers.listCodeOwners(speak),
+  );
+  register('explainCodeownersAloud', () =>
+    void codeownersHandlers.explainCodeowners(speak),
+  );
   register('checkLinksInThisFileAloud', () =>
     void mdLinksHandlers.checkLinksInThisFile(speak),
   );
   register('nextBrokenLinkAloud', () =>
     void mdLinksHandlers.nextBrokenLink(speak),
+  );
+  register('readLatestChangelogAloud', () =>
+    void changelogHandlers.readLatestChangelog(speak),
+  );
+  register('readChangelogVersionAloud', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'Changelog version to read, or unreleased',
+      placeHolder: '1.2.0',
+    });
+    if (text?.trim()) {
+      await changelogHandlers.readChangelogVersion(speak, text.trim());
+    } else {
+      await speak('Type a version, like 1.2.0.');
+    }
+  });
+  register('listChangelogVersionsAloud', () =>
+    void changelogHandlers.listChangelogVersions(speak),
   );
   register('whatIsThisTokenAloud', () =>
     void tokenHandlers.identifyTokenAtCursor(speak),

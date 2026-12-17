@@ -34,9 +34,12 @@ import { parseStashPhrase } from './stashPhrase';
 import type { StashMutation } from './stashPure';
 import { parseLicensePhrase } from './licensePhrase';
 import { parseGitignorePhrase } from './gitignorePhrase';
+import { parseCodeownersPhrase } from './codeownersPhrase';
 import { parseMdLinksPhrase } from './mdLinksPhrase';
+import { parseChangelogPhrase } from './changelogPhrase';
 import { parseSemverPhrase } from './semverPhrase';
 import { parseManifestPhrase } from './manifestPhrase';
+import { parseMakefilePhrase } from './makefilePhrase';
 import { parsePyprojectPhrase } from './pyprojectPhrase';
 import { parseTsconfigPhrase } from './tsconfigPhrase';
 import { parseTokenPhrase } from './tokenPhrase';
@@ -268,6 +271,9 @@ export type Intent =
   | { type: 'explainCargoFile'; language?: 'hi' | 'en' }
   | { type: 'cargoVersionNeeded'; language?: 'hi' | 'en' }
   | { type: 'listRustDependencies'; language?: 'hi' | 'en' }
+  | { type: 'explainMakefile'; language?: 'hi' | 'en' }
+  | { type: 'listMakefileTargets'; language?: 'hi' | 'en' }
+  | { type: 'explainMakefileTarget'; target?: string; language?: 'hi' | 'en' }
   | { type: 'explainPyproject'; language?: 'hi' | 'en' }
   | { type: 'pythonVersionNeeded'; language?: 'hi' | 'en' }
   | { type: 'listPythonDependencies'; language?: 'hi' | 'en' }
@@ -314,8 +320,14 @@ export type Intent =
   | { type: 'gitignoreCheck'; target?: string; language?: 'hi' | 'en' }
   | { type: 'gitignoreSummary'; language?: 'hi' | 'en' }
   | { type: 'gitignoreTrackedSecrets'; language?: 'hi' | 'en' }
+  | { type: 'codeownersWhoOwns'; language?: 'hi' | 'en' }
+  | { type: 'codeownersListOwners'; language?: 'hi' | 'en' }
+  | { type: 'codeownersExplain'; language?: 'hi' | 'en' }
   | { type: 'mdCheckLinks'; language?: 'hi' | 'en' }
   | { type: 'mdNextBrokenLink'; language?: 'hi' | 'en' }
+  | { type: 'changelogLatest'; language?: 'hi' | 'en' }
+  | { type: 'changelogVersion'; version: string; language?: 'hi' | 'en' }
+  | { type: 'changelogVersions'; language?: 'hi' | 'en' }
   | { type: 'identifyToken'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
@@ -2749,6 +2761,17 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   if (gitignoreIntent) {
     return gitignoreIntent;
   }
+  // CODEOWNERS reader (who owns this file / list code owners /
+  // explain the codeowners file) — exact phrases carrying "own",
+  // "owner" or "codeowners", before blame so ownership is never
+  // authorship: "who wrote this line", "who owns this repo",
+  // "list contributors" and "explain this file" keep their
+  // intents; phrases in codeownersPhrase.ts, matcher in
+  // codeownersPure.ts. Read-only and offline.
+  const codeownersIntent = parseCodeownersPhrase(text, raw);
+  if (codeownersIntent) {
+    return codeownersIntent;
+  }
   // Markdown link checker (check links in this file / are there
   // broken links / next broken link) — every phrase carries
   // "link" plus a checking or broken word, so "list links" and
@@ -2759,6 +2782,19 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const mdLinksIntent = parseMdLinksPhrase(text, raw);
   if (mdLinksIntent) {
     return mdLinksIntent;
+  }
+  // Changelog reader (read the changelog / what changed in the
+  // latest version / what changed in version 1.2.0 / list
+  // versions in the changelog) — exact phrases in
+  // changelogPhrase.ts, parser in changelogPure.ts. Every phrase
+  // names the changelog, the release notes, or a version whose
+  // changes are asked for, so "read this file", "what changed"
+  // and "what changed in this file" (git), "recent commits" and
+  // "what version is this package" keep their intents.
+  // Read-only and offline: it only reads a local changelog file.
+  const changelogIntent = parseChangelogPhrase(text, raw);
+  if (changelogIntent) {
+    return changelogIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------
@@ -3050,6 +3086,17 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
     if (name) {
       return { type: 'findUsages', name };
     }
+  }
+  // Makefile reader (explain this makefile / what targets does
+  // this makefile have / what does the build target do) — static
+  // parsing, make is never run, phrases in makefilePhrase.ts.
+  // Before the ask-codebase "what does … do" catch-all below,
+  // the Hindi tables, task phrases and the AI explain phrases; every phrase names the makefile or a target, so
+  // neighbours ("run the build task", "list tasks", "explain
+  // this file", "what does this function do") keep their intents.
+  const makefileIntent = parseMakefilePhrase(text, raw);
+  if (makefileIntent) {
+    return makefileIntent;
   }
   // --- Ask the codebase (pair programmer) --------------------------------
   // These sit before "explain this function" below: "what does this file

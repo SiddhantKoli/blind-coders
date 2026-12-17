@@ -273,7 +273,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     // and this topic comes first, so it shadowed that topic entirely
     // ("help with building" spoke running/testing). The build phrase
     // itself stays in the examples below.
-    aliases: ['running', 'run', 'testing', 'tests', 'tasks', 'task', 'coverage'],
+    aliases: ['running', 'run', 'testing', 'tests', 'tasks', 'task', 'coverage', 'makefile', 'make', 'targets'],
     examples: [
       'run tests',
       'run tests in this file',
@@ -291,6 +291,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       'what is the test coverage',
       'coverage of this file',
       'which files have no coverage',
+      'explain this makefile',
     ],
   },
   {
@@ -309,8 +310,8 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'git',
     label: 'git and GitHub',
-    aliases: ['git', 'github', 'pull requests', 'commits', 'blame', 'stash', 'stashes', 'workflow', 'workflows', 'github actions', 'actions', 'ci', 'gitignore', 'ignore', 'ignored', 'tracked secrets'],
-    examples: ['what changed', 'detailed git status', 'diff summary', 'last commits', 'who wrote this line', 'who wrote this function', 'list branches', 'list stashes', 'how many stashes', 'what is in stash 0', 'create a pull request', 'explain this workflow', 'what jobs are in this workflow', 'when does this workflow run', 'is this file ignored', 'what does gitignore cover', 'is anything secret tracked'],
+    aliases: ['git', 'github', 'pull requests', 'commits', 'blame', 'stash', 'stashes', 'workflow', 'workflows', 'github actions', 'actions', 'ci', 'gitignore', 'ignore', 'ignored', 'tracked secrets', 'codeowners', 'owners', 'ownership'],
+    examples: ['what changed', 'detailed git status', 'diff summary', 'last commits', 'who wrote this line', 'who wrote this function', 'list branches', 'list stashes', 'how many stashes', 'what is in stash 0', 'create a pull request', 'explain this workflow', 'what jobs are in this workflow', 'when does this workflow run', 'is this file ignored', 'what does gitignore cover', 'is anything secret tracked', 'who owns this file'],
   },
   {
     id: 'debugging',
@@ -437,7 +438,6 @@ export const HELP_TOPICS: HelpTopic[] = [
       'licenses',
       'licence',
       'version',
-      'versions',
       'semver',
       'range',
       'ranges',
@@ -575,15 +575,23 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    // The changelog reader lives here, not under files: it
+    // summarizes what changed in a release, and this topic had
+    // room for its example phrases. 'versions' moved here from
+    // packages (aliases stay unique across topics); 'version'
+    // still reaches the semver phrases under packages.
     id: 'summary',
     label: 'summary',
-    aliases: ['summary', 'project', 'workspace', 'overview', 'stats', 'statistics'],
+    aliases: ['summary', 'project', 'workspace', 'overview', 'stats', 'statistics', 'changelog', 'changes', 'release notes', 'versions'],
     examples: [
       'project summary',
       'summarize this workspace',
       'tell me about this project',
       'how many lines of code',
       'walk me through this repo',
+      'read the changelog',
+      'what changed in the latest version',
+      'list versions in the changelog',
     ],
   },
   {

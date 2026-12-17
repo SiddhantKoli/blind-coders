@@ -7708,6 +7708,68 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/requirements.txt'];
     }
   });
+  await check('makefile reader: explain, targets, target (english + hindi)', async () => {
+    FAKE_FILES['/workspace/Makefile'] = [
+      'CC = gcc',
+      'API_TOKEN = e2e-secret-value',
+      'include common.mk',
+      '.PHONY: all clean',
+      'all: build test',
+      'build: CFLAGS = -O3',
+      'build: main.o util.o | dist',
+      '\t$(CC) -o app main.o util.o',
+      '\tAPI_TOKEN=xyzsecret ./deploy.sh --flag',
+      'test: build',
+      '\t./run-tests.sh',
+      '%.o: %.c',
+      '\t$(CC) -c $<',
+      'clean::',
+      '\trm -rf dist',
+    ];
+    try {
+      // Found from a file in a subfolder, walking up; make not run,
+      // secret values never spoken.
+      await dispatch('open file script.py');
+      await dispatch('explain this makefile');
+      assert.match(spoken.at(-1), /did not run make; this is read-only/);
+      assert.match(spoken.at(-1), /default target is all/);
+      assert.match(spoken.at(-1), /5 targets: all \(default, \.PHONY\), build/);
+      assert.match(spoken.at(-1), /API_TOKEN \(value hidden\)/);
+      assert.doesNotMatch(spoken.at(-1), /e2e-secret-value/);
+      assert.match(spoken.at(-1), /includes common\.mk — named only, not followed/);
+      await dispatch('what targets does this makefile have');
+      assert.match(spoken.at(-1), /has 5 targets:/);
+      assert.match(spoken.at(-1), /%\.o \(pattern rule\)/);
+      await dispatch('what does the build target do');
+      assert.match(spoken.at(-1), /build is a target/);
+      assert.match(spoken.at(-1), /depends on: main\.o, util\.o/);
+      assert.match(spoken.at(-1), /Order-only prerequisites: dist/);
+      assert.match(spoken.at(-1), /recipe has 2 commands, starting with: variable CC, deploy\.sh/);
+      assert.doesNotMatch(spoken.at(-1), /xyzsecret|--flag/);
+      // The open Makefile itself is read too.
+      await dispatch('open file Makefile');
+      await dispatch('explain this makefile');
+      assert.match(spoken.at(-1), /default target is all/);
+      // Hindi ask, Hindi answer; negations explain nothing.
+      await dispatch('makefile samjhao');
+      assert.match(spoken.at(-1), /यह Makefile है। मैंने make नहीं चलाया/);
+      await dispatch('makefile ke targets batao');
+      assert.match(spoken.at(-1), /targets हैं/);
+      await dispatch('do not explain this makefile');
+      assert.doesNotMatch(spoken.at(-1), /default target is all/);
+      await dispatch('makefile mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /default target/);
+      // Neighbours keep their intents.
+      await dispatch('list tasks');
+      assert.doesNotMatch(spoken.at(-1), /targets: all/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /default target is all/);
+      await dispatch('help with makefile');
+      assert.match(spoken.at(-1), /explain this makefile/);
+    } finally {
+      delete FAKE_FILES['/workspace/Makefile'];
+    }
+  });
   await check('tsconfig reader: explain, strict, target (english + hindi)', async () => {
     FAKE_FILES['/workspace/tsconfig.base.json'] = [
       '{',
@@ -8651,6 +8713,63 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('codeowners reader: discovery priority, who owns, list, explain, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/.github/CODEOWNERS'] = [
+      '* @org/everyone', '/src/ @org/core @alice',
+      '!src/auth.js @nobody', 'orphan-pattern',
+    ];
+    FAKE_FILES['/workspace/CODEOWNERS'] = ['* @root-owner'];
+    try {
+      await dispatch('open file scratch.js');
+      // .github/CODEOWNERS wins over the root file; last match wins;
+      // the ! line is named unsupported, never applied.
+      await dispatch('who owns this file');
+      assert.match(spoken.at(-1), /^src\/scratch\.js is owned by @org\/core and @alice, per pattern "\/src\/" in \.github\/CODEOWNERS line 2\./);
+      assert.match(spoken.at(-1), /does not support negation/);
+      assert.match(spoken.at(-1), /1 invalid line \(line 4\)/);
+      assert.match(spoken.at(-1), /Read-only/);
+      await dispatch('list code owners');
+      assert.match(spoken.at(-1), /^\.github\/CODEOWNERS lists 3 distinct owners across 2 rules:/);
+      await dispatch('explain the codeowners file');
+      assert.match(spoken.at(-1), /^\.github\/CODEOWNERS has 2 owner rules and 3 distinct owners\. The last matching pattern wins\./);
+      // Hindi ask, Devanagari answer.
+      await dispatch('is file ka owner kaun hai');
+      assert.match(spoken.at(-1), /src\/scratch\.js के owner हैं @org\/core और @alice/);
+      await dispatch('यह file किसकी है');
+      assert.match(spoken.at(-1), /के owner हैं/);
+      // Negations refused; neighbours keep their intents.
+      await dispatch('do not tell me who owns this file');
+      assert.doesNotMatch(spoken.at(-1), /is owned by/);
+      await dispatch('owner mat batao');
+      assert.doesNotMatch(spoken.at(-1), /is owned by/);
+      await dispatch('who wrote this line');
+      assert.doesNotMatch(spoken.at(-1), /is owned by/);
+      await dispatch('who owns this repo');
+      assert.doesNotMatch(spoken.at(-1), /is owned by/);
+      await dispatch('list contributors');
+      assert.doesNotMatch(spoken.at(-1), /distinct owners/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /is owned by|owner rules/);
+      await dispatch('help with codeowners');
+      assert.match(spoken.at(-1), /who owns this file/);
+      // Discovery falls through: root next, then docs/, then none.
+      delete FAKE_FILES['/workspace/.github/CODEOWNERS'];
+      await dispatch('who owns this file');
+      assert.match(spoken.at(-1), /owned by @root-owner, per pattern "\*" in CODEOWNERS line 1/);
+      delete FAKE_FILES['/workspace/CODEOWNERS'];
+      FAKE_FILES['/workspace/docs/CODEOWNERS'] = ['*.js @docs-owner'];
+      await dispatch('who owns this file');
+      assert.match(spoken.at(-1), /owned by @docs-owner, per pattern "\*\.js" in docs\/CODEOWNERS line 1/);
+      delete FAKE_FILES['/workspace/docs/CODEOWNERS'];
+      await dispatch('who owns this file');
+      assert.match(spoken.at(-1), /^No CODEOWNERS file found/);
+    } finally {
+      delete FAKE_FILES['/workspace/.github/CODEOWNERS'];
+      delete FAKE_FILES['/workspace/CODEOWNERS'];
+      delete FAKE_FILES['/workspace/docs/CODEOWNERS'];
+    }
+  });
+
   await check('markdown link checker: offline summary, next broken link, hindi (english + hindi)', async () => {
     FAKE_FILES['/workspace/docs/linkcheck.md'] = [
       '# Link Check',
@@ -8716,6 +8835,81 @@ let stopSpeakingCancelled = 0;
       delete FAKE_FILES['/workspace/docs/linkcheck.md'];
       delete FAKE_FILES['/workspace/docs/install.md'];
       delete FAKE_FILES['/workspace/img/logo.png'];
+    }
+  });
+
+  await check('changelog reader: discovery walk-up, version lookup, hindi, neighbours (english + hindi)', async () => {
+    FAKE_FILES['/workspace/CHANGELOG.md'] = [
+      '# Changelog',
+      '',
+      '## [Unreleased]',
+      '### Added',
+      '- Work in progress thing',
+      '',
+      '## [1.2.0] - 2026-01-01',
+      '### Added',
+      '- [Voice search](https://example.com/search) for files',
+      '### Fixed',
+      '- Crash on save',
+      '',
+      '## v1.1.0',
+      '- First public release',
+    ];
+    try {
+      // Discovery walk-up: scratch.js lives in src/, the
+      // changelog is in the workspace root above it.
+      await dispatch('open file scratch.js');
+      assert.equal(currentEditor.document.fileName, '/workspace/src/scratch.js');
+      await dispatch('read the changelog');
+      assert.match(spoken.at(-1), /Unreleased section with 1 entry; that is not a release/);
+      assert.match(spoken.at(-1), /latest release in CHANGELOG\.md is version 1\.2\.0, dated 2026-01-01/);
+      assert.match(spoken.at(-1), /Added: 1 entry: Voice search for files\./);
+      assert.doesNotMatch(spoken.at(-1), /example\.com/);
+      await dispatch('what changed in the latest version');
+      assert.match(spoken.at(-1), /version 1\.2\.0/);
+      // Version lookup, padded and missing.
+      await dispatch('what changed in version 1.1');
+      assert.match(spoken.at(-1), /^Version 1\.1\.0 in CHANGELOG\.md, with no date listed\./);
+      await dispatch('what changed in version 9.9.9');
+      assert.match(spoken.at(-1), /^Version 9\.9\.9 is not in CHANGELOG\.md\. Versions available: Unreleased, 1\.2\.0, 1\.1\.0\./);
+      await dispatch('list versions in the changelog');
+      assert.match(spoken.at(-1), /CHANGELOG\.md has 3 version headings: Unreleased \(not a release\), 1\.2\.0 \(2026-01-01\), 1\.1\.0\./);
+      // A changelog beside the active file wins over the root one.
+      FAKE_FILES['/workspace/src/CHANGES.md'] = [
+        '## [3.0.0] - 2026-03-03',
+        '### Changed',
+        '- Beside-the-file release',
+      ];
+      await dispatch('read the changelog');
+      assert.match(spoken.at(-1), /latest release in CHANGES\.md is version 3\.0\.0/);
+      delete FAKE_FILES['/workspace/src/CHANGES.md'];
+      // The open file itself, when it is the changelog.
+      await dispatch('open file CHANGELOG.md');
+      assert.equal(currentEditor.document.fileName, '/workspace/CHANGELOG.md');
+      await dispatch('read the changelog');
+      assert.match(spoken.at(-1), /version 1\.2\.0/);
+      // Hindi ask, Hindi (Devanagari) answer.
+      await dispatch('changelog padho');
+      assert.match(spoken.at(-1), /सबसे नया जारी संस्करण 1\.2\.0 है, तारीख़ 2026-01-01।/);
+      await dispatch('latest version mein kya badla');
+      assert.match(spoken.at(-1), /जोड़ा गया: 1 प्रविष्टि: Voice search for files।/);
+      // Negation reads nothing; neighbours keep their intents.
+      await dispatch('do not read the changelog');
+      assert.doesNotMatch(spoken.at(-1), /latest release in CHANGELOG/);
+      await dispatch('changelog mat padho');
+      assert.doesNotMatch(spoken.at(-1), /सबसे नया जारी संस्करण/);
+      await dispatch('what changed');
+      assert.doesNotMatch(spoken.at(-1), /latest release in CHANGELOG/);
+      await dispatch('recent commits');
+      assert.doesNotMatch(spoken.at(-1), /latest release in CHANGELOG/);
+      await dispatch('read the changelog with ai');
+      assert.doesNotMatch(spoken.at(-1), /latest release in CHANGELOG/);
+      await dispatch('help with changelog');
+      assert.match(spoken.at(-1), /read the changelog/);
+      assert.match(spoken.at(-1), /list versions in the changelog/);
+    } finally {
+      delete FAKE_FILES['/workspace/CHANGELOG.md'];
+      delete FAKE_FILES['/workspace/src/CHANGES.md'];
     }
   });
 

@@ -196,9 +196,15 @@ const licenseHandlers = lazyNamespace<
 const gitignoreHandlers = lazyNamespace<
   typeof import('./gitignoreHandlers')
 >(() => require('./gitignoreHandlers'));
+const codeownersHandlers = lazyNamespace<
+  typeof import('./codeownersHandlers')
+>(() => require('./codeownersHandlers'));
 const mdLinksHandlers = lazyNamespace<
   typeof import('./mdLinksHandlers')
 >(() => require('./mdLinksHandlers'));
+const changelogHandlers = lazyNamespace<
+  typeof import('./changelogHandlers')
+>(() => require('./changelogHandlers'));
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -211,6 +217,9 @@ const tokenHandlers = lazyNamespace<typeof import('./tokenHandlers')>(() =>
 const manifestHandlers = lazyNamespace<
   typeof import('./manifestHandlers')
 >(() => require('./manifestHandlers'));
+const makefileHandlers = lazyNamespace<
+  typeof import('./makefileHandlers')
+>(() => require('./makefileHandlers'));
 const pyprojectHandlers = lazyNamespace<
   typeof import('./pyprojectHandlers')
 >(() => require('./pyprojectHandlers'));
@@ -2871,6 +2880,22 @@ async function executeIntentInner(
     case 'listRustDependencies':
       await manifestHandlers.listRustDependencies(speak, intent.language ?? 'en');
       return;
+    case 'explainMakefile':
+      await makefileHandlers.explainMakefile(speak, intent.language ?? 'en');
+      return;
+    case 'listMakefileTargets':
+      await makefileHandlers.listMakefileTargets(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'explainMakefileTarget':
+      await makefileHandlers.explainMakefileTarget(
+        speak,
+        intent.target,
+        intent.language ?? 'en',
+      );
+      return;
     case 'listPythonDependencies':
       await pyprojectHandlers.listPythonDependencies(speak, intent.language ?? 'en');
       return;
@@ -3048,6 +3073,24 @@ async function executeIntentInner(
         intent.language ?? 'en',
       );
       return;
+    case 'codeownersWhoOwns':
+      await codeownersHandlers.whoOwnsThisFile(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'codeownersListOwners':
+      await codeownersHandlers.listCodeOwners(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'codeownersExplain':
+      await codeownersHandlers.explainCodeowners(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
     case 'mdCheckLinks':
       await mdLinksHandlers.checkLinksInThisFile(speak, intent.language ?? 'en');
       return;
@@ -3059,6 +3102,25 @@ async function executeIntentInner(
       return;
     case 'mdNextBrokenLink':
       await mdLinksHandlers.nextBrokenLink(speak, intent.language ?? 'en');
+      return;
+    case 'changelogLatest':
+      await changelogHandlers.readLatestChangelog(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'changelogVersion':
+      await changelogHandlers.readChangelogVersion(
+        speak,
+        intent.version,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'changelogVersions':
+      await changelogHandlers.listChangelogVersions(
+        speak,
+        intent.language ?? 'en',
+      );
       return;
     case 'documentStats':
       await docReadHandlers.documentStats(speak, intent.language ?? 'en');
