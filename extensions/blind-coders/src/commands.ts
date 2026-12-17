@@ -199,12 +199,18 @@ const gitignoreHandlers = lazyNamespace<
 const codeownersHandlers = lazyNamespace<
   typeof import('./codeownersHandlers')
 >(() => require('./codeownersHandlers'));
+const issueTemplateHandlers = lazyNamespace<
+  typeof import('./issueTemplateHandlers')
+>(() => require('./issueTemplateHandlers'));
 const mdLinksHandlers = lazyNamespace<
   typeof import('./mdLinksHandlers')
 >(() => require('./mdLinksHandlers'));
 const changelogHandlers = lazyNamespace<
   typeof import('./changelogHandlers')
 >(() => require('./changelogHandlers'));
+const terraformHandlers = lazyNamespace<
+  typeof import('./terraformHandlers')
+>(() => require('./terraformHandlers'));
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -220,6 +226,9 @@ const manifestHandlers = lazyNamespace<
 const makefileHandlers = lazyNamespace<
   typeof import('./makefileHandlers')
 >(() => require('./makefileHandlers'));
+const editorconfigHandlers = lazyNamespace<
+  typeof import('./editorconfigHandlers')
+>(() => require('./editorconfigHandlers'));
 const pyprojectHandlers = lazyNamespace<
   typeof import('./pyprojectHandlers')
 >(() => require('./pyprojectHandlers'));
@@ -3087,6 +3096,46 @@ async function executeIntentInner(
       return;
     case 'codeownersExplain':
       await codeownersHandlers.explainCodeowners(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'explainEditorconfig':
+      await editorconfigHandlers.explainEditorconfig(speak, intent.language ?? 'en');
+      return;
+    case 'issueTemplatesList':
+      await issueTemplateHandlers.listIssueTemplates(speak, intent.language ?? 'en');
+      return;
+    case 'terraformExplain':
+      await terraformHandlers.explainTerraform(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'editorconfigRulesForFile':
+      await editorconfigHandlers.editorconfigRulesForFile(speak, intent.language ?? 'en');
+      return;
+    case 'terraformListResources':
+      await terraformHandlers.listTerraformResources(
+        speak,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'editorconfigIndent':
+      await editorconfigHandlers.editorconfigIndent(speak, intent.language ?? 'en');
+      return;
+    case 'issueTemplateAsk':
+      await issueTemplateHandlers.readIssueTemplateAsk(
+        speak,
+        intent.name,
+        intent.language ?? 'en',
+      );
+      return;
+    case 'pullRequestTemplateAsk':
+      await issueTemplateHandlers.readPullRequestTemplateAsk(speak, intent.language ?? 'en');
+      return;
+    case 'terraformVariables':
+      await terraformHandlers.readTerraformVariables(
         speak,
         intent.language ?? 'en',
       );

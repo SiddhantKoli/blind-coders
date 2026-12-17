@@ -35,11 +35,14 @@ import type { StashMutation } from './stashPure';
 import { parseLicensePhrase } from './licensePhrase';
 import { parseGitignorePhrase } from './gitignorePhrase';
 import { parseCodeownersPhrase } from './codeownersPhrase';
+import { parseIssueTemplatePhrase } from './issueTemplatePhrase';
 import { parseMdLinksPhrase } from './mdLinksPhrase';
 import { parseChangelogPhrase } from './changelogPhrase';
+import { parseTerraformPhrase } from './terraformPhrase';
 import { parseSemverPhrase } from './semverPhrase';
 import { parseManifestPhrase } from './manifestPhrase';
 import { parseMakefilePhrase } from './makefilePhrase';
+import { parseEditorconfigPhrase } from './editorconfigPhrase';
 import { parsePyprojectPhrase } from './pyprojectPhrase';
 import { parseTsconfigPhrase } from './tsconfigPhrase';
 import { parseTokenPhrase } from './tokenPhrase';
@@ -323,11 +326,20 @@ export type Intent =
   | { type: 'codeownersWhoOwns'; language?: 'hi' | 'en' }
   | { type: 'codeownersListOwners'; language?: 'hi' | 'en' }
   | { type: 'codeownersExplain'; language?: 'hi' | 'en' }
+  | { type: 'explainEditorconfig'; language?: 'hi' | 'en' }
+  | { type: 'editorconfigRulesForFile'; language?: 'hi' | 'en' }
+  | { type: 'editorconfigIndent'; language?: 'hi' | 'en' }
+  | { type: 'issueTemplatesList'; language?: 'hi' | 'en' }
+  | { type: 'issueTemplateAsk'; name?: string; language?: 'hi' | 'en' }
+  | { type: 'pullRequestTemplateAsk'; language?: 'hi' | 'en' }
   | { type: 'mdCheckLinks'; language?: 'hi' | 'en' }
   | { type: 'mdNextBrokenLink'; language?: 'hi' | 'en' }
   | { type: 'changelogLatest'; language?: 'hi' | 'en' }
   | { type: 'changelogVersion'; version: string; language?: 'hi' | 'en' }
   | { type: 'changelogVersions'; language?: 'hi' | 'en' }
+  | { type: 'terraformExplain'; language?: 'hi' | 'en' }
+  | { type: 'terraformListResources'; language?: 'hi' | 'en' }
+  | { type: 'terraformVariables'; language?: 'hi' | 'en' }
   | { type: 'identifyToken'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
@@ -2772,6 +2784,20 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   if (codeownersIntent) {
     return codeownersIntent;
   }
+  // Issue / pull request template reader (what issue templates
+  // does this repo have / what does the bug report template ask
+  // / what does the pull request template ask) — exact phrases
+  // naming a template, before the ask-codebase catch-all below
+  // and the voice-GitHub phrases, so "create a pull request",
+  // "review the pull request", "read the pull request",
+  // "list issues" and "explain this file" keep their intents;
+  // phrases in issueTemplatePhrase.ts, parsers in
+  // issueTemplatePure.ts. Read-only and offline: it never
+  // submits anything.
+  const issueTemplateIntent = parseIssueTemplatePhrase(text, raw);
+  if (issueTemplateIntent) {
+    return issueTemplateIntent;
+  }
   // Markdown link checker (check links in this file / are there
   // broken links / next broken link) — every phrase carries
   // "link" plus a checking or broken word, so "list links" and
@@ -2795,6 +2821,18 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const changelogIntent = parseChangelogPhrase(text, raw);
   if (changelogIntent) {
     return changelogIntent;
+  }
+  // Terraform reader (explain this terraform / list terraform
+  // resources / what variables does this terraform need) — exact
+  // phrases in terraformPhrase.ts, scanner in terraformPure.ts.
+  // Before the ask-codebase catch-all and the AI explain phrases,
+  // so "what does this terraform do" is the static reader while
+  // "explain this terraform with ai", "explain this dockerfile",
+  // "explain this file" and "list variables" (the debugger) keep
+  // their intents. Read-only: terraform is never run.
+  const terraformIntent = parseTerraformPhrase(text, raw);
+  if (terraformIntent) {
+    return terraformIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------
@@ -3094,6 +3132,20 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   // the Hindi tables, task phrases and the AI explain phrases; every phrase names the makefile or a target, so
   // neighbours ("run the build task", "list tasks", "explain
   // this file", "what does this function do") keep their intents.
+  // EditorConfig reader (explain this editorconfig / what
+  // formatting rules apply to this file / what indent does this
+  // project use) — static parsing, nothing is applied, phrases in
+  // editorconfigPhrase.ts. Before the ask-codebase catch-all
+  // below, the Hindi tables, the file-format phrases and the AI
+  // explain phrases; every phrase names the editorconfig, the
+  // formatting rules or the project indent, so neighbours
+  // ("format this document", "read my settings", "explain this
+  // file", "what indent does this file use", "what is the tab
+  // size") keep their intents.
+  const editorconfigIntent = parseEditorconfigPhrase(text, raw);
+  if (editorconfigIntent) {
+    return editorconfigIntent;
+  }
   const makefileIntent = parseMakefilePhrase(text, raw);
   if (makefileIntent) {
     return makefileIntent;

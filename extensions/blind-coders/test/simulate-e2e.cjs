@@ -8770,6 +8770,121 @@ let stopSpeakingCancelled = 0;
     }
   });
 
+  await check('issue/PR template reader: discovery, form fields, config, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/.github/ISSUE_TEMPLATE/bug.yml'] = [
+      'name: Bug Report',
+      'description: Report a bug',
+      'labels: ["bug", "triage"]',
+      'body:',
+      '  - type: markdown',
+      '    attributes:',
+      '      value: Thanks for reporting.',
+      '  - type: textarea',
+      '    id: what-happened',
+      '    attributes:',
+      '      label: What happened?',
+      '      placeholder: It crashed when...',
+      '    validations:',
+      '      required: true',
+      '  - type: dropdown',
+      '    id: version',
+      '    attributes:',
+      '      label: Version',
+      '      options:',
+      '        - 1.0',
+      '        - 2.0',
+    ];
+    FAKE_FILES['/workspace/.github/ISSUE_TEMPLATE/feature.md'] = [
+      '---', 'name: Feature Request', 'about: Suggest an idea',
+      'labels: enhancement', '---',
+      '## Problem', '## Proposed solution',
+      '- [ ] I searched existing issues',
+    ];
+    FAKE_FILES['/workspace/.github/ISSUE_TEMPLATE/broken.yml'] = [
+      'name: [unclosed', 'body: nope',
+    ];
+    FAKE_FILES['/workspace/.github/ISSUE_TEMPLATE/config.yml'] = [
+      'blank_issues_enabled: false',
+      'contact_links:',
+      '  - name: Community Support',
+      '    url: https://example.com/support',
+      '    about: Ask the community',
+    ];
+    FAKE_FILES['/workspace/.github/PULL_REQUEST_TEMPLATE.md'] = [
+      '## Summary', '## Test plan',
+      '- [ ] Tests pass', '- [ ] Docs updated',
+    ];
+    const cleanup = () => {
+      for (const key of Object.keys(FAKE_FILES)) {
+        if (key.includes('ISSUE_TEMPLATE') || key.includes('PULL_REQUEST_TEMPLATE')) {
+          delete FAKE_FILES[key];
+        }
+      }
+    };
+    try {
+      await dispatch('open file scratch.js');
+      // Discovery walks up from src/ to the workspace root;
+      // the malformed form is named, the others still list.
+      await dispatch('what issue templates does this repo have');
+      assert.match(spoken.at(-1), /^This repo has 2 issue templates:/);
+      assert.match(spoken.at(-1), /1\. Bug Report — Report a bug\. Labels: bug, triage\./);
+      assert.match(spoken.at(-1), /2\. Feature Request — Suggest an idea\./);
+      assert.match(spoken.at(-1), /broken\.yml could not be read as an issue form/);
+      assert.match(spoken.at(-1), /Blank issues are disabled/);
+      assert.match(spoken.at(-1), /Contact links: Community Support — Ask the community/);
+      assert.match(spoken.at(-1), /submitted nothing/);
+      // Form fields in order, guidance noted as guidance.
+      await dispatch('what does the bug report template ask');
+      assert.match(spoken.at(-1), /asks 2 things:/);
+      assert.match(spoken.at(-1), /1\. Guidance text: Thanks for reporting\./);
+      assert.match(spoken.at(-1), /2\. What happened\? — a text box, required\./);
+      assert.match(spoken.at(-1), /3\. Version — a dropdown, optional\. Options: 1\.0, 2\.0\./);
+      // Markdown template headings are the questions.
+      await dispatch('what does the feature request template ask');
+      assert.match(spoken.at(-1), /asks under these headings: 1\. Problem 2\. Proposed solution/);
+      assert.match(spoken.at(-1), /Checklist: checkbox: I searched existing issues/);
+      // Pull request template headings and checklist.
+      await dispatch('what does the pull request template ask');
+      assert.match(spoken.at(-1), /asks under these headings: 1\. Summary 2\. Test plan/);
+      assert.match(spoken.at(-1), /Checklist: checkbox: Tests pass; checkbox: Docs updated\./);
+      // Hindi ask, Devanagari answer.
+      await dispatch('issue templates batao');
+      assert.match(spoken.at(-1), /इस repo में 2 issue template हैं/);
+      await dispatch('bug report template kya poochta hai');
+      assert.match(spoken.at(-1), /चीज़ें माँगता है/);
+      await dispatch('यह repo issue mein kya maangta hai');
+      assert.match(spoken.at(-1), /इस repo में 2 issue template हैं/);
+      // Negations refused; neighbours keep their intents.
+      await dispatch('do not read the issue templates');
+      assert.doesNotMatch(spoken.at(-1), /^This repo has 2 issue templates/);
+      await dispatch('issue templates mat batao');
+      assert.doesNotMatch(spoken.at(-1), /issue template हैं/);
+      await dispatch('list issues');
+      assert.doesNotMatch(spoken.at(-1), /^This repo has 2 issue templates/);
+      await dispatch('read the pull request');
+      assert.doesNotMatch(spoken.at(-1), /asks under these headings/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /issue templates:|asks under these headings/);
+      await dispatch('help with issue template');
+      assert.match(spoken.at(-1), /who owns this file/);
+      // Discovery falls through to a legacy docs template,
+      // then to an honest refusal naming locations checked.
+      cleanup();
+      FAKE_FILES['/workspace/docs/ISSUE_TEMPLATE.md'] = [
+        '## Summary', '## Steps to reproduce',
+      ];
+      await dispatch('what does the issue template ask');
+      assert.match(spoken.at(-1), /asks under these headings: 1\. Summary 2\. Steps to reproduce/);
+      delete FAKE_FILES['/workspace/docs/ISSUE_TEMPLATE.md'];
+      await dispatch('what issue templates does this repo have');
+      assert.match(spoken.at(-1), /^No issue templates found — I checked the \.github\/ISSUE_TEMPLATE folder/);
+      await dispatch('what does the pull request template ask');
+      assert.match(spoken.at(-1), /^No pull request template found — I checked \.github\/PULL_REQUEST_TEMPLATE\.md/);
+    } finally {
+      cleanup();
+    }
+  });
+
   await check('markdown link checker: offline summary, next broken link, hindi (english + hindi)', async () => {
     FAKE_FILES['/workspace/docs/linkcheck.md'] = [
       '# Link Check',
@@ -8910,6 +9025,152 @@ let stopSpeakingCancelled = 0;
     } finally {
       delete FAKE_FILES['/workspace/CHANGELOG.md'];
       delete FAKE_FILES['/workspace/src/CHANGES.md'];
+    }
+  });
+
+  await check('editorconfig reader: walk-up chain, effective rules, root stop, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/.editorconfig'] = [
+      'root = false', '', '[*]', 'indent_style = space',
+      'indent_size = 4', 'end_of_line = lf', 'charset = utf-8',
+    ];
+    FAKE_FILES['/workspace/src/.editorconfig'] = [
+      '[*.js]', 'indent_size = 2', 'max_line_length = 100',
+    ];
+    try {
+      await dispatch('open file scratch.js');
+      // Walk-up collects both files; the nearer src/ file wins for
+      // indent_size, the root file still supplies end_of_line, and
+      // a property nobody sets is said unset, never guessed.
+      await dispatch('what formatting rules apply to this file');
+      assert.match(spoken.at(-1), /^Formatting rules for src\/scratch\.js:/);
+      assert.match(spoken.at(-1), /indent_size = 2 \(from \[\*\.js\] in src\/\.editorconfig\)/);
+      assert.match(spoken.at(-1), /end_of_line = lf \(from \[\*\] in \.editorconfig\)/);
+      assert.match(spoken.at(-1), /tab_width is unset/);
+      assert.match(spoken.at(-1), /Read-only/);
+      await dispatch('what indent does this project use');
+      assert.match(spoken.at(-1), /^Indent for src\/scratch\.js: indent_style = space/);
+      assert.match(spoken.at(-1), /indent_size = 2/);
+      // Explain names the nearest file and the whole chain.
+      await dispatch('explain this editorconfig');
+      assert.match(spoken.at(-1), /^src\/\.editorconfig: root is not set/);
+      assert.match(spoken.at(-1), /2 \.editorconfig files apply to this file in total; this is the nearest/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('is file par kaun se formatting rules lagenge');
+      assert.match(spoken.at(-1), /src\/scratch\.js पर लागू formatting नियम/);
+      await dispatch('यह editorconfig समझाओ');
+      assert.match(spoken.at(-1), /section हैं/);
+      // root = true in the nearer file stops the walk-up: the
+      // workspace file is no longer read at all.
+      FAKE_FILES['/workspace/src/.editorconfig'] = [
+        'root = true', '', '[*.js]', 'indent_size = 2',
+      ];
+      await dispatch('what formatting rules apply to this file');
+      assert.match(spoken.at(-1), /indent_size = 2/);
+      assert.match(spoken.at(-1), /end_of_line is unset/);
+      await dispatch('explain this editorconfig');
+      assert.match(spoken.at(-1), /root = true, so no \.editorconfig above it is read/);
+      // Negations refused; neighbours keep their intents.
+      await dispatch('do not explain this editorconfig');
+      assert.doesNotMatch(spoken.at(-1), /root = true/);
+      await dispatch('editorconfig mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /root = true|section हैं/);
+      await dispatch('format this document');
+      assert.doesNotMatch(spoken.at(-1), /Formatting rules for/);
+      await dispatch('read my settings');
+      assert.doesNotMatch(spoken.at(-1), /Formatting rules for/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /root = true/);
+      await dispatch('explain this editorconfig with ai');
+      assert.doesNotMatch(spoken.at(-1), /root = true, so no/);
+      await dispatch('what is the tab size');
+      assert.doesNotMatch(spoken.at(-1), /Indent for/);
+      await dispatch('help with editorconfig');
+      assert.match(spoken.at(-1), /what formatting rules apply to this file/);
+      // No config anywhere: said plainly.
+      delete FAKE_FILES['/workspace/.editorconfig'];
+      delete FAKE_FILES['/workspace/src/.editorconfig'];
+      await dispatch('explain this editorconfig');
+      assert.match(spoken.at(-1), /^No \.editorconfig found beside scratch\.js/);
+    } finally {
+      delete FAKE_FILES['/workspace/.editorconfig'];
+      delete FAKE_FILES['/workspace/src/.editorconfig'];
+    }
+  });
+  await check('terraform reader: folder discovery, explain, resources, variables, hindi, negation, neighbours', async () => {
+    FAKE_FILES['/workspace/infra/main.tf'] = [
+      'terraform {',
+      '  required_version = ">= 1.5"',
+      '  backend "s3" { bucket = "secret-bucket" }',
+      '  required_providers { aws = { source = "hashicorp/aws", version = "~> 5.0" } }',
+      '}',
+      'resource "aws_instance" "web" {',
+      '  count = 2',
+      '  user_data = <<-EOT',
+      '    echo "} not a brace"',
+      '  EOT',
+      '}',
+      'data "aws_ami" "ubuntu" {}',
+      'output "ip" { value = aws_instance.web[0].id sensitive = true }',
+    ];
+    FAKE_FILES['/workspace/infra/variables.tf'] = [
+      'variable "region" { type = string default = "us-east-1" }',
+      'variable "db_password" { type = string sensitive = true default = "hunter2" }',
+      'variable "instance_count" { type = number }',
+    ];
+    // Seen but never opened: values must never be spoken.
+    FAKE_FILES['/workspace/infra/terraform.tfvars'] = ['db_password = "tfvars-secret"'];
+    FAKE_FILES['/workspace/infra/terraform.tfstate'] = ['{"secret": "state-secret"}'];
+    try {
+      await dispatch('open file main.tf');
+      assert.equal(currentEditor.document.fileName, '/workspace/infra/main.tf');
+      // The whole folder is the module: both .tf files read.
+      await dispatch('explain this terraform');
+      assert.match(spoken.at(-1), /^Terraform module in infra: 2 \.tf files read \(main\.tf, variables\.tf\)\./);
+      assert.match(spoken.at(-1), /Backend is s3/);
+      assert.match(spoken.at(-1), /aws \(source hashicorp\/aws, version ~> 5\.0\)/);
+      assert.match(spoken.at(-1), /db_password \(type string, sensitive, default hidden/);
+      assert.match(spoken.at(-1), /Outputs: ip \(sensitive\)\./);
+      assert.match(spoken.at(-1), /I saw terraform\.tfstate, terraform\.tfvars but did not open them/);
+      assert.match(spoken.at(-1), /terraform was not run, state files were not read/);
+      assert.doesNotMatch(spoken.at(-1), /hunter2|tfvars-secret|state-secret|secret-bucket/);
+      await dispatch('list terraform resources');
+      assert.match(spoken.at(-1), /^1 terraform resource in infra: aws_instance\.web \(count\)\./);
+      await dispatch('what variables does this terraform need');
+      assert.match(spoken.at(-1), /^This terraform needs 1 variable with no default: instance_count/);
+      assert.match(spoken.at(-1), /Values in \.tfvars files are not read/);
+      assert.doesNotMatch(spoken.at(-1), /hunter2|tfvars-secret/);
+      // Hindi ask, Devanagari answer.
+      await dispatch('terraform samjhao');
+      assert.match(spoken.at(-1), /terraform module है/);
+      assert.match(spoken.at(-1), /terraform चलाया नहीं गया/);
+      await dispatch('यह terraform समझाओ');
+      assert.match(spoken.at(-1), /terraform module है/);
+      await dispatch('kaun se variables chahiye');
+      assert.match(spoken.at(-1), /variable चाहिए/);
+      // Negations read nothing; neighbours keep their intents.
+      await dispatch('do not explain this terraform');
+      assert.doesNotMatch(spoken.at(-1), /^Terraform module in infra/);
+      await dispatch('terraform mat samjhao');
+      assert.doesNotMatch(spoken.at(-1), /terraform module है/);
+      await dispatch('explain this dockerfile');
+      assert.doesNotMatch(spoken.at(-1), /^Terraform module in infra/);
+      await dispatch('explain this file');
+      assert.doesNotMatch(spoken.at(-1), /^Terraform module in infra/);
+      await dispatch('list variables');
+      assert.doesNotMatch(spoken.at(-1), /This terraform needs/);
+      await dispatch('explain this terraform with ai');
+      assert.doesNotMatch(spoken.at(-1), /^Terraform module in infra/);
+      await dispatch('help with terraform');
+      assert.match(spoken.at(-1), /Help with packages and scripts/);
+      // Beside a non-terraform file with no .tf neighbours: honest no.
+      await dispatch('open file scratch.js');
+      await dispatch('explain this terraform');
+      assert.match(spoken.at(-1), /^No \.tf files found in src\./);
+    } finally {
+      delete FAKE_FILES['/workspace/infra/main.tf'];
+      delete FAKE_FILES['/workspace/infra/variables.tf'];
+      delete FAKE_FILES['/workspace/infra/terraform.tfvars'];
+      delete FAKE_FILES['/workspace/infra/terraform.tfstate'];
     }
   });
 

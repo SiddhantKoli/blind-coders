@@ -214,12 +214,18 @@ const gitignoreHandlers = lazyNamespace<
 const codeownersHandlers = lazyNamespace<
   typeof import('./codeownersHandlers')
 >(() => require('./codeownersHandlers'));
+const issueTemplateHandlers = lazyNamespace<
+  typeof import('./issueTemplateHandlers')
+>(() => require('./issueTemplateHandlers'));
 const mdLinksHandlers = lazyNamespace<
   typeof import('./mdLinksHandlers')
 >(() => require('./mdLinksHandlers'));
 const changelogHandlers = lazyNamespace<
   typeof import('./changelogHandlers')
 >(() => require('./changelogHandlers'));
+const terraformHandlers = lazyNamespace<
+  typeof import('./terraformHandlers')
+>(() => require('./terraformHandlers'));
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
@@ -235,6 +241,9 @@ const manifestHandlers = lazyNamespace<
 const makefileHandlers = lazyNamespace<
   typeof import('./makefileHandlers')
 >(() => require('./makefileHandlers'));
+const editorconfigHandlers = lazyNamespace<
+  typeof import('./editorconfigHandlers')
+>(() => require('./editorconfigHandlers'));
 const pyprojectHandlers = lazyNamespace<
   typeof import('./pyprojectHandlers')
 >(() => require('./pyprojectHandlers'));
@@ -2738,6 +2747,41 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('explainCodeownersAloud', () =>
     void codeownersHandlers.explainCodeowners(speak),
+  );
+  register('explainEditorconfigAloud', () =>
+    void editorconfigHandlers.explainEditorconfig(speak),
+  );
+  register('editorconfigRulesForFileAloud', () =>
+    void editorconfigHandlers.editorconfigRulesForFile(speak),
+  );
+  register('editorconfigIndentAloud', () =>
+    void editorconfigHandlers.editorconfigIndent(speak),
+  );
+  register('listIssueTemplatesAloud', () =>
+    void issueTemplateHandlers.listIssueTemplates(speak),
+  );
+  register('issueTemplateAskAloud', async () => {
+    const name = await vscode.window.showInputBox({
+      prompt: 'Issue template to read aloud (nothing is submitted)',
+      placeHolder: 'bug report',
+    });
+    if (name?.trim()) {
+      await issueTemplateHandlers.readIssueTemplateAsk(speak, name.trim());
+    } else {
+      await speak('Type a template name, like bug report.');
+    }
+  });
+  register('pullRequestTemplateAskAloud', () =>
+    void issueTemplateHandlers.readPullRequestTemplateAsk(speak),
+  );
+  register('explainTerraformAloud', () =>
+    void terraformHandlers.explainTerraform(speak),
+  );
+  register('listTerraformResourcesAloud', () =>
+    void terraformHandlers.listTerraformResources(speak),
+  );
+  register('terraformVariablesAloud', () =>
+    void terraformHandlers.readTerraformVariables(speak),
   );
   register('checkLinksInThisFileAloud', () =>
     void mdLinksHandlers.checkLinksInThisFile(speak),

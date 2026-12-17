@@ -106,7 +106,6 @@ export const HELP_TOPICS: HelpTopic[] = [
       'selecting',
       'select',
       'line editing',
-      'indent',
       'brackets',
       'bracket',
       'matching bracket',
@@ -310,7 +309,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'git',
     label: 'git and GitHub',
-    aliases: ['git', 'github', 'pull requests', 'commits', 'blame', 'stash', 'stashes', 'workflow', 'workflows', 'github actions', 'actions', 'ci', 'gitignore', 'ignore', 'ignored', 'tracked secrets', 'codeowners', 'owners', 'ownership'],
+    aliases: ['git', 'github', 'pull requests', 'commits', 'blame', 'stash', 'stashes', 'workflow', 'workflows', 'github actions', 'actions', 'ci', 'gitignore', 'ignore', 'ignored', 'tracked secrets', 'codeowners', 'owners', 'ownership', 'issue template', 'issue templates', 'pull request template', 'bug report'],
     examples: ['what changed', 'detailed git status', 'diff summary', 'last commits', 'who wrote this line', 'who wrote this function', 'list branches', 'list stashes', 'how many stashes', 'what is in stash 0', 'create a pull request', 'explain this workflow', 'what jobs are in this workflow', 'when does this workflow run', 'is this file ignored', 'what does gitignore cover', 'is anything secret tracked', 'who owns this file'],
   },
   {
@@ -456,6 +455,11 @@ export const HELP_TOPICS: HelpTopic[] = [
       'typescript',
       'strict',
       'strict mode',
+      // Terraform reader aliases (no example: this topic is at
+      // 479 of 500 spoken chars; aliases are not spoken).
+      'terraform',
+      'infrastructure',
+      'resources',
     ],
     examples: [
       'list dependencies',
@@ -488,6 +492,9 @@ export const HELP_TOPICS: HelpTopic[] = [
       'language',
       'font size',
       'indentation',
+      'editorconfig',
+      'indent',
+      'formatting rules',
       'line endings',
       'file info',
       'file format',
@@ -510,6 +517,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       'what line endings',
       'convert indentation to spaces',
       'trim trailing whitespace',
+      'what formatting rules apply to this file',
     ],
   },
   {
