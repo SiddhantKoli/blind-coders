@@ -8,7 +8,7 @@ Voice-first coding for blind and low-vision developers, powered by
 On first run the extension speaks a short welcome once — which key to
 press, and which API keys are optional (all of them are). Replay it
 any time by saying **"getting started"** or running **Blind Coders:
-Welcome / Getting Started**. There are 125 commands in the Command
+Welcome / Getting Started**. There are 129 commands in the Command
 Palette, but you do not need to memorise them:
 
 1. Press `Ctrl+Alt+Space` (`Cmd+Alt+Space` on macOS) and say a command.
@@ -48,6 +48,23 @@ cut off by a text-to-speech time limit.
    speech off first (barge-in), so you never talk over a readback.
 - **Voice commands** — open a file by name, go to a line, read the current
    line / selection / problems aloud.
+- **Where am I + spell-check** — "where am I" speaks the breadcrumb a
+   sighted user glances at: file (workspace-relative), the enclosing
+   class/function chain, line and column, indent level, unsaved-changes
+   state, and errors — this line's first, then the file total. "Spell
+   this word" spells the word at the cursor (or the selection)
+   character by character with capitals announced, so `authToken` and
+   `auth_token` sound different; "read character by character" does
+   the same for the selection or the whole line, punctuation and
+   spaces named. "What is selected" states the selection's size and
+   line span before its text (long selections are previewed, not
+   dumped), or says nothing is selected and names the cursor word.
+   Hindi too: "मैं कहाँ हूँ" / "main kahan hoon", "इस शब्द की वर्तनी
+   बताओ" / "is shabd ki vartani batao", "अक्षर अक्षर पढ़ो" / "akshar
+   akshar padho", "क्या चुना है" / "kya chuna hai". Also in the
+   Command Palette as **Blind Coders: Where Am I (Breadcrumb)**,
+   **Spell Current Word**, **Read Character by Character** and
+   **What Is Selected**, and usable as macro steps.
 - **Terminal read-aloud** — "read the terminal" speaks new output since
    the last read (long output is summarized with a count and last line;
    "read it all" hears everything), and a finished terminal command is
@@ -287,7 +304,8 @@ messages lose their original capitalisation.
    Devanagari and in transliteration (Hinglish): "फ़ाइल खोलो auth" /
    "file kholo auth", "लाइन ४२ पर जाओ" / "line bayalees par jao",
    "सहेजो" / "save karo", "चलाओ", "रुको", "अगली गलती" / "agli
-   galti", "टेस्ट चलाओ", "लिखो …" / "likho …" to dictate, plus git,
+   galti", "टेस्ट चलाओ", "लिखो …" / "likho …" to dictate, "मैं कहाँ
+   हूँ" / "main kahan hoon" (where am I), plus git,
    debugging, diff review, test results, and the display commands
    ("हाई कंट्रास्ट चालू करो", "टेक्स्ट बड़ा करो"). Devanagari digits
    and Hindi number words (बयालीस = 42) work for line numbers, and so
@@ -491,7 +509,7 @@ commands are ready on your machine.
 | Voice commands (open, go to, save, run, git, debug) | works offline | Offline STT download (~85 MB, once) | Commands are parsed and run on the machine. Needs the one-time whisper download; without it, no commands are heard offline. |
 | Readback (read code, errors, terminal aloud) | works offline | OS text-to-speech (SAPI on Windows) | Windows reads aloud with its built-in SAPI voices. No download and no key needed. |
 | Explain this function / explain this error | works offline | Nothing | Deterministic explanations grounded in the workspace: comments, README, the built-in error guide, and where the symbol lives. |
-| File outline, where is this used, go to symbol | works offline | Nothing | Uses the language server already in the editor. No network involved. |
+| File outline, where am I, spell word, where is this used, go to symbol | works offline | Nothing | Uses the language server already in the editor. No network involved. |
 | Dictate code | partly works offline | Offline STT download (~85 MB, once) | Short dictation works offline, but the tiny model mishears long or unusual words. Free-form dictation is more reliable through Gradium. |
 | Hindi voice commands | partly works offline | Offline STT base model (~142 MB, once) | The tiny model barely understands Romanised Hindi; the base model is better but still not reliable. Full Hindi speech-to-speech needs Gradium. |
 | Translation (speak Hindi, hear English) | needs the internet | Gradium S2S | Live speech-to-speech translation has no offline equivalent. It needs Gradium and a network connection. |
