@@ -247,3 +247,46 @@ test('audit40: CRLF git log output is read, not silently empty', () => {
   assert.equal(report.filesTouched, 2);
   assert.match(formatHotFiles(report), /src\/a\.ts/);
 });
+
+test('audit40: many-entry logs pair in bounded time, pairs unchanged', () => {
+  // 2,000 commits of 30 distinct files each (~1.1MB): no
+  // pair can reach minimum support, and none is computed.
+  let distinct = '';
+  for (let c = 0; c < 2_000; c += 1) {
+    distinct += `${MARKER}h\n`;
+    for (let i = 0; i < 30; i += 1) {
+      distinct += `1\t1\tsrc/c${c}f${i}.ts\n`;
+    }
+  }
+  let start = Date.now();
+  const wide = analyseHotFiles(distinct);
+  assert.ok(Date.now() - start < 3_000, 'distinct-file log bounded');
+  assert.equal(wide.filesTouched, 60_000);
+  assert.deepEqual(wide.coChange, []);
+
+  // One commit touching 100k distinct files: huge, skipped
+  // for pairing, still ranked and counted.
+  let hugeCommit = `${MARKER}h\n`;
+  for (let i = 0; i < 100_000; i += 1) {
+    hugeCommit += `1\t1\tsrc/f${i}.ts\n`;
+  }
+  start = Date.now();
+  const huge = analyseHotFiles(hugeCommit);
+  assert.ok(Date.now() - start < 3_000, 'huge commit bounded');
+  assert.equal(huge.filesTouched, 100_000);
+  assert.equal(huge.hugeCommitsSkipped, 1);
+  assert.equal(huge.hotFiles.length, 10);
+
+  // Real pairs still pair, with the same share arithmetic.
+  const paired = analyseHotFiles(
+    [
+      `${MARKER}a`, '1\t0\tsrc/x.ts', '1\t0\tsrc/y.ts',
+      `${MARKER}b`, '1\t0\tsrc/x.ts', '1\t0\tsrc/y.ts',
+      `${MARKER}c`, '1\t0\tsrc/x.ts',
+      `${MARKER}d`, '1\t0\tsrc/y.ts',
+    ].join('\n'),
+  );
+  assert.deepEqual(paired.coChange, [
+    { a: 'src/x.ts', b: 'src/y.ts', together: 2, sharePercent: 67 },
+  ]);
+});
