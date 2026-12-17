@@ -696,14 +696,24 @@ const vscodeStub = {
   },
   languages: {
     getDiagnostics(uri) {
-      if (uri.fsPath !== '/workspace/src/auth.js') {
-        return [];
+      const byFile = {
+        '/workspace/src/auth.js': [
+          { range: new Range(new Position(4, 2), new Position(4, 10)), message: 'Missing semicolon', severity: DiagnosticSeverity.Error },
+          { range: new Range(new Position(11, 0), new Position(11, 5)), message: "'user' is not defined", severity: DiagnosticSeverity.Error },
+          { range: new Range(new Position(20, 4), new Position(20, 9)), message: 'Unused variable', severity: DiagnosticSeverity.Warning },
+        ],
+        '/workspace/src/math.js': [
+          { range: new Range(new Position(2, 0), new Position(2, 6)), message: 'Division by zero', severity: DiagnosticSeverity.Error, source: 'lint', code: 'no-div-zero' },
+        ],
+      };
+      if (!uri) {
+        // Workspace form: [uri, diagnostics] pairs.
+        return Object.entries(byFile).map(([fsPath, diagnostics]) => [
+          Uri.file(fsPath),
+          diagnostics,
+        ]);
       }
-      return [
-        { range: new Range(new Position(4, 2), new Position(4, 10)), message: 'Missing semicolon', severity: DiagnosticSeverity.Error },
-        { range: new Range(new Position(11, 0), new Position(11, 5)), message: "'user' is not defined", severity: DiagnosticSeverity.Error },
-        { range: new Range(new Position(20, 4), new Position(20, 9)), message: 'Unused variable', severity: DiagnosticSeverity.Warning },
-      ];
+      return byFile[uri.fsPath] ?? [];
     },
   },
   commands: {
@@ -995,10 +1005,22 @@ let stopSpeakingCancelled = 0;
 
   await check('read errors summarizes diagnostics', async () => {
     await dispatch('read errors');
-    assert.match(spoken.at(-1), /3 problems: 2 errors, 1 warnings/);
+    assert.match(spoken.at(-1), /3 problems in auth\.js: 2 errors, 1 warning/);
+  });
+
+  await check('list errors in file and workspace', async () => {
+    await dispatch('list errors');
+    assert.match(spoken.at(-1), /Problem 1 of 3\. Error, line 5, column 3: Missing semicolon/);
+    assert.match(spoken.at(-1), /Problem 3 of 3\. Warning, line 21, column 5: Unused variable/);
+    await dispatch('list errors in the workspace');
+    assert.match(spoken.at(-1), /4 problems in the workspace: 3 errors, 1 warning, across 2 files/);
+    assert.match(spoken.at(-1), /src\/math\.js, line 3, column 1, from lint, code no-div-zero: Division by zero/);
+    await dispatch('पूरे प्रोजेक्ट की गलतियाँ बताओ');
+    assert.match(spoken.at(-1), /4 problems in the workspace/);
   });
 
   await check('next / previous error walks diagnostics', async () => {
+    currentEditor.selection = new Selection(new Position(0, 0), new Position(0, 0));
     await dispatch('next error');
     assert.equal(currentEditor.selection.active.line, 4);
     assert.match(spoken.at(-1), /Problem 1 of 3/);
@@ -1008,6 +1030,33 @@ let stopSpeakingCancelled = 0;
     await dispatch('previous error');
     assert.equal(currentEditor.selection.active.line, 4);
     assert.match(spoken.at(-1), /Problem 1 of 3/);
+  });
+
+  await check('error stepping is cursor-relative and wraps aloud', async () => {
+    // Hand-move below problem 2: next must be problem 3, not wherever
+    // the last jump left an index.
+    currentEditor.selection = new Selection(new Position(15, 0), new Position(15, 0));
+    await dispatch('next error');
+    assert.equal(currentEditor.selection.active.line, 20);
+    assert.match(spoken.at(-1), /Problem 3 of 3\. Warning, line 21/);
+    await dispatch('next error');
+    assert.equal(currentEditor.selection.active.line, 4);
+    assert.match(spoken.at(-1), /^Wrapped back to the first problem\. Problem 1 of 3/);
+    await dispatch('previous error');
+    assert.equal(currentEditor.selection.active.line, 20);
+    assert.match(spoken.at(-1), /^Wrapped to the last problem\. Problem 3 of 3/);
+    await dispatch('first error');
+    assert.equal(currentEditor.selection.active.line, 4);
+    await dispatch('आखिरी गलती');
+    assert.equal(currentEditor.selection.active.line, 20);
+    assert.match(spoken.at(-1), /Problem 3 of 3/);
+  });
+
+  await check('explain this error off a diagnostic labels the nearest', async () => {
+    currentEditor.selection = new Selection(new Position(7, 0), new Position(7, 0));
+    await dispatch('explain this error');
+    assert.match(spoken.at(-1), /^No problem at the cursor\. The nearest one is error, line 5\./);
+    assert.match(spoken.at(-1), /Missing semicolon/);
   });
 
   await check('go to function jumps to the symbol', async () => {
@@ -3282,9 +3331,9 @@ let stopSpeakingCancelled = 0;
     assert.ok(currentEditor.document._lines[0].startsWith('hello hindi'));
     assert.match(spoken.at(-1), /Inserted: hello hindi/);
     await dispatch('गलतियाँ पढ़ो');
-    assert.match(spoken.at(-1), /3 problems: 2 errors, 1 warnings/);
+    assert.match(spoken.at(-1), /3 problems in auth\.js: 2 errors, 1 warning/);
     await dispatch('galtiyan padho');
-    assert.match(spoken.at(-1), /3 problems: 2 errors, 1 warnings/);
+    assert.match(spoken.at(-1), /3 problems in auth\.js: 2 errors, 1 warning/);
   });
 
   await check('earcons play through the audio panel with distinct PCM', async () => {
