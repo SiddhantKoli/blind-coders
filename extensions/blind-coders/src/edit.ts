@@ -347,11 +347,12 @@ async function scanScope(
   if (!editor) {
     return undefined;
   }
-  const matches = scanDocument(editor.document, query);
+  const all = scanDocument(editor.document, query);
+  const matches = all.slice(0, SEARCH_MATCH_LIMIT);
   return {
     matches,
     fileCount: matches.length > 0 ? 1 : 0,
-    truncated: matches.length > SEARCH_MATCH_LIMIT,
+    truncated: all.length > SEARCH_MATCH_LIMIT,
     versions: new Map([
       [editor.document.uri.fsPath, editor.document.version],
     ]),
