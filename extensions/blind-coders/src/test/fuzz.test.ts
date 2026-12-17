@@ -128,6 +128,10 @@ test('fuzz: prototype keys are not commands, numbers or languages', () => {
     type: 'unknown',
     raw: 'go to line constructor',
   });
+  assert.deepEqual(parseVoiceCommand('build me a constructor'), {
+    type: 'unknown',
+    raw: 'build me a constructor',
+  });
   assert.deepEqual(parseVoiceCommand('translate to constructor'), {
     type: 'startTranslation',
   });
