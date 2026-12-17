@@ -1614,6 +1614,18 @@
         "title": "Blind Coders: Latest Allowed Version Aloud"
       },
       {
+        "command": "blindCoders.explainTsconfig",
+        "title": "Blind Coders: Explain This Tsconfig Aloud"
+      },
+      {
+        "command": "blindCoders.tsconfigStrict",
+        "title": "Blind Coders: Is Strict Mode On Aloud (Tsconfig)"
+      },
+      {
+        "command": "blindCoders.tsconfigTarget",
+        "title": "Blind Coders: What Target Does This Compile To Aloud (Tsconfig)"
+      },
+      {
         "command": "blindCoders.whatIsThisTokenAloud",
         "title": "Blind Coders: What Is This Token Aloud (Never Spoken in Full)"
       }

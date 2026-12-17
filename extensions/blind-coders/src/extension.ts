@@ -217,6 +217,9 @@ const mdLinksHandlers = lazyNamespace<
 const semverHandlers = lazyNamespace<typeof import('./semverHandlers')>(
   () => require('./semverHandlers'),
 );
+const tsconfigHandlers = lazyNamespace<
+  typeof import('./tsconfigHandlers')
+>(() => require('./tsconfigHandlers'));
 const tokenHandlers = lazyNamespace<typeof import('./tokenHandlers')>(() =>
   require('./tokenHandlers'),
 );
@@ -2515,6 +2518,15 @@ export function activate(context: vscode.ExtensionContext): void {
   });
   register('latestAllowedVersion', () =>
     void semverHandlers.latestAllowedVersion(speak),
+  );
+  register('explainTsconfig', () =>
+    void tsconfigHandlers.explainTsconfig(speak),
+  );
+  register('tsconfigStrict', () =>
+    void tsconfigHandlers.tsconfigStrictStatus(speak),
+  );
+  register('tsconfigTarget', () =>
+    void tsconfigHandlers.tsconfigTargetStatus(speak),
   );
   register('explainCron', () => void cronHandlers.explainCron(speak));
   register('cronNextRuns', () => void cronHandlers.cronNextRuns(speak));
