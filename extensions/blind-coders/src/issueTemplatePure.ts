@@ -376,9 +376,8 @@ function parseScalar(raw: string): YamlValue {
   if (/^(?:null|~)$/i.test(plain) || plain === '') {
     return null;
   }
-  if (/^-?\d+(?:\.\d+)?$/.test(plain)) {
-    return Number(plain);
-  }
+  // Numbers stay strings: a dropdown option "1.0" must be
+  // spoken as written, not as the number 1.
   return plain;
 }
 
