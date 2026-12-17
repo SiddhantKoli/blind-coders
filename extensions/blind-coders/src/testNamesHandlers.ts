@@ -19,6 +19,7 @@ import {
   formatSkippedFocused,
   formatTestCount,
   formatTestOutline,
+  speakableTestFileName,
 } from './testNamesPure';
 import type { TestNamesLanguage, TestNamesReport } from './testNamesPure';
 import {
@@ -45,8 +46,8 @@ async function speakReport(
   if (!isWorkspaceSearchablePath(fileName) || looksBinaryText(text)) {
     await speak(
       language === 'hi'
-        ? `${fileName} के test names मैं नहीं पढ़ूँगा — यह secret या binary file लगती है।`
-        : `I won't read test names from ${fileName}; it looks like a secret or binary file.`,
+        ? `${speakableTestFileName(fileName)} के test names मैं नहीं पढ़ूँगा — यह secret या binary file लगती है।`
+        : `I won't read test names from ${speakableTestFileName(fileName)}; it looks like a secret or binary file.`,
     );
     return;
   }
