@@ -208,6 +208,9 @@ const stashHandlers = lazyNamespace<typeof import('./stashHandlers')>(() =>
 const licenseHandlers = lazyNamespace<
   typeof import('./licenseHandlers')
 >(() => require('./licenseHandlers'));
+const gitignoreHandlers = lazyNamespace<
+  typeof import('./gitignoreHandlers')
+>(() => require('./gitignoreHandlers'));
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2611,6 +2614,24 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   register('dependencyLicensesAloud', () =>
     void licenseHandlers.readDependencyLicenses(speak),
+  );
+  register('isThisFileIgnoredAloud', async () => {
+    const text = await vscode.window.showInputBox({
+      prompt: 'File or folder to check (blank for the open file)',
+      placeHolder: '.env, node_modules, dist',
+    });
+    if (text !== undefined) {
+      await gitignoreHandlers.checkFileIgnored(
+        speak,
+        text.trim() || undefined,
+      );
+    }
+  });
+  register('whatGitignoreCoversAloud', () =>
+    void gitignoreHandlers.readGitignoreSummary(speak),
+  );
+  register('checkTrackedSecretsAloud', () =>
+    void gitignoreHandlers.checkTrackedSecrets(speak),
   );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));

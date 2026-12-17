@@ -33,6 +33,7 @@ import { parseCoveragePhrase } from './coveragePhrase';
 import { parseStashPhrase } from './stashPhrase';
 import type { StashMutation } from './stashPure';
 import { parseLicensePhrase } from './licensePhrase';
+import { parseGitignorePhrase } from './gitignorePhrase';
 import type { NumberBase } from './convertPure';
 import type { FileFormatConversionKind } from './fileFormatPure';
 import { isUsableNoteText } from './notes';
@@ -284,6 +285,9 @@ export type Intent =
   | { type: 'coverageNoFiles'; language?: 'hi' | 'en' }
   | { type: 'licenseSummary'; language?: 'hi' | 'en' }
   | { type: 'dependencyLicenses'; language?: 'hi' | 'en' }
+  | { type: 'gitignoreCheck'; target?: string; language?: 'hi' | 'en' }
+  | { type: 'gitignoreSummary'; language?: 'hi' | 'en' }
+  | { type: 'gitignoreTrackedSecrets'; language?: 'hi' | 'en' }
   | {
       type: 'gitBlame';
       scope: 'line' | 'function';
@@ -2704,6 +2708,17 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   const licenseIntent = parseLicensePhrase(text, raw);
   if (licenseIntent) {
     return licenseIntent;
+  }
+  // Gitignore checker (is this file ignored / is .env ignored /
+  // would node_modules be committed / what does gitignore cover /
+  // is anything secret tracked) — every phrase carries "ignored",
+  // "gitignore", "be committed" or "secret tracked", so "list env
+  // files", "is database_url set" and "git status" keep their
+  // intents; phrases in gitignorePhrase.ts, matcher in
+  // gitignorePure.ts. Read-only: it never edits .gitignore.
+  const gitignoreIntent = parseGitignorePhrase(text, raw);
+  if (gitignoreIntent) {
+    return gitignoreIntent;
   }
 
   // --- Guided tutorial ---------------------------------------------------
