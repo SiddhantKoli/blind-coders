@@ -486,3 +486,20 @@ test('audit39: many bindings on one key stay bounded and deduped', () => {
   assert.equal(report.duplicates.length, 1);
   assert.equal(report.duplicates[0].extraCopies, 1);
 });
+
+test('audit39: credential-shaped command and when-clause are never spoken', () => {
+  const token = 'sk-live-ABCDEFGHIJKLMNOP1234567890';
+  const report = analyseKeybindingSources([
+    {
+      label: 'user',
+      kind: 'keybindings',
+      text: JSON.stringify([
+        { key: 'ctrl+a', command: `ext.${token}`, when: token },
+        { key: 'ctrl+a', command: 'other.cmd', when: token },
+      ]),
+    },
+  ]);
+  assert.ok(!JSON.stringify(report).includes(token));
+  assert.ok(!formatKeybindingConflicts(report).includes(token));
+  assert.ok(!formatWhichShortcutsConflict(report).includes(token));
+});
