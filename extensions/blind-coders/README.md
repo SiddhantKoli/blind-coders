@@ -192,6 +192,34 @@ cut off by a text-to-speech time limit.
    Aloud**, **Coverage of This File Aloud**, **Files With No
    Coverage Aloud**; 549 commands in total), and "help with coverage"
    lists the phrases.
+- **Test-gap finder by voice** — "which files have no tests"
+  (or "find test gaps") lists the workspace files bounded
+  (at most 5000 paths, dependency and build folders
+  skipped, secret-looking names never counted or spoken)
+  and matches source files to test files by name only:
+  `foo.ts` with `foo.test.ts`, `foo.py` with `test_foo.py`,
+  `foo.go` with `foo_test.go`, `Foo.java` with
+  `FooTest.java`, and anything under `tests/`, `__tests__/`
+  or `spec/`. It speaks how many source files have no
+  matching test, naming them shallower paths first, then
+  longer names (capped, remainder counted), with a
+  per-folder summary. "How much of this project has tests"
+  gives the tested count and percent, and "are there
+  orphan tests" names test files matching no source file.
+  It is name matching only — no contents are read and
+  coverage is not measured, so a matched test may test
+  nothing and an unmatched file may be covered by an
+  integration test; for real coverage ask "what is the
+  test coverage". Hindi too: "kaunsi files ke tests nahi
+  hain", "test gaps batao", "kitni files ke tests hain",
+  "orphan tests hain kya", "कौनसी फ़ाइलों के tests नहीं
+  हैं" — answers in Devanagari. The same three commands are
+  in the Command Palette (**Blind Coders: Which Files Have
+  No Tests Aloud**, **How Much of This Project Has Tests
+  Aloud**, **Are There Orphan Tests Aloud**; 549 commands
+  in total), and "help with test gaps" (or "help with
+  orphan tests" / "help with running") reaches the running
+  and testing topic.
 - **Test-results triage reader** — "explain these test results"
    (or "how did the tests do") reads a results file that already
    exists on disk — the open file when it is one, otherwise common
