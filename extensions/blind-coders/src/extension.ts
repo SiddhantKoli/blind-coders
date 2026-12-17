@@ -193,6 +193,9 @@ const a11yHandlers = lazyNamespace<typeof import('./a11yHandlers')>(
 const keysHandlers = lazyNamespace<typeof import('./keysHandlers')>(() =>
   require('./keysHandlers'),
 );
+const dockerHandlers = lazyNamespace<typeof import('./dockerHandlers')>(() =>
+  require('./dockerHandlers'),
+);
 import { parseVoiceCommand } from './parser';
 import type { SpeakFn } from './commands';
 import { sessionTracker } from './sessionRecap';
@@ -2545,6 +2548,16 @@ export function activate(context: vscode.ExtensionContext): void {
       await keysHandlers.listShortcuts(text.trim() || undefined, speak);
     }
   });
+  register('explainDockerfile', () =>
+    void dockerHandlers.explainDockerfile(speak),
+  );
+  register('dockerBaseImage', () =>
+    void dockerHandlers.dockerBaseImage(speak),
+  );
+  register('dockerPorts', () => void dockerHandlers.dockerPorts(speak));
+  register('checkDockerfile', () =>
+    void dockerHandlers.checkDockerfile(speak),
+  );
   register('exportSettings', () => void cmd.exportSettings(speak, {}));
   register('importSettings', () => void cmd.importSettings(speak, {}));
   register('forgetCommand', async () => {
