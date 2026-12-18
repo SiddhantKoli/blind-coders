@@ -10,6 +10,7 @@ DEST="${1:-${ROOT}/extensions/blind-coders/bin/win32-x64}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "${TMP}"' EXIT
 
+SOX_SHA256="8072cc147cf1a3b3713b8b97d6844bb9389e211ab9e1101e432193fad6ae6662"
 SOX_URL="https://downloads.sourceforge.net/project/sox/sox/14.4.2/sox-14.4.2-win32.zip"
 WHISPER_URL="https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip"
 WHISPER_SHA256="ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b"
@@ -20,8 +21,8 @@ mkdir -p "${DEST}/sox" "${DEST}/whisper"
 
 echo "zero-setup: downloading SoX"
 curl -fL --retry 3 -o "${TMP}/sox.zip" "${SOX_URL}"
-echo "zero-setup: SoX sha256 $(sha256sum "${TMP}/sox.zip" | awk '{print $1}')"
-unzip -q -o "${TMP}/sox.zip" -d "${TMP}/sox"
+echo "${SOX_SHA256}  ${TMP}/sox.zip" | sha256sum -c -
+python3 -m zipfile -e "${TMP}/sox.zip" "${TMP}/sox"
 SOX_EXE="$(find "${TMP}/sox" -iname sox.exe -print -quit)"
 test -n "${SOX_EXE}"
 cp -a "$(dirname "${SOX_EXE}")/." "${DEST}/sox/"
@@ -30,7 +31,7 @@ test -s "${DEST}/sox/sox.exe"
 echo "zero-setup: downloading whisper.cpp"
 curl -fL --retry 3 -o "${TMP}/whisper.zip" "${WHISPER_URL}"
 echo "${WHISPER_SHA256}  ${TMP}/whisper.zip" | sha256sum -c -
-unzip -q -o "${TMP}/whisper.zip" -d "${TMP}/whisper"
+python3 -m zipfile -e "${TMP}/whisper.zip" "${TMP}/whisper"
 WHISPER_EXE="$(find "${TMP}/whisper" -iname whisper-cli.exe -print -quit)"
 test -n "${WHISPER_EXE}"
 cp -a "$(dirname "${WHISPER_EXE}")/." "${DEST}/whisper/"
