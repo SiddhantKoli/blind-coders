@@ -2442,7 +2442,18 @@
       }
     ],
     "configurationDefaults": {
-      "workbench.colorTheme": "Blind Coders Light"
+      "workbench.colorTheme": "Blind Coders Light",
+      "editor.accessibilitySupport": "on",
+      "editor.fontSize": 18,
+      "editor.lineHeight": 1.6,
+      "editor.cursorStyle": "block",
+      "editor.cursorWidth": 4,
+      "editor.wordWrap": "on",
+      "editor.minimap.enabled": false,
+      "workbench.startupEditor": "none",
+      "security.workspace.trust.enabled": false,
+      "blindCoders.offlineFallback": true,
+      "blindCoders.largeText": true
     },
     "keybindings": [
       {
@@ -2501,5 +2512,5 @@
     "bench": "node test/bench.cjs",
     "verify": "npx tsc --noEmit && npm run compile && npm run test:unit && npm run test:e2e"
   },
-  "version": "0.2.1"
+  "version": "0.2.2"
 }

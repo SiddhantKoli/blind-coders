@@ -10,7 +10,7 @@
  */
 
 /** globalState key: the welcome has been spoken on this machine. */
-export const WELCOME_SEEN_KEY = 'blindCoders.welcomeSeen.v1';
+export const WELCOME_SEEN_KEY = 'blindCoders.welcomeSeen.v2';
 
 /** Speak the welcome only when it has never been marked seen. */
 export function shouldSpeakWelcome(seen: unknown): boolean {
