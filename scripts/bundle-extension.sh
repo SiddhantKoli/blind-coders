@@ -61,16 +61,24 @@ mkdir -p "${DEST}"
 # Copy source only: compiled output (out/) and node_modules are rebuilt /
 # reinstalled below, so a stale local build can never leak into the product.
 if command -v rsync >/dev/null 2>&1; then
-  rsync -a --exclude 'node_modules' --exclude 'out' --exclude '.vscode-test' \
+  rsync -a --exclude 'node_modules' --exclude 'out' --exclude '.vscode-test' --exclude 'bin' --exclude '*.vsix' \
     "${EXT_SRC}/" "${DEST}/"
 else
   cp -r "${EXT_SRC}/." "${DEST}/"
-  rm -rf "${DEST}/node_modules" "${DEST}/out" "${DEST}/.vscode-test"
+  rm -rf "${DEST}/node_modules" "${DEST}/out" "${DEST}/.vscode-test" "${DEST}/bin" "${DEST}"/*.vsix
 fi
 
 # Install ALL dependencies (dev included) so TypeScript is available,
 # compile the extension, then prune dev dependencies so they don't ship.
 # --no-audit --no-fund: no network chatter beyond the registry.
+if [[ "${OS_NAME:-}" == "windows" || "${BUNDLE_ZERO_SETUP:-}" == "1" ]]; then
+  echo "bundle-extension: fetching zero-setup voice assets"
+  "${ROOT}/scripts/fetch-zero-setup-assets.sh" "${DEST}/bin/win32-x64"
+  test -s "${DEST}/bin/win32-x64/sox/sox.exe"
+  test -s "${DEST}/bin/win32-x64/whisper/whisper-cli.exe"
+  test -s "${DEST}/bin/win32-x64/whisper/ggml-tiny.bin"
+fi
+
 echo "bundle-extension: installing dependencies in ${DEST}"
 cd "${DEST}"
 npm ci --no-audit --no-fund
