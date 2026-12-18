@@ -69,8 +69,8 @@ GitHub Actions retains it for 14 days.
    GitHub Release publication.
 - The installer uses the Blind Coders icon set (dark tile, gold
   braille-dot "B") from `src/stable/resources/win32/`. Live microphone
-  capture requires SoX on Windows (`winget install ChrisBagwell.SoX`,
-  then restart Blind Coders); it is not bundled in the installer.
+  capture uses SoX bundled in the installer, together with whisper.cpp
+  and the ggml-tiny model, so basic voice needs no setup or API key.
 - The earlier Linux run verified extension bundling through VS Code's
    extension staging and stopped at the full client esbuild step under
    memory pressure. The Windows installer build and artifact upload require

@@ -51,10 +51,11 @@ Palette, but you do not need to memorise them:
    Tutorial**; 564 commands in total), and "help with tutorial"
    speaks the phrases.
 
-No key is needed to start: with no Gradium key, readback uses the
-built-in OS voice and commands run on-device after the one-time
-offline download (see "Offline voice"). For AI explanations a free
-Gemini key is enough (see "Spoken AI explanations"). If routine
+No setup is needed to start: the Windows installer bundles the
+extension, SoX microphone capture, whisper.cpp and the tiny speech
+model. Readback uses the built-in OS voice and basic commands run
+on-device with no key or settings. Gradium and Gemini are optional
+upgrades (see "Spoken AI explanations"). If routine
 confirmations talk too much, set `blindCoders.verbosity` to `"brief"`
 — the listening prompt, unknown-command reply and read-file footer get
 shorter; help and error explanations are unchanged. Long readback is
@@ -3675,18 +3676,9 @@ path, by design.
 No key is required to start — every key below unlocks one layer, and
 the editor stays useful without any of them.
 
-**Windows microphone (SoX)** — live mic capture spawns SoX
-(`sox.exe`); Windows does not ship it. Install it once and restart
-Blind Coders so the new PATH is picked up:
-
-```powershell
-winget install ChrisBagwell.SoX
-```
-
-Without SoX the extension still loads and typed voice commands
-work; pressing push-to-talk speaks this same install guidance
-instead of failing silently. (macOS: `brew install sox`;
-Linux: `sudo apt install sox` or your distro's equivalent.)
+**Windows microphone** — SoX is bundled in the installer; nothing to
+install. (Developer/VSIX installs on macOS/Linux may still need
+`brew install sox` / `sudo apt install sox`.)
 
 | Key | Unlocks | How to set it |
 |---|---|---|
@@ -3713,11 +3705,11 @@ listens on-device (`blindCoders.offlineFallback`, default true):
 
 - **Readback** — the OS text-to-speech: Linux `espeak-ng`, Windows
   SAPI via PowerShell, macOS `say`.
-- **Commands** — a prebuilt `whisper.cpp` binary plus speech models,
-  downloaded once into extension storage by
-  `Blind Coders: Check Offline Voice` (~227 MB total: ~10 MB binary,
-  ~74 MB tiny model, ~142 MB base model). No model binary is ever
-  committed to the repo.
+- **Commands** — the Windows installer bundles `whisper.cpp` plus the
+  tiny model, so basic offline commands work immediately. The optional
+  base model for better Hindi can be fetched later with
+  `Blind Coders: Check Offline Voice`. No model binary is committed to
+  the repo; build scripts fetch and checksum it.
 - **Hindi** — the base model is used automatically for Hindi (and any
   non-English language); English stays on the faster tiny model. Set
   `blindCoders.sourceLanguage` to `hi` so the language is passed

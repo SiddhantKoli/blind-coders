@@ -4,8 +4,12 @@
 Speak code, hear your editor — built on VSCodium with Gradium
 speech-to-speech.
 
-> Status: planning / MVP scaffold. The extension skeleton compiles; live
-> voice needs a Gradium API key (see Setup below).
+> Zero setup on Windows: download the installer, install, open Blind
+> Coders, hold Space in the Voice sidebar and speak. The extension,
+> microphone capture (SoX), offline speech recognition (whisper.cpp +
+> tiny model), light theme, large text and welcome are bundled. No API
+> key or settings are needed for basic use; Gradium/Gemini are optional
+> upgrades.
 
 ## The idea
 
@@ -37,20 +41,12 @@ npm run compile
 Then press `F5` in VSCodium/VS Code to launch an Extension Development
 Host with Blind Coders loaded.
 
-## Setup — Gradium API key
+## Optional upgrades
 
-1. Get a key from [gradium.ai](https://gradium.ai).
-2. Set it one of two ways — **never commit it**:
-   - Command Palette: **Blind Coders: Set Gradium API Key** (stored in
-     VS Code SecretStorage; **Clear Gradium API Key** removes it)
-   - Environment variable: `GRADIUM_API_KEY`
-
-   The old plain `blindCoders.apiKey` setting is deprecated: a value
-   left there is migrated into SecretStorage once on startup and then
-   removed from your settings.
-
-With no key set, voice commands show one clear message and do nothing
-else. The extension never crashes and never logs your key.
+Basic voice works offline with no key. For live Gradium voice or Gemini
+AI explanations, add a key later from the Command Palette
+(**Blind Coders: Set Gradium API Key** / **Set Gemini API Key**).
+Keys live in SecretStorage and are never logged.
 
 ## What's in this repo
 
