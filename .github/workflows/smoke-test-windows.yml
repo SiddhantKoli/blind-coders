@@ -140,7 +140,7 @@ jobs:
           Write-Host "Installed editor found: $exe"
 
           $extensionDir = Join-Path $installDir 'resources\app\extensions\blind-coders'
-          foreach ($file in @('package.json', 'out\extension.js')) {
+          foreach ($file in @('package.json', 'out\extension.js', 'bin\win32-x64\sox\sox.exe', 'bin\win32-x64\whisper\whisper-cli.exe', 'bin\win32-x64\whisper\ggml-tiny.bin')) {
             $path = Join-Path $extensionDir $file
             if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
               Write-Error "SMOKE TEST FAILED: bundled blind-coders extension file missing: $path."
@@ -148,6 +148,10 @@ jobs:
             }
             Write-Host "Extension file present: $path"
           }
+          & (Join-Path $extensionDir 'bin\win32-x64\sox\sox.exe') --version
+          if ($LASTEXITCODE -ne 0) { Write-Error 'Bundled SoX failed to run.'; exit 1 }
+          & (Join-Path $extensionDir 'bin\win32-x64\whisper\whisper-cli.exe') --help | Select-Object -First 3
+          if ($LASTEXITCODE -ne 0) { Write-Error 'Bundled whisper failed to run.'; exit 1 }
           "exe=$exe" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       - name: Launch editor and verify the extension actually activates
