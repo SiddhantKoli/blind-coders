@@ -9,8 +9,7 @@
   *   panel), Windows uses SAPI via PowerShell (also via a wav), macOS uses
   *   the built-in `say` command (straight to the speakers).
   * - STT (commands): a prebuilt `whisper.cpp` binary + the `ggml-tiny.bin`
-  *   model (74 MB), downloaded once into the extension's global storage on
-  *   first use and then spawned per utterance. No Node native module is
+  *   model (74 MB), bundled with the Windows installer; other installs download it once into global storage and then spawned per utterance. No Node native module is
   *   involved anywhere — the extension host only spawns ordinary binaries,
   *   so there is no Electron-ABI rebuild problem.
   * - STT, base model (day-offline, 2026-12-11): `ensureStt()` also tries
@@ -711,6 +710,8 @@ export interface OfflineVoiceOptions {
   onLog?: (message: string) => void;
   /** Test overrides: point at a fake whisper dir / TTS binary. */
   whisperDirOverride?: string;
+  /** Installer-bundled whisper binary + tiny model (zero setup). */
+  bundledWhisperDir?: string;
   ttsBinaryOverride?: string;
   /**
     * Test overrides: fetch the models from a local server instead of
@@ -756,14 +757,22 @@ export class OfflineVoice {
 
   /** Where the whisper binary / model should live (or already live). */
   get whisperBinaryPath(): string {
-    return path.join(
-      this.whisperDir,
-      process.platform === 'win32' ? 'whisper-cli.exe' : 'whisper-cli',
-    );
+    const name = process.platform === 'win32' ? 'whisper-cli.exe' : 'whisper-cli';
+    const bundled = this.opts.bundledWhisperDir
+      ? path.join(this.opts.bundledWhisperDir, name)
+      : undefined;
+    return bundled && fs.existsSync(bundled)
+      ? bundled
+      : path.join(this.whisperDir, name);
   }
 
   get modelPath(): string {
-    return path.join(this.whisperDir, WHISPER_MODEL_FILE);
+    const bundled = this.opts.bundledWhisperDir
+      ? path.join(this.opts.bundledWhisperDir, WHISPER_MODEL_FILE)
+      : undefined;
+    return bundled && fs.existsSync(bundled)
+      ? bundled
+      : path.join(this.whisperDir, WHISPER_MODEL_FILE);
   }
 
   get baseModelPath(): string {
