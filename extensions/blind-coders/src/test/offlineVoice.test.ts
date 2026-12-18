@@ -191,6 +191,31 @@ test('OfflineVoice sttStatus is false with an empty storage dir', () => {
   }
 });
 
+test('OfflineVoice uses installer-bundled whisper and model with no download', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-offline-'));
+  const bundled = path.join(dir, 'bundled');
+  fs.mkdirSync(bundled);
+  const binary = process.platform === 'win32' ? 'whisper-cli.exe' : 'whisper-cli';
+  fs.writeFileSync(path.join(bundled, binary), 'stub');
+  fs.writeFileSync(path.join(bundled, 'ggml-tiny.bin'), 'stub');
+  try {
+    const voice = new OfflineVoice({
+      storageDir: path.join(dir, 'storage'),
+      bundledWhisperDir: bundled,
+      play: () => {},
+    });
+    assert.equal(voice.whisperBinaryPath, path.join(bundled, binary));
+    assert.equal(voice.modelPath, path.join(bundled, 'ggml-tiny.bin'));
+    assert.deepEqual(voice.sttStatus(), {
+      binary: true,
+      model: true,
+      baseModel: false,
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('OfflineVoice speak plays resampled PCM from a stub TTS binary', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-offline-'));
   try {
