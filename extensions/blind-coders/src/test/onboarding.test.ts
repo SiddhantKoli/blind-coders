@@ -39,8 +39,8 @@ test('welcome teaches push-to-talk, help, and a first command', () => {
     assert.match(spoken, /Press 1 and 2 together/);
     // Optional keys are named as optional paths, with the exact
     // palette command for the free Gemini key.
-    assert.match(spoken, /Free Gemini key/);
-    assert.match(spoken, /Set Gemini API Key/);
+    assert.match(spoken, /No setup needed/);
+    assert.match(spoken, /optional/);
     for (const chunk of splitSpokenText(spoken)) {
       assert.ok(chunk.length <= MAX_SPOKEN_CHARS);
     }
@@ -51,11 +51,11 @@ test('welcome states the actual key situation, not a generic one', () => {
   assert.match(formatWelcome({ hasGradiumKey: true }), /listening is ready/);
   assert.match(
     formatWelcome({ hasGradiumKey: false, offlineTtsAvailable: true }),
-    /Check Offline Voice/,
+    /offline voice is bundled/,
   );
   assert.match(
     formatWelcome({ hasGradiumKey: false, offlineTtsAvailable: false }),
-    /No voice key is set yet/,
+    /No setup needed for basic commands/,
   );
 });
 

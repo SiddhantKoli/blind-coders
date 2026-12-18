@@ -2197,7 +2197,7 @@ let stopSpeakingCancelled = 0;
     assert.match(spoken.at(-1), /Welcome to Blind Coders/);
     assert.match(spoken.at(-1), /Control Alt Space/);
     assert.match(spoken.at(-1), /Say help/);
-    assert.match(spoken.at(-1), /Free Gemini key/);
+    assert.match(spoken.at(-1), /No setup needed/);
   });
 
   await check('an unknown prototype word is spoken as unknown, not a crash', async () => {

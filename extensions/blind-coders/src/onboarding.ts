@@ -10,7 +10,7 @@
  */
 
 /** globalState key: the welcome has been spoken on this machine. */
-export const WELCOME_SEEN_KEY = 'blindCoders.welcomeSeen.v1';
+export const WELCOME_SEEN_KEY = 'blindCoders.welcomeSeen.v2';
 
 /** Speak the welcome only when it has never been marked seen. */
 export function shouldSpeakWelcome(seen: unknown): boolean {
@@ -42,17 +42,16 @@ export function formatWelcome(state: WelcomeState = {}): string {
   let keyLine: string;
   if (state.hasGradiumKey) {
     keyLine =
-      'Voice key set; listening is ready. ' +
-      'Free Gemini key for AI: Blind Coders, Set Gemini API Key.';
+      'No setup needed; listening is ready. ' +
+      'Gemini is optional for AI explanations.';
   } else if (state.offlineTtsAvailable) {
     keyLine =
-      'No voice key is set yet; built-in voice reads aloud. ' +
-      'Run Check Offline Voice, or set a Gradium key. ' +
-      'Free Gemini key for AI: Set Gemini API Key.';
+      'No setup needed; offline voice is bundled and ready. ' +
+      'Gradium and Gemini keys are optional upgrades.';
   } else {
     keyLine =
-      'No voice key is set yet. Run Check Offline Voice, or set a Gradium key. ' +
-      'Free Gemini key for AI: Set Gemini API Key.';
+      'No setup needed for basic commands. ' +
+      'Gradium and Gemini keys are optional upgrades.';
   }
   return (
     `${opening} ${keyLine} ` +

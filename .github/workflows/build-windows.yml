@@ -88,6 +88,9 @@ jobs:
           extension="VSCode-win32-${VSCODE_ARCH}/resources/app/extensions/blind-coders"
           test -s "${extension}/package.json"
           test -s "${extension}/out/extension.js"
+          test -s "${extension}/bin/win32-x64/sox/sox.exe"
+          test -s "${extension}/bin/win32-x64/whisper/whisper-cli.exe"
+          test -s "${extension}/bin/win32-x64/whisper/ggml-tiny.bin"
 
       - name: Prepare installer assets
         run: ./prepare_assets.sh

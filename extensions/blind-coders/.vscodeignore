@@ -9,3 +9,5 @@ package-lock.json
 node_modules/**/*.d.ts
 node_modules/**/*.d.cts
 node_modules/node-record-lpcm16/examples/**
+
+*.vsix

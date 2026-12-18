@@ -16,6 +16,8 @@
 
 import * as vscode from 'vscode';
 import { spawnSync } from 'child_process';
+import * as fs from 'fs';
+import * as path from 'path';
 // node-record-lpcm16 loads on first mic capture, not at activation.
 type RecordFn = typeof import('node-record-lpcm16').record;
 import { earconPcm } from './earcons';
@@ -111,10 +113,28 @@ export function createPcmChunker(
  * alias that Windows SoX builds do not ship. macOS ships neither
  * arecord nor rec by default.
  */
+let bundledRecorderPath: string | undefined;
+
+/** Installer-bundled SoX (zero setup); set once from extensionPath. */
+export function setBundledRecorderPath(extensionPath: string): void {
+  const candidate = path.join(
+    extensionPath,
+    'bin',
+    'win32-x64',
+    'sox',
+    'sox.exe',
+  );
+  bundledRecorderPath = fs.existsSync(candidate) ? candidate : undefined;
+}
+
 export function recorderCandidates(
   platform: NodeJS.Platform,
+  bundled: string | undefined = bundledRecorderPath,
 ): readonly string[] {
-  if (platform === 'win32' || platform === 'darwin') {
+  if (platform === 'win32') {
+    return bundled ? [bundled, 'sox'] : ['sox'];
+  }
+  if (platform === 'darwin') {
     return ['sox'];
   }
   return ['sox', 'arecord', 'rec'];
@@ -125,9 +145,8 @@ export function recorderInstallMessage(platform: NodeJS.Platform): string {
   const tail = ' Typed voice commands still work in the meantime.';
   if (platform === 'win32') {
     return (
-      'Blind Coders: microphone capture needs SoX installed and on your PATH ' +
-      '(sox.exe). Install it with: winget install ChrisBagwell.SoX — then ' +
-      'restart Blind Coders and try again.' + tail
+      'Blind Coders: bundled microphone capture is missing. Reinstall Blind Coders, ' +
+      'or install SoX with: winget install ChrisBagwell.SoX — then restart.' + tail
     );
   }
   if (platform === 'darwin') {

@@ -21,7 +21,7 @@ import * as vscode from 'vscode';
 import { ifLazyLoaded, lazyNamespace } from './lazyModule';
 import { GradiumVoice, NoApiKeyError, readVoiceSettings } from './gradium';
 import type { SttSession, S2sSession } from './gradium';
-import { AudioPlayer, startMicCapture } from './audio';
+import { AudioPlayer, setBundledRecorderPath, startMicCapture } from './audio';
 import type { MicHandle } from './audio';
 import { OfflineVoice, WHISPER_FULL_DOWNLOAD_MB, resolveTtsVoice } from './offlineVoice';
 import { formatOfflineVoiceStatus } from './offlineMatrix';
@@ -480,8 +480,8 @@ function updateStatus(speaking = false): void {
     if (offlineTtsAvailable) {
       statusBar.text = '$(mic) Blind Coders: offline voice';
       statusBar.tooltip =
-        'Blind Coders — no Gradium API key. Readback uses on-device speech; ' +
-        'commands need the offline model (Blind Coders: Check Offline Voice).';
+        'Blind Coders — ready with no setup. Offline voice is bundled; ' +
+        'Gradium and Gemini keys are optional upgrades.';
     } else {
       statusBar.text = '$(circle-slash) Blind Coders: no API key';
       statusBar.tooltip =
@@ -955,8 +955,8 @@ async function startOfflineListening(): Promise<void> {
   }
   if (!stt.binary || (!stt.model && !stt.baseModel)) {
     void vscode.window.showWarningMessage(
-      'Blind Coders: no API key, and the offline voice model is not downloaded yet. ' +
-        'Run "Blind Coders: Check Offline Voice" to download it (about 227 MB, once: binary + tiny + base models), or run "Blind Coders: Set Gradium API Key".',
+      'Blind Coders: offline voice files are missing from this install. ' +
+        'Reinstall Blind Coders, or run "Blind Coders: Check Offline Voice".',
     );
     return;
   }
@@ -1278,8 +1278,10 @@ export function activate(context: vscode.ExtensionContext): void {
   tutorialStore = context.globalState;
   voice = new GradiumVoice(context.secrets);
   audioPlayer = new AudioPlayer(context);
+  setBundledRecorderPath(context.extensionPath);
   offline = new OfflineVoice({
     storageDir: context.globalStorageUri.fsPath,
+    bundledWhisperDir: `${context.extensionPath}/bin/win32-x64/whisper`,
     play: (chunk) => audioPlayer?.play(chunk),
     onLog: (message) => log(message),
   });
