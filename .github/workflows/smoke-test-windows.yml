@@ -13,9 +13,10 @@ name: Smoke test - Windows installer
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - master
+  workflow_run:
+    workflows: ["Build - Windows installer"]
+    types: [completed]
+    branches: [master]
 
 permissions:
   contents: read
@@ -27,6 +28,7 @@ concurrency:
 
 jobs:
   smoke-test:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: windows-latest
     timeout-minutes: 30
     env:
@@ -39,8 +41,13 @@ jobs:
       - name: Find latest successful Windows build
         id: find-run
         run: |
-          $runs = gh run list --repo ${{ github.repository }} --workflow build-windows.yml --branch master `
-            --status success --limit 1 --json databaseId | ConvertFrom-Json
+          $eventRunId = "${{ github.event.workflow_run.id }}"
+          if ($eventRunId) {
+            $runs = @([pscustomobject]@{ databaseId = [long]$eventRunId })
+          } else {
+            $runs = gh run list --repo ${{ github.repository }} --workflow build-windows.yml --branch master `
+              --status success --limit 1 --json databaseId | ConvertFrom-Json
+          }
           if (-not $runs -or $runs.Count -eq 0) {
             Write-Error "SMOKE TEST FAILED: no successful run of 'Build - Windows installer' (build-windows.yml) on master found. Run that workflow first."
             exit 1
