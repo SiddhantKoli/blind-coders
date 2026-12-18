@@ -198,7 +198,6 @@ jobs:
           # The exact failure class from 2026-12-17 must fail this test.
           $failurePatterns = @(
             'Activating extension [^\n]*blind-coders[^\n]*failed',
-            'CANNOT use API proposal',
             "command 'blindCoders\.[^']+' not found",
             'no data provider registered that can provide view data'
           )
@@ -213,6 +212,13 @@ jobs:
           # must have started activating blind-coders.
           if ($all -notmatch '_doActivateExtension [^\n]*blind-coders') {
             Write-Error "SMOKE TEST FAILED: no activation record for blind-coders in extension-host logs."
+            exit 1
+          }
+          # Handled proposal warnings (e.g. terminal reader unavailable,
+          # continuing without it) are acceptable only if activation
+          # completed. Require the extension's own activated line.
+          if ($all -notmatch '\[blind-coders\] Blind Coders activated\.') {
+            Write-Error "SMOKE TEST FAILED: blind-coders activation did not complete."
             exit 1
           }
           Write-Host "Smoke test passed: editor launched and blind-coders extension activated with no activation errors."
