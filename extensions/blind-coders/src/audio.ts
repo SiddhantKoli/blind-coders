@@ -2,7 +2,7 @@
   * Microphone capture + speaker playback (Phase 1, real implementation).
   *
   * The VS Code extension host has no built-in microphone or speaker API, so:
-  * - Capture: `node-record-lpcm16` spawns sox / arecord / rec and streams
+  * - Capture: we spawn sox / arecord / rec directly and stream
   *   raw PCM. A chunker re-buffers the recorder's arbitrary-sized writes
   *   into the exact 80 ms frames Gradium expects (24 kHz, 16-bit mono,
   *   1920 samples = 3840 bytes).
@@ -15,11 +15,10 @@
   */
 
 import * as vscode from 'vscode';
-import { spawnSync } from 'child_process';
+import { spawn, spawnSync } from 'child_process';
+import type { ChildProcess } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
-// node-record-lpcm16 loads on first mic capture, not at activation.
-type RecordFn = typeof import('node-record-lpcm16').record;
 import { earconPcm } from './earcons';
 import type { EarconKind } from './earcons';
 import { lazyNamespace } from './lazyModule';
@@ -200,32 +199,36 @@ export function startMicCapture(
   }
   const chunker = createPcmChunker(onChunk);
   let stopped = false;
-  let recording: ReturnType<RecordFn> | undefined;
+  let child: ChildProcess | undefined;
   try {
-    const { record } = require('node-record-lpcm16') as {
-      record: RecordFn;
-    };
-    recording = record({
-      sampleRate: INPUT_SAMPLE_RATE,
-      channels: 1,
-      audioType: 'raw',
-      recorder,
-    });
+    // Spawn the recorder binary directly. Do NOT pass its path to
+    // node-record-lpcm16: that library treats `recorder` as a module
+    // name and require()s it, so the bundled sox.exe path was loaded
+    // as JavaScript and died with "Invalid or unexpected token" on
+    // real Windows PCs (v0.2.2).
+    child = spawn(recorder, recorderArgs(recorder), { windowsHide: true });
   } catch (err) {
     report(
       `Blind Coders: could not start the microphone (${err instanceof Error ? err.message : String(err)})`,
     );
     return { stop: () => undefined };
   }
-  const stream = recording.stream();
-  stream.on('data', (data: Buffer) => {
+  child.stdout?.on('data', (data: Buffer) => {
     if (!stopped) {
       chunker.push(new Uint8Array(data));
     }
   });
-  stream.on('error', (err: Error) => {
+  child.on('error', (err: Error) => {
     if (!stopped) {
       report(`Blind Coders: microphone stopped (${err.message})`);
+    }
+  });
+  child.on('close', (code) => {
+    if (!stopped && code !== 0 && code !== null) {
+      report(
+        `Blind Coders: microphone stopped (${recorder} exited with code ${code}). ` +
+          'Check Windows microphone privacy settings allow desktop apps.',
+      );
     }
   });
   return {
@@ -235,13 +238,38 @@ export function startMicCapture(
       }
       stopped = true;
       try {
-        recording?.stop();
+        child?.kill();
       } catch {
         // Already stopped — ignore.
       }
       chunker.flush();
     },
   };
+}
+
+/** Args producing 24 kHz 16-bit mono raw PCM on stdout. */
+export function recorderArgs(recorder: string): string[] {
+  const base = recorder.replace(/\\/g, '/').split('/').pop()?.toLowerCase();
+  if (base === 'arecord') {
+    return [
+      '-q',
+      '-f', 'S16_LE',
+      '-r', String(INPUT_SAMPLE_RATE),
+      '-c', '1',
+      '-t', 'raw',
+    ];
+  }
+  // sox / rec / bundled sox.exe
+  return [
+    '--default-device',
+    '--no-show-progress',
+    '--rate', String(INPUT_SAMPLE_RATE),
+    '--channels', '1',
+    '--encoding', 'signed-integer',
+    '--bits', '16',
+    '--type', 'raw',
+    '-',
+  ];
 }
 
 function audioPanelHtml(): string {
