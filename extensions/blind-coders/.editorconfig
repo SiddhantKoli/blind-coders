@@ -1,0 +1,13 @@
+# Blind Coders extension: JSDoc/block-comment continuation lines use a
+# single leading space (" * ..."), which is not a multiple of the repo
+# root indent_size=2, so ecformat flagged 477 files for indentation.
+# Unset indent checks for this subtree only; charset, end_of_line,
+# trim_trailing_whitespace and insert_final_newline still inherit
+# from the root .editorconfig. Do not run `ecformat fix` here — its
+# charset detector misfires on valid UTF-8 (Hindi text, em-dashes)
+# and re-encoding corrupts it (see root .ecformat_ignore).
+
+[*]
+indent_style = unset
+indent_size = unset
+tab_width = unset

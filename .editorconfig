@@ -35,3 +35,16 @@ indent_size = 2
 indent_style = tab
 indent_size = 4
 tab_width = 4
+
+# Blind Coders docs use 2-space list indentation; root *.md sets
+# indent_size = 3, which flagged every list line in these files.
+[docs/{PLAN,windows-build,LIVE-TESTING}.md]
+indent_style = unset
+indent_size = unset
+tab_width = unset
+
+# Alignment indentation (PEP 8 hanging indents) is intentional here.
+[icons/generate_blindcoders_icons.py]
+indent_style = unset
+indent_size = unset
+tab_width = unset
