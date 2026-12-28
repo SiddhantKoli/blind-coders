@@ -9,20 +9,27 @@ VS Code) with Gradium speech-to-speech as the voice layer.
 
 ## Status
 
-Phase 1 complete (branch `voice-mvp`, pushed). Phase 2 complete and
-merged into branch `phase-2` (2026-12-10, not pushed yet): all five
-streams merged — terminal read-aloud (`p2-terminal`), dictate real code
-(`p2-codegen`), voice debugging + git by voice (`p2-debug-git`), UX
-(`p2-ux`), Windows build (`p2-winbuild`). `npm run verify` exits 0:
-43 unit tests pass (20 parser + 6 terminal + 12 codegen + 5 voice
-sample) and the scripted simulate-path end-to-end check passes 33/33.
-Phase 3 stream `p3-offline` (2026-12-10, not pushed) adds a real
-on-device fallback — see "Offline voice fallback" below — and brings the
-totals to 58 unit tests (43 + 15 offline voice) and 36/36 e2e checks.
-Live voice still needs a Gradium API key (not in the repo — see
-`docs/architecture.md`); the voice-clone SDK call also needs a real
-voice sample from Siddhant. The Windows installer itself does not exist
-yet — `build-windows.yml` has never run on GitHub Actions.
+Shipped: **v0.2.3** (2026-12-19) — Windows installer
+(`BlindCodersUserSetup-x64-*.exe`) with zero-setup voice: bundled SoX
+microphone capture, whisper.cpp + tiny model for offline speech
+recognition, light theme, large text, and welcome. Gradium
+speech-to-speech and Gemini/Muse explanations are optional upgrades
+(keys in SecretStorage). Earlier releases: v0.2.1 and v0.2.2
+(zero-setup) on 2026-12-18.
+
+The extension (`extensions/blind-coders/`) contributes 564 commands
+in total. Verified 2026-12-28 from a clean clone: `npm run verify`
+exits 0 — 2,321 unit tests and 291 activation/simulate e2e checks
+pass. CI now runs that same verify on every push/PR touching the
+extension (`.github/workflows/extension-verify.yml`).
+
+Still open (the real gate): live-microphone verification and
+blind/low-vision user testing. All automated tests stub VS Code and
+simulate voice; they do not prove a real mic round-trip, speech
+recognition accuracy, or text-to-speech quality. See
+`docs/LIVE-TESTING.md` for the checklist. Windows is the zero-setup
+platform; Linux/macOS need system speech tools and have no bundled
+installer yet.
 
 ## Phase 0 — Repo, plan, scaffold (today, no key needed)
 

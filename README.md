@@ -25,6 +25,18 @@ Coders flips it around: you **speak**, the editor **listens and talks back**.
 - ⌨️ Everything spoken is also written to the Blind Coders output channel
   and status bar — it complements screen readers, it doesn't replace them.
 
+## Status
+
+Current release: **v0.2.3** (2026-12-19, Windows installer). The voice
+extension ships **564 commands in total**; you do not need to learn them
+all — start with the core 30 below, then say "help" and ask by topic.
+Windows is the zero-setup platform today: the installer bundles SoX
+(microphone) and whisper.cpp + tiny model (offline speech recognition).
+On Linux/macOS the extension runs in VSCodium/VS Code, but speech needs
+system tools (`espeak-ng` on Linux, `say` on macOS) and there is no
+bundled installer yet. Live-microphone and blind-user testing is still
+the open gate — see [`docs/LIVE-TESTING.md`](docs/LIVE-TESTING.md).
+
 ## Quickstart
 
 ```bash
@@ -34,8 +46,8 @@ Coders flips it around: you **speak**, the editor **listens and talks back**.
 
 # 2. Build the voice extension
 cd extensions/blind-coders
-npm install
-npm run compile
+npm ci --ignore-scripts
+npm run verify   # typecheck + compile + 2,321 unit + 291 e2e checks
 ```
 
 Then press `F5` in VSCodium/VS Code to launch an Extension Development
@@ -64,17 +76,46 @@ This repo is the **full VSCodium tree** (build scripts that clone
 See [`docs/PLAN.md`](docs/PLAN.md) for the full plan and
 [`docs/architecture.md`](docs/architecture.md) for how the pieces fit.
 
-## Voice commands (MVP)
+## Core 30 voice commands
+
+Start here. Everything else (564 commands in total) is discoverable by
+saying "help" or "help with <topic>" — for example "help with git".
 
 | Say | Does |
 |---|---|
+| `Ctrl+Alt+Space` / "stop listening" | Mic on (push-to-talk) / off by voice |
+| "stop speaking" | Silence the current readback |
 | "open *file*" | Opens the best-matching file |
-| "go to line *N*" | Moves the cursor, reads the line |
-| "read the line" / "read the selection" | Reads code aloud |
-| "read the errors" | Reads problems in the file aloud |
-| "stop listening" | Stops the mic |
+| "list files" / "recent files" | Hear the workspace / recent files |
+| "create file *name*" | New file, confirmed aloud |
+| "go to line *N*" | Cursor moves, the line is read aloud |
+| "go to function *name*" | Jump to a symbol by spoken name |
+| "where am I" | File, line, and enclosing function, spoken |
+| "read the line" / "read the selection" | Read code aloud |
+| "read characters" / "spell word" | Character-level reading |
+| "file outline" / "list functions" | Hear the file structure |
+| "dictate *code*" | Speak code into the editor |
+| "delete line" / "duplicate line" | Edit, with confirmation where destructive |
+| "undo" / "redo" | Undo / redo, announced |
+| "find *text*" / "next match" | Search in file by voice |
+| "search workspace for *text*" | Search the whole project |
+| "read the errors" | Diagnostics spoken |
+| "next error" / "previous error" | Walk the problems |
+| "explain this error" | Plain-language error explanation |
+| "run" / "build" | Run the project / build task |
+| "run tests" / "read test results" | Tests by voice |
+| "read terminal" | Hear terminal output |
+| "run terminal command *cmd*" | Terminal by voice, confirmed first |
+| "git status" / "commit changes" / "git push" | Git by voice, confirmed first |
+| "set breakpoint" / "start debugging" | Debug by voice |
+| "step over" / "read variables" | Walk the debugger aloud |
+| "explain this function" | AI explanation (optional key) |
+| "welcome" / "start tutorial" | Guided first run |
+| "help" / "list commands" | Discover everything else |
+| "session recap" | What you did this session, spoken |
 
 Push-to-talk: `Ctrl+Alt+Space` (or `Cmd+Alt+Space` on macOS).
+Hindi and Hinglish phrases are supported alongside English.
 
 ## Credits
 

@@ -3230,3 +3230,20 @@ test('expanded debugging in Hindi and Hinglish', () => {
     step: 'into',
   });
 });
+
+test('core discoverability phrases parse in plain English', () => {
+  // Regression: these were documented/core phrases that returned unknown.
+  assert.deepEqual(parseVoiceCommand('list commands'), { type: 'help' });
+  assert.deepEqual(parseVoiceCommand('list all commands'), { type: 'help' });
+  assert.deepEqual(parseVoiceCommand('what commands are there'), {
+    type: 'help',
+  });
+  assert.deepEqual(parseVoiceCommand('welcome'), { type: 'welcome' });
+  assert.deepEqual(parseVoiceCommand('replay welcome'), { type: 'welcome' });
+  assert.deepEqual(parseVoiceCommand('read characters'), {
+    type: 'readCharacters',
+  });
+  // Neighbours must not be hijacked by the exact phrases above.
+  assert.equal(parseVoiceCommand('help me fix this').type, 'unknown');
+  assert.equal(parseVoiceCommand('welcome to the jungle').type, 'unknown');
+});
