@@ -26,3 +26,16 @@ updates:
     ignore:
       - dependency-name: '@types/node'
         versions: [ '>=23.0.0' ]
+
+  # Blind Coders extension: lives on master (not the VSCodium insider
+  # branch), so dependency updates must target master to be seen.
+  - package-ecosystem: npm
+    directory: /extensions/blind-coders
+    target-branch: master
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    allow:
+      - dependency-type: all

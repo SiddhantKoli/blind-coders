@@ -2908,6 +2908,9 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
     text === 'help me' ||
     text === 'what can i say' ||
     text === 'what can you do' ||
+    text === 'list commands' ||
+    text === 'list all commands' ||
+    text === 'what commands are there' ||
     text === 'how do i use this' ||
     text === 'मदद' ||
     text === 'madad'
@@ -2916,10 +2919,16 @@ function parseVoiceCommandInner(input: string, macros: MacroLike[] = []): Intent
   }
   if (
     text === 'getting started' ||
+    text === 'welcome' ||
     text === 'welcome tour' ||
+    text === 'replay welcome' ||
+    text === 'show welcome' ||
     text === 'how do i start'
   ) {
     return { type: 'welcome' };
+  }
+  if (text === 'read characters' || text === 'read the characters') {
+    return { type: 'readCharacters' };
   }
   const helpTopicMatch = /^help (?:with|on|for) (.+)$/.exec(text);
   if (helpTopicMatch) {

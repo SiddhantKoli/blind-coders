@@ -1,0 +1,59 @@
+name: Verify - Blind Coders extension
+
+# The extension is the product; until now nothing ran its test suite on
+# push/PR (only the Windows build + installer smoke ran), so a broken
+# commit could land green. This runs the same `npm run verify` used
+# locally: typecheck, compile, unit tests, activation + simulate e2e.
+# `npm audit` runs as its own step so dependency advisories are visible
+# in every run without masking a test failure.
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - "extensions/blind-coders/**"
+      - ".github/workflows/extension-verify.yml"
+  pull_request:
+    paths:
+      - "extensions/blind-coders/**"
+      - ".github/workflows/extension-verify.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: extension-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: extensions/blind-coders
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: ".nvmrc"
+          cache: npm
+          cache-dependency-path: extensions/blind-coders/package-lock.json
+
+      - name: Install extension dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Verify extension (typecheck, compile, unit, e2e)
+        run: npm run verify
+
+      - name: Audit dependencies
+        if: always()
+        run: npm audit --audit-level=high
